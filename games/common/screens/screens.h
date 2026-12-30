@@ -193,6 +193,8 @@ public:
         picture_ = std::move(picture);
     }
     const content::image* picture() const { return picture_.get(); }
+    /// The colours of the page's palette, for a picture that brings none.
+    void set_colours(const content::palette& colours) { colours_ = colours; }
     /// What the game says of this system, drawn where the layout's `description` puts it,
     /// word-wrapped (empty: nothing).
     void set_description(std::string text) { description_ = std::move(text); }
@@ -288,6 +290,8 @@ private:
     std::string status_;
     supply::system_page_words words_;
     std::shared_ptr<const content::image> picture_;
+    std::optional<content::palette> colours_;
+    kept_pictures kept_picture_;
     std::string description_;
     std::string fuel_words_;
     std::function<int()> fuel_aboard_;

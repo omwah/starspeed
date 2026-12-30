@@ -91,20 +91,6 @@ TEST(pack_picture_check, the_examples_say_nothing_of_pictures) {
     EXPECT_TRUE(lines_of(copy_of("small-flight", "pcheck_flight")).empty());
 }
 
-TEST(pack_picture_check, a_full_colour_menu_background_is_told_with_what_it_does_to_the_colours) {
-    const auto pack = copy_of("small-trade", "pcheck_menu");
-    make_full_colour(pack / "pictures/title.png");
-    const auto lines = lines_of(pack);
-    EXPECT_TRUE(says(lines, {"menus.json: page 'main_menu'",
-                             "the background 'title' (pictures/title.png) is a "
-                             "full-colour picture",
-                             "palette entries of its background's palette",
-                             "whatever colours the last screen left",
-                             "starspeed-pack picture <in.png> "
-                             "pictures/title.png --palette"}))
-        << joined(lines);
-}
-
 TEST(pack_picture_check, the_sheet_of_a_blows_sprites_may_be_in_full_colour_and_is_checked) {
     const auto pack = copy_of("small-flight", "pcheck_blow");
     const auto effects = pack / "rules/fight_effects.json";
@@ -202,38 +188,6 @@ TEST(pack_picture_check, a_picture_in_full_colour_over_a_menu_is_told_when_it_ca
         << joined(lines);
 }
 
-TEST(pack_picture_check, a_full_colour_system_picture_is_told_for_the_page_that_would_show_none) {
-    const auto pack = copy_of("small-trade", "pcheck_system");
-    make_full_colour(pack / "pictures/systems/quay.png");
-    const auto lines = lines_of(pack);
-    EXPECT_TRUE(says(lines, {"pictures/systems/quay.png: (file): is a full-colour picture",
-                             "the system page draws only palette pictures", "Quay",
-                             "starspeed-pack picture"}))
-        << joined(lines);
-}
-
-TEST(pack_picture_check, a_full_colour_chart_map_is_told_as_the_list_being_drawn) {
-    const auto pack = copy_of("small-trade", "pcheck_chart");
-    make_full_colour(pack / "pictures/chart_table.png");
-    const auto lines = lines_of(pack);
-    EXPECT_TRUE(says(lines, {"layouts/chart.json: map: cannot be drawn: the picture 'chart_table' "
-                             "(pictures/chart_table.png) is a full-colour picture, and the map is "
-                             "drawn only on a palette picture",
-                             "the list draws instead (convert the picture"}))
-        << joined(lines);
-    // and a map mode says it can never draw
-    const auto both = copy_of("small-trade", "pcheck_chart_mode");
-    make_full_colour(both / "pictures/chart_table.png");
-    auto layout = nlohmann::json::parse(std::ifstream(both / "layouts/chart.json"));
-    layout["mode"] = "map";
-    std::ofstream(both / "layouts/chart.json") << layout.dump(1);
-    const auto mode_lines = lines_of(both);
-    EXPECT_TRUE(says(mode_lines, {"layouts/chart.json: mode: \"map\" can never draw: the picture "
-                                  "'chart_table'",
-                                  "is a full-colour picture"}))
-        << joined(mode_lines);
-}
-
 /// Makes the picture at `file` a grey 8-bit picture (no palette) as large as it was.
 void make_grey(const fs::path& file) {
     const auto old = read_picture(file);
@@ -259,13 +213,6 @@ TEST(pack_picture_check, a_grey_8_bit_chart_map_or_system_picture_is_drawn_by_th
     EXPECT_FALSE(says(lines, {"chart_table"})) << joined(lines);
     EXPECT_FALSE(says(lines, {"can never draw"})) << joined(lines);
     EXPECT_FALSE(says(lines, {"quay.png"})) << joined(lines);
-    // (A full-colour one is still told, as the tests above have it.)
-    make_full_colour(pack / "pictures/chart_table.png");
-    make_full_colour(pack / "pictures/systems/quay.png");
-    const auto told = lines_of(pack);
-    EXPECT_TRUE(says(told, {"layouts/chart.json", "can never draw", "is a full-colour picture"}))
-        << joined(told);
-    EXPECT_TRUE(says(told, {"pictures/systems/quay.png", "is a full-colour picture"})) << joined(told);
 }
 
 TEST(pack_picture_check, a_scene_file_that_is_not_there_is_still_told_as_missing) {
@@ -274,20 +221,6 @@ TEST(pack_picture_check, a_scene_file_that_is_not_there_is_still_told_as_missing
     const auto lines = lines_of(pack);
     EXPECT_TRUE(says(lines, {"there is no scenes/2d/ending.json, the ending's scene"}))
         << joined(lines);
-}
-
-TEST(pack_picture_check, a_full_colour_engine_room_backdrop_is_told_and_does_not_cascade) {
-    const auto pack = copy_of("small-flight", "pcheck_room");
-    make_full_colour(pack / "pictures/room_back.png");
-    const auto lines = lines_of(pack);
-    EXPECT_TRUE(says(lines, {"layouts/engine_room.json",
-                             "the backdrop 'room_back' "
-                             "(pictures/room_back.png) is a full-colour picture",
-                             "must be an 8-bit palette PNG"}))
-        << joined(lines);
-    // (the menus' settings are no fault of the pack because its content could not be read whole)
-    EXPECT_FALSE(says(lines, {"cannot show the settings"})) << joined(lines);
-    EXPECT_FALSE(says(lines, {"has no colours of its own"})) << joined(lines);
 }
 
 TEST(pack_picture_check, a_full_colour_speaker_sheet_is_told_and_a_terrain_is_not) {
@@ -584,11 +517,39 @@ TEST(pack_picture_check, a_3d_scenes_own_cockpit_in_full_colour_is_taken) {
     EXPECT_FALSE(says(lines, {"error"})) << joined(lines);
 }
 
-TEST(pack_picture_check, a_trading_page_with_no_palette_is_refused_and_one_with_a_palette_is_not) {
-    const auto pack = copy_of("small-trade", "pcheck_trade_colours");
+TEST(pack_picture_check, the_main_picture_of_every_screen_may_be_in_full_colour_alone) {
+    const std::vector<std::array<std::string, 3>> screens{
+        {"small-trade", "title", "menus.json"},
+        {"small-trade", "chart_table", "layouts/chart.json"},
+        {"small-trade", "systems/quay", "layouts/system_view.json"},
+        {"small-trade", "trade_back", ""},
+        {"small-flight", "room_back", "layouts/engine_room.json"}};
+    for (const auto& [example, picture, file] : screens) {
+        const auto pack = copy_of(example, "pcheck_alone");
+        make_full_colour(pack / "pictures" / (picture + ".png"));
+        if (picture == "trade_back") { // (one of the two was always free to be)
+            EXPECT_TRUE(lines_of(pack).empty()) << joined(lines_of(pack));
+            // (A form's skin tints the sheet by its entries, so the page gets one of its own.)
+            fs::copy_file(pack / "pictures/trade_sheet.png", pack / "pictures/trade_cut.png");
+            change_json(pack / "layouts/trade.json",
+                        [](nlohmann::json& in) { in["pictures"]["sheet"] = "trade_cut"; });
+            make_full_colour(pack / "pictures/trade_cut.png");
+        }
+        EXPECT_TRUE(says(lines_of(pack), {"game.toml", "format = 12", file, picture + ".png"}))
+            << picture << "\n"
+            << joined(lines_of(pack));
+        say_full_colour(pack);
+        EXPECT_TRUE(lines_of(pack).empty()) << picture << "\n" << joined(lines_of(pack));
+        const auto said = walk_output(pack);
+        EXPECT_NE(said.find("walk: "), std::string::npos) << said;
+        EXPECT_EQ(said.find(picture + ".png"), std::string::npos) << said;
+    }
+}
+
+TEST(pack_picture_check, a_trading_page_whose_pictures_say_no_colours_is_refused) {
+    const auto pack = copy_of("small-trade", "pcheck_trade_grey");
     make_full_colour(pack / "pictures/trade_back.png");
-    EXPECT_TRUE(lines_of(pack).empty()) << joined(lines_of(pack));
-    make_full_colour(pack / "pictures/trade_sheet.png");
+    make_grey(pack / "pictures/trade_sheet.png");
     const auto lines = lines_of(pack);
     EXPECT_TRUE(
         says(lines, {"layouts/trade.json", "pictures/trade_back.png", "pictures/trade_sheet.png"}))
@@ -597,7 +558,6 @@ TEST(pack_picture_check, a_trading_page_with_no_palette_is_refused_and_one_with_
     EXPECT_NE(said.find("pictures/trade_sheet.png"), std::string::npos) << said;
     EXPECT_EQ(said.find("walk: "), std::string::npos) << said;
 }
-
 TEST(pack_picture_check, a_packs_colours_file_is_checked_and_its_pictures_are_held_to_it) {
     const auto pack = copy_of("small-flight", "pcheck_colours");
     const auto title = read_picture(pack / "pictures/title.png");
@@ -628,23 +588,14 @@ TEST(pack_picture_check, a_packs_colours_file_is_checked_and_its_pictures_are_he
 }
 
 TEST(pack_picture_notes,
-     a_picture_the_game_leaves_out_is_said_once_on_stderr_and_a_good_pack_says_nothing) {
+     a_picture_that_says_no_colours_is_told_once_on_stderr_and_a_good_pack_says_nothing) {
     const auto good = walk_output(copy_of("small-trade", "pnote_good"));
     EXPECT_NE(good.find("walk: "), std::string::npos) << "the walk was not run\n" << good;
     EXPECT_EQ(good.find("palette picture"), std::string::npos) << good;
     const auto pack = copy_of("small-trade", "pnote_walk");
-    make_full_colour(pack / "pictures/title.png");
-    make_full_colour(pack / "pictures/systems/quay.png");
-    make_full_colour(pack / "pictures/chart_table.png");
+    make_grey(pack / "pictures/title.png");
     const auto said = walk_output(pack);
-    EXPECT_EQ(times(said, "the menu's background pictures/title.png is a full-colour picture"), 1)
-        << said;
-    EXPECT_EQ(
-        times(said, "the system page's picture pictures/systems/quay.png is a full-colour picture"),
-        1)
-        << said;
-    EXPECT_EQ(times(said, "the chart's map pictures/chart_table.png is a full-colour picture"), 1)
-        << said;
+    EXPECT_EQ(times(said, "the menu's background pictures/title.png is a grey picture"), 1) << said;
 }
 
 TEST(pack_picture_notes, an_ending_that_cannot_be_made_is_said_once_with_the_readers_words) {

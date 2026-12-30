@@ -2,7 +2,6 @@
 
 #include "core/words.h"
 #include "games/common/screens/window_backdrop.h"
-#include "games/common/supply/picture_words.h"
 #include "games/common/ui/quit_prompt.h"
 
 #include <algorithm>
@@ -16,12 +15,20 @@
 namespace starspeed::games::sequence {
 
 menu_screen::menu_screen(menu_page page, std::function<std::vector<live_line>()> lines,
-                         const picture_source& pictures, ui::page_scheme scheme)
-    : page_(std::move(page)), make_lines_(std::move(lines)), scheme_(std::move(scheme)) {
+                         const picture_source& pictures, ui::page_scheme scheme,
+                         std::optional<content::palette> colours)
+    : page_(std::move(page)), make_lines_(std::move(lines)), scheme_(std::move(scheme)),
+      colours_(std::move(colours)) {
     if (!page_.background.empty() && pictures)
         background_ = pictures(page_.background);
     if (!page_.full_colour.empty() && pictures)
         view_ = pictures(page_.full_colour);
+    // (One in full colour is drawn as large as the page, whose colours are then the game's.)
+    if (background_ && background_->format == content::pixel_format::rgba8) {
+        auto full = std::exchange(background_, nullptr);
+        if (!view_)
+            view_ = std::move(full);
+    }
     // (A background that is not a palette picture puts up no palette, so the page's colour numbers
     // are drawn in whatever colours the last screen left; said once for each picture in a run of
     // the program, whichever game is started in it: a page is made with no handle on a game to key
@@ -29,10 +36,10 @@ menu_screen::menu_screen(menu_page page, std::function<std::vector<live_line>()>
     if (background_ && !background_->pal) {
         static std::set<std::string> told;
         if (told.insert(page_.background).second)
-            std::fputs(core::tr("menu_screen.menus_background_pictures_png_puts",
-                                {page_.background, supply::not_palette_words(*background_)})
-                           .c_str(),
-                       stderr);
+            std::fputs(
+                core::tr("menu_screen.menus_background_pictures_png_puts", {page_.background})
+                    .c_str(),
+                stderr);
     }
     refresh(); // (the cursor starts on the first line that can be chosen)
 }
@@ -116,7 +123,10 @@ ui::screen_action menu_screen::back() {
 void menu_screen::place_colours(const render::renderer& r) {
     if (places_)
         return;
-    places_.emplace(ui::palette_under(r, background_.get()));
+    content::image game; // (only its colours are looked at)
+    if (view_ && !background_)
+        game.pal = colours_;
+    places_.emplace(ui::palette_under(r, background_ ? background_.get() : &game));
     if (background_)
         places_->keep(ui::entries_used(*background_));
     places_->place(page_.drawn_colours());
@@ -128,7 +138,9 @@ void menu_screen::dress(const render::renderer& r, const content::font& font) {
     place_colours(r);
     // The scheme's own colours go into entries that neither the picture nor the page's words use,
     // and never into those that are the toolkit's.
-    auto palette = background_ && background_->pal ? *background_->pal : r.palette();
+    auto palette = background_ && background_->pal     ? *background_->pal
+                   : view_ && !background_ && colours_ ? *colours_
+                                                       : r.palette();
     bool used[256] = {};
     if (background_ && background_->format == content::pixel_format::indexed8)
         for (const auto pixel : background_->pixels)
@@ -257,7 +269,16 @@ void menu_screen::draw(ui::screen_context& ctx) {
     r.clear(0, static_cast<render::color_index>(page_.clear));
     if (background_)
         draw_item(ctx, {background_, true, {}, 0, 0, 0, align::left});
-    screens::draw_full_colour_view(r, page_.space, view_.get());
+    if (view_ && !background_) {
+        if (colours_)
+            r.set_palette(0, colours_->colors);
+        ui::install_ui_palette(r);
+        places_->show(r);
+        kept_.draw(r, *view_, {0, 0, page_.space.width, page_.space.height},
+                   {.how = screens::picture_look::fit::stretch});
+    } else {
+        screens::draw_full_colour_view(r, page_.space, view_.get());
+    }
     places_->show(r);
     for (const auto& words : page_.words)
         draw_item(ctx, {nullptr, false, words.words, words.x, words.y, words.colour, words.place});

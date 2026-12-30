@@ -349,10 +349,16 @@ TEST(lua_form, a_picture_in_full_colour_is_shown_whole_or_by_its_cut) {
     p.walk->picture(); // (drawn)
 }
 
+TEST(lua_form, a_backdrop_may_be_in_full_colour_with_no_palette_picture) {
+    auto p =
+        run_with_full("backdrop", form_of(R"({words = "x"})", "", "skin = {backdrop = 'full'},"));
+    ASSERT_TRUE(p.form());
+    p.walk->picture(); // (drawn)
+}
+
 TEST(lua_form, a_picture_that_cannot_be_shown_ends_the_page_and_not_the_script) {
     const std::vector<std::string> forms{
         form_of(R"({picture = "nowhere"})"),
-        form_of(R"({words = "x"})", "", "skin = {backdrop = 'full'},"),
         form_of(R"({words = "x"})", "", "skin = {backdrop = 'frame', full_colour = 'frame'},"),
         form_of(R"({words = "x"})", "", "skin = {backdrop = 'frame', full_colour = 'nowhere'},"),
     };

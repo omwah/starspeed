@@ -1,6 +1,6 @@
 #pragma once
-// The pictures of a pack that the game can draw only as palette pictures, and those given in full
-// colour all the same; and the pictures a cockpit's layout names, for what judges them.
+// The pictures of a pack that the game cannot draw; and the pictures a cockpit's layout names, for
+// what judges them.
 
 #include "core/error.h"
 #include "games/common/screens/cockpit_layout.h"

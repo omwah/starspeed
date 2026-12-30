@@ -61,15 +61,16 @@ std::shared_ptr<const content::image> campaign::load_cockpit() {
 
 screens::laid_picture campaign::laid_picture_of(const std::string& name,
                                                 const core::layout_space& space,
-                                                const std::bitset<256>& changing) const {
+                                                const std::bitset<256>& changing,
+                                                const std::string& over) const {
     auto picture = content_->picture(name);
     if (!picture || picture->format != content::pixel_format::rgba8)
-        return {std::move(picture), nullptr};
+        return {std::move(picture), over.empty() ? nullptr : content_->picture(over)};
     // (Colours that cannot be read have stopped the game already.)
     const auto colours = content_->game_colours();
     return screens::lay_picture(std::move(picture), space,
                                 colours && *colours ? **colours : content::palette{},
-                                presentation_service().draws_full_colour(), changing);
+                                draws_full_colour(), changing);
 }
 
 std::vector<std::shared_ptr<const content::image>>
@@ -238,7 +239,7 @@ std::shared_ptr<const content::image> campaign::load_bracket() {
         piece = screens::scaled_picture(*picture,
                                         {left * fine, top * fine, width * fine, height * fine},
                                         width, height, screens::picture_look::fit::stretch);
-        if (!presentation_service().draws_full_colour())
+        if (!draws_full_colour())
             if (const auto colours = content_->game_colours(); colours && *colours)
                 piece =
                     screens::entries_nearest(piece, **colours, screens::changing_entries(layout));
@@ -1596,10 +1597,13 @@ bool campaign::menu_assets(screens::cockpit_menu_screen::assets& a) {
     if (!a.layout.over_cockpit()) {
         // A game laid out without the cockpit: its backdrop (if it names one) and its colours, with
         // the toolkit's own in 240 to 255.
-        if (!a.layout.backdrop.empty() && !(a.backdrop = content_->picture(a.layout.backdrop)))
-            return false;
-        if (!a.layout.full_colour.empty())
-            a.view = content_->picture(a.layout.full_colour);
+        if (!a.layout.backdrop.empty()) {
+            auto laid =
+                laid_picture_of(a.layout.backdrop, a.layout.space, {}, a.layout.full_colour);
+            a.backdrop = std::move(laid.entries), a.view = std::move(laid.full);
+            if (!a.backdrop)
+                return false;
+        }
         render::indexed_renderer colours;
         ui::install_ui_palette(colours);
         a.palette = colours.palette();

@@ -2608,19 +2608,22 @@ private:
                       entries, std::to_string(pixels), convert_words(path, f->width, f->height)}));
     }
 
-    /// A page's background must be a palette picture (the page's colours are entries of its
-    /// palette) and not much larger than the page.
+    /// A page's background is a palette picture not much larger than the page, or one in full
+    /// colour of the page's shape. (A grey one says no colours for the page's words.)
     void check_background(const std::string& file, const std::string& place,
                           const std::string& name, const core::layout_space& space) {
         const std::string path = "pictures/" + name + ".png";
         const auto f = facts_of(path);
         if (!f)
             return;
-        if (f->kind != picture_kind::palette) {
+        if (f->kind != picture_kind::palette && f->kind != picture_kind::grey) {
+            check_full_colour_alone(file, place, name, &space);
+            return;
+        }
+        if (f->kind == picture_kind::grey) {
             add(file, place,
                 core::tr("check.background_pages_colours_palette_entries",
-                         {name, path, kind_words(f->kind),
-                          convert_words(path, space.width, space.height)}));
+                         {name, path, kind_words(f->kind)}));
             return;
         }
         check_picture_size(file, place, path, space.width, space.height);
@@ -3066,6 +3069,9 @@ private:
             if (const auto text = read_text(dir_ / "layouts/window_pages.json"))
                 if (auto pages = gp::read_window_pages_layout(*text, "layouts/window_pages.json",
                                                               colour_names())) {
+                    if (!pages->over_cockpit())
+                        check_full_colour_alone("layouts/window_pages.json", "'backdrop'",
+                                                pages->backdrop, &pages->space);
                     if (!pages->full_colour.empty())
                         check_full_colour_view("layouts/window_pages.json", "'full_colour'",
                                                pages->full_colour, pages->backdrop, "backdrop",
@@ -3533,14 +3539,11 @@ private:
                             "layouts/system_view.json", "colours over " + *found,
                             colour_values(games::screens::system_view_colours(view)),
                             {found->substr(9, found->size() - 9 - 4)}); // (no "pictures/", ".png")
-                    // (The page draws only an 8-bit picture: any other it leaves out, with no
-                    // word.)
-                    if (const auto f = facts_of(*found);
-                        !lfs_.contains(vfs::normalise_path(*found)) && f && !is_8_bit(f->kind) &&
+                    // (The default page has always shown one in full colour.)
+                    if (!area->fitted && !lfs_.contains(vfs::normalise_path(*found)) &&
                         told_.insert(*found).second)
-                        add(*found, "(file)",
-                            core::tr("check.system_page_draws_only_palette",
-                                     {kind_words(f->kind), system_name, convert_words(*found)}));
+                        check_full_colour_alone("layouts/system_view.json", "picture",
+                                                found->substr(9, found->size() - 9 - 4), nullptr);
                     continue;
                 }
                 if (!readable) {
@@ -3625,6 +3628,12 @@ private:
         };
         if (const auto& map = content().chart_layout().map) {
             const std::string file = "layouts/chart.json";
+            const auto& page = content().chart_layout().space;
+            const core::layout_space room{page.width - map->at.x, page.height - map->at.y,
+                                          page.shape};
+            check_full_colour_alone(file, "map.picture", map->picture, &room);
+            if (map->dim)
+                check_full_colour_alone(file, "map.dim.picture", map->dim->picture, &room);
             over(file, "map.full_colour", map->full_colour, map->picture, "picture");
             if (map->dim)
                 over(file, "map.dim.full_colour", map->dim->full_colour, map->dim->picture,
@@ -3633,9 +3642,23 @@ private:
             if (map->dim && map->full_colour.empty() != map->dim->full_colour.empty())
                 add_warning(file, "map.dim", core::tr("check.dim_map_full_colour_both"));
         }
-        if (const auto& room = content().engine_room())
+        if (const auto& room = content().engine_room()) {
+            const auto& l = room->layout;
+            const core::layout_space rest{l.space.width - l.backdrop_at.x,
+                                          l.space.height - l.backdrop_at.y, l.space.shape};
+            const std::string file = "layouts/engine_room.json";
+            check_full_colour_alone(file, "pictures.backdrop", l.pictures.backdrop, &rest);
             over("layouts/engine_room.json", "pictures.full_colour",
                  room->layout.pictures.full_colour, room->layout.pictures.backdrop, "backdrop");
+        }
+        // (One of the trade page's may be in full colour beside the other since an older format.)
+        if (const auto& trade = content().trading().page) {
+            const auto &sheet = trade->page.layout.sheet, &backdrop = trade->page.layout.backdrop;
+            const auto cut = facts_of("pictures/" + sheet + ".png");
+            if (cut && !is_8_bit(cut->kind))
+                check_full_colour_alone(games::screens::trade_page_record_file, "pictures.backdrop",
+                                        backdrop, nullptr);
+        }
         const auto& cockpit = content().cockpit();
         over("content/cockpit.json", "'full_colour'", cockpit.full_colour, cockpit.picture,
              "picture");
@@ -3702,8 +3725,8 @@ private:
             check_full_colour_size(file, place, path, *space);
     }
 
-    /// The pictures of the trading page that are in full colour where the game can draw only a
-    /// palette picture (it refuses the pack, in the same words).
+    /// The pictures of the trading page that say no colours for it (the game refuses the pack, in
+    /// the same words).
     void check_palette_only_pictures() {
         if (whole_ && numbers_read_)
             add_faults(gp::palette_picture_faults(files_, content()));
@@ -3717,9 +3740,11 @@ private:
             return;
         if (const auto& room = content().engine_room();
             room && !room->layout.pictures.backdrop.empty())
-            check_picture_size("layouts/engine_room.json", core::tr("check.pictures_backdrop"),
-                               "pictures/" + room->layout.pictures.backdrop + ".png",
-                               room->layout.space.width, room->layout.space.height);
+            if (const auto f = facts_of("pictures/" + room->layout.pictures.backdrop + ".png");
+                f && is_8_bit(f->kind))
+                check_picture_size("layouts/engine_room.json", core::tr("check.pictures_backdrop"),
+                                   "pictures/" + room->layout.pictures.backdrop + ".png",
+                                   room->layout.space.width, room->layout.space.height);
         if (const auto& trade = content().trading().page;
             trade && !trade->page.layout.backdrop.empty())
             check_picture_size("layouts/trade.json", core::tr("check.pictures_backdrop"),
@@ -5596,7 +5621,7 @@ private:
                 continue;
             const auto facts = facts_of(path);
             const bool full = facts && !is_8_bit(facts->kind) && facts->kind != picture_kind::grey;
-            const bool any = key == "picture", view = key == "full_colour";
+            const bool any = key == "picture" || key == "backdrop", view = key == "full_colour";
             if (!has(path))
                 add_warning(file, place, core::tr("check.form_picture_not_there", {key, path}));
             else if (!facts)
@@ -5612,6 +5637,8 @@ private:
                                               {key, path, kind_words(facts->kind)}));
             else if (view)
                 check_full_colour_game(file, place, path);
+            else if (full && key == "backdrop")
+                check_full_colour_alone(file, place, name, nullptr);
             else if (full && manifest_ && manifest_->format < gp::full_colour_views_format)
                 add(std::string(gp::manifest_file), "format",
                     core::tr("check.form_picture_needs_format",
@@ -6946,14 +6973,12 @@ private:
             return; // (the game's own reader has told of it)
         const bool gives_map = in.contains("map") && in.at("map").is_object();
         std::string map_picture;
-        if (gives_map && in.at("map").contains("picture") && in.at("map").at("picture").is_string())
-            map_picture = in.at("map").at("picture").get<std::string>();
+        for (const char* const key : {"full_colour", "picture"}) // (either alone is the map's)
+            if (gives_map && in.at("map").contains(key) && in.at("map").at(key).is_string())
+                map_picture = in.at("map").at(key).get<std::string>();
         const std::string map_path = "pictures/" + map_picture + ".png";
         const bool map_exists = gives_map && !map_picture.empty() && has(map_path);
-        // (The map is drawn only on an 8-bit picture: with any other the chart is the list.)
         const auto map_facts = map_exists ? facts_of(map_path) : std::nullopt;
-        const bool map_wrong_kind = map_facts && !is_8_bit(map_facts->kind);
-        const bool map_there = map_exists && !map_wrong_kind;
         const bool has_cockpit = !content().cockpit().picture.empty();
         const std::size_t labels = content().screens().chart.labels.size();
         const bool cockpit_chart = has_cockpit && labels >= 4;
@@ -6966,12 +6991,9 @@ private:
         // Why the map cannot draw, or nothing.
         const std::string no_map =
             !gives_map       ? core::tr("check.layout_has_no_map")
-            : map_wrong_kind ? core::tr("check.picture_map_drawn_only_on",
-                                        {map_picture, map_path, kind_words(map_facts->kind),
-                                         convert_words(map_path, 0, 0)})
             : !map_exists    ? core::tr("check.there_no_picture_pictures_png", {map_picture})
                              : std::string();
-        if (map_there)
+        if (map_facts && is_8_bit(map_facts->kind))
             check_picture_size(file, "map", map_path, content().chart_layout().space.width,
                                content().chart_layout().space.height);
         if (in.contains("mode") && in.at("mode").is_string()) {
@@ -6989,19 +7011,17 @@ private:
         }
         // No mode: the chart is the first of the map, the cockpit's and the list that the game can
         // draw.
-        const std::string drawn = map_there       ? "map"
+        const std::string drawn = map_exists      ? "map"
                                   : cockpit_chart ? core::tr("check.cockpits_chart")
                                                   : "list";
         // (A map writes the list's title and help and its journey lines, so its 'plain' is used.)
-        if (in.contains("plain") && !map_there && cockpit_chart)
+        if (in.contains("plain") && !map_exists && cockpit_chart)
             add(file, "plain",
                 core::tr("check.never_drawn_cockpits_chart_draws", {std::to_string(labels)}));
-        if (gives_map && !map_there)
+        if (gives_map && !map_exists)
             add(file, "map",
                 core::tr("check.cannot_drawn_draws_instead_leave",
-                         {no_map, drawn,
-                          (map_wrong_kind ? core::tr("check.convert_picture")
-                                          : core::tr("check.give_picture"))}));
+                         {no_map, drawn, core::tr("check.give_picture")}));
         if (in.contains("cockpit") && !cockpit_chart && !gives_map)
             add(file, "cockpit",
                 core::tr("check.places_cockpits_picture_cockpits_chart", {no_cockpit}));

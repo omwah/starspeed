@@ -809,6 +809,11 @@ public:
     present::presentation& presentation_service() const {
         return *ext::service_ref<present::presentation>(*services_);
     }
+    /// Whether the display draws full colour (not, where nothing says what draws the screens).
+    bool draws_full_colour() const {
+        return services_ && services_->has<present::presentation>() &&
+               presentation_service().draws_full_colour();
+    }
     /// What makes the opening movie and the arrival at the home base (null: the game's rules hold
     /// none).
     const screens::opening_maker* opening_maker() const {
@@ -1424,7 +1429,9 @@ private:
     std::string detail_text_;
     std::string frame_rate_text_;
     void load_trade_page();
-    void load_engine_room();
+    /// `full_colour`: its pictures are for a display that draws full colour (else they are in the
+    /// nearest entries of the room's palette).
+    void load_engine_room(bool full_colour = true);
     /// The engine room over `ship`; null when the program has no engine room. `on_leave` runs as it is left.
     std::unique_ptr<ui::screen> make_engine_room(combat::ship_model& ship,
                                                  std::function<void()> on_leave);
@@ -1512,9 +1519,11 @@ private:
     /// Loads the picture a missile is flown from, once, into the fights' part.
     void load_missile_panel();
     /// The game's picture `name` as a page of `space` takes it, in full colour or not
-    /// (`screens::lay_picture`); no entry of `changing` is taken for it.
+    /// (`screens::lay_picture`); no entry of `changing` is taken for it. `over` names a picture in
+    /// full colour that is seen over a palette picture (empty: none).
     screens::laid_picture laid_picture_of(const std::string& name, const core::layout_space& space,
-                                          const std::bitset<256>& changing = {}) const;
+                                          const std::bitset<256>& changing = {},
+                                          const std::string& over = {}) const;
     /// The pictures of the glows of `layout`, in their order.
     std::vector<std::shared_ptr<const content::image>>
     glow_pictures_of(const screens::cockpit_layout& layout) const;

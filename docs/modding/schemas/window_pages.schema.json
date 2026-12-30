@@ -33,7 +33,7 @@
       "type": "string"
     },
     "full_colour": {
-      "description": "The plain name of an RGB or RGBA picture (pictures/<name>.png) drawn over the backdrop as large as the space, in a game drawn in full colour. The pages' colours are still the backdrop's, which must be a picture. Format 11.",
+      "description": "The plain name of an RGB or RGBA picture (pictures/<name>.png) drawn over the backdrop as large as the space, in a game drawn in full colour. The pages' colours are still the backdrop's; with no backdrop it is the backdrop. Format 11.",
       "type": "string"
     },
     "clear": {

@@ -28,8 +28,8 @@
         "space": {"$ref": "sequence.schema.json#/$defs/space"},
         "shape": {"$ref": "sequence.schema.json#/$defs/shape"},
         "clear": {"description": "The colour under everything (default 0).", "$ref": "sequence.schema.json#/$defs/colour"},
-        "background": {"description": "pictures/<background>.png, at the page's corner, with its colours.", "$ref": "sequence.schema.json#/$defs/name"},
-        "full_colour": {"description": "pictures/<full_colour>.png, an RGB or RGBA picture drawn over the background as large as the page, in a game drawn in full colour. The page's colours are still the background's. Format 11.", "$ref": "sequence.schema.json#/$defs/name"},
+        "background": {"description": "pictures/<background>.png: a palette picture, drawn at the page's corner with its colours, or one in full colour (format 12), drawn as large as the page.", "$ref": "sequence.schema.json#/$defs/name"},
+        "full_colour": {"description": "pictures/<full_colour>.png, an RGB or RGBA picture drawn over the background as large as the page, in a game drawn in full colour. The page's colours are still the background's; with no background it is the background. Format 11.", "$ref": "sequence.schema.json#/$defs/name"},
         "words": {"type": "array", "maxItems": 32, "items": {"$ref": "#/$defs/words"}},
         "lines": {
           "description": "Where the lines go as words: the first's corner, their width and the step to the next (default 100, 80, 120, 10), and where the chosen line's bar stands (see bar_top and bar_height) and where across it the words are (see align).",

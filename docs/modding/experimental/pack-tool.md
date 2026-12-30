@@ -99,17 +99,16 @@ is clean has none. It reads and judges:
   cluster's file, the system and the path (the plain form), and a file there by the name as it is (`pell's
   landing.png`) that the page would not read. A game that leaves the system view out, or whose
   layout gives no `picture`, is told nothing.
-- **Pictures a screen cannot draw** (see [the game's palette](packs.md#the-games-palette)): a picture the game draws
-  only as a palette picture that is not one is a problem that says what the picture is and what to do
-  (`starspeed-pack picture`): a page's `background` in `menus.json` (full colour, alpha or grey), a system's picture and
-  the chart's `map` (full colour or alpha; a grey 8-bit picture is drawn there and is not reported), the engine room's
-  `backdrop`, and the `picture` of
+- **Pictures a screen cannot draw** (see [the game's palette](packs.md#the-games-palette)): one that
+  says no colours where a screen needs them is a problem that says what the picture is and what to do: a grey
+  `background` in `menus.json` or `backdrop` of the engine room, and a `picture`, not a palette one, of
   every flip-book of `scenes/2d/` a conversation of `dialog/` names (`pan`; one that names a scene
   that is not there, as `pan`, `terrain` or `ship_terrain`, is a problem too). A terrain may be in full colour, in a
   pack that says `format = 11` or later; a *warning* is given where such a pack has no palette for the talk's words, or
   the terrain gives `turns`, as its colours do not turn. A scene that cannot be read is told in its reader's words,
   naming its file.
-  So is a picture in full colour that would stop the game: the trading page's backdrop and sheet where neither is a palette picture.
+  So is a grey picture that would stop the game: the trading page's backdrop or sheet where the other is no palette picture either.
+  A main picture of a screen in full colour, with no palette picture beside it, is a problem in a pack that does not say `format = 12` or later.
   A `full_colour` beside one of these, in the cockpit or in a form's skin, that is not there or is not an RGB or RGBA
   picture is a problem too, and one of another shape than the palette picture or coarser than it is a warning.
   A part of a form's skin, or the `sheet` of `rules/fight_effects.json`, that is in full colour in a pack that does not

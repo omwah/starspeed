@@ -58,7 +58,8 @@ struct menu_page {
     std::string name; ///< what the page's screen reports
     core::layout_space space;
     int clear = 0; ///< the colour of the page under everything
-    /// A picture drawn at the page's corner, with its colours (empty: none).
+    /// A palette picture drawn at the page's corner, with its colours, or one in full colour drawn
+    /// as large as the page (empty: none).
     std::string background;
     /// A picture in full colour drawn over it, as large as the page, where the game draws full
     /// colour (empty: none). The page's colours stay the background's.

@@ -54,7 +54,7 @@ new` writes the key.
 | 9 | [textures](textures.md) (`textures/textures.json`, and `texture`, `marks`, `areas` and `same_as` in `content/model_looks.json`): a pack that has them must say `format = 9`, or `starspeed-pack check` reports it: a starspeed from before refuses such looks |
 | 10 | the [star map in three dimensions](layouts-chart.md) (`"mode": "space"` in `layouts/chart.json`): a pack that has it must say `format = 10`, or `starspeed-pack check` reports it: a starspeed from before refuses the mode; also with format 10 came [how that map looks](layouts-chart.md#how-the-star-map-looks) (`content/star_map.json`), a mesh's [`smooth`](ship-content.md) and a texture's [`strength`](textures.md) above 100, which `starspeed-pack check` reports in the same way: a starspeed from before refuses the list of meshes, or the looks |
 | 11 | sprites [in full colour](sprites.md#a-sprite-in-full-colour) (a sheet of `sprites/` that is an RGB or RGBA PNG, its `dye_mask` and [the cloths of a suit](pilot.md#a-suits-colours) it shows, or an Aseprite file in full colour): a pack that has one must say `format = 11`, or `starspeed-pack check` reports it: a starspeed from before refuses the sprite as its room is entered; also with format 11 came [where a new game starts](#where-a-new-game-starts-rulesnew_gamejson) (`rules/new_game.json`) and `room` among the `checkpoints` of [`rules/saving.json`](saves.md#where-a-game-may-be-saved-rulessavingjson), and [a picture in full colour behind the menus](#the-games-palette) (`full_colour` of `menus.json` and `layouts/window_pages.json`), and [on the chart, in the engine room, in the cockpit and on a form](#the-games-palette), and a form's `picture` item [in full colour](controls.md#pictures-in-full-colour) and the pictures of its skin's parts, and [the sprites of a blow](fight-world.md#sprites-of-a-blow-in-full-colour), and the picture of [a ball](ship-content.md) in full colour with its `ball_night`, and [the terrain of a talk in full colour](layouts-talk.md#a-terrain-in-full-colour) and [the sprites that move in one](layouts-talk.md#what-moves-in-a-terrain), reported in the same way, and the lines of a menu as [buttons](#the-front-end-a-title-menus-and-sequences) (`buttons` of `menus.json`, and `align` of its `lines`), and parts of [see-through glass](lighting.md#glass) (`glass` in `content/model_looks.json`), which a starspeed from before refuses, and [the game's own keys](#the-games-own-keys-bindings) (`[bindings]` of `game.toml`) and [those it shares on purpose](#keys-that-are-shared-on-purpose-shared_keys) (`[shared_keys]`), and [a limit on the scripts](#a-limit-on-the-scripts-script_instructions) (`script_instructions` of `game.toml`), and set files of `rooms/` of format 6 ([the arrow keys that walk](rooms.md#walking-with-the-arrow-keys), the `font` of a room's words, an object that is `scaled`), a caption's `font`, [a room over a room](rooms.md#a-room-over-a-room) (`r.visit`) and [the weapons a game leaves out](#weapons-the-game-leaves-out) (`without` of `rules/fight_shape.json`), reported in the same way; also with format 11 came [the colours file](#the-colours-file-coloursjson) (`colours.json`), which a starspeed from before leaves unread, and [a colour given as red, green and blue or by its name](#how-a-colour-is-given) in menus, layouts, rooms and scripts, which it refuses |
-| 12 | pictures [in full colour with no palette picture beside them](ship-content.md#a-cockpit-in-full-colour) in the cockpit (its own, its dials', a craft's panel, the target's bracket), and the cockpit's [`glows`](layouts-cockpit.md#glows), and [colours given by name or by red, green and blue](#how-a-colour-is-given) in the cockpit, its radar and `rules/fight_effects.json`: a pack that has one must say `format = 12`, or `starspeed-pack check` reports it: a starspeed from before refuses the pack as it loads |
+| 12 | pictures [in full colour with no palette picture beside them](ship-content.md#a-cockpit-in-full-colour) in the cockpit (its own, its dials', a craft's panel, the target's bracket) and as [the main picture of any other screen](#the-games-palette), and the cockpit's [`glows`](layouts-cockpit.md#glows), and [colours given by name or by red, green and blue](#how-a-colour-is-given) in the cockpit, its radar and `rules/fight_effects.json`: a pack that has one must say `format = 12`, or `starspeed-pack check` reports it: a starspeed from before refuses the pack as it loads |
 
 A starspeed from before formats existed says `game.toml: there is nothing called 'format'` to a pack that gives the key.
 That message means the starspeed is too old for the pack: use a newer one.
@@ -1382,49 +1382,33 @@ A pack can say what its colours are in [a file](#the-colours-file-coloursjson). 
 from the picture behind the menus (the `background` of the page `menus.json` starts at, or else of the first page that
 has one), where that is a palette picture.
 
-- **What a palette picture is.** A PNG of colour type 3 (an indexed picture) with 8 bits to a pixel,
-  which carries its table of 256 colours (`file picture.png` says `8-bit colormap`). Its pixels are
-  entry numbers. A PNG that is RGB or RGBA is **full colour**: the game reads it, but it has no
-  palette and no entry numbers, and the screens below do not draw it. The pictures of the default system and trade
-  pages, the backdrop of a [room](rooms.md#a-backdrop-in-full-colour), the
-  [terrain of a talk](layouts-talk.md#a-terrain-in-full-colour) and the sheet of a
-  [sprite](sprites.md#a-sprite-in-full-colour) may be either.
+- **Pictures are in full colour, or on the palette.** An RGB or RGBA PNG is **full colour**: it is drawn in its own
+  colours, and brings none for a screen's words, which then have the game's palette. A **palette picture** is a PNG of
+  colour type 3 (an indexed picture) with 8 bits to a pixel, which carries its table of 256 colours (`file picture.png`
+  says `8-bit colormap`); its pixels are entry numbers. Every screen takes either, and none needs a palette picture.
 - **Entry 0 is clear**: a picture's pixel of entry 0 is not drawn, so no opaque pixel of a picture
   uses it. On a menu page entries 240 to 255 are the toolkit's own (see the front end below).
-- **Where a palette picture is needed**, and what the game does without one:
-
-  | Picture | Without a palette picture |
-  |---|---|
-  | `background` of a page of `menus.json` | the page's words are drawn in the colours the last screen left (often near black) |
-  | `picture` of `layouts/system_view.json` (`pictures/<folder>/<system>.png`) | a system page of the pack's own layout shows no picture; the default page looks for `pictures/systems/<system>.png` and shows it in full colour as well |
-  | `map.picture` of `layouts/chart.json` | the chart is drawn as the list |
-  | `pictures.backdrop` of `layouts/engine_room.json` | the engine room cannot be made |
-  | `pictures/ending.png` and the `picture` of a scene the ending plays | one [in full colour](layouts-ending.md#an-ending-in-full-colour) is drawn in its own colours |
-  | the `picture` of any other `scenes/2d/*.json` (a speaker's frames) | the conversation cannot be shown (a speaker in full colour is a [sprite](sprites.md#a-speaker-that-is-a-sprite-scenes2dnamejson)); a terrain may be [in full colour](layouts-talk.md#a-terrain-in-full-colour), and one that cannot be read stops the launcher |
-  | the `sheet` of a `sprites/*.json` (a [sprite](sprites.md)), and a `sprites/*.ase` | one [in full colour](sprites.md#a-sprite-in-full-colour) is drawn in its own colours; a grey one cannot be read: a talk whose speaker it is shows no speaker (where the pack has a talk layout, the talk is shown on the plain page), and a [room](rooms.md) with an object of it is not entered. The game says nothing of a speaker's sprite on stderr: only `starspeed-pack check` tells |
-  | the `backdrop` of a `rooms/*.json` (a [room](rooms.md)) | one in full colour is drawn [in its own colours](rooms.md#a-backdrop-in-full-colour), and the sprites and words in the game's palette; one on a palette of its own gives the room's sprites that palette's colours, which are not theirs |
-
-  `starspeed-pack check` says so for each, and the game says so once on stderr where it leaves one
-  out (but for a sprite's sheet, of which only the check tells). Sheets that layouts only cut sprites from may be full colour, but an RGBA picture takes no part
-  in palette effects ([drawing](drawing.md)).
-- **A full-colour picture behind the menus.** A page of `menus.json`, and `layouts/window_pages.json`
-  (Settings, Pause, the save and load window), may name one with `full_colour` beside its palette picture
-  (`background` or `backdrop`): `"background": "title", "full_colour": "title_full"`. It is an RGB or RGBA PNG,
-  drawn over the palette picture and as large as the page, so one of twice the page's size (1280 by 720 for a page of
-  640 by 360) shows every pixel in a window that large. The page's words take their colours from the palette picture all
-  the same, and a display of 256 colours shows that picture. It needs `truecolour = true` under `[display]` and
-  `format = 11`; `check` says what is missing.
-- **The same on other screens.** `full_colour` stands in
-  the same way beside `map.picture` (and `map.dim.picture`) of [`layouts/chart.json`](layouts-chart.md), beside
-  `backdrop` in the `pictures` of [`layouts/engine_room.json`](layouts-engine_room.md), beside `picture` of
-  [`content/cockpit.json`](ship-content.md#a-cockpit-in-full-colour) and beside `backdrop` in
-  [a form's skin](controls.md#pictures-in-full-colour). It is drawn as large as the palette picture; what moves or
-  lights up is drawn over it in the palette's colours. It needs `truecolour = true` and `format = 11` there too.
-- **In full colour with no palette picture beside it.** The pictures [a skin's parts](controls.md#pictures-in-full-colour)
-  are cut from, the `sheet` of [the sprites of a blow](fight-world.md#sprites-of-a-blow-in-full-colour) and the pictures
-  of [the ending](layouts-ending.md#an-ending-in-full-colour) may be RGB or RGBA themselves, and so may
-  [the cockpit's](ship-content.md#a-cockpit-in-full-colour) (with `format = 12`). A display of 256 colours shows them in the nearest colours of the palette in use. They need
-  `format = 11`.
+- **The main picture of a screen in full colour.** The `background` of a page of `menus.json`, the `backdrop` of
+  `layouts/window_pages.json` (Settings, Pause, the save and load window) and of [a form's
+  skin](controls.md#pictures-in-full-colour), `map.picture` and `map.dim.picture` of
+  [`layouts/chart.json`](layouts-chart.md), the pictures of [`layouts/engine_room.json`](layouts-engine_room.md), of
+  [a system](layouts-system_view.md) and of [the trade page](layouts-trade.md) may be RGB or RGBA PNGs, with
+  `format = 12`. A backdrop is drawn as large as its page, so one of twice the page's size (1280 by 720 for a page of
+  640 by 360) shows every pixel in a window that large. A display of 256 colours shows it in the nearest colours of the
+  game's palette. So may [the cockpit's](ship-content.md#a-cockpit-in-full-colour) (`format = 12`), [a room's
+  backdrop](rooms.md#a-backdrop-in-full-colour), [a talk's terrain](layouts-talk.md#a-terrain-in-full-colour), a
+  [sprite's](sprites.md#a-sprite-in-full-colour) sheet, [the ending](layouts-ending.md#an-ending-in-full-colour), a
+  skin's parts and [the sprites of a blow](fight-world.md#sprites-of-a-blow-in-full-colour) (`format = 11`).
+- **`full_colour`, the older spelling.** Each of those backdrops, the cockpit's `picture` and `map.picture` may have
+  `full_colour` beside it: `"background": "title", "full_colour": "title_full"`. With a palette picture under it, that
+  one gives the page its colours and is what a display of 256 colours shows, and the one in full colour is drawn over
+  it, as large. With none under it, it is the backdrop itself. It needs `format = 11`.
+- **What is still told.** A grey picture with no palette says no colours: behind a menu its words are drawn in the
+  colours the last screen left, the engine room cannot be made of one, and a trade page with neither a palette picture
+  nor two in full colour stops the game as it loads. The frames of a speaker that is a flip-book of `scenes/2d/` are a
+  palette picture; a speaker in full colour is a [sprite](sprites.md#a-speaker-that-is-a-sprite-scenes2dnamejson).
+  `starspeed-pack check` says so for each. A picture in full colour takes no part in palette effects
+  ([drawing](drawing.md)).
 - **All on the same 256 entries.** A palette picture whose table differs draws the entries the
   layouts name in other colours on its own screen; `check` warns, and `starspeed-pack palette <dir>`
   lists the pictures that differ.
@@ -1432,12 +1416,8 @@ has one), where that is a palette picture.
   (a page's `space`), never fitted to it. Make each at the size of its place. `check` warns of one
   that is more than twice as wide or as high as the space it is drawn in.
 
-- **A picture that is refused.** Some pictures are put together from colour numbers, and one in full colour there stops
-  the game as it loads, with a message that names the file and the place: `layouts/trade.json` where neither the backdrop nor the
-  sheet is a palette picture. `check` says the same.
-
 An image generator gives full-colour pictures, much larger than the screen. `starspeed-pack picture`
-scales one to the size asked for and writes it on the palette of a picture of the pack
+scales one to the size asked for, and with `--palette` writes it on the palette of a picture of the pack
 ([the pack tool](pack-tool.md#picture)); the example's `tools/pictures.py` does the same for its
 eight painted pictures.
 

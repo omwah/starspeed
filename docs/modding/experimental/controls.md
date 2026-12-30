@@ -127,8 +127,8 @@ one unit to a pixel, as any other, or at the size `at` gives it: `{picture = "ma
 picture of 640 by 360 shows its finer detail in a window with that many pixels. Where it is clear, the page is seen
 through it.
 
-The page's own backdrop may have one drawn over it, as [the menus may](packs.md#the-games-palette): `full_colour` beside
-`backdrop` in the skin.
+The page's own `backdrop` may be in full colour (with `format = 12`), as [the menus' may](packs.md#the-games-palette).
+One may also be drawn over a palette picture: `full_colour` beside `backdrop` in the skin.
 
 ```lua
 skin = {backdrop = "frame", full_colour = "frame_full"}
