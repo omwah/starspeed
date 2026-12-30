@@ -317,7 +317,7 @@ const content::image& sprite_pictures::lit_of(const content::image& picture,
         lit_.splice(lit_.begin(), lit_, found);
         return lit_.front().picture;
     }
-    if (lit_.size() >= most_lit) {
+    if (lit_.size() >= most_) {
         const auto* const gone = &lit_.back().picture;
         std::erase_if(entries_, [&](const entries_one& e) { return e.of == gone; });
         lit_.pop_back();
@@ -357,7 +357,7 @@ const sized_picture& sprite_pictures::sized_of(const content::image& picture, in
         sized_.splice(sized_.begin(), sized_, found);
         return sized_.front().made;
     }
-    if (sized_.size() >= most_sized) {
+    if (sized_.size() >= most_) {
         forget(&sized_.back().made.picture);
         sized_.pop_back();
     }
@@ -373,7 +373,7 @@ const content::image& sprite_pictures::entries_of(const content::image& picture,
     });
     if (found != entries_.end())
         return found->picture;
-    if (entries_.size() >= most_sized)
+    if (entries_.size() >= most_)
         entries_.pop_back();
     content::image out;
     out.width = picture.width, out.height = picture.height;

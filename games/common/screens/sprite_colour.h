@@ -69,14 +69,17 @@ sized_picture resized(const content::image& picture, int left, int top, int num,
 /// that stands still is dyed and resized once.
 class sprite_pictures {
 public:
-    /// The most kept: dyed, drawn at another size, and lit.
-    static constexpr std::size_t most_dyed = 16, most_sized = 4, most_lit = 4;
+    /// The most dyed ones kept, and the least that are kept of the others.
+    static constexpr std::size_t most_dyed = 16, least = 4;
 
     sprite_pictures() = default;
+    /// Keeps as many drawn at another size, and as many lit, as a figure of `parts` pictures (its
+    /// body and its layers) shows at once: with fewer kept, each would be made anew every time.
+    explicit sprite_pictures(std::size_t parts) : most_(parts > least ? parts : least) {}
     sprite_pictures(sprite_pictures&&) = default;
     sprite_pictures& operator=(sprite_pictures&&) = default;
     // (What is kept is found by the addresses of its own pictures: a copy begins with none.)
-    sprite_pictures(const sprite_pictures&) {}
+    sprite_pictures(const sprite_pictures& other) : most_(other.most_) {}
     sprite_pictures& operator=(const sprite_pictures&) { return *this; }
 
     const content::image& dyed_of(const animation::sprite_frame& frame, const sprite_dye& dye,
@@ -117,6 +120,7 @@ private:
     };
     /// Drops what was made of `gone`, which goes.
     void forget(const content::image* gone);
+    std::size_t most_ = least; ///< kept of each: drawn at another size, lit, and in entries
     // (The last shown first. A picture made of another here goes with it.)
     std::list<lit_one> lit_;
     std::list<dyed_one> dyed_;

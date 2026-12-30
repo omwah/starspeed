@@ -105,7 +105,7 @@ std::optional<render::rect> draw_sprite_frame(render::renderer& r, const render:
 }
 
 sprite_figure::sprite_figure(std::shared_ptr<const animation::sprite_sheet> sheet)
-    : sheet_(std::move(sheet)), body_(sheet_) {
+    : sheet_(std::move(sheet)), body_(sheet_), kept_(1 + sheet_->layers.size()) {
     for (const auto& l : sheet_->layers)
         layers_.emplace_back(l.sheet);
 }
