@@ -11,7 +11,9 @@ namespace starspeed::games::screens {
 /// A conversation scene as the original shows it: a picture with the animation's actors (the
 /// alien's head, hands and tentacles) drawn over it. The picture alone has no alien in it. Each
 /// `step` runs the animation one tick and redraws; colour 0 of a sprite is clear. The image carries
-/// the picture's palette with the animation's colours added.
+/// the picture's palette with the animation's colours added. Sprites in full colour are laid by
+/// their alpha on a picture in full colour; a sprite and a picture of different kinds do not mix,
+/// and the sprite is left out.
 class animated_scene {
 public:
     animated_scene(content::image picture, std::shared_ptr<const formats::pan_file> pan);

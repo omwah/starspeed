@@ -37,12 +37,31 @@ content::image clear_picture(const core::layout_space& space) {
     black.pixels.assign(area_of(space), 0);
     return black;
 }
+
+bool in_full_colour(const std::shared_ptr<const formats::pan_file>& scene) {
+    return scene && std::ranges::any_of(scene->sprites, [](const content::image& cel) {
+               return cel.format == content::pixel_format::rgba8;
+           });
+}
+
+/// A clear picture of the space's size of the kind `scene`'s own pictures are.
+content::image clear_picture_for(const std::shared_ptr<const formats::pan_file>& scene,
+                                 const core::layout_space& space) {
+    auto clear = clear_picture(space);
+    if (in_full_colour(scene)) {
+        clear.format = content::pixel_format::rgba8;
+        clear.pixels.assign(area_of(space) * 4, 0);
+    }
+    return clear;
+}
 } // namespace
 
 ending_screen::ending_screen(assets a, core::shared_rng chance)
-    : assets_(std::move(a)), rng_(std::move(chance)), picture_(area_of(assets_.layout.space)) {
+    : assets_(std::move(a)), rng_(std::move(chance)), picture_(area_of(assets_.layout.space)),
+      full_(assets_.planet.format == content::pixel_format::rgba8 || assets_.planet_glow ||
+            in_full_colour(assets_.scene) || in_full_colour(assets_.closing_scene)) {
     const auto& l = assets_.layout;
-    auto black = clear_picture(l.space);
+    auto black = clear_picture_for(assets_.scene, l.space);
     black.pal = assets_.palette_picture.pal;
     scene_ = std::make_unique<screens::animated_scene>(std::move(black), assets_.scene);
     scene_->play_once();
@@ -119,6 +138,9 @@ void ending_screen::move_stars() {
 }
 
 void ending_screen::compose() {
+    stale_ = true;
+    if (full_) // (made as it is drawn, for the display it is drawn on)
+        return;
     const auto& l = assets_.layout;
     const int width = l.space.width, height = l.space.height;
     const auto put = [&](int x, int y, std::uint8_t v) {
@@ -153,6 +175,46 @@ void ending_screen::compose() {
                 put(l.scene.x + x, l.scene.y + y, v);
 }
 
+void ending_screen::compose_full(const ending_canvas::colours& of, bool in_entries) {
+    const auto& l = assets_.layout;
+    const auto& planet = assets_.planet;
+    // (The entries whose colours change: the words', and those a palette picture's fades run on.)
+    std::bitset<256> moving;
+    const auto moves = [&moving](int first, int last) {
+        for (int i = std::max(first, 0); i <= last && i < 256; ++i)
+            moving.set(static_cast<std::size_t>(i));
+    };
+    moves(l.text_colour, l.text_colour);
+    if (planet.format == content::pixel_format::indexed8) {
+        moves(l.glow_first, l.glow_last);
+        for (const auto& fade : l.fades)
+            moves(fade.first, fade.last);
+    }
+    canvas_.begin(l.space, of, in_entries, moving);
+    if (phase_ != phase::closing_scene) // (no stars behind it)
+        for (int i = 0; i < stars_.size(); ++i) {
+            const auto s = stars_.at(i);
+            canvas_.dot(s.x * l.stars.spread + l.stars.centre.x,
+                        s.y * l.stars.spread + l.stars.centre.y,
+                        static_cast<std::uint8_t>(s.colour));
+        }
+    switch (phase_) {
+    case phase::scene:
+    case phase::page_in:
+    case phase::page_wait:
+    case phase::page_out:
+    case phase::closing_scene:
+        canvas_.lay(l.scene.x, l.scene.y, scene_->image());
+        break;
+    default:
+        canvas_.lay(l.planet.x, planet_y_, planet);
+        if (assets_.planet_glow)
+            canvas_.lay(l.planet.x, planet_y_, *assets_.planet_glow, glow_);
+        break;
+    }
+    stale_ = false;
+}
+
 void ending_screen::upload_text_colour(int level) {
     level_ = level;
     // (The words' colour, faded in steps of a 63rd of it.)
@@ -177,6 +239,10 @@ void ending_screen::begin_planet() {
     planet_y_ = assets_.layout.planet.start_y;
     step_clock_ = steps_ = 0;
     key_seen_ = false;
+    glow_ = fade_ticks_ = 0;
+    stale_ = true;
+    if (assets_.planet.format == content::pixel_format::rgba8)
+        return; // (its glow is a picture of its own)
     // The colours the planet's glow will grow from start black.
     for (int i = assets_.layout.glow_first; i <= assets_.layout.glow_last; ++i)
         dac_[static_cast<std::size_t>(i)] = {0, 0, 0};
@@ -227,6 +293,8 @@ void ending_screen::begin_fades() {
 }
 
 void ending_screen::end_fades() {
+    glow_ = 255; // (also for an outcome that runs no fade)
+    stale_ = true;
     if (assets_.page.closing_title.empty()) {
         phase_ = phase::hold;
         hold_left_ = hold_ticks;
@@ -242,7 +310,7 @@ void ending_screen::leave_closing() {
         return;
     }
     const auto& space = assets_.layout.space;
-    auto black = clear_picture(space);
+    auto black = clear_picture_for(assets_.closing_scene, space);
     content::palette now;
     for (std::size_t i = 0; i < 256; ++i) {
         const auto k = colour(static_cast<int>(i));
@@ -264,6 +332,12 @@ void ending_screen::leave_closing() {
 }
 
 void ending_screen::apply_group(int index) {
+    // (A glow in full colour comes as the fades run, all of them together.)
+    ++fade_ticks_;
+    glow_ = fade_ticks_ * 255 / (fade_steps * static_cast<int>(pass_[0].size() + pass_[1].size()));
+    stale_ = true;
+    if (assets_.planet.format == content::pixel_format::rgba8)
+        return;
     auto& r = pass_[pass_index_][static_cast<std::size_t>(index)];
     const auto& group = assets_.layout.fades[static_cast<std::size_t>(r.group)];
     for (int c = 0; c < 3; ++c)
@@ -458,6 +532,18 @@ ui::screen_action ending_screen::update(ui::screen_context& ctx) {
     return ui::screen_action::none();
 }
 
+void ending_screen::veil(render::renderer& r, const render::rect& area) {
+    const auto& space = assets_.layout.space;
+    const int left = std::max(area.x, 0), top = std::max(area.y, 0);
+    const int right = std::min(area.x + area.w, space.width),
+              bottom = std::min(area.y + area.h, space.height);
+    if (level_ >= 63 || left >= right || top >= bottom)
+        return;
+    r.draw_sprite(
+        {}, left, top,
+        canvas_.part(left, top, right - left, bottom - top, u8_of((63 - level_) * 255 / 63)));
+}
+
 void ending_screen::draw(ui::screen_context& ctx) {
     const auto& l = assets_.layout;
     auto& r = ctx.renderer;
@@ -467,23 +553,51 @@ void ending_screen::draw(ui::screen_context& ctx) {
         colours[i] = content::palette::from_vga6(static_cast<std::uint8_t>(c[0]), static_cast<std::uint8_t>(c[1]),
                                                  static_cast<std::uint8_t>(c[2]));
     }
+    // (Over a picture in full colour the words fade in themselves, not their colour from black.)
+    const bool veiled = full_ && r.draws_full_colour();
+    if (veiled)
+        colours[static_cast<std::size_t>(l.text_colour)] = content::palette::from_vga6(
+            u8_of(l.text_shade[0]), u8_of(l.text_shade[1]), u8_of(l.text_shade[2]));
     r.set_palette(0, colours);
     r.clear(0, 0);
-    content::image shot;
-    shot.width = l.space.width, shot.height = l.space.height;
-    shot.pixels = picture_;
-    r.draw_sprite({}, 0, 0, shot);
+    if (full_) {
+        const bool in_entries = !r.draws_full_colour();
+        if (stale_ || in_entries != (canvas_.picture().format == content::pixel_format::indexed8))
+            compose_full(colours, in_entries);
+        r.draw_sprite({}, 0, 0, canvas_.picture());
+        if (level_ == 0)
+            return;
+    } else {
+        content::image shot;
+        shot.width = l.space.width, shot.height = l.space.height;
+        shot.pixels = picture_;
+        r.draw_sprite({}, 0, 0, shot);
+    }
     render::text_style style;
     style.fg = static_cast<render::color_index>(l.text_colour);
+    render::rect inked; // (what the words and their ground take of the picture)
+    const auto takes = [&inked](const render::rect& a) {
+        if (inked.w == 0) {
+            inked = a;
+            return;
+        }
+        const int right = std::max(inked.x + inked.w, a.x + a.w),
+                  bottom = std::max(inked.y + inked.h, a.y + a.h);
+        inked.x = std::min(inked.x, a.x), inked.y = std::min(inked.y, a.y);
+        inked.w = right - inked.x, inked.h = bottom - inked.y;
+    };
+    const auto say = [&](const content::font& font, int x, int y, const std::string& words) {
+        r.draw_text({}, font, style, x, y, words);
+        // (with room for a letter that leans or hangs out of its cell)
+        const int high = font.rows_in_units();
+        takes({x - high, y - high, r.text_width(font, words) + 2 * high, 3 * high});
+    };
     if (phase_ == phase::scene && scene_steps_ >= narration_from_step && !narration_.empty())
         for (std::size_t i = 0; i < narration_.size(); ++i)
-            r.draw_text({}, assets_.font, style, l.narration.at.x,
-                        l.narration.at.y + narration_y_[i], narration_[i]);
+            say(assets_.font, l.narration.at.x, l.narration.at.y + narration_y_[i], narration_[i]);
     if (phase_ == phase::closing_in || phase_ == phase::closing_wait) {
-        r.draw_text({}, assets_.title_font, style, l.closing_title.x, l.closing_title.y,
-                    assets_.page.closing_title);
-        r.draw_text({}, assets_.font, style, l.closing_line.x, l.closing_line.y,
-                    assets_.page.closing_line);
+        say(assets_.title_font, l.closing_title.x, l.closing_title.y, assets_.page.closing_title);
+        say(assets_.font, l.closing_line.x, l.closing_line.y, assets_.page.closing_line);
     }
     if (phase_ == phase::page_in || phase_ == phase::page_wait || phase_ == phase::page_out) {
         if (l.page_panel) {
@@ -497,6 +611,7 @@ void ending_screen::draw(ui::screen_context& ctx) {
                                     1, g.height);
             r.fill_rect({}, {static_cast<render::color_index>(g.colour)},
                         {g.x, g.y, g.width, height});
+            takes({g.x, g.y, g.width, height});
             const int e = std::min({g.edge, g.width / 2, height / 2});
             if (e > 0) {
                 const render::pen ink{style.fg};
@@ -507,11 +622,13 @@ void ending_screen::draw(ui::screen_context& ctx) {
             }
         }
         if (l.page_heading && !assets_.page.closing_title.empty())
-            r.draw_text({}, assets_.title_font, style, l.page_heading->x, l.page_heading->y,
-                        assets_.page.closing_title);
+            say(assets_.title_font, l.page_heading->x, l.page_heading->y,
+                assets_.page.closing_title);
         for (std::size_t i = 0; i < lines_.size(); ++i)
-            r.draw_text({}, assets_.font, style, l.page.at.x, l.page.at.y + line_y_[i], lines_[i]);
+            say(assets_.font, l.page.at.x, l.page.at.y + line_y_[i], lines_[i]);
     }
+    if (veiled)
+        veil(r, inked);
 }
 
 } // namespace starspeed::games::common

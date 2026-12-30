@@ -3,6 +3,7 @@
 #include "content/content.h"
 #include "core/rng.h"
 #include "formats/original/pan.h"
+#include "games/common/campaign/ending_canvas.h"
 #include "games/common/campaign/ending_layout.h"
 #include "games/common/campaign/ending_text.h"
 #include "games/common/flight/flight_math.h"
@@ -11,9 +12,11 @@
 #include "games/common/ui/screen.h"
 
 #include <array>
+#include <bitset>
 #include <cstdint>
 #include <functional>
 #include <memory>
+#include <optional>
 #include <string_view>
 #include <vector>
 
@@ -25,6 +28,10 @@ namespace starspeed::games::common {
 /// those of the outcome, held a while and carried off the top. A key skips ahead from the page on,
 /// and ends a scene that has words under it. Where it all goes, and in which colours, is its layout
 /// record's.
+///
+/// A scene, a planet or its glow in full colour is put together on an `ending_canvas` instead of
+/// from colour numbers. A planet in full colour has no numbers to change: its glow picture is laid
+/// over it more and more as the fades run, and the words fade in and out over what is behind them.
 class ending_screen final : public ui::screen {
 public:
     std::string_view name() const override { return "ending"; }
@@ -33,6 +40,9 @@ public:
         std::shared_ptr<const formats::pan_file> scene; ///< the ending's scene
         content::image palette_picture;                 ///< the planet's picture, with its colours
         content::image planet;                          ///< the planet, cut from it (0 is clear)
+        /// What is laid over the planet as its colours change, of the planet's size (none:
+        /// nothing).
+        std::optional<content::image> planet_glow;
         content::font font;                             ///< the text's
         content::font title_font;                       ///< the closing title's
         std::shared_ptr<const formats::pan_file> closing_scene; ///< (none for most endings)
@@ -59,7 +69,7 @@ public:
     };
     phase current() const { return phase_; }
     /// What is on the screen (palette indices, one a unit of the space, without the words), and the
-    /// colours.
+    /// colours. (All 0 where something of the ending is in full colour.)
     const std::vector<std::uint8_t>& picture() const { return picture_; }
     /// One colour of the palette in the DAC's 6 bits (for tests).
     std::array<int, 3> colour(int entry) const;
@@ -68,9 +78,17 @@ public:
     const std::vector<std::string>& narration() const { return narration_; }
     int planet_y() const { return planet_y_; }
     int scene_steps() const { return scene_steps_; }
+    /// How far the planet's glow is laid over it, of 255 (for tests).
+    int glow() const { return glow_; }
 
 private:
     void compose(); ///< the stars and the scene (or the planet) into `picture_`
+    /// The same for an ending with something in full colour, on `canvas_` in the colours `of`, in
+    /// palette entries where the display has no more.
+    void compose_full(const ending_canvas::colours& of, bool in_entries);
+    /// Lays the picture again over what is in `area`, so that the words there are seen only as far
+    /// as they have faded in.
+    void veil(render::renderer& r, const render::rect& area);
     void layout_page();
     void begin_page();
     std::string_view outcome_tune() const; ///< the cue heard once the planet is up
@@ -115,6 +133,10 @@ private:
     std::vector<running> pass_[2];
     int pass_index_ = 0, round_ = 0, in_round_ = 0;
     int hold_left_ = 0;
+    const bool full_;      ///< something of it is in full colour
+    ending_canvas canvas_; ///< (then: the picture, made again as it is drawn where `stale_`)
+    bool stale_ = true;
+    int glow_ = 0, fade_ticks_ = 0; ///< the planet's glow, and the ticks its fades have run
 };
 
 } // namespace starspeed::games::common

@@ -134,6 +134,40 @@ TEST(pack_picture_check, the_sheet_of_a_blows_sprites_may_be_in_full_colour_and_
     EXPECT_TRUE(says(lines_of(pack), {"game.toml", "pictures/blows.png", "Say format = 11"}));
 }
 
+TEST(pack_picture_check, an_ending_may_be_in_full_colour_and_is_checked) {
+    const auto pack = copy_of("small-trade", "pcheck_ending");
+    make_full_colour(pack / "pictures/ending.png");
+    make_full_colour(pack / "scenes/2d/ending_picture.png");
+    EXPECT_TRUE(lines_of(pack).empty()) << joined(lines_of(pack));
+    const auto size = read_picture(pack / "pictures/ending.png");
+    fs::copy_file(pack / "pictures/ending.png", pack / "pictures/ending_glow.png");
+    EXPECT_TRUE(lines_of(pack).empty()) << joined(lines_of(pack));
+    make_full_colour(pack / "pictures/ending_glow.png", size.width / 2, size.height);
+    EXPECT_TRUE(says(lines_of(pack), {"layouts/ending.json", "pictures/ending_glow.png"}))
+        << joined(lines_of(pack));
+    fs::remove(pack / "pictures/ending_glow.png");
+    // A scene an outcome names.
+    const auto file = pack / "layouts/ending.json";
+    auto layout = nlohmann::json::parse(std::ifstream(file));
+    layout["outcomes"][0]["scene"] = "dawn";
+    std::ofstream(file) << layout.dump(1);
+    EXPECT_TRUE(says(lines_of(pack), {"layouts/ending.json", "outcome 0", "scenes/2d/dawn.json"}))
+        << joined(lines_of(pack));
+    fs::copy_file(pack / "scenes/2d/ending.json", pack / "scenes/2d/dawn.json");
+    EXPECT_TRUE(lines_of(pack).empty()) << joined(lines_of(pack));
+    std::ifstream in(pack / "game.toml");
+    std::string manifest((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
+    in.close();
+    manifest.replace(manifest.find("truecolour = true"), 17, "truecolour = false");
+    std::ofstream(pack / "game.toml") << manifest;
+    EXPECT_TRUE(says(lines_of(pack), {"layouts/ending.json", "warning", "pictures/ending.png"}))
+        << joined(lines_of(pack));
+    manifest.replace(manifest.find("\nformat = 11"), 12, "\nformat = 10");
+    std::ofstream(pack / "game.toml") << manifest;
+    EXPECT_TRUE(says(lines_of(pack), {"game.toml", "pictures/ending.png", "Say format = 11"}))
+        << joined(lines_of(pack));
+}
+
 TEST(pack_picture_check, a_picture_in_full_colour_over_a_menu_is_told_when_it_cannot_be_shown) {
     EXPECT_TRUE(lines_of(copy_of("small-rooms", "pcheck_rooms")).empty());
     const auto pack = copy_of("small-rooms", "pcheck_view");
@@ -215,36 +249,12 @@ TEST(pack_picture_check, a_grey_8_bit_chart_map_or_system_picture_is_drawn_by_th
     EXPECT_TRUE(says(told, {"pictures/systems/quay.png", "is a full-colour picture"})) << joined(told);
 }
 
-TEST(pack_picture_check,
-     a_full_colour_ending_scene_is_told_in_the_readers_words_not_as_a_missing_file) {
-    const auto pack = copy_of("small-trade", "pcheck_scene");
-    make_full_colour(pack / "scenes/2d/ending_picture.png");
-    const auto lines = lines_of(pack);
-    EXPECT_TRUE(says(lines, {"scenes/2d/ending.json", "'picture' must be a palette picture",
-                             "'ending_picture.png' is a full-colour picture"}))
-        << joined(lines);
-    EXPECT_FALSE(says(lines, {"there is no scenes/2d/ending.json"})) << joined(lines);
-}
-
 TEST(pack_picture_check, a_scene_file_that_is_not_there_is_still_told_as_missing) {
     const auto pack = copy_of("small-trade", "pcheck_noscene");
     fs::remove(pack / "scenes/2d/ending.json");
     const auto lines = lines_of(pack);
     EXPECT_TRUE(says(lines, {"there is no scenes/2d/ending.json, the ending's scene"}))
         << joined(lines);
-}
-
-TEST(pack_picture_check,
-     a_full_colour_ending_picture_is_told_as_the_picture_the_planet_is_cut_from) {
-    const auto pack = copy_of("small-trade", "pcheck_ending");
-    make_full_colour(pack / "pictures/ending.png");
-    const auto lines = lines_of(pack);
-    EXPECT_TRUE(says(lines, {"the game will have no ending",
-                             "the ending's picture 'ending' "
-                             "(pictures/ending.png) is a full-colour picture",
-                             "the ending's planet is cut from a palette picture"}))
-        << joined(lines);
-    EXPECT_FALSE(says(lines, {"is not cut from inside its picture"})) << joined(lines);
 }
 
 TEST(pack_picture_check, a_full_colour_engine_room_backdrop_is_told_and_does_not_cascade) {
@@ -613,12 +623,16 @@ TEST(pack_picture_notes,
 
 TEST(pack_picture_notes, an_ending_that_cannot_be_made_is_said_once_with_the_readers_words) {
     const auto pack = copy_of("small-trade", "pnote_ending");
-    make_full_colour(pack / "pictures/ending.png");
+    fs::copy_file(pack / "pictures/ending.png", pack / "pictures/ending_glow.png");
+    make_full_colour(pack / "pictures/ending_glow.png", 8, 8);
     const auto said = walk_output(pack);
-    EXPECT_EQ(
-        times(said, "the ending's picture 'ending' (pictures/ending.png) is a full-colour picture"),
-        1)
-        << said;
+    EXPECT_EQ(times(said, "the planet's glow (pictures/ending_glow.png) is 8 by 8"), 1) << said;
+    // (One that is right is made, its pictures in full colour.)
+    make_full_colour(pack / "pictures/ending.png");
+    make_full_colour(pack / "scenes/2d/ending_picture.png");
+    fs::remove(pack / "pictures/ending_glow.png");
+    const auto made = walk_output(pack);
+    EXPECT_EQ(times(made, "the ending cannot be made"), 0) << made;
 }
 
 } // namespace
