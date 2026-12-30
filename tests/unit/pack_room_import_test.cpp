@@ -373,6 +373,8 @@ TEST(room_import, a_lamp_that_is_not_one_is_refused_naming_it) {
     // (What the game's reader judges is told with where in the map it came from.)
     refused(lamps(point("red", 0, 0, json::array({prop("colour", "color", "#ff0000")}))),
             {"'reach' is needed", "(in the map: layer 'lamps', object", "'red')"});
+    refused(map_of(json::array(), json::array({prop("people_shadow", "int", 300)})),
+            {"people: 'shadow'", "(in the map: the map's own properties people_shadow"});
 }
 
 TEST(room_import, the_maps_properties_give_its_backdrop_seed_colour_shape_and_scale_line) {

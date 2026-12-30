@@ -1261,8 +1261,10 @@ private:
         for (const char* key : {"shadow", "light"})
             if (const auto* p = find(map_properties_, "people_" + std::string(key)))
                 people[key] = *whole_of(p->value);
-        if (!people.empty())
+        if (!people.empty()) {
             doc["people"] = people;
+            origins_.push_back({"people: ", core::tr("room_import.maps_people_properties")});
+        }
         ordered lamps = ordered::array();
         for (const auto& o : of("lamps")) {
             if (o.is != shape::point)
