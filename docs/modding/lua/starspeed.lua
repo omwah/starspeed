@@ -903,6 +903,12 @@ function r.trade(keys) end
 ---@return integer
 function r.caption(keys) end
 
+---Turns a lamp of the set file's `lamps` to so much of its light, in per cent (0: off; 100: as the file has it): how
+---strongly it lights the people near it. A save does not keep it.
+---@param id string
+---@param level integer from 0 to 100
+function r.lamp(id, level) end
+
 ---Takes a caption away, or all of them.
 ---@param number? integer
 function r.clear(number) end

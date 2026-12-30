@@ -25,13 +25,16 @@ std::optional<render::rect> draw_full(render::renderer& r, const render::view& v
                                       int left, int top, const animation::sprite_sheet& sheet,
                                       const animation::sprite_frame& f, bool flipped,
                                       const sprite_dye* dye, sprite_scale scale,
-                                      sprite_pictures& kept) {
+                                      sprite_pictures& kept, const sprite_light* light) {
     const auto* picture = &f.picture;
     if (picture->width <= 0 || picture->height <= 0)
         return std::nullopt;
     if (dye && sheet.palette)
         picture = &kept.dyed_of(f, *dye, *sheet.palette);
-    const auto as_drawn = [&](const content::image& made) -> const content::image& {
+    // (The light last: it changes as a figure walks, and what it is laid on need not be made
+    // again.)
+    const auto as_drawn = [&](const content::image& plain) -> const content::image& {
+        const auto& made = light ? kept.lit_of(plain, *light, r.palette()) : plain;
         return r.draws_full_colour() ? made : kept.entries_of(made, r.palette());
     };
     left += flipped ? f.w - f.part_x - picture->width : f.part_x;
@@ -55,17 +58,24 @@ std::optional<render::rect> draw_full(render::renderer& r, const render::view& v
 std::optional<render::rect> draw_at(render::renderer& r, const render::view& v, int x, int y,
                                     int left, int top, const animation::sprite_sheet& sheet,
                                     int frame, bool flipped, const sprite_dye* dye,
-                                    sprite_scale scale, sprite_pictures& kept) {
+                                    sprite_scale scale, sprite_pictures& kept,
+                                    const sprite_light* light) {
     if (frame < 0 || static_cast<std::size_t>(frame) >= sheet.frames.size())
         return std::nullopt;
     const auto& f = sheet.drawn(frame);
     if (f.picture.format == content::pixel_format::rgba8)
-        return draw_full(r, v, x, y, left, top, sheet, f, flipped, dye, scale, kept);
+        return draw_full(r, v, x, y, left, top, sheet, f, flipped, dye, scale, kept, light);
     const int x0 = x + scale.of(left), y0 = y + scale.of(top);
     const int w = scale.of(left + f.w) - scale.of(left);
     const int h = scale.of(top + f.h) - scale.of(top);
     if (w <= 0 || h <= 0)
         return std::nullopt;
+    if (light) {
+        const auto* made = &kept.lit_of(f.picture, *light, r.palette(), dye);
+        if (!r.draws_full_colour())
+            made = &kept.entries_of(*made, r.palette());
+        return r.draw_sprite_scaled(v, x0, y0, flipped ? -w : w, h, *made);
+    }
     if (dye)
         return r.draw_sprite_remapped(v, x0, y0, flipped ? -w : w, h, f.picture,
                                       std::span<const render::color_index, 256>(dye->table));
@@ -90,11 +100,12 @@ std::optional<render::rect> draw_sprite_frame(render::renderer& r, const render:
         return std::nullopt;
     const auto [left, top] = corner_of(sheet.frames[static_cast<std::size_t>(frame)], flipped);
     sprite_pictures once;
-    return draw_at(r, v, x, y, left, top, sheet, frame, flipped, dye, scale, kept ? *kept : once);
+    return draw_at(r, v, x, y, left, top, sheet, frame, flipped, dye, scale, kept ? *kept : once,
+                   nullptr);
 }
 
 sprite_figure::sprite_figure(std::shared_ptr<const animation::sprite_sheet> sheet)
-    : sheet_(std::move(sheet)), body_(sheet_) {
+    : sheet_(std::move(sheet)), body_(sheet_), kept_(1 + sheet_->layers.size()) {
     for (const auto& l : sheet_->layers)
         layers_.emplace_back(l.sheet);
 }
@@ -130,7 +141,10 @@ void sprite_figure::step() {
 }
 
 void sprite_figure::draw(render::renderer& r, const render::view& v, int x, int y, int origin_x,
-                         int origin_y, sprite_scale scale, const sprite_dye* dye) const {
+                         int origin_y, sprite_scale scale, const sprite_dye* dye,
+                         const sprite_light* light) const {
+    if (light && light->none())
+        light = nullptr;
     const auto& sheet = *sheet_;
     const int frame = body_.frame();
     if (static_cast<std::size_t>(frame) >= sheet.frames.size())
@@ -139,7 +153,7 @@ void sprite_figure::draw(render::renderer& r, const render::view& v, int x, int 
     const bool flipped = body_.flipped();
     const auto [dx, dy] = corner_of(f, flipped);
     const int left = origin_x + dx, top = origin_y + dy;
-    draw_at(r, v, x, y, left, top, sheet, frame, flipped, dye, scale, kept_);
+    draw_at(r, v, x, y, left, top, sheet, frame, flipped, dye, scale, kept_, light);
     for (std::size_t i = 0; i < layers_.size(); ++i) {
         const auto& layer = sheet.layers[i];
         const auto at = sheet.point(layer.at_point, frame);
@@ -153,7 +167,7 @@ void sprite_figure::draw(render::renderer& r, const render::view& v, int x, int 
         const bool lflip = flipped != player.flipped();
         const auto [ldx, ldy] = corner_of(layer.sheet->frames[static_cast<std::size_t>(lf)], lflip);
         draw_at(r, v, x, y, left + px + ldx, top + at->second + ldy, *layer.sheet, lf, lflip, dye,
-                scale, kept_);
+                scale, kept_, light);
     }
 }
 

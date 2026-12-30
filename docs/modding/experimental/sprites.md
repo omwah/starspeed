@@ -109,6 +109,7 @@ as clear as its alpha says: what is behind shows through. A pack may have sprite
 
 - **A shadow** is part of the picture: black (or any dark colour) at a low alpha under the feet. It darkens whatever floor
   the figure stands on. A palette sprite can only have a shadow whose pixels are there or not, a dark blot.
+  An actor of a room whose costume has none is [given one](rooms.md#the-light-on-people) by the game.
 - **At another size** (a room's [scale line](rooms.md#walking)) the picture is scaled smoothly: each pixel drawn is the mean
   of what it covers, and the edges stay soft. A palette sprite is stretched to the nearest pixel, as before.
 - **The game need not say `truecolour`** (under `[display]` in `game.toml`). One that does not shows such sprites in their own

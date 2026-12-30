@@ -459,7 +459,7 @@ licence = "CC0-1.0"
 path = "rooms/hall.json"
 generator = "tools/room.py"
 command = "python3 tools/derive.py room"
-sha256 = "9ad51b5aad3bb9897f3210d9db227642b808d7dfa8d151c5238fa369cbee6868"
+sha256 = "e3c293638001f45a73a6be5aae4ecf68cd8f263a863bcaf5002b5dfcca6e06a4"
 licence = "CC0-1.0"
 
 # begun from: games/long_ebb/rules/fight.json
@@ -1260,7 +1260,7 @@ licence = "CC0-1.0"
 [[file]]
 path = "tools/room.py"
 generator = "hand-written"
-sha256 = "7adec0195e9928732541f13c550394fb94d69c6deb43972ff4565bb41cc15332"
+sha256 = "63935f6bd275d84d7dbb873b9af2ff8240c037cf95108e56dfccdd5f3144fecc"
 licence = "CC0-1.0"
 
 [[file]]

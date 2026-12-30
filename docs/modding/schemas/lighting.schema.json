@@ -13,6 +13,8 @@
         "shine": {"description": "How much smooth surfaces catch the light, per cent.", "type": "integer", "minimum": 0, "maximum": 200},
         "particles": {"description": "How many particles there are, per cent.", "type": "integer", "minimum": 0, "maximum": 200},
         "shadow_edge": {"description": "How soft the edges of shadows are at High, per cent. At Medium they are sharp.", "type": "integer", "minimum": 0, "maximum": 200},
+        "people_shadow": {"description": "The soft shadows under the feet of the people of rooms, per cent. A room and a person may say otherwise.", "type": "integer", "minimum": 0, "maximum": 200},
+        "people_light": {"description": "How strongly the light of a room's lamps falls on its people, per cent. A room and a person may say otherwise.", "type": "integer", "minimum": 0, "maximum": 200},
         "sun_from": {"description": "The way to the sun where the system shows none, as three whole numbers along the world's axes (x right, y ahead, z up), not all zero.", "type": "array", "items": {"type": "integer", "minimum": -1000000, "maximum": 1000000}, "minItems": 3, "maxItems": 3},
         "own_light": {"description": "Models, each as <set>:<mesh>, that keep their own light: the sun neither lights them nor has them throw shadows. For a world or a sun that stands in a scene as a body.", "type": "array", "items": {"type": "string", "pattern": "^[^:]+:.+$"}}
     }

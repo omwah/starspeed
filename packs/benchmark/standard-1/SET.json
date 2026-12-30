@@ -4,7 +4,7 @@
  "version": 1,
  "frozen": false,
  "files": {
-  "ASSETS.toml": "71b68acc938c49da0a3b22a26f2eb561a4468f6959d9a70844ee257a812dfb74",
+  "ASSETS.toml": "27b780442a43dac69b72d143e2569ae755f9ab03b68a6742bb71071c9b3e17a4",
   "LICENSE": "c684d1394214556c327ddd87c1cb4be49843c1d3c9857b5e0ff103f5725b1cf9",
   "README.md": "bffcfc601dfdbbe7db7968ba8843776c3e8cadfab66cd6052f0fccd10d494c90",
   "benchmarks/ark_approach.json": "2ccd9259bd9c4e8543024c085ef2d4875d3efd9f667f591cf07b3ae6b626ad48",
@@ -67,7 +67,7 @@
   "pictures/hit_effects.cuts.json": "cfa231b082967cde070d1c1648024b5200852a4da8fc8b5f52e5d499a0e9234f",
   "pictures/hit_effects.png": "9586f7747467055ea2bbca12878b14f7c7657e99fcd118b5777f370ddad56d57",
   "recordings/swarm_flight.input": "3c52b94788ad7b87f7d76e855bb7142116a1441a65e50d38be46be0d7a33a60c",
-  "rooms/hall.json": "9ad51b5aad3bb9897f3210d9db227642b808d7dfa8d151c5238fa369cbee6868",
+  "rooms/hall.json": "e3c293638001f45a73a6be5aae4ecf68cd8f263a863bcaf5002b5dfcca6e06a4",
   "rules/fight.json": "2c2d0e2e4ec6ee0fc6e1075bc7911227bd5aa4c245b2717aa388691100355b66",
   "rules/fight_effects.json": "277525d51647a1a1c2eb9256d2a24481b11b7d6239e0d2c934391b7c18321a8e",
   "rules/fight_shape.json": "ee7c192a157f803feaf13aa70058c9f9cf6bd7da08aacfa7b25a673d11607d58",
@@ -180,7 +180,7 @@
   "tools/mesh.py": "b5bfac31912ee7b6debf82fa7517d106a653692a9b644ec7fe91860d66a4eace",
   "tools/png.py": "9bbc754dfa57dc1897a29de01a7f5220ab251bb4d398a5ab6af57c1b9d6df383",
   "tools/rays.py": "5d7f13e009a3ff1283c894dea44c090fa8f00510227951058d22881ad28885fe",
-  "tools/room.py": "7adec0195e9928732541f13c550394fb94d69c6deb43972ff4565bb41cc15332",
+  "tools/room.py": "63935f6bd275d84d7dbb873b9af2ff8240c037cf95108e56dfccdd5f3144fecc",
   "tools/ships.py": "c658fc231ea328d647848e53ffe5015fac6e6d5670b980454c5df31dd8ec930a",
   "tools/sources.json": "874b917a3da8ea6c911bfc0d17da81bbdeb195b3715375bef748869da79a7d2f",
   "tools/steps.json": "b1837883631cd38b26962e1f896fba0f79e6e2062a70e8eafe1f427bc5ce7bed"

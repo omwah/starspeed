@@ -248,6 +248,86 @@ sized_picture resized(const content::image& picture, int left, int top, int num,
     return out;
 }
 
+content::image lit(const content::image& picture, const sprite_light& light,
+                   const content::palette& colours, const sprite_dye* dye) {
+    content::image out;
+    if (!picture.valid())
+        return out;
+    out.format = content::pixel_format::rgba8;
+    out.width = picture.width, out.height = picture.height;
+    const auto in_light = [&light](std::uint8_t* p) {
+        // (How light it is, in 256ths, from a quarter: what is black is lifted a little.)
+        const int bright = 64 + (p[0] * 77 + p[1] * 150 + p[2] * 29) * 3 / 1024;
+        for (std::size_t c = 0; c < 3; ++c) {
+            const int kept = p[c] * light.keep[c] / 256;
+            p[c] = static_cast<std::uint8_t>(
+                std::clamp(kept + (255 - kept) * light.lift[c] / 256 * bright / 256, 0, 255));
+        }
+    };
+    if (picture.format == content::pixel_format::rgba8) {
+        out.pixels = picture.pixels;
+        for (std::size_t i = 0; i < out.pixels.size(); i += 4)
+            if (out.pixels[i + 3] != 0)
+                in_light(&out.pixels[i]);
+        return out;
+    }
+    // (Of a palette picture, each entry once.)
+    std::array<std::array<std::uint8_t, 4>, 256> entries{};
+    for (std::size_t e = 1; e < 256; ++e) {
+        const std::size_t shown = dye ? dye->table[e] : e;
+        if (shown == 0)
+            continue;
+        const auto& c = colours.colors[shown];
+        entries[e] = {c.r, c.g, c.b, 255};
+        in_light(entries[e].data());
+    }
+    out.pixels.resize(picture.pixels.size() * 4);
+    for (std::size_t i = 0; i < picture.pixels.size(); ++i)
+        std::ranges::copy(entries[picture.pixels[i]], &out.pixels[i * 4]);
+    return out;
+}
+
+void sprite_pictures::forget(const content::image* gone) {
+    std::erase_if(sized_, [&](const sized_one& s) {
+        if (s.of != gone)
+            return false;
+        forget(&s.made.picture);
+        return true;
+    });
+    std::erase_if(lit_, [&](const lit_one& l) {
+        if (l.of != gone)
+            return false;
+        std::erase_if(entries_, [&](const entries_one& e) { return e.of == &l.picture; });
+        return true;
+    });
+    std::erase_if(entries_, [&](const entries_one& e) { return e.of == gone; });
+}
+
+const content::image& sprite_pictures::lit_of(const content::image& picture,
+                                              const sprite_light& light,
+                                              const content::palette& colours,
+                                              const sprite_dye* dye) {
+    const bool indexed = picture.format != content::pixel_format::rgba8;
+    const auto found = std::ranges::find_if(lit_, [&](const lit_one& l) {
+        return l.of == &picture && l.light == light &&
+               (!indexed || (l.colours && l.colours->colors == colours.colors &&
+                             l.dye.has_value() == (dye != nullptr) && (!dye || *l.dye == *dye)));
+    });
+    if (found != lit_.end()) {
+        lit_.splice(lit_.begin(), lit_, found);
+        return lit_.front().picture;
+    }
+    if (lit_.size() >= most_) {
+        const auto* const gone = &lit_.back().picture;
+        std::erase_if(entries_, [&](const entries_one& e) { return e.of == gone; });
+        lit_.pop_back();
+    }
+    lit_.push_front({&picture, light, indexed ? std::optional(colours) : std::nullopt,
+                     indexed && dye ? std::optional(*dye) : std::nullopt,
+                     lit(picture, light, colours, dye)});
+    return lit_.front().picture;
+}
+
 const content::image& sprite_pictures::dyed_of(const animation::sprite_frame& frame,
                                                const sprite_dye& dye,
                                                const content::palette& colours) {
@@ -260,13 +340,7 @@ const content::image& sprite_pictures::dyed_of(const animation::sprite_frame& fr
         return dyed_.front().picture;
     }
     if (dyed_.size() >= most_dyed) {
-        const auto* const gone = &dyed_.back().picture;
-        std::erase_if(entries_, [&](const entries_one& e) {
-            return e.of == gone || std::ranges::any_of(sized_, [&](const sized_one& s) {
-                       return s.of == gone && e.of == &s.made.picture;
-                   });
-        });
-        std::erase_if(sized_, [&](const sized_one& s) { return s.of == gone; });
+        forget(&dyed_.back().picture);
         dyed_.pop_back();
     }
     dyed_.push_front({&frame, dye, dyed(frame, dye, colours)});
@@ -283,9 +357,8 @@ const sized_picture& sprite_pictures::sized_of(const content::image& picture, in
         sized_.splice(sized_.begin(), sized_, found);
         return sized_.front().made;
     }
-    if (sized_.size() >= most_sized) {
-        const auto* const gone = &sized_.back().made.picture;
-        std::erase_if(entries_, [&](const entries_one& e) { return e.of == gone; });
+    if (sized_.size() >= most_) {
+        forget(&sized_.back().made.picture);
         sized_.pop_back();
     }
     sized_.push_front({&picture, left, top, num, den, per_unit, flipped,
@@ -300,7 +373,7 @@ const content::image& sprite_pictures::entries_of(const content::image& picture,
     });
     if (found != entries_.end())
         return found->picture;
-    if (entries_.size() >= most_sized)
+    if (entries_.size() >= most_)
         entries_.pop_back();
     content::image out;
     out.width = picture.width, out.height = picture.height;

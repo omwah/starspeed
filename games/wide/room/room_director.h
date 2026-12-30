@@ -73,8 +73,8 @@ struct choice_up {
     ui::box_record look;       ///< the strip's keys, over the room's strip
     std::int64_t question = 0; ///< the line said with it (0: none), taken away with it
     int serial = 0;            ///< told apart from the choices before it (from 1)
-    int number = 0; ///< a script's: its number among the script's choices (from 1); 0: a talk's
-    bool talk = false;         ///< a talk's offers (no `room_choice` is told)
+    int number = 0;    ///< a script's: its number among the script's choices (from 1); 0: a talk's
+    bool talk = false; ///< a talk's offers (no `room_choice` is told)
     /// The place among those shown of the answer `number` (-1: not shown).
     int shown_as(int number) const;
 };
@@ -257,6 +257,11 @@ public:
     /// layer 0 by its baseline, over an object of the same.
     std::vector<drawn> draw_list() const;
     const std::vector<walk_behind_record>& walk_behinds() const { return walk_behinds_; }
+    /// The room's lamps as they burn, in the set file's order.
+    const std::vector<lamp>& lamps() const { return lamps_; }
+    /// Turns the lamp `id` to `level` per cent of its light (false: the room has no such lamp). A
+    /// saved game does not keep it.
+    bool turn_lamp(std::string_view id, int level);
     /// The scale an object is drawn at, in percent: an actor's by the room's scale line for where
     /// it stands (100 for one not scaled, and for every other object).
     int scale_of(int index) const;
@@ -513,6 +518,7 @@ private:
     void walk_on();
     std::shared_ptr<const walk_map> walks_;
     std::vector<walk_behind_record> walk_behinds_;
+    std::vector<lamp> lamps_;
     std::optional<scale_line> scale_;
     std::int64_t next_walk_ = 1;
     std::map<std::int64_t, walk_end> walk_ends_; ///< waited walks ended

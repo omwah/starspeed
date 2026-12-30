@@ -1152,7 +1152,7 @@ def make(ebb, set_):
         x0, y0, x1, y1 = fronts[name]
         behind.append({"poly": [[x0, y0], [x1, y0], [x1, y1], [x0, y1]], "baseline": HIGH})
     write_json(os.path.join(set_, "rooms/hall.json"), {
-        "format": 2, "space": [WIDE, HIGH], "shape": "square", "backdrop": "hall", "seed": 1,
+        "format": 6, "people": {"shadow": 0}, "space": [WIDE, HIGH], "shape": "square", "backdrop": "hall", "seed": 1,
         "walkable": [{"outline": [[140, 258], [505, 258], [505, 300], [530, 346], [60, 346], [150, 316]]}],
         "scale": {"far": list(FAR), "near": list(NEAR)}, "walk_behinds": behind, "actors": actors})
     print("room: %d actors, %d of them small things" % (len(actors), len(later)), flush=True)

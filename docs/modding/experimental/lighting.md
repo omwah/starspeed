@@ -34,6 +34,13 @@ A 3D scene's set file may have other strengths than the pack, in its `light`. Wh
 It takes `sun`, `shade`, `lamps`, `shine`, `particles`, `shadow_edge` (0 to 200 per cent) and `sun_from`, and does
 nothing in a pack without `content/lighting.json`.
 
+## People in rooms
+
+`people_shadow` in `content/lighting.json`, 0 to 200 per cent, is how strong the soft shadows under the feet of the
+people of [rooms](rooms.md#the-light-on-people) are, and `people_light` how strongly the light of a room's
+[lamps](rooms.md#the-light-of-lamps) falls on them. A pack without the file has both at 100, and a room or a person may
+say otherwise.
+
 ## Shade
 
 `shade` in `content/lighting.json` says how dark it is where the sun does not reach, 0 to 200. At 100, the usual look,

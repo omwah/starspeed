@@ -65,6 +65,9 @@ constexpr int saved_depth = 64;
 /// before, before the next is refused: a room that goes on at once is not gone through for ever
 /// with no tick the player could leave in.
 constexpr int goes_at_once = 16;
+/// How strongly the look of a person is drawn at the most (its shadow, the light
+/// on it), and a lamp shines, in per cent of the usual.
+constexpr int look_strength = 200;
 } // namespace ceilings
 
 /// The way an actor faces: the four straight ways and the four between them, as the room is seen
@@ -141,6 +144,11 @@ struct object_record {
     std::optional<facing> walk_facing;
     /// Whether it is drawn at the room's scale for where it stands, as an actor is (format 6).
     bool scaled = false;
+    /// How strong the shadow drawn at its feet is, in per cent (format 6; none: an actor's is as
+    /// the room and the game have it, and another object has none).
+    std::optional<int> shadow;
+    /// How strongly the light of the room's lamps falls on it, in the same way.
+    std::optional<int> light;
     /// Its actor's keys, where it is one (its `sprite` is then its costume).
     std::optional<actor_record> actor;
     /// Where acting on it takes the player (format 3; none: its `on_click` runs).
@@ -191,6 +199,23 @@ struct emitter_record {
     std::optional<int> baseline;
 };
 
+/// A lamp of the room (format 6), whose light falls on the people near it. The lamp itself, and its
+/// light on the walls and the floor, are the backdrop's.
+struct lamp_record {
+    std::string id;
+    int x = 0, y = 0; ///< in the room's units
+    std::array<std::uint8_t, 3> colour{255, 255, 255};
+    int reach = 1;      ///< how far its light goes, in the room's units
+    int strength = 100; ///< in per cent
+    int flicker = 0;    ///< how much of its light comes and goes, in per cent (0: it burns evenly)
+};
+
+/// A lamp as it burns.
+struct lamp {
+    lamp_record record;
+    int level = 100; ///< in per cent: a script turns it down, and off (`r.lamp`)
+};
+
 /// The scale of the actors by where they stand: `near` percent at `y` of `near_y` and below,
 /// `far` at `far_y` and above, and in between in a straight line, rounded down.
 struct scale_line {
@@ -211,11 +236,19 @@ struct room_set {
     std::vector<object_record> objects;
     /// The font of `fonts/` its words are in (format 6; empty: the game's own).
     std::string font;
+    /// How strong the shadows of its people are, in per cent (format 6; none: as the game has
+    /// them).
+    std::optional<int> people_shadow;
+    /// And how strongly the light of its lamps falls on them.
+    std::optional<int> people_light;
+    /// Its lamps (format 6), in the file's order.
+    std::vector<lamp_record> lamps;
     /// The arrows walk the player's actor (format 6); else they go from one thing to the next.
     bool arrows_walk = false;
     /// The set file's format: 2 where it has anything of walking, 3 where it has entries or
-    /// exits, 4 where it has windows, 5 where it has emitters, 6 where it says what the arrows do
-    /// or what font its words are in, or has an object that is `scaled`.
+    /// exits, 4 where it has windows, 5 where it has emitters, 6 where it says what the arrows do,
+    /// what font its words are in or how its people are drawn, or has lamps or an object that is
+    /// `scaled`.
     int format = 1;
     /// Where its actors walk (none: nowhere), its walk-behinds, its scale line and its actors.
     std::shared_ptr<const walk_map> walks;

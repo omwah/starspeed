@@ -11,6 +11,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <list>
+#include <optional>
 #include <utility>
 #include <vector>
 
@@ -27,6 +28,20 @@ struct sprite_dye {
     static sprite_dye none();
     friend bool operator==(const sprite_dye&, const sprite_dye&) = default;
 };
+
+/// The light a figure is drawn in, over its own colours: of each of red, green and blue how much is
+/// kept, in 256ths, and how far what is light of it is brought toward full, in 256ths.
+struct sprite_light {
+    std::array<int, 3> keep{256, 256, 256}, lift{};
+    /// Whether it changes nothing.
+    bool none() const { return *this == sprite_light{}; }
+    friend bool operator==(const sprite_light&, const sprite_light&) = default;
+};
+
+/// `picture` in `light`, in full colour; what is clear stays so. A palette picture is in the
+/// colours of `colours`, dyed first by the table of `dye` (none: as it is).
+content::image lit(const content::image& picture, const sprite_light& light,
+                   const content::palette& colours, const sprite_dye* dye = nullptr);
 
 /// `frame`'s picture (in full colour, with a dye mask) in the colours of `dye`, the entries being
 /// those of `colours`. A pixel of a cloth lies somewhere between two of its run's colours, from the
@@ -54,20 +69,26 @@ sized_picture resized(const content::image& picture, int left, int top, int num,
 /// that stands still is dyed and resized once.
 class sprite_pictures {
 public:
-    /// The most kept: dyed, and drawn at another size.
-    static constexpr std::size_t most_dyed = 16, most_sized = 4;
+    /// The most dyed ones kept, and the least that are kept of the others.
+    static constexpr std::size_t most_dyed = 16, least = 4;
 
     sprite_pictures() = default;
+    /// Keeps as many drawn at another size, and as many lit, as a figure of `parts` pictures (its
+    /// body and its layers) shows at once: with fewer kept, each would be made anew every time.
+    explicit sprite_pictures(std::size_t parts) : most_(parts > least ? parts : least) {}
     sprite_pictures(sprite_pictures&&) = default;
     sprite_pictures& operator=(sprite_pictures&&) = default;
     // (What is kept is found by the addresses of its own pictures: a copy begins with none.)
-    sprite_pictures(const sprite_pictures&) {}
+    sprite_pictures(const sprite_pictures& other) : most_(other.most_) {}
     sprite_pictures& operator=(const sprite_pictures&) { return *this; }
 
     const content::image& dyed_of(const animation::sprite_frame& frame, const sprite_dye& dye,
                                   const content::palette& colours);
     const sized_picture& sized_of(const content::image& picture, int left, int top, int num,
                                   int den, bool flipped, int per_unit);
+    /// `picture` as `lit` makes it. (Asked for of a frame's picture, or of one kept here.)
+    const content::image& lit_of(const content::image& picture, const sprite_light& light,
+                                 const content::palette& colours, const sprite_dye* dye = nullptr);
     /// `picture` in the entries of `colours`, for a renderer of 256 colours: the nearest to each
     /// pixel at least half opaque, the others clear.
     const content::image& entries_of(const content::image& picture,
@@ -90,7 +111,18 @@ private:
         content::palette colours;
         content::image picture;
     };
-    // (The last shown first. A picture made of a dyed one goes with it.)
+    struct lit_one {
+        const content::image* of;
+        sprite_light light;
+        std::optional<content::palette> colours; ///< of a palette picture, and its dye
+        std::optional<sprite_dye> dye;
+        content::image picture;
+    };
+    /// Drops what was made of `gone`, which goes.
+    void forget(const content::image* gone);
+    std::size_t most_ = least; ///< kept of each: drawn at another size, lit, and in entries
+    // (The last shown first. A picture made of another here goes with it.)
+    std::list<lit_one> lit_;
     std::list<dyed_one> dyed_;
     std::list<sized_one> sized_;
     std::list<entries_one> entries_;

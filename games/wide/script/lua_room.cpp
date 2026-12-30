@@ -1094,6 +1094,18 @@ void give_calls(const std::shared_ptr<lua_rooms>& state, lua_mod& mod) {
         lua_pushinteger(l, now.room->random(static_cast<int>(below)));
         return 1;
     });
+    fn("lamp", [room_now](lua_State* l) {
+        constexpr const char* call = "r.lamp";
+        auto& now = room_now(l, call);
+        if (lua_type(l, 1) != LUA_TSTRING)
+            return starspeed::script::lua_fail(l, "lua_room.lamp_id_must_be_text", {call});
+        const char* const id = lua_tostring(l, 1);
+        if (!lua_isinteger(l, 2) || lua_tointeger(l, 2) < 0 || lua_tointeger(l, 2) > 100)
+            return starspeed::script::lua_fail(l, "lua_room.lamp_level_must_be", {call});
+        if (!now.room->turn_lamp(id, static_cast<int>(lua_tointeger(l, 2))))
+            return starspeed::script::lua_fail(l, "lua_room.room_has_no_lamp", {call, id});
+        return 0;
+    });
     fn("thread", [room_now](lua_State* l) {
         constexpr const char* call = "r.thread";
         auto& now = room_now(l, call);
