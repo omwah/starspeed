@@ -35,6 +35,7 @@
 #include "games/common/screens/talk_host.h"
 #include "games/common/screens/talk_presenter.h"
 #include "games/common/supply/lighting.h"
+#include "games/common/ui/colour_places.h"
 #include "games/common/ui/control_schemes.h"
 #include "games/common/ui/screen.h"
 #include "games/common/ui/talk_boxes.h"
@@ -69,7 +70,7 @@ public:
         std::shared_ptr<room_script> script;
         /// The picture behind it (null: none, the set's colour under everything).
         std::shared_ptr<const content::image> backdrop;
-        int colour = 0; ///< the palette entry under everything
+        int colour = 0; ///< what is under everything, as a layout holds a colour
         /// The game's palette, for a backdrop in full colour, which has none: the sprites, the
         /// words and the entry under everything are in it (none: the first sprite's that has one).
         std::optional<content::palette> colours;
@@ -431,6 +432,15 @@ private:
                            const ui::theme& colours, const line& said) const;
     ui::answer_list strip_;
     ui::scheme_finder scheme_;
+    /// Puts the colours the room's words are in that are no entries in some that nothing in the
+    /// room is drawn in (`places_now_`: null where there is no such colour).
+    void place_colours(render::renderer& r);
+    /// The entry `colour` is drawn in.
+    int entry_of(int colour) const { return places_now_ ? places_now_->entry(colour) : colour; }
+    ui::kept_places places_;
+    ui::colour_places* places_now_ = nullptr;
+    std::map<const animation::sprite_sheet*, std::bitset<256>> sheet_entries_;
+    std::optional<std::bitset<256>> backdrop_entries_;
     /// Where in the room's width the menu of the choice `strip_stood_` stands: clear of who speaks.
     mutable ui::box_align strip_stands_ = ui::box_align::centre;
     mutable int strip_widest_ = 0; ///< and how wide it may grow there

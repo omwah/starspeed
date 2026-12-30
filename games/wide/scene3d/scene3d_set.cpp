@@ -503,7 +503,8 @@ std::string set_path(std::string_view name) {
     return "scenes/3d/" + std::string(name) + ".json";
 }
 
-core::result<set_record> read_set(std::string_view text, const std::string& file) {
+core::result<set_record> read_set(std::string_view text, const std::string& file,
+                                  const ui::colour_names* names) {
     if (text.size() > ceilings::file_bytes)
         return core::fail(core::errc::invalid,
                           core::tr("scene3d_set.file_larger_than_mib_technical",
@@ -575,7 +576,7 @@ core::result<set_record> read_set(std::string_view text, const std::string& file
     }
     // (The words and choice boxes: the records of layouts/boxes.json.)
     if (const auto boxes = doc.find("boxes"); boxes != doc.end()) {
-        auto read = supply::read_boxes(*boxes, file, "boxes");
+        auto read = supply::read_boxes(*boxes, file, "boxes", names);
         if (!read)
             return std::unexpected(read.error());
         out.boxes = std::move(*read);

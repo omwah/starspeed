@@ -206,7 +206,7 @@ void walk_scenes(walker& walk, campaign& engine, const scene_runner& runner,
                 if (const auto set = scene3d::read_set(
                         std::string_view(reinterpret_cast<const char*>(bytes->data()),
                                          bytes->size()),
-                        scene3d::set_path(*options->set));
+                        scene3d::set_path(*options->set), engine.content_of_game().colour_names());
                     set && set->system) {
                     using at_kind = scene3d::system_record::at_kind;
                     trigger = set->system->at == at_kind::trigger;
@@ -424,7 +424,7 @@ void walk_rooms(walker& walk, campaign& engine, const room_runner& runner) {
                 if (const auto set = room::read_set(
                         std::string_view(reinterpret_cast<const char*>(bytes->data()),
                                          bytes->size()),
-                        room::set_path(*options->set)))
+                        room::set_path(*options->set), engine.content_of_game().colour_names()))
                     for (const auto& e : set->entries)
                         entries.push_back(e.id);
         // The budget: each entry its own playings, and the room as a whole a ceiling over all of

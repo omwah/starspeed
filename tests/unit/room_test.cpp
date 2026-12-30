@@ -173,7 +173,7 @@ TEST(room_set, what_is_wrong_is_refused_naming_the_file_and_the_place) {
         {R"({"format": 1, "bodies": []})", "there is nothing called 'bodies'"},
         {R"({"format": 1, "space": [8, 8]})", "'space' must be two whole numbers from 16 to 4096"},
         {R"({"format": 1, "backdrop": "../x"})", "'backdrop' must be a plain name"},
-        {R"({"format": 1, "colour": 256})", "'colour' must be a whole number from 0 to 255"},
+        {R"({"format": 1, "colour": 256})", "'colour' must be a colour"},
         {R"({"format": 1, "seed": -1})", "'seed' must be a whole number from 0 to 2147483647"},
         {R"({"format": 1, "objects": {}})", "'objects' must be a list of objects"},
         {head + R"(3]})", "objects[0]: an object is an object, with 'id'"},

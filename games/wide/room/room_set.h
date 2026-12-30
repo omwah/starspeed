@@ -7,6 +7,7 @@
 
 #include "core/error.h"
 #include "core/layout.h"
+#include "games/common/ui/colour_places.h"
 #include "games/wide/room/walkable.h"
 
 #include <array>
@@ -230,7 +231,7 @@ struct room_set {
     core::layout_space space{};
     bool space_given = false;
     std::string backdrop;  ///< a picture of `pictures/` (empty: none)
-    int colour = 0;        ///< the palette entry under everything
+    int colour = 0; ///< what is under everything, as a layout holds a colour (colour_places.h)
     bool outline = true;   ///< a frame about what the keys or a pad chose
     std::int64_t seed = 1; ///< the room's own random numbers'
     std::vector<object_record> objects;
@@ -293,7 +294,9 @@ std::string set_path(std::string_view name);
 /// Reads a room's set file from `text` (the file named `file`). Anything it does not know, a value
 /// of the wrong kind or out of range, two objects of one id, a state that names a state the object
 /// has not, and the technical ceilings, are refused, naming the file and the place.
-core::result<room_set> read_set(std::string_view text, const std::string& file);
+/// (`names`: the colours the pack names, see `sequence::json_reader`.)
+core::result<room_set> read_set(std::string_view text, const std::string& file,
+                                const ui::colour_names* names = nullptr);
 
 /// Reads one object from `in` (an object of a set file's `objects`, or what a script gives to make
 /// one), told as being at `where` of `file`.

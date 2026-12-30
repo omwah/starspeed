@@ -677,7 +677,7 @@ TEST(boxes_layout, a_wrong_box_is_refused_with_its_name_and_key) {
     refused(R"({"menu": {"panel": 3}})", "nothing called 'panel'");
     refused(R"({"answers": {"button_h": 20, "step": 10}})", "'step' must be at least");
     refused(R"({"menu": {"step": 10, "bar_height": 11}})", "'bar_height'");
-    refused(R"({"words": {"panel": -2}})", "'panel' must be a whole number from -1 to 255");
+    refused(R"({"words": {"panel": -2}})", "'panel' must be a colour");
     refused(R"({"words": {"x": -1}})", "'x'");
     refused(R"({"answers": {"w": 20}})", "'w' is 20, which leaves the answers no room");
     refused(R"({"answers": {"w": 100, "padding": 20}})", "write \"w\": 112 or more");

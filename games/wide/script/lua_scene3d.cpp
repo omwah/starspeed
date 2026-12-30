@@ -24,6 +24,7 @@
 
 namespace starspeed::games::script {
 
+using args::colour_field;
 using args::field;
 using args::flag_field;
 using args::json_at;
@@ -444,6 +445,10 @@ void give_calls(const std::shared_ptr<lua_scene3d>& state, lua_mod& mod) {
     lua_mod* const m = &mod;
     const auto scene = [st, m](lua_State* l, const char* call) -> lua_scene3d::running& {
         return st->scene_of(l, *m, call);
+    };
+    // The colours a script of the scene may name.
+    const auto names_of = [](const lua_scene3d::running& at) {
+        return at.scene->setup().colour_names.get();
     };
     const auto body_slot = [st, m, scene](lua_State* l, int index,
                                           const char* call) -> std::pair<scene3d::director*, int> {
@@ -1732,7 +1737,7 @@ void give_calls(const std::shared_ptr<lua_scene3d>& state, lua_mod& mod) {
         o.x = static_cast<int>(whole_field(l, 1, "x", -65536, 65536, call).value_or(0));
         o.y = static_cast<int>(whole_field(l, 1, "y", -65536, 65536, call).value_or(0));
     };
-    fn("caption", [put, spot](lua_State* l) {
+    fn("caption", [scene, names_of, put, spot](lua_State* l) {
         constexpr const char* call = "s.caption";
         luaL_checktype(l, 1, LUA_TTABLE);
         only_keys(l, 1, {"text", "x", "y", "colour", "align", "font", "ticks", "layer"}, call);
@@ -1745,7 +1750,7 @@ void give_calls(const std::shared_ptr<lua_scene3d>& state, lua_mod& mod) {
             return starspeed::script::lua_fail(l, "lua_scene3d.text_has_more_than_4000", {call});
         o.text = *text;
         spot(l, o, call);
-        o.colour = static_cast<int>(whole_field(l, 1, "colour", 0, 255, call).value_or(255));
+        o.colour = colour_field(l, 1, "colour", names_of(scene(l, "caption")), call).value_or(255);
         const auto align = string_field(l, 1, "align", call).value_or("left");
         if (align != "left" && align != "centre" && align != "right")
             return starspeed::script::lua_fail(l, "lua_scene3d.align_must_left_centre_right",
@@ -1774,7 +1779,7 @@ void give_calls(const std::shared_ptr<lua_scene3d>& state, lua_mod& mod) {
         spot(l, o, call);
         return put(l, std::move(o), call);
     });
-    fn("rect", [put, spot](lua_State* l) {
+    fn("rect", [scene, names_of, put, spot](lua_State* l) {
         constexpr const char* call = "s.rect";
         luaL_checktype(l, 1, LUA_TTABLE);
         only_keys(l, 1, {"x", "y", "w", "h", "colour", "layer", "ticks"}, call);
@@ -1783,7 +1788,7 @@ void give_calls(const std::shared_ptr<lua_scene3d>& state, lua_mod& mod) {
         spot(l, o, call);
         o.w = static_cast<int>(whole_field(l, 1, "w", 0, 65536, call).value_or(0));
         o.h = static_cast<int>(whole_field(l, 1, "h", 0, 65536, call).value_or(0));
-        o.colour = static_cast<int>(whole_field(l, 1, "colour", 0, 255, call).value_or(0));
+        o.colour = colour_field(l, 1, "colour", names_of(scene(l, "rect")), call).value_or(0);
         return put(l, std::move(o), call);
     });
     fn("clear", [scene, log](lua_State* l) {
@@ -1793,7 +1798,7 @@ void give_calls(const std::shared_ptr<lua_scene3d>& state, lua_mod& mod) {
         log(*now.scene, "clear " + std::to_string(id));
         return 0;
     });
-    fn("fade", [scene, log](lua_State* l) {
+    fn("fade", [scene, names_of, log](lua_State* l) {
         constexpr const char* call = "s.fade";
         auto& now = scene(l, "fade");
         luaL_checktype(l, 1, LUA_TTABLE);
@@ -1808,13 +1813,14 @@ void give_calls(const std::shared_ptr<lua_scene3d>& state, lua_mod& mod) {
                                                    {call});
             f.colour = scene3d::fade::to::entry;
             f.entry = static_cast<int>(entry);
+        } else if (type == LUA_TTABLE ||
+                   (type == LUA_TSTRING && std::string_view(lua_tostring(l, -1)) != "black" &&
+                    std::string_view(lua_tostring(l, -1)) != "white")) {
+            f.colour = scene3d::fade::to::entry;
+            f.entry = *colour_field(l, 1, "to", names_of(now), call);
         } else if (type == LUA_TSTRING || type == LUA_TNIL) {
-            const std::string to = type == LUA_TNIL ? "black" : lua_tostring(l, -1);
-            if (to == "white")
+            if (type == LUA_TSTRING && std::string_view(lua_tostring(l, -1)) == "white")
                 f.colour = scene3d::fade::to::white;
-            else if (to != "black")
-                return starspeed::script::lua_fail(l, "lua_scene3d.must_black_white_entry_from",
-                                                   {call});
         } else {
             return starspeed::script::lua_fail(l, "lua_scene3d.must_black_white_entry_from",
                                                {call});
@@ -1933,7 +1939,7 @@ void give_calls(const std::shared_ptr<lua_scene3d>& state, lua_mod& mod) {
             for (const auto k : kinds)
                 if (said->get<std::string>() == kind_word(k))
                     kind = k;
-        auto read = supply::read_box(given, kind, call, "box");
+        auto read = supply::read_box(given, kind, call, "box", d.setup().colour_names.get());
         if (!read)
             luaL_error(l, "%s", read.error().message.c_str());
         name = kind_word(kind);

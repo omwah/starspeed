@@ -35,7 +35,7 @@ struct overlay {
     int id = 0;
     std::string text;    ///< a caption's words, or a picture's name
     int x = 0, y = 0, w = 0, h = 0;
-    int colour = 255;    ///< a palette entry
+    int colour = 255;    ///< as a layout holds one (ui/colour_places.h)
     int align = 0;       ///< a caption's: 0 left, 1 centre, 2 right of `x`
     std::string font;    ///< a caption's: "body" or "small"
     int layer = 0;       ///< drawn in the order of their layers, then as they came
@@ -46,7 +46,7 @@ struct overlay {
 struct fade {
     enum class to { black, white, entry };
     to colour = to::black;
-    int entry = 0;
+    int entry = 0; ///< of `to::entry`: a colour as a layout holds one
     bool out = true;
     std::int64_t begun = 0, ticks = 0;
     /// How far toward the colour the picture is at `now`, 0 (none) to 256 (all of it).
@@ -217,6 +217,8 @@ struct director_setup {
     ui::boxes_layout boxes;
     /// Whether the game has a font of that name, for a box that names one (none: it has none).
     std::function<bool(std::string_view)> has_font;
+    /// The colours the pack gives names to (null: not known, and any name is taken unseen).
+    std::shared_ptr<const ui::colour_names> colour_names;
     /// The pack's effects of blows and blasts (`rules/fight_effects.json`; null: none, a blast
     /// is drawn as its models and a blow lights its body only).
     std::shared_ptr<const combat::fight_effects> effects;

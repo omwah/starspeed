@@ -259,7 +259,9 @@ std::string set_path(std::string_view name);
 /// body named where the set is in none, and a file past a technical ceiling (said as such). What
 /// later versions add (a system's fleet, a body of the scenery) is refused with a word that it is
 /// not read yet. Its `boxes` are read as a pack's `layouts/boxes.json` is.
-core::result<set_record> read_set(std::string_view text, const std::string& file);
+/// (`names`: the colours the pack names, see `sequence::json_reader`.)
+core::result<set_record> read_set(std::string_view text, const std::string& file,
+                                  const ui::colour_names* names = nullptr);
 
 /// A body's record from a table of the same keys (the script's `s.spawn`), with `where` for the
 /// place the message names.
