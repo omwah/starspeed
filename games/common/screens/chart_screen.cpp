@@ -176,8 +176,15 @@ void starmap_screen::place_colours(const screen_context& ctx, std::bitset<256> u
 }
 
 std::pair<std::bitset<256>, std::bitset<256>>
-starmap_screen::cockpit_entries(const content::image& panel_picture) const {
-    auto used = panel_->entries_drawn() | ui::entries_used(panel_picture);
+starmap_screen::cockpit_entries(const content::image& panel_picture) {
+    // (The pictures are looked through once: only what the panel has made of them is another with
+    // each picture drawn.)
+    if (!cockpit_pictures_) {
+        cockpit_pictures_ = panel_->entries_drawn();
+        for (const auto& picture : assets_->info.pictures)
+            *cockpit_pictures_ |= ui::entries_used(picture);
+    }
+    auto used = *cockpit_pictures_ | ui::entries_used(panel_picture);
     std::bitset<256> left;
     const auto run = [](std::bitset<256>& of, int first) {
         for (int i = std::max(first, 0); i < std::min(first + 32, 256); ++i)
@@ -198,13 +205,12 @@ starmap_screen::cockpit_entries(const content::image& panel_picture) const {
     for (const auto system : systems_)
         used.set(
             static_cast<std::uint8_t>(env_.world.get<star_system_info>(system).header_fields[2]));
-    for (const auto& picture : assets_->info.pictures)
-        used |= ui::entries_used(picture);
     return {used, left};
 }
 
 void starmap_screen::set_assets(assets a) {
     assets_ = std::move(a);
+    cockpit_pictures_.reset();
     colours_ = assets_->palette;
     panel_ = std::make_unique<cockpit_panel>(assets_->cockpit, colours_);
     wait_ = wait_ticks;

@@ -73,7 +73,8 @@ ending_screen::ending_screen(assets a, core::shared_rng chance)
     for (std::size_t i = 0; i < 256; ++i)
         dac_[i] = {u8_of(colours[i].r >> 2), u8_of(colours[i].g >> 2), u8_of(colours[i].b >> 2)};
     place_colours();
-    dac_[static_cast<std::size_t>(l.text_colour)] = {0, 0, 0};
+    if (!still_)
+        dac_[static_cast<std::size_t>(l.text_colour)] = {0, 0, 0};
     stars_.scatter(rng_, assets_.star_tables, l.stars.width, l.stars.height);
     planet_y_ = l.planet.start_y;
     layout_page();
@@ -107,13 +108,15 @@ void ending_screen::place_colours() {
     if (ui::is_own_colour(l.text_colour)) {
         const auto wanted = ui::rgb_of_own(l.text_colour);
         // (In an entry of its own, whose colour fades. With none left the words take the nearest
-        // there is, and fade as far as that.)
-        const auto alone = places.entry_alone(l.text_colour);
-        l.text_colour = alone ? *alone : places.entry(l.text_colour);
-        const auto shown =
-            alone ? wanted : places.palette().colors[static_cast<std::size_t>(l.text_colour)];
-        words_ = shown;
-        l.text_shade = {shown.r >> 2, shown.g >> 2, shown.b >> 2};
+        // there is and do not fade, as the pictures may be drawn in it.)
+        if (const auto alone = places.entry_alone(l.text_colour)) {
+            l.text_colour = *alone;
+            words_ = wanted;
+            l.text_shade = {wanted.r >> 2, wanted.g >> 2, wanted.b >> 2};
+        } else {
+            l.text_colour = places.entry(l.text_colour);
+            still_ = true;
+        }
     }
     if (l.page_panel && ui::is_own_colour(l.page_panel->colour)) {
         l.page_panel->colour = places.entry(l.page_panel->colour);
@@ -263,6 +266,8 @@ void ending_screen::compose_full(const ending_canvas::colours& of, bool in_entri
 
 void ending_screen::upload_text_colour(int level) {
     level_ = level;
+    if (still_)
+        return;
     // (The words' colour, faded in steps of a 63rd of it.)
     const auto& shade = assets_.layout.text_shade;
     dac_[static_cast<std::size_t>(assets_.layout.text_colour)] = {
@@ -612,7 +617,7 @@ void ending_screen::draw(ui::screen_context& ctx) {
     }
     // (Over a picture in full colour the words fade in themselves, not their colour from black.)
     const bool veiled = full_ && r.draws_full_colour();
-    if (veiled)
+    if (veiled && !still_)
         colours[static_cast<std::size_t>(l.text_colour)] =
             words_.value_or(content::palette::from_vga6(
                 u8_of(l.text_shade[0]), u8_of(l.text_shade[1]), u8_of(l.text_shade[2])));
@@ -630,6 +635,8 @@ void ending_screen::draw(ui::screen_context& ctx) {
         shot.width = l.space.width, shot.height = l.space.height;
         shot.pixels = picture_;
         r.draw_sprite({}, 0, 0, shot);
+        if (still_ && level_ == 0)
+            return;
     }
     render::text_style style;
     style.fg = static_cast<render::color_index>(l.text_colour);

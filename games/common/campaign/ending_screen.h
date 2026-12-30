@@ -119,6 +119,9 @@ private:
     int level_ = 0; ///< the text colour's green
     std::optional<content::rgb> words_;  ///< the words' colour, where the layout's is no entry
     std::optional<content::rgb> ground_; ///< the same of the ground under them
+    /// The words are drawn in an entry that is not theirs alone: it stays as it is, and they come
+    /// and go without fading.
+    bool still_ = false;
     /// (Hyperspeed's words under the scene fade in once they are set, and out before the page; the
     /// scene waits.)
     enum class narration_fade { none, in, out };

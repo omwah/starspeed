@@ -1301,3 +1301,25 @@ TEST(ending_layout, a_text_colour_that_is_no_entry_is_faded_to_as_it_is) {
         EXPECT_EQ(seen(of, *r, 20, 20), (content::rgb{240, 201, 61}));
     }
 }
+
+TEST(ending_layout, a_text_colour_left_no_entry_does_not_change_the_one_the_pictures_are_drawn_in) {
+    auto l = original();
+    l.text_colour = ui::own_colour({240, 201, 61});
+    l.page.at = {20, 20};
+    auto a = assets_for(l);
+    // (The planet is drawn in every entry; the nearest to the words' colour is 200.)
+    a.planet.width = 256, a.planet.height = 1;
+    a.planet.pixels.resize(256);
+    for (std::size_t i = 0; i < 256; ++i)
+        a.planet.pixels[i] = static_cast<std::uint8_t>(i);
+    a.palette_picture.pal->colors[200] = {240, 200, 60};
+    run of(std::move(a), core::shared_rng(7));
+    render::indexed_renderer r(l.space);
+    const std::array<int, 3> as_it_is{60, 50, 15};
+    EXPECT_EQ(of.screen->colour(200), as_it_is);
+    ASSERT_TRUE(of.until(phase::page_in));
+    EXPECT_NE(of.drawn(r).pixels[20 * 320 + 20], 200) << "the words are not there yet";
+    ASSERT_TRUE(of.until(phase::page_wait));
+    EXPECT_EQ(of.screen->colour(200), as_it_is);
+    EXPECT_EQ(of.drawn(r).pixels[20 * 320 + 20], 200);
+}

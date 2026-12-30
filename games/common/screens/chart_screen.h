@@ -267,7 +267,7 @@ private:
     /// The entries the chart in the cockpit draws in besides the panel's and its layout's, and
     /// those that change.
     std::pair<std::bitset<256>, std::bitset<256>>
-    cockpit_entries(const content::image& panel_picture) const;
+    cockpit_entries(const content::image& panel_picture);
     /// The star map in three dimensions (chart_space.cpp): a tick of it, and its drawing over the
     /// page's picture.
     screen_action update_space(screen_context& ctx);
@@ -348,6 +348,8 @@ private:
     ui::given_colours given_;
     ui::kept_places places_;
     std::bitset<256> map_entries_; ///< those the map's pictures are drawn in
+    /// Those the pictures of the chart in the cockpit are drawn in, once they are looked for.
+    std::optional<std::bitset<256>> cockpit_pictures_;
     std::vector<entt::entity> systems_;
     open_system open_;
     travel_fn travel_, emergency_;

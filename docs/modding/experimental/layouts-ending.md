@@ -30,7 +30,7 @@ their program, and one made-up fade, run by every outcome, stands for them here:
 | Key | What it says |
 |---|---|
 | `space`, `shape` | the units across and down (16 to 4096 each), and the shape of a unit (`tall`, the default, or `square`) |
-| `text_colour` | the colour of the words ([how a colour is given](packs.md#how-a-colour-is-given)). A palette entry fades from black to `text_shade` (three numbers, 0 to 63 each) and back, whatever colour the palette has there; `[red, green, blue]` or a name of `colours.json` is itself the colour the words fade to, and `text_shade` may then be left out |
+| `text_colour` | the colour of the words ([how a colour is given](packs.md#how-a-colour-is-given)). A palette entry fades from black to `text_shade` (three numbers, 0 to 63 each) and back, whatever colour the palette has there; `[red, green, blue]` or a name of `colours.json` is itself the colour the words fade to, and `text_shade` may then be left out. Where the pictures of the ending leave it no entry of its own the words are in the nearest colour there is, and come and go without fading |
 | `fonts`, `text_font`, `title_font` | the fonts the words are in (`fonts/<fonts>.json`), and which of them, from 0, the words and the closing title take |
 | `stars` | `centre`, where the middle of the stars is drawn; `field`, the size they wrap in (16 to 512 each way: they are kept in 64ths of a unit in 16 bits); `spread` (1 to 8, default 1), how many times as far from the middle each is drawn, for a space larger than the field |
 | `scene` | where the corner of the scenes' pictures goes (`scenes/2d/ending.json`'s `picture` may be a palette picture or [in full colour](#an-ending-in-full-colour)) |
