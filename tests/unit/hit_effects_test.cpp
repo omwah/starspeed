@@ -27,6 +27,7 @@
 #include <cmath>
 #include <cstdint>
 #include <gtest/gtest.h>
+#include <initializer_list>
 #include <memory>
 #include <utility>
 #include <vector>
@@ -128,7 +129,9 @@ constexpr int scorch_sprite = 0xDE, crack_sprite = 0xDF;
 /// A sheet of the test's sprites: a strip of six frames of 8 x 8 (each all of its own colour),
 /// and under it one 8 x 8 scorch and one crack for the window (a half square each, as the two do
 /// not cover one another).
-std::shared_ptr<const screens::blow_art> test_art(bool loops = false) {
+/// With `colours` the sheet is in full colour: each entry as that palette has it, entry 0 clear.
+std::shared_ptr<const screens::blow_art> test_art(bool loops = false,
+                                                  const content::palette* colours = nullptr) {
     content::image sheet;
     sheet.width = 64, sheet.height = 16;
     sheet.pixels.assign(64 * 16, 0);
@@ -143,6 +146,17 @@ std::shared_ptr<const screens::blow_art> test_art(bool loops = false) {
             sheet.pixels[static_cast<std::size_t>(y * 64 + x)] = scorch_sprite;
             sheet.pixels[static_cast<std::size_t>(y * 64 + 12 + x)] = crack_sprite;
         }
+    if (colours) {
+        auto full = sheet;
+        full.format = content::pixel_format::rgba8;
+        full.pixels.clear();
+        for (const auto entry : sheet.pixels) {
+            const auto& c = colours->colors[entry];
+            full.pixels.insert(full.pixels.end(),
+                               {c.r, c.g, c.b, static_cast<std::uint8_t>(entry ? 255 : 0)});
+        }
+        sheet = std::move(full);
+    }
     std::string json = R"({"cuts": {)";
     for (int k = 0; k < 6; ++k)
         json += "\"f" + std::to_string(k) + "\": [" + std::to_string(k * 8) + ", 0, 8, 8],";
@@ -1241,6 +1255,75 @@ TEST(hit_effects, no_flash_spark_or_sprite_of_a_blow_is_drawn_outside_its_window
         }
         EXPECT_GT(inside, 500);
     }
+}
+
+TEST(hit_effects, sprites_in_full_colour_are_drawn_and_fade_as_palette_ones_do) {
+    // A palette with no two colours alike: in 256 colours each colour finds its own entry again,
+    // so the two sheets come out the same.
+    content::palette colours{};
+    for (int i = 0; i < 256; ++i)
+        colours.colors[static_cast<std::size_t>(i)] = {static_cast<std::uint8_t>(i),
+                                                       static_cast<std::uint8_t>(255 - i),
+                                                       static_cast<std::uint8_t>(i * 7)};
+    auto effects = std::make_shared<fight_effects>(*test_effects());
+    effects->sheet = "sheet";
+    for (auto& by_weapon : effects->dealt)
+        for (auto& look : by_weapon)
+            look.picture = "spark";
+    effects->viewport.picture = "marks";
+    screens::hit_effects of_palette, in_colour;
+    of_palette.set_art(test_art());
+    in_colour.set_art(test_art(false, &colours));
+    strike blow;
+    blow.how = strike::weapon::missile, blow.what = strike::result::hull;
+    const auto at = shows(0, 0);
+    blow.offset = {at[0], at[1], at[2]};
+    strike cabin;
+    cabin.what = strike::result::hull, cabin.ours = true, cabin.victim = 0, cabin.damage = 80;
+    cabin.box = 4;
+    for (auto* const shown : {&of_palette, &in_colour}) {
+        shown->set_effects(effects);
+        shown->add(blow, {0, 0, 0});
+        shown->mark_window(cabin);
+    }
+    const core::layout_space space{320, 200};
+    render::indexed_renderer a(space), b(space);
+    render::two_plane_renderer planes(1, space), full(1, space);
+    for (render::renderer* const r :
+         std::initializer_list<render::renderer*>{&a, &b, &planes, &full})
+        r->set_palette(0, colours.colors);
+    const auto camera = flight::identity();
+    const auto draw = [&](const screens::hit_effects& shown, render::renderer& r) {
+        r.clear(0, 0);
+        shown.draw_flash(r, {0, 0, 0}, camera, clip_window, true);
+        shown.draw_window(r, clip_window);
+    };
+    const auto& v = effects->viewport;
+    int own_colours = 0, fading = 0;
+    for (int age = 0; age < v.life_frames + v.fade_frames; ++age) {
+        draw(of_palette, a), draw(in_colour, b);
+        draw(of_palette, planes), draw(in_colour, full);
+        const auto entries = planes.planes(0), pixels = full.planes(0);
+        int differ = 0;
+        for (int y = 0; y < 200; ++y)
+            for (int x = 0; x < 320; ++x) {
+                const auto i = static_cast<std::size_t>(y * 320 + x);
+                differ += a.get_pixel(0, x, y) != b.get_pixel(0, x, y);
+                const auto& c = colours.colors[entries.index[i]];
+                if (pixels.indexed[i]) {
+                    differ += pixels.index[i] != entries.index[i];
+                    continue;
+                }
+                ++own_colours;
+                fading += age > v.life_frames;
+                differ += pixels.rgba[i * 4] != c.r || pixels.rgba[i * 4 + 1] != c.g ||
+                          pixels.rgba[i * 4 + 2] != c.b;
+            }
+        EXPECT_EQ(differ, 0) << "age " << age;
+        of_palette.step(), in_colour.step();
+    }
+    EXPECT_GT(own_colours, 500);
+    EXPECT_GT(fading, 0);
 }
 
 TEST(hit_effects, no_mark_or_crack_on_the_window_is_drawn_outside_it) {

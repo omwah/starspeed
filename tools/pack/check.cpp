@@ -174,6 +174,7 @@ public:
             check_own_light();
             check_model_looks();
             check_fight_particles();
+            check_blow_sheet();
             check_textures();
             check_even_light_format();
             check_glass_format();
@@ -1773,6 +1774,40 @@ private:
             add_warning(file, "particles",
                         core::tr("check.pack_has_no_no_particles",
                                  {std::string(games::supply::lighting_path)}));
+    }
+
+    /// The picture the sprites of a blow are cut from (`sheet` of `rules/fight_effects.json`) and
+    /// its cuts are there and hold what the looks name: a fight goes on without them, so each is a
+    /// warning. One in full colour needs the pack format that brought it.
+    void check_blow_sheet() {
+        const std::string file(games::common::fight_effects_file);
+        const auto* const game = loaded_game();
+        if (!game || game->data().fight_effects.sheet.empty())
+            return;
+        const auto& effects = game->data().fight_effects;
+        const auto path = "pictures/" + effects.sheet + ".png";
+        if (lfs_.contains(vfs::normalise_path(path)))
+            return;
+        const auto tell = [&](const std::string& what) { add_warning(file, "'sheet'", what); };
+        const auto picture = content().picture(effects.sheet);
+        if (!picture)
+            return tell(core::tr("check.blow_sheet_no_picture", {effects.sheet}));
+        if (picture->format == content::pixel_format::rgba8 && manifest_ &&
+            manifest_->format < gp::full_colour_views_format)
+            add(std::string(gp::manifest_file), "format",
+                core::tr("check.blow_sheet_needs_format",
+                         {file, path, std::to_string(gp::full_colour_views_format)}));
+        const auto cuts = content().picture_cuts(effects.sheet);
+        if (!cuts)
+            return tell(core::tr("check.blow_sheet_no_cuts", {effects.sheet}));
+        std::string wrong;
+        std::vector<std::string> lacks;
+        if (!games::screens::make_wide_fight_parts()->read_blow_art(*cuts, *picture, effects, wrong,
+                                                                    lacks))
+            return tell(core::tr("check.blow_sheet_cuts_wrong", {effects.sheet, wrong}));
+        const std::set<std::string> each(lacks.begin(), lacks.end());
+        for (const auto& what : each)
+            tell(core::tr("check.blow_sheet_lacks", {effects.sheet, what}));
     }
 
     /// Each part of `parts` is a material of the model `name` in one of the sets `found` (each with

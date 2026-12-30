@@ -108,6 +108,9 @@ is clean has none. It reads and judges:
   that is not there is a problem too). A scene that cannot be read is told in its reader's words, naming its file.
   A `full_colour` beside one of these, in the cockpit or in a form's skin, that is not there or is not an RGB or RGBA
   picture is a problem too, and one of another shape than the palette picture or coarser than it is a warning.
+  A part of a form's skin, or the `sheet` of `rules/fight_effects.json`, that is in full colour in a pack that does not
+  say `format = 11` or later is a problem. A `sheet` or its `.cuts.json` that is not there or cannot be read, or that
+  lacks a strip a look names, is a warning: the fight is drawn without those sprites.
   A **warning** is given for a palette picture of `pictures/` or `scenes/` whose palette differs from the pack's (that of
   the picture behind the menus) in some entries, naming them, and for a picture drawn whole (a page's `background`,
   the chart's `map`, the engine room's and the trading page's `backdrop`) or a cut of the talk's buttons that is more

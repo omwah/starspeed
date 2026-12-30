@@ -202,7 +202,7 @@ void hit_effects::paint_flash(brush& draw, const std::array<std::int32_t, 3>& ey
             const int frames = static_cast<int>(strip->frames.size());
             const int which =
                 strip->loops ? it.age % frames : std::min(frames - 1, it.age * frames / look.life);
-            const auto& frame = *strip->frames[static_cast<std::size_t>(which)];
+            const auto& frame = art_->shown(strip->frames[static_cast<std::size_t>(which)], draw.r);
             // (With a size the frame is as wide as the flash is across: smaller far away.)
             int w = frame.width, h = frame.height;
             if (look.size > 0) {
@@ -279,7 +279,7 @@ void hit_effects::draw_window(render::renderer& r, const space3d::view_window& w
         if (art_ && !v.picture.empty() && !art_->scorch.empty() && !art_->crack.empty()) {
             const int side = (m.size + 8) * 4;
             const auto lay = [&](const std::vector<blow_art::frame>& list, unsigned pick) {
-                const auto& base = *list[pick % list.size()];
+                const auto& base = art_->shown(list[pick % list.size()], r);
                 content::image faded;
                 const content::image* image = &base;
                 if (gone > 0) {
@@ -287,7 +287,7 @@ void hit_effects::draw_window(render::renderer& r, const space3d::view_window& w
                     for (int y = 0; y < base.height; ++y)
                         for (int x = 0; x < base.width; ++x)
                             if (!keeps(x * 7 + static_cast<int>(pick), y * 5))
-                                faded.pixels[static_cast<std::size_t>(y * base.width + x)] = 0;
+                                blow_art::clear_pixel(faded, x, y);
                     image = &faded;
                 }
                 const int h = std::max(1, base.height * side / base.width);
