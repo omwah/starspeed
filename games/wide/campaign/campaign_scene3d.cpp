@@ -225,6 +225,7 @@ std::unique_ptr<ui::screen> wide_campaign_scenes::scene3d_screen_of(
                 return core::fail(core::errc::not_found,
                                   core::tr("campaign_scene3d.layout_ship_games_cockpit_game"));
             a.picture = self->fights_part().cockpit;
+            a.view = self->fights_part().cockpit_view;
             a.layout = game_layout;
             a.dial_sheets = self->dial_sheets_in_use();
             a.lights = self->fights_part().lights;

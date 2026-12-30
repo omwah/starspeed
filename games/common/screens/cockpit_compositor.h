@@ -7,6 +7,7 @@
 #include "games/common/flight/sky.h"
 #include "games/common/flight/starfield.h"
 #include "games/common/screens/cockpit_layout.h"
+#include "games/common/screens/cockpit_view.h"
 #include "games/common/screens/instruments.h"
 #include "render/frame.h"
 #include "render/renderer.h"
@@ -168,8 +169,9 @@ public:
     /// Whether brushes are being told as strokes (between `begin_world` and `end_world`).
     bool world_on() const { return world_ == world_state::drawing; }
 
-    /// Puts the picture on `r` at the top left (with the world's brushes, as `begin_world` says).
-    void show(render::renderer& r);
+    /// Puts the picture on `r` at the top left (with the world's brushes, as `begin_world` says),
+    /// over the cockpit's picture in full colour, `under`, where there is one.
+    void show(render::renderer& r, cockpit_view* under = nullptr);
     /// The whole screen read from `pixels` further on, as a run of memory: the end of a row is the
     /// start of the next, and the last row runs out into black.
     static void shake(render::renderer& r, const core::layout_space& space, int pixels);

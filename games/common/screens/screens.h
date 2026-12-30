@@ -1084,6 +1084,8 @@ public:
         /// The cockpit's picture (the whole 320 x 200 screen with its own palette). Without it the
         /// fight is drawn on a plain field with text under it.
         std::shared_ptr<const content::image> cockpit;
+        /// The same in full colour, seen where nothing live is drawn (null: none).
+        std::shared_ptr<const content::image> cockpit_view;
         /// How much fuel the ship has now, for the gauge on the right panel (none: a full tank).
         std::function<int()> fuel;
         int missiles = 10; ///< in the ship's store (one for every kind)
@@ -2388,6 +2390,7 @@ protected:
     present::view3d target_view_; ///< how the chosen target is looked at in the display
     std::unique_ptr<present::model_painter> target_painter_;
     cockpit_compositor compositor_; ///< puts the cockpit's picture together
+    cockpit_view cockpit_full_;     ///< the picture in full colour under it
     clock_reading clock_now() const { return assets_.clock ? assets_.clock() : clock_reading{}; }
     std::vector<int> bar_values_; ///< what the panel's bars read this frame (kept to reuse)
     std::vector<int> bar_overs_;  ///< and what is laid over them

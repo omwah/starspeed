@@ -1123,7 +1123,7 @@ void starmap_screen::draw(screen_context& ctx) {
     content::image picture;
     picture.width = panel_->space().width, picture.height = panel_->space().height;
     picture.pixels = panel_->compose(st.instruments);
-    r.draw_sprite({}, l.cockpit.x, l.cockpit.y, picture);
+    panel_->show(r, picture, l.cockpit.x, l.cockpit.y);
     auto text = [&](int x, int y, const std::string& s, int colour) {
         render::text_style style;
         style.fg = static_cast<render::color_index>(colour);

@@ -1740,7 +1740,7 @@ void screen::draw(ui::screen_context& ctx) {
     view3d.window = window;
     if (record && eye < 0) {
         // (The body looked out of has been taken out: nothing is seen but the sky.)
-        compositor_.show(r);
+        compositor_.show(r, panel ? &panel->panel->view() : nullptr);
         world.end();
     } else {
         const int from = eye >= 0 ? eye : 0;
@@ -1845,7 +1845,7 @@ void screen::draw(ui::screen_context& ctx) {
             pieces.charge_rise = std::clamp(readings->charge, 0, 100) * rise / 100;
             compositor_.missile_gauges(*craft_panel, dark, pieces, &place);
         }
-        compositor_.show(r);
+        compositor_.show(r, panel ? &panel->panel->view() : nullptr);
         world.end();
         if (layered) {
             const core::stage_scope blending(core::stage::layer_blend);

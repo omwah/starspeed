@@ -584,6 +584,7 @@ void campaign::load_ship_assets() {
     ending_part().layout = ending.layout;
     const auto& cockpit = content_->cockpit();
     fights_part().cockpit_name = cockpit.picture;
+    fights_part().cockpit_view_name = cockpit.full_colour;
     ship_part().viewer_species = tables.viewer.species;
     ship_part().viewer_pitch = tables.viewer.pitch;
     ship_part().viewer_space = tables.viewer.space;

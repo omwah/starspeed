@@ -845,11 +845,14 @@ core::result<cockpit_content> read_cockpit_content_json(std::string_view text,
                           : core::result<cockpit_content>(std::move(out));
     };
     if (!r.keys(in,
-                {"picture", "bracket_picture", "stars", "radar", "blink", "lights", "gauge_bars",
-                 "system_names", "glow_shades", "scenery"},
+                {"picture", "full_colour", "bracket_picture", "stars", "radar", "blink", "lights",
+                 "gauge_bars", "system_names", "glow_shades", "scenery"},
                 ""))
         return done();
     if (const auto* v = list_at(in, "picture"); v && !r.plain_name(*v, out.picture, "'picture'"))
+        return done();
+    if (const auto* v = list_at(in, "full_colour");
+        v && !r.plain_name(*v, out.full_colour, "'full_colour'"))
         return done();
     if (const auto* v = list_at(in, "bracket_picture");
         v && !r.plain_name(*v, out.bracket_picture, "'bracket_picture'"))

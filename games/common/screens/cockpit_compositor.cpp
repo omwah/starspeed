@@ -594,11 +594,13 @@ void cockpit_compositor::stroke(std::int64_t x0, std::int64_t y0, std::int64_t x
     brushes_.strokes.add(world_clip_, {units(x0), units(y0), units(x1), units(y1), colour});
 }
 
-void cockpit_compositor::show(render::renderer& r) {
+void cockpit_compositor::show(render::renderer& r, cockpit_view* under) {
     shown_.width = width();
     shown_.height = height();
     shown_.format = content::pixel_format::indexed8;
     shown_.pixels = picture_;
+    if (under)
+        under->lay_under(r, shown_);
     if (world_ != world_state::drawn) {
         world_ = world_state::none;
         r.draw_sprite({}, 0, 0, shown_);

@@ -30,6 +30,14 @@ content::image window_backdrop(const window_pages_layout& layout, cockpit_panel*
     return picture;
 }
 
+void draw_window_backdrop(render::renderer& r, const content::image& picture,
+                          cockpit_panel* panel) {
+    if (panel)
+        panel->show(r, picture);
+    else
+        r.draw_sprite({}, 0, 0, picture);
+}
+
 void draw_full_colour_view(render::renderer& r, const core::layout_space& space,
                            const content::image* view) {
     if (view && view->format == content::pixel_format::rgba8 && r.draws_full_colour())

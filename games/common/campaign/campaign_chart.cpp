@@ -835,6 +835,7 @@ std::unique_ptr<ui::screen> campaign::make_chart() {
             in_cockpit = true;
             screens::starmap_screen::assets a;
             a.cockpit.picture = fights_part().cockpit;
+            a.cockpit.view = fights_part().cockpit_view;
             a.cockpit.layout = cockpit_layout_in_use();
             a.cockpit.dial_sheets = dial_sheets_in_use();
             a.cockpit.lights = fights_part().lights;
@@ -991,6 +992,7 @@ std::optional<screens::status_screen::assets> campaign::status_assets() {
         return std::nullopt;
     screens::status_screen::assets a;
     a.cockpit.picture = fights_part().cockpit;
+    a.cockpit.view = fights_part().cockpit_view;
     a.cockpit.layout = cockpit_layout_in_use();
     a.cockpit.dial_sheets = dial_sheets_in_use();
     a.cockpit.lights = fights_part().lights;

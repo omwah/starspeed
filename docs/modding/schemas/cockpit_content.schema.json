@@ -9,6 +9,10 @@
         "picture": {
             "$ref": "#/$defs/name"
         },
+        "full_colour": {
+            "description": "pictures/<full_colour>.png, an RGB or RGBA picture of the cockpit seen in place of 'picture' wherever nothing live is drawn, in a game drawn in full colour. Pack format 11 brought it.",
+            "$ref": "#/$defs/name"
+        },
         "bracket_picture": {
             "$ref": "#/$defs/name"
         },

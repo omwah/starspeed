@@ -218,7 +218,8 @@ const written_kind written[] = {
      "theme:object scheme:string toggles:string looks:object"},
     {"cockpit content", "json_kinds.what_cockpit_content", "cockpit_content.schema.json",
      "content/cockpit.json", false, "", "",
-     "picture:string bracket_picture stars:object radar:object blink lights:objects gauge_bars "
+     "picture:string full_colour bracket_picture stars:object radar:object blink lights:objects "
+     "gauge_bars "
      "system_names glow_shades scenery"},
     {"lighting", "json_kinds.what_lighting", "lighting.schema.json", "content/lighting.json", false,
      "", "",

@@ -124,7 +124,8 @@ void status_screen::draw(screen_context& ctx) {
     if (panel_)
         panel_->apply_colours(r);
     r.clear(0, 0);
-    r.draw_sprite({}, 0, 0, window_backdrop(l, panel_.get(), instruments_, assets_.backdrop));
+    draw_window_backdrop(r, window_backdrop(l, panel_.get(), instruments_, assets_.backdrop),
+                         panel_.get());
     r.fill_rect({}, {static_cast<render::color_index>(st.fill), render::color_op::replace}, win);
 
     const auto shadow = static_cast<render::color_index>(st.shadow);
