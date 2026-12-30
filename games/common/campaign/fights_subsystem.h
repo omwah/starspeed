@@ -47,7 +47,7 @@ public:
     std::array<std::string, 12> combat_messages;
     std::vector<std::uint8_t> salvage_table;       ///< eight items for each species, from species 2
     std::shared_ptr<const content::image> cockpit; ///< the fight's cockpit picture
-    std::shared_ptr<const content::image> cockpit_view; ///< the same in full colour, if it has one
+    std::shared_ptr<screens::cockpit_picture> cockpit_view; ///< the same in full colour, if any
     std::string cockpit_name, cockpit_view_name, bracket_picture_name;
     supply::cockpit_content::scenery_look
         scenery; ///< the far-off body of a system (`content/cockpit.json`)

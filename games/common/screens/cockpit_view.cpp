@@ -7,11 +7,19 @@
 
 namespace starspeed::games::screens {
 
-cockpit_view::cockpit_view(std::shared_ptr<const content::image> view,
+cockpit_picture::cockpit_picture(std::shared_ptr<const content::image> of) : image(std::move(of)) {
+    if (!image || image->format != content::pixel_format::rgba8)
+        return;
+    for (std::size_t i = 3; i < image->pixels.size() && !clear_somewhere; i += 4)
+        clear_somewhere = image->pixels[i] != 255;
+}
+
+cockpit_view::cockpit_view(std::shared_ptr<cockpit_picture> view,
                            std::shared_ptr<const content::image> picture,
                            const cockpit_rect& window, std::span<const int> changing)
     : view_(std::move(view)), picture_(std::move(picture)), window_(window) {
-    if (!view_ || view_->format != content::pixel_format::rgba8 || !view_->valid() || !picture_ ||
+    if (!view_ || !view_->image || view_->image->format != content::pixel_format::rgba8 ||
+        !view_->image->valid() || !picture_ ||
         picture_->format != content::pixel_format::indexed8 || !picture_->valid()) {
         view_.reset();
         return;
@@ -50,7 +58,9 @@ void cockpit_view::lay_under(render::renderer& r, content::image& shown, int x, 
         render::view cut;
         cut.origin_x = x + part.x, cut.origin_y = y + part.y;
         cut.max_x = part.w - 1, cut.max_y = part.h - 1;
-        draw_view_over(r, kept_, view_.get(), {-part.x, -part.y, across, down}, cut);
+        if (view_->clear_somewhere)
+            r.draw_sprite(cut, -part.x, -part.y, *picture_);
+        draw_view_over(r, view_->kept, view_->image.get(), {-part.x, -part.y, across, down}, cut);
     }
     for (int row = 0; row < down; ++row) {
         const auto first = static_cast<std::size_t>(row) * static_cast<std::size_t>(across);

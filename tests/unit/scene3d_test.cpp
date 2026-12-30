@@ -21,6 +21,7 @@
 #include "games/wide/screens/cinematic_camera.h"
 #include "games/wide/screens/fight_view_wide.h"
 #include "render/indexed_renderer.h"
+#include "render/two_plane_renderer.h"
 #include "wide_fight_toys.h"
 
 #include <algorithm>
@@ -1990,6 +1991,58 @@ TEST(scene3d_screen, a_cockpit_shows_its_panel_its_plain_lines_or_its_view_alone
     EXPECT_EQ(clean.second, 0);
     EXPECT_GT(bare.second, 0) << "the plain view's lines";
     EXPECT_LT(bare.first, 320 * 80 / 20);
+}
+
+TEST(scene3d_screen, a_fade_takes_a_cockpit_in_full_colour_with_it) {
+    // (On a renderer that draws full colour for a game with no meshes, where a fade is the
+    // palette's: the cockpit's picture does not follow the palette.)
+    screen_fixture f;
+    auto full = std::make_shared<starspeed::content::image>();
+    full->width = 320, full->height = 200;
+    full->format = starspeed::content::pixel_format::rgba8;
+    full->pixels.assign(std::size_t{320} * 200 * 4, 255);
+    f.more_setup = [](director_setup& s) {
+        s.look_of_cockpit = [](const cockpit_record&) -> starspeed::core::result<cockpit_look> {
+            return cockpit_look{};
+        };
+    };
+    f.more_assets = [&](screen::assets& a) {
+        a.cockpit.panel = [&](const cockpit_record&)
+            -> starspeed::core::result<starspeed::games::screens::cockpit_panel::assets> {
+            starspeed::games::screens::cockpit_panel::assets art;
+            art.picture = starspeed::test::pattern(320, 200, 7);
+            art.view = std::make_shared<starspeed::games::screens::cockpit_picture>(full);
+            return art;
+        };
+    };
+    f.script->each = [](director& d) {
+        if (d.tick() == 0) {
+            EXPECT_TRUE(d.bodies().add(body("tug", "player"), d.setup().models, 0));
+            cockpit_record c;
+            c.of = "tug", c.id = "seat", c.layout = cockpit_record::layout_kind::ship;
+            EXPECT_TRUE(d.add_cockpit(c));
+            d.view_cockpit(d.cockpit_of("seat"));
+        }
+        if (d.tick() == 2)
+            d.set_fade({fade::to::black, 0, true, 2, 10});
+        return true;
+    };
+    f.make();
+    starspeed::render::two_plane_renderer r(1, {320, 200});
+    starspeed::games::ui::screen_context ctx{r, f.input, f.font, f.theme};
+    const auto brightest = [&] {
+        f.shown->draw(ctx);
+        const auto& drawn = r.screen_image();
+        int most = 0;
+        for (std::size_t i = 0; i < drawn.pixels.size(); i += 4)
+            most = std::max<int>(most, drawn.pixels[i]);
+        return most;
+    };
+    f.tick();
+    EXPECT_EQ(brightest(), 255) << "the cockpit's picture is seen";
+    for (int t = 0; t < 14; ++t)
+        f.tick();
+    EXPECT_LT(brightest(), 8);
 }
 
 /// A scene's screen with a tug and a guard ahead of it, the cockpits of `cockpits` (as the set file

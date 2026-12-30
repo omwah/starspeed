@@ -45,7 +45,8 @@ std::shared_ptr<content::image> full_picture(int scale) {
 }
 
 cockpit_view view_of(int scale) {
-    return {full_picture(scale), palette_picture(), window, std::array<int, 1>{glow}};
+    return {std::make_shared<cockpit_picture>(full_picture(scale)), palette_picture(), window,
+            std::array<int, 1>{glow}};
 }
 
 /// The cockpit as put together: the window dark but for a star, a lamp lit and one gone black.
@@ -103,6 +104,22 @@ TEST(cockpit_view, what_is_live_is_drawn_over_the_picture_and_the_rest_shows_it)
             expect(6, 2, pal.colors[lamp], "a star in the window");
             expect(8, 3, pal.colors[0], "the dark of the window");
         }
+}
+
+TEST(cockpit_view, where_the_picture_is_clear_the_palette_one_is_seen) {
+    render::two_plane_renderer r(1, space);
+    r.set_palette(0, colours().colors);
+    r.clear(0, 0);
+    auto full = full_picture(1);
+    full->pixels[3] = 0; // (its first pixel)
+    cockpit_view view(std::make_shared<cockpit_picture>(full), palette_picture(), window,
+                      std::array<int, 1>{glow});
+    auto shown = composed();
+    view.lay_under(r, shown);
+    r.draw_sprite({}, 0, 0, shown);
+    const auto drawn = r.screen_image();
+    EXPECT_EQ(drawn.pixels[0], panel);
+    EXPECT_EQ(drawn.pixels[4], painted.r);
 }
 
 TEST(cockpit_view, a_display_of_256_colours_shows_the_palette_picture) {

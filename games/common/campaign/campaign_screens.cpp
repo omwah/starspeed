@@ -41,7 +41,9 @@ std::shared_ptr<const content::image> campaign::load_cockpit() {
     if (picture && !screens::cockpit_panel::fits(*picture, cockpit_layout_in_use()))
         return nullptr;
     if (picture && !fights_part().cockpit_view && !fights_part().cockpit_view_name.empty())
-        fights_part().cockpit_view = content_->picture(fights_part().cockpit_view_name);
+        if (auto view = content_->picture(fights_part().cockpit_view_name))
+            fights_part().cockpit_view =
+                std::make_shared<screens::cockpit_picture>(std::move(view));
     return picture;
 }
 

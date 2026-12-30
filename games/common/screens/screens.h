@@ -1085,7 +1085,7 @@ public:
         /// fight is drawn on a plain field with text under it.
         std::shared_ptr<const content::image> cockpit;
         /// The same in full colour, seen where nothing live is drawn (null: none).
-        std::shared_ptr<const content::image> cockpit_view;
+        std::shared_ptr<cockpit_picture> cockpit_view;
         /// How much fuel the ship has now, for the gauge on the right panel (none: a full tank).
         std::function<int()> fuel;
         int missiles = 10; ///< in the ship's store (one for every kind)

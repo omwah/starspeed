@@ -1921,12 +1921,13 @@ void screen::draw(ui::screen_context& ctx) {
     draw_boxes(ctx);
 
     // The fade: a cover of the colour as clear as the fade is far from it; on a picture of the
-    // palette's colours alone (no meshes, nothing clear), the palette itself, toward the colour.
+    // palette's colours alone (no meshes, nothing clear, no cockpit in full colour), the palette
+    // itself, toward the colour.
     if (amount <= 0)
         return;
-    if (layered) {
+    if (layered || (panel && panel->panel->view().seen_on(r))) {
         // (A layer of its own, laid over the whole frame as it stands: the meshes' too.)
-        const int per_unit = std::max(1, assets_.presentation->pixels_per_unit(l.space));
+        const int per_unit = std::max(1, r.pixels_per_unit());
         fade_layer_.start(across * per_unit, down * per_unit);
         // (Laid on with `fill`, so that a GPU drawing the frame takes these pixels as they are:
         // the layer has no passes for it to draw.)

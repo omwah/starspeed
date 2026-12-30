@@ -151,8 +151,11 @@ what the palette picture has in the entries of the glow and of the blinking lamp
 the palette one from the full-colour one with `starspeed-pack picture`. What the pictures have in the view's window is
 not seen.
 
-A missile's or another craft's panel (`bracket_picture`, and `crafts` of the cockpit's layout) and the cockpits of
-`layouts/cockpits/` are palette pictures only.
+Where the full-colour picture is clear, the palette one is seen through it.
+
+These are palette pictures only: a missile's or another craft's panel (`bracket_picture`, and `crafts` of the cockpit's
+layout), the cockpits a 3D scene has from `layouts/cockpits/`, and the cockpit that the film of the ship docking at its
+home base ends in (the cockpit the ship then leaves the bay in is in full colour).
 
 ### The far-off bodies of a system: `scenery`
 

@@ -35,7 +35,7 @@ public:
     struct assets {
         std::shared_ptr<const content::image> picture;
         /// The same in full colour, seen where nothing live is drawn (null: none).
-        std::shared_ptr<const content::image> view;
+        std::shared_ptr<cockpit_picture> view;
         std::vector<light_rect> lights;
         std::array<std::uint16_t, 6> glow_shades{163, 163, 164, 165, 165, 164};
         std::array<std::uint8_t, 4> light_colours{73, 168, 174, 13};
