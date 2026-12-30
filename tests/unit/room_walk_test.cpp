@@ -1441,6 +1441,25 @@ TEST(room_walk_script, a_click_whose_walk_is_refused_does_nothing) {
     EXPECT_EQ(w.walk->screen_name(), "room.lamp_wheel") << w.failure;
 }
 
+TEST(room_walk_script, a_key_shared_with_the_act_key_leaves_the_walk_it_began_its_act) {
+    const auto pack = script_copy("shared_key", "r.on_key('go', function(r)\n"
+                                                "  ss.vars.add('heard', 1)\n"
+                                                "end)\n");
+    std::ofstream(pack / "scripts/wheel.lua", std::ios::binary | std::ios::app)
+        << "\nss.register_action('mod.small-trade.go', {'key:return'}, 'room')\n";
+    walk_run w("shared_key", pack, "walk.input", 300);
+    ASSERT_TRUE(w.walk);
+    auto* const room = w.room();
+    ASSERT_NE(room, nullptr) << w.failure;
+    // (Tab goes on to the window, and Return sends the captain there to act on it.)
+    ASSERT_TRUE(long_ebb_tests::press(*w.walk, "key:tab"));
+    const auto heard = w.variable("mod.small-trade.heard");
+    ASSERT_TRUE(long_ebb_tests::press(*w.walk, "key:return"));
+    EXPECT_EQ(room->pending_act(), room->room().find("window"));
+    EXPECT_EQ(w.variable("mod.small-trade.heard"), heard);
+    ASSERT_TRUE(w.until_done([&] { return room->blocked(); }, 400)) << "the window is acted on";
+}
+
 TEST(room_walk_script, the_arrows_walk_the_captain_where_the_set_file_gives_them_to_walking) {
     const auto pack = script_copy("arrows", "");
     const auto set = pack / "rooms/lamp_wheel.json";

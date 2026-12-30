@@ -1160,8 +1160,12 @@ ui::screen_action screen::update(ui::screen_context& ctx) {
             clicks_.erase(clicks_.begin());
             click_at(x, y);
         } else {
+            const auto walk_before = pending_walk_;
             point(ctx);
-            hear_keys(ctx);
+            // (A walk to a thing just begun is what the key did: its act is not dropped for the
+            // script's.)
+            if (pending_walk_ == 0 || pending_walk_ == walk_before)
+                hear_keys(ctx);
         }
         // (Left and Right, Page Up and Page Down turn the pages of words that have more than one:
         // while a handler blocks, as the arrows go through the objects otherwise.)

@@ -729,7 +729,7 @@ end)
   or while a page is over the room is not kept for later. Where the player's actor is on its way to act on something,
   it walks on and does not act.
 - The room's own keys go first. Where one of them shares a key with the script's, both are heard, unless what the
-  room's key did started a handler or left the room. The key does nothing with Alt held.
+  room's key did started a handler, sent the player's actor to act on something or left the room. The key does nothing with Alt held.
 - The game warns as it starts of a key that two actions of a room share, and so does `starspeed-pack check`, unless the pack
   says it is [meant](packs.md#keys-that-are-shared-on-purpose-shared_keys). Free in every
   room are the letters and the digits; Tab, Return, Space, Escape, the arrows and F2 are taken.

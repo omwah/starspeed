@@ -430,17 +430,19 @@ public:
     void on_key(lua_State* l, int index, const std::string& action) {
         const auto at = std::ranges::find(keys_, action, &std::pair<std::string, int>::first);
         const bool there = at != keys_.end();
-        if (there)
-            luaL_unref(l, LUA_REGISTRYINDEX, at->second);
         if (lua_isnoneornil(l, index)) {
-            if (there)
+            if (there) {
+                luaL_unref(l, LUA_REGISTRYINDEX, at->second);
                 keys_.erase(at);
+            }
             return;
         }
+        // (The new one is kept before the old is let go: keeping it raises an error where the mod's
+        // memory is spent.)
         lua_pushvalue(l, index);
         const int function = luaL_ref(l, LUA_REGISTRYINDEX);
         if (there)
-            at->second = function;
+            luaL_unref(l, LUA_REGISTRYINDEX, std::exchange(at->second, function));
         else
             keys_.emplace_back(action, function);
     }
