@@ -32,8 +32,9 @@ static_assert(sizeof(draw_block) == 96);
 /// What a ball's fragment shader is given with each draw.
 struct ball_block {
     float light[4];
-    std::int32_t side;
-    std::int32_t unused[3];
+    std::int32_t side, in_colour;
+    float night;
+    std::int32_t unused;
 };
 static_assert(sizeof(ball_block) == 32);
 
@@ -1101,6 +1102,8 @@ void sdl_gpu_surface::record_draws(SDL_GPUCommandBuffer* cmd, SDL_GPURenderPass*
             ball_block look{};
             std::memcpy(look.light, d.light.data(), sizeof look.light);
             look.side = d.ball;
+            look.in_colour = d.ball_in_colour ? 1 : 0;
+            look.night = d.ball_night;
             SDL_PushGPUFragmentUniformData(cmd, 0, &look, sizeof look);
             if (laid.any())
                 bind_laid(cmd, pass, d, laid, 1);

@@ -30,18 +30,37 @@ The Long Ebb's own [`pilot.json`](../../../games/long_ebb/pilot.json) is the exa
 | `suits` | 1 to 4 suits; the first is chosen as the page opens |
 | `suits[].id`, `name` | what the saved game holds, and what the player reads |
 | `suits[].costume` | a [sprite](sprites.md) of `sprites/` with a `stand_s` tag, whose first frame the page shows, cut to what is drawn of it and fitted to 260 by 420; a room's pilot wears it (below), so it has the tags a [costume](rooms.md#walking) needs if a room is to walk it |
-| `suits[].ramps` | the runs of the sheet's palette entries that a scheme repaints, each `[first, count]` |
-| `suits[].schemes` | 1 to 8 colour schemes: an `id`, a `name`, and for any of the ramps the palette entry each of its entries becomes (as many as the run is long). The page's swatch shows the first two ramps in the order of their names |
+| `suits[].ramps` | what a scheme repaints, by name: a cloth, `{"mask": colour, "colours": [colour, ...]}`, or a run of the sheet's palette entries, `[first, count]`; see [below](#a-suits-colours) |
+| `suits[].schemes` | 1 to 8 colour schemes: an `id`, a `name`, and for any of the ramps what each of its `colours` becomes, or the palette entry each entry of its run becomes (as many as the ramp has). The page's swatch shows the first two ramps in the order of their names |
 
 ## A suit's colours
 
-Keep the parts a scheme may repaint on runs of palette entries that nothing else of the costume uses, each run one
+**A costume [in full colour](sprites.md#a-sprite-in-full-colour)** needs no palette. Its sprite has a
+[`dye_mask`](sprites.md#dyes) that shows each cloth in a flat colour of its own. A ramp says which colour that is (`mask`,
+not black) and which colours the cloth is drawn in on the sheet, from its darkest to its lightest (`colours`, one or more);
+a scheme gives as many colours to put in their place. A colour is `[red, green, blue]` or a name of
+[`colours.json`](packs.md#the-colours-file-coloursjson).
+
+```json
+"ramps": {"jacket": {"mask": [255, 0, 0], "colours": [[24, 32, 60], [96, 120, 190]]},
+          "trousers": {"mask": [0, 255, 0], "colours": [[20, 20, 22], [120, 118, 110]]}},
+"schemes": [
+  {"id": "navy", "name": "Navy", "colours": {}},
+  {"id": "rust", "name": "Rust", "colours": {"jacket": [[60, 20, 14], [200, 90, 60]]}}
+]
+```
+
+A ramp the scheme leaves out keeps the colours of the sheet. With a palette mask, its entry 0 is of no cloth, whatever colour
+the palette has there. `starspeed-pack check` warns of a cloth whose colour the mask
+shows nowhere. A display of 256 colours shows the suit in the nearest colours of the palette in use, found by the game.
+
+**A costume that is a palette picture** is dyed by its entries. Keep the parts a scheme may repaint on runs of palette entries that nothing else of the costume uses, each run one
 material from dark to light, and name the runs in `ramps`. A scheme puts each run on other entries of
 [the game's palette](packs.md#the-games-palette); entries in no run keep their own colours. One sheet so serves every
 scheme.
 
-A costume may be [in full colour](sprites.md#a-sprite-in-full-colour): its sprite then needs a [`dye_mask`](sprites.md#dyes),
-which says of each pixel of the cloth which entry of a ramp it is. The ramps and schemes are written the same way.
+A costume in full colour may be dyed by entries too, with [a palette mask](sprites.md#dyes): its ramps and schemes are then
+written this way. All the ramps of a suit are of one kind.
 
 ## The name in the words
 

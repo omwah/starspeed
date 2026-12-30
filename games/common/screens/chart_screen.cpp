@@ -100,6 +100,7 @@ const chart_layout& original_chart_layout() {
 starmap_screen::starmap_screen(environment env, std::vector<entt::entity> systems, open_system open,
                                chart_layout layout)
     : env_(env), layout_(std::move(layout)), systems_(std::move(systems)), open_(std::move(open)) {
+    given_.take(chart_colours(layout_));
     // Start on the player's current system if there is one.
     for (auto p : env_.world.view<player_tag, location>()) {
         const auto here = env_.world.get<location>(p).system;
@@ -131,12 +132,85 @@ void starmap_screen::set_map(map_assets map) {
         map.picture->format != content::pixel_format::indexed8)
         return;
     map_ = std::move(map);
+    map_entries_.reset();
+    for (const auto* const picture : {map_->picture.get(), map_->dim_picture.get(),
+                                      map_->tide_picture.get(), map_->dial_sheet.get()})
+        if (picture)
+            map_entries_ |= ui::entries_used(*picture);
+    // (The suns of the map in three dimensions are drawn in these.)
+    for (const auto& [name, entry] : map_->space.sun_colours)
+        map_entries_.set(static_cast<std::uint8_t>(entry));
+    for (const auto entry : map_->space.holder_colours)
+        map_entries_.set(entry);
     if (space)
         open_space();
 }
 
+bool starmap_screen::own_colours(const chart_overlay* overlay) const {
+    return given_.any_own() ||
+           (overlay && std::ranges::any_of(overlay->marks, [](const chart_mark& mark) {
+                return ui::is_own_colour(mark.colour) || ui::is_own_colour(mark.name_colour);
+            }));
+}
+
+void starmap_screen::place_colours(const screen_context& ctx, std::bitset<256> used,
+                                   const std::bitset<256>& left, chart_overlay* overlay) {
+    if (!own_colours(overlay))
+        return;
+    const auto& c = ctx.colors;
+    for (const auto entry :
+         {c.text, c.dim, c.highlight, c.highlight_text, c.frame, c.background, c.warning})
+        used.set(entry);
+    auto colours = given_.all();
+    if (overlay)
+        for (const auto& mark : overlay->marks)
+            colours.insert(colours.end(), {mark.colour, mark.name_colour});
+    auto& r = ctx.renderer;
+    auto& places = places_.in(r.palette(), used, std::move(colours), left);
+    given_.put(chart_colours(layout_), places);
+    if (overlay)
+        for (auto& mark : overlay->marks)
+            mark.colour = places.entry(mark.colour),
+            mark.name_colour = places.entry(mark.name_colour);
+    places.show(r);
+}
+
+std::pair<std::bitset<256>, std::bitset<256>>
+starmap_screen::cockpit_entries(const content::image& panel_picture) {
+    // (The pictures are looked through once: only what the panel has made of them is another with
+    // each picture drawn.)
+    if (!cockpit_pictures_) {
+        cockpit_pictures_ = panel_->entries_drawn();
+        for (const auto& picture : assets_->info.pictures)
+            *cockpit_pictures_ |= ui::entries_used(picture);
+    }
+    auto used = *cockpit_pictures_ | ui::entries_used(panel_picture);
+    std::bitset<256> left;
+    const auto run = [](std::bitset<256>& of, int first) {
+        for (int i = std::max(first, 0); i < std::min(first + 32, 256); ++i)
+            of.set(static_cast<std::size_t>(i));
+    };
+    for (const int entry : panel_->written_entries())
+        left.set(static_cast<std::uint8_t>(entry));
+    // (The star's shades are another system's with every choice.)
+    run(left, layout_.below.star_colours);
+    const auto planet = [&](const chart_layout::planet_look& look) {
+        run(used, look.colours);
+        if (look.upper)
+            run(used, *look.upper);
+    };
+    for (const auto& look : layout_.below.planets)
+        planet(look);
+    planet(layout_.below.other_planet);
+    for (const auto system : systems_)
+        used.set(
+            static_cast<std::uint8_t>(env_.world.get<star_system_info>(system).header_fields[2]));
+    return {used, left};
+}
+
 void starmap_screen::set_assets(assets a) {
     assets_ = std::move(a);
+    cockpit_pictures_.reset();
     colours_ = assets_->palette;
     panel_ = std::make_unique<cockpit_panel>(assets_->cockpit, colours_);
     wait_ = wait_ticks;
@@ -646,6 +720,7 @@ std::optional<std::size_t> starmap_screen::plain_line_at(int x, int y, int line_
 void starmap_screen::draw_plain(screen_context& ctx) {
     auto& r = ctx.renderer;
     const auto& plain = layout_.plain;
+    place_colours(ctx, {}, {}, nullptr);
     r.clear(0, ctx.colors.background);
     render::text_style st;
     st.fg = ctx.colors.highlight;
@@ -1013,13 +1088,14 @@ void starmap_screen::draw_map(screen_context& ctx) {
     const auto& m = *map_;
     const auto& l = layout_;
     const auto& look = *l.map;
+    // What the game's rules put over the chart (asked once a frame): the dial, the tide, the marks.
+    chart_overlay overlay = overlay_ ? overlay_() : chart_overlay{};
     ui::install_image_palette(r, *m.picture);
+    place_colours(ctx, map_entries_, {}, &overlay);
     r.clear(0, static_cast<render::color_index>(l.clear_colour));
     r.draw_sprite({}, look.at.x, look.at.y, *m.picture);
     draw_view_over(r, kept_, m.view.get(),
                    {look.at.x, look.at.y, m.picture->width, m.picture->height});
-    // What the game's rules put over the chart (asked once a frame): the dial, the tide, the marks.
-    const chart_overlay overlay = overlay_ ? overlay_() : chart_overlay{};
     draw_dial(ctx, overlay.day);
     auto text = [&](int x, int y, std::string_view s, render::color_index colour) {
         render::text_style style;
@@ -1119,10 +1195,14 @@ void starmap_screen::draw(screen_context& ctx) {
     panel_->apply_colours(r);
     if (st.instruments.model)
         panel_->refresh_lights(*st.instruments.model); // (as the ship is from the first picture on)
-    r.clear(0, static_cast<render::color_index>(l.clear_colour));
     content::image picture;
     picture.width = panel_->space().width, picture.height = panel_->space().height;
     picture.pixels = panel_->compose(st.instruments);
+    if (own_colours(nullptr)) {
+        const auto [used, left] = cockpit_entries(picture);
+        place_colours(ctx, used, left, nullptr);
+    }
+    r.clear(0, static_cast<render::color_index>(l.clear_colour));
     panel_->show(r, picture, l.cockpit.x, l.cockpit.y);
     auto text = [&](int x, int y, const std::string& s, int colour) {
         render::text_style style;

@@ -1356,7 +1356,9 @@ void screen::place_colours(render::renderer& r) {
         const auto dyed = d.setup().dyes.find(o.record.sprite);
         if (dyed == d.setup().dyes.end())
             continue;
-        const auto& [table, runs] = dyed->second;
+        // (A cloth dyed with no palette takes nothing from it.)
+        const auto& table = dyed->second.table;
+        const auto& runs = dyed->second.runs;
         for (std::size_t entry = 1; entry < table.size(); ++entry)
             if (at->second.test(entry))
                 used.set(table[entry]);

@@ -3,6 +3,7 @@
 
 #include "core/error.h"
 #include "core/layout.h"
+#include "games/common/ui/colour_places.h"
 
 #include <array>
 #include <cstddef>
@@ -82,8 +83,11 @@ struct ending_layout {
     };
 
     core::layout_space space;
-    int text_colour = 0;               ///< the palette entry the words are drawn in
-    std::array<int, 3> text_shade{};   ///< its colour once faded in (VGA 6-bit values)
+    /// The colour of the words: a palette entry, which takes the colour `text_shade` (VGA 6-bit
+    /// values) as they fade in, or another colour (ui/colour_places.h), which is what they are
+    /// then.
+    int text_colour = 0;
+    std::array<int, 3> text_shade{};
     std::string fonts;                 ///< the name of the fonts the words are in
     int text_font = 0, title_font = 0; ///< which of them: the words', and the closing title's
     star_field stars;
@@ -110,11 +114,21 @@ struct ending_layout {
     friend bool operator==(const ending_layout&, const ending_layout&) = default;
 };
 
+/// The colours of `layout` that are no part of a run of entries.
+inline std::vector<int*> ending_colours(ending_layout& layout) {
+    std::vector<int*> out{&layout.text_colour};
+    if (layout.page_panel)
+        out.push_back(&layout.page_panel->colour);
+    return out;
+}
+
 /// Reads a layout record from its JSON (`file` names it in what is said of a mistake). Every key
-/// is needed but `shape`, `stars.spread`, `page_heading` and `page_panel`; an outcome is two lists
-/// of fades, or an object with `passes` and, if it has them, `name`, `paragraphs`, `prompt`,
-/// `scene` and `cut`; a key it does not
-/// know, a value of the wrong kind or out of range is refused, naming the file and the place.
-core::result<ending_layout> read_ending_layout(std::string_view text, const std::string& file);
+/// is needed but `shape`, `text_shade` (where `text_colour` is no palette entry), `stars.spread`,
+/// `page_heading` and `page_panel`; an outcome is two lists of fades, or an object with `passes`
+/// and, if it has them, `name`, `paragraphs`, `prompt`, `scene` and `cut`; a key it does not know,
+/// a value of the wrong kind or out of range is refused, naming the file and the place. `names` are
+/// the colours the pack names (null: any name is taken for one, unseen).
+core::result<ending_layout> read_ending_layout(std::string_view text, const std::string& file,
+                                               const ui::colour_names* names = nullptr);
 
 } // namespace starspeed::games::common

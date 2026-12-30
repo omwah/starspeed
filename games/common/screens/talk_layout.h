@@ -220,4 +220,21 @@ struct talk_layout {
     friend bool operator==(const talk_layout&, const talk_layout&) = default;
 };
 
+/// Every colour of `layout`, the page's ground first.
+inline std::vector<int*> talk_colours(talk_layout& layout) {
+    auto& l = layout;
+    std::vector<int*> out{&l.clear_colour,  &l.bar.colour,      &l.button_area.colour,
+                          &l.window_colour, &l.text_colour,     &l.label_colour,
+                          &l.label_shadow,  &l.choice_colour,   &l.choice_flash,
+                          &l.arrow_colour,  &l.arrow_flash,     &l.more_above.from,
+                          &l.more_above.to, &l.more_below.from, &l.more_below.to};
+    if (l.captions) {
+        auto& c = *l.captions;
+        out.insert(out.end(), {&c.bezel_colour, &c.bezel_line, &c.name_colour, &c.light_colour,
+                               &c.colour, &c.marks_colour, &c.choice_colour, &c.chosen_colour,
+                               &c.review_panel, &c.review_line});
+    }
+    return out;
+}
+
 } // namespace starspeed::games::screens

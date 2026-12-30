@@ -131,7 +131,7 @@
         "fuel_required": {"description": "Where the fuel the journey to the chosen system needs is told (its left and top); left out, not told. Nothing is told while the ship is at the chosen system.", "$ref": "#/$defs/journey_place"},
         "fuel_onboard": {"description": "Where the fuel aboard is told, with the line above.", "$ref": "#/$defs/journey_place"},
         "distance": {"description": "Where the distance to the chosen system is told, with the lines above.", "$ref": "#/$defs/journey_place"},
-        "warning_colour": {"description": "The palette entry the fuel the journey needs is drawn in when the ship has less than that (left out: the toolkit's warning colour).", "$ref": "#/$defs/colour"}
+        "warning_colour": {"description": "The colour the fuel the journey needs is drawn in when the ship has less than that (left out: the toolkit's warning colour).", "$ref": "#/$defs/colour"}
       }
     },
     "steps": {
@@ -250,7 +250,7 @@
     "place": {"type": "integer", "minimum": 0, "maximum": 4095},
     "size": {"type": "integer", "minimum": 1, "maximum": 4096},
     "offset": {"type": "integer", "minimum": -4096, "maximum": 4096},
-    "colour": {"description": "A palette entry.", "type": "integer", "minimum": 0, "maximum": 255},
+    "colour": {"$ref": "sequence.schema.json#/$defs/colour"},
     "range": {"description": "The first of 32 palette entries.", "type": "integer", "minimum": 0, "maximum": 224},
     "rgb": {"type": "array", "minItems": 3, "maxItems": 3, "items": {"type": "integer", "minimum": 0, "maximum": 255}},
     "point": {

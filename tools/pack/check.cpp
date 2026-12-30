@@ -25,8 +25,11 @@
 #include "games/common/hooks/scene3d_scripts.h"
 #include "games/common/host/game_host.h"
 #include "games/common/old_names.h"
+#include "games/common/screens/drawn_entries.h"
 #include "games/common/screens/form_json.h"
+#include "games/common/screens/pilot.h"
 #include "games/common/screens/scenery_bodies.h"
+#include "games/common/screens/sprite_colour.h"
 #include "games/common/screens/star_map_view.h"
 #include "games/common/screens/system_view_layout.h"
 #include "games/common/screens/trade_lines.h"
@@ -46,8 +49,10 @@
 #include "games/wide/pack/pack_game.h"
 #include "games/wide/pack/pack_module.h"
 #include "games/wide/pack/palette_pictures.h"
+#include "games/wide/pack/pilot_json.h"
 #include "games/wide/pack/window_layout_json.h"
 #include "games/wide/pack/withheld_screens.h"
+#include "games/wide/present/ball_picture.h"
 #include "games/wide/present/mesh_painter.h"
 #include "games/wide/present/surface_looks.h"
 #include "games/wide/room/room_base.h"
@@ -184,6 +189,7 @@ public:
             check_ending();
             check_textures();
             check_even_light_format();
+            check_mesh_lists();
             check_glass_format();
             check_cues();
             check_front_end();
@@ -1375,6 +1381,63 @@ private:
                                  {file, name, std::to_string(gp::glass_format)}));
                     return;
                 }
+    }
+
+    /// The lists of meshes in `models/`: one the game cannot read, where nothing has told of it yet
+    /// (it then shows none of its meshes, saying nothing); and the pictures the meshes are painted
+    /// from as balls: each is there and of a form a ball can have, and a pack with one in full
+    /// colour says the format that brought it.
+    void check_mesh_lists() {
+        std::string newer; // (the first thing that needs the format)
+        for (const auto& path : in_folder("models", ".json")) {
+            const auto bytes = files_.read(path);
+            const auto list = bytes ? games::supply::read_mesh_list_json(
+                                          std::string(bytes->begin(), bytes->end()), path)
+                                    : std::unexpected(bytes.error());
+            if (!list) {
+                if (std::ranges::none_of(
+                        found_, [&](const problem& p) { return !p.warning && p.file == path; }))
+                    add_error(path, list.error());
+                continue;
+            }
+            for (const auto& entry : list->entries) {
+                if (entry.ball.empty())
+                    continue;
+                if (entry.ball_night && newer.empty())
+                    newer = core::tr("check.ball_night_on_mesh", {path, entry.name});
+                const std::string picture = "models/" + entry.ball;
+                if (lfs_.contains(vfs::normalise_path(picture)))
+                    continue;
+                const auto refused = [&](const std::string& why) {
+                    add(path, "'" + entry.name + "'",
+                        core::tr("check.balls_picture_cannot_used", {picture, why}));
+                };
+                const auto file = files_.read(picture);
+                if (!file) {
+                    refused(file.error().message);
+                    continue;
+                }
+                const auto about = formats::describe_png(*file);
+                if (!about) {
+                    refused(about.error().message);
+                    continue;
+                }
+                if (const auto fits = games::present::ball_picture_fits(*about); !fits)
+                    refused(fits.error().message);
+                // (Its pixels too: the game cannot use a picture that is damaged further in.)
+                else if (const auto whole = formats::decode_png(*file); !whole)
+                    refused(whole.error().message);
+                else if (!about->pal && newer.empty())
+                    newer = core::tr("check.ball_in_full_colour", {path, entry.name});
+                else if (about->pal && entry.ball_night)
+                    add_warning(path, "'" + entry.name + "'",
+                                core::tr("check.ball_night_with_palette", {picture}));
+            }
+        }
+        if (manifest_ && !newer.empty() && manifest_->format < gp::full_colour_balls_format)
+            add(std::string(gp::manifest_file), "format",
+                core::tr("check.pack_has_which_needs_pack",
+                         {newer, std::to_string(gp::full_colour_balls_format)}));
     }
 
     /// A pack that has textures says the format that brought them.
@@ -2676,6 +2739,13 @@ private:
             if (picture->pal)
                 palette = *picture->pal;
         }
+        check_colours_over(file, place, std::move(colours), used, palette);
+    }
+
+    /// The same over what is drawn in the entries `used` of `palette`.
+    void check_colours_over(const std::string& file, const std::string& place,
+                            std::vector<int> colours, const std::bitset<256>& used,
+                            std::optional<content::palette> palette) {
         if (!palette)
             return; // (what it is drawn in is known only as the game is played)
         std::ranges::copy(games::ui::toolkit_colours(), palette->colors.begin() + 240);
@@ -2860,8 +2930,96 @@ private:
             add(file, place, core::tr("check.there_no_font_fonts_json", {name}));
     }
 
+    /// The numbers of `colours`, which a layout's list of its colours points at.
+    static std::vector<int> colour_values(const std::vector<int*>& colours) {
+        std::vector<int> out;
+        for (const int* const colour : colours)
+            out.push_back(*colour);
+        return out;
+    }
+
+    /// The colours the layouts of the chart, the system page, the trading page, the talk, the
+    /// engine room and the ending give as no entries. (The runs of entries a page is drawn in, or
+    /// whose colours change, go with them as numbers: no colour may take one of those.)
+    void check_page_colours() {
+        if (!whole_)
+            return;
+        const auto run = [](std::vector<int>& colours, int first, int count) {
+            for (int i = first; i < first + count && i < 256; ++i)
+                colours.push_back(i);
+        };
+        auto chart = content().chart_layout();
+        auto of_chart = colour_values(games::screens::chart_colours(chart));
+        std::vector<std::string> pictures;
+        if (const auto& map = chart.map) {
+            if (map->dim)
+                pictures.push_back(map->dim->picture);
+            if (map->tide)
+                pictures.push_back(map->tide->picture);
+            if (map->dial)
+                pictures.push_back(map->dial->sheet);
+            pictures.push_back(map->picture);
+        } else {
+            pictures.push_back(content().cockpit().picture);
+            run(of_chart, chart.below.star_colours, 32);
+            for (const auto& planet : chart.below.planets) {
+                run(of_chart, planet.colours, 32);
+                run(of_chart, planet.upper.value_or(planet.colours), 32);
+            }
+            run(of_chart, chart.below.other_planet.colours, 32);
+        }
+        check_drawn_colours("layouts/chart.json", "(file)", of_chart, pictures);
+        auto system = content().system_view();
+        check_drawn_colours("layouts/system_view.json", "colours",
+                            colour_values(games::screens::system_view_colours(system)), {});
+        if (const auto& page = content().trading().page) {
+            auto layout = page->page.layout;
+            check_drawn_colours(games::screens::trade_page_record_file, "(file)",
+                                colour_values(games::screens::trade_colours(layout)),
+                                {layout.sheet, layout.backdrop});
+        }
+        if (const auto& room = content().engine_room()) {
+            auto layout = room->layout;
+            const auto& named = layout.pictures;
+            check_drawn_colours("layouts/engine_room.json", "(file)",
+                                colour_values(games::screens::engine_room_colours(layout)),
+                                {named.sheet_a, named.sheet_b, named.fans, named.backdrop});
+        }
+        if (auto talk = content().translator().layout) {
+            const std::string file = "layouts/talk.json";
+            const auto colours = colour_values(games::screens::talk_colours(*talk));
+            check_drawn_colours(file, "(file)", colours, {talk->buttons_picture});
+            const auto buttons = content().picture(talk->buttons_picture);
+            if (std::ranges::any_of(colours, games::ui::is_own_colour))
+                for (const auto& path : in_folder("scenes/2d", ".json")) {
+                    const auto name = path.substr(path.rfind('/') + 1);
+                    const auto terrain =
+                        content().terrain(name.substr(0, name.size() - std::size(".json") + 1));
+                    if (!terrain || !terrain->pal)
+                        continue;
+                    auto used = games::ui::entries_used(*terrain);
+                    if (buttons)
+                        used |= games::ui::entries_used(*buttons);
+                    for (const auto& sprite : content().terrain_sprites(
+                             name.substr(0, name.size() - std::size(".json") + 1)))
+                        if (sprite.sheet)
+                            used |= games::screens::entries_drawn(*sprite.sheet);
+                    check_colours_over(file, "over " + path, colours, used, terrain->pal);
+                }
+        }
+        if (auto ending = content().ending().layout) {
+            auto colours = colour_values(games::common::ending_colours(*ending));
+            run(colours, ending->glow_first, ending->glow_last - ending->glow_first + 1);
+            for (const auto& fade : ending->fades)
+                run(colours, fade.first, fade.last - fade.first + 1);
+            check_drawn_colours("layouts/ending.json", "(file)", colours,
+                                {content().ending().picture});
+        }
+    }
+
     /// The pictures and fonts the layouts name are the pack's.
     void check_layout_names() {
+        check_page_colours();
         if (const auto* const boxes = whole_ ? content().boxes() : nullptr)
             for (const auto& [name, box] : boxes->boxes)
                 check_box_colours(std::string(games::supply::boxes_layout_path), "'" + name + "'",
@@ -3369,6 +3527,12 @@ private:
                                               (*cluster)->systems[at->second].name}));
                 }
                 if (found) {
+                    auto view = content().system_view();
+                    if (told_.insert("system colours|" + *found).second)
+                        check_drawn_colours(
+                            "layouts/system_view.json", "colours over " + *found,
+                            colour_values(games::screens::system_view_colours(view)),
+                            {found->substr(9, found->size() - 9 - 4)}); // (no "pictures/", ".png")
                     // (The page draws only an 8-bit picture: any other it leaves out, with no
                     // word.)
                     if (const auto f = facts_of(*found);
@@ -3993,8 +4157,10 @@ private:
         const std::pair<const char*, render::rect> lit[] = {
             {"button_lit", t.button_lit_cut},
             {"right_button_lit", t.right_button_lit_cut.value_or(t.button_lit_cut)}};
-        const auto& flashing =
-            colours->second.colours.colors[static_cast<std::uint8_t>(t.choice_colour)];
+        const auto flashing =
+            games::ui::is_own_colour(t.choice_colour)
+                ? games::ui::rgb_of_own(t.choice_colour)
+                : colours->second.colours.colors[static_cast<std::uint8_t>(t.choice_colour)];
         for (const auto& [name, cut] : lit) {
             if (std::string_view(name) == "right_button_lit" && !t.right_button_lit_cut)
                 continue;
@@ -4005,7 +4171,11 @@ private:
             if (!any)
                 add_warning("layouts/talk.json", "choice_colour",
                             core::tr("check.lit_button_does_not_flash",
-                                     {name, path, std::to_string(t.choice_colour),
+                                     {name, path,
+                                      (games::ui::is_own_colour(t.choice_colour)
+                                           ? std::string("'choice_colour'")
+                                           : core::tr("check.entry_of_games_palette",
+                                                      {std::to_string(t.choice_colour)})),
                                       std::to_string(flashing.r), std::to_string(flashing.g),
                                       std::to_string(flashing.b)}));
         }
@@ -4261,6 +4431,58 @@ private:
             add(std::string(gp::manifest_file), "format",
                 core::tr("check.sprite_full_colour_which_pack",
                          {first_full, std::to_string(gp::full_colour_sprites_format)}));
+        check_pilot_cloths();
+    }
+
+    /// The cloths of the pilot page's suits: one whose colour a costume's dye mask shows nowhere is
+    /// a warning, as its schemes then change nothing.
+    void check_pilot_cloths() {
+        const std::string file(gp::pilot_file);
+        const auto text = read_text(dir_ / file);
+        const auto names = games::supply::colour_names_in(files_);
+        if (!text || !names)
+            return;
+        // (Only a suit with such cloths is worth reading the whole of a costume for.)
+        const auto in = json::parse(*text, nullptr, false);
+        const auto has_cloths = [](const json& suit) {
+            return suit.is_object() && suit.contains("ramps") && suit.at("ramps").is_object() &&
+                   std::ranges::any_of(suit.at("ramps"),
+                                       [](const json& ramp) { return ramp.is_object(); });
+        };
+        if (!in.is_object() || !in.contains("suits") || !in.at("suits").is_array() ||
+            std::ranges::none_of(in.at("suits"), has_cloths))
+            return;
+        // (What is wrong with the file is told of where the pack's content is read.)
+        const auto page = gp::read_pilot_page(
+            *text, file, files_,
+            [this](const std::string& name) { return read_sprite_file(name, true); }, &*names);
+        if (!page)
+            return;
+        for (const auto& suit : page->suits) {
+            const auto cloths = games::screens::pilot_dye(suit, 0).cloths;
+            std::set<int> seen;
+            const auto look = [&](const games::animation::sprite_sheet& sheet) {
+                if (!sheet.masked || cloths.empty())
+                    return;
+                const auto& colours = games::screens::mask_colours(sheet);
+                for (const auto& frame : sheet.frames)
+                    for (std::size_t i = 0;
+                         i * 4 < frame.picture.pixels.size() && seen.size() <= cloths.size(); ++i)
+                        if (frame.picture.pixels[i * 4 + 3] != 0)
+                            seen.insert(
+                                games::screens::cloth_at(frame.dye_mask, i, cloths, colours));
+            };
+            look(*suit.sheet);
+            // (What the costume wears over it is dyed with it.)
+            for (const auto& layer : suit.sheet->layers)
+                if (layer.sheet)
+                    look(*layer.sheet);
+            for (std::size_t n = 0; n < cloths.size(); ++n)
+                if (!seen.contains(static_cast<int>(n)))
+                    add_warning(file, "'" + suit.ramps[n].id + "'",
+                                core::tr("check.cloth_not_in_mask",
+                                         {suit.id, suit.ramps[n].id, suit.costume}));
+        }
     }
 
     /// A speaker's frames: each inside the picture (an error: the scene cannot be made), the

@@ -24,7 +24,7 @@ constexpr int most = 4096;
 /// Reads one part of the record, then checks it lies inside the space.
 class record_reader {
 public:
-    explicit record_reader(const std::string& file) : in_(file) {}
+    record_reader(const std::string& file, const ui::colour_names* names) : in_(file, names) {}
 
     sequence::json_reader& in() { return in_; }
 
@@ -121,7 +121,7 @@ public:
         return true;
     }
 
-    /// Reads the palette entries at `colours`.
+    /// Reads what is at `colours`.
     bool colours(const json& from, layout::colour_roles& out) {
         const auto at = from.find("colours");
         if (at == from.end())
@@ -130,13 +130,13 @@ public:
         if (!in_.keys(*at, {"background", "text", "dim", "highlight", "highlight_text", "frame"},
                       w))
             return false;
-        const auto entry = [&](std::string_view key, std::optional<render::color_index>& role) {
+        const auto entry = [&](std::string_view key, std::optional<int>& role) {
             if (!at->contains(key))
                 return true;
             int value = 0;
-            if (!in_.number(*at, key, 0, 255, value, w))
+            if (!in_.colour(*at, key, value, w))
                 return false;
-            role = static_cast<render::color_index>(value);
+            role = value;
             return true;
         };
         return entry("background", out.background) && entry("text", out.text) &&
@@ -266,9 +266,10 @@ private:
 } // namespace
 
 core::result<screens::system_view_layout> read_system_view_layout(std::string_view text,
-                                                                  const std::string& file) {
+                                                                  const std::string& file,
+                                                                  const ui::colour_names* names) {
     const auto doc = json::parse(text, nullptr, false);
-    record_reader r(file);
+    record_reader r(file, names);
     auto& in = r.in();
     if (doc.is_discarded())
         return core::fail(core::errc::invalid, core::tr("system_view_layout_json.not_json",

@@ -2,6 +2,7 @@
 
 #include "games/common/screens/picture_slice.h"
 #include "games/common/screens/scroll_arrow.h"
+#include "games/common/ui/colour_places.h"
 #include "games/common/ui/scroll_bar.h"
 
 #include <algorithm>
@@ -107,6 +108,17 @@ struct declared_view final : engine_room::ship_view {
 } // namespace
 
 engine_room::engine_room(assets a) : assets_(std::move(a)) {
+    // (Its colours that are no entries go in entries its pictures leave free.)
+    if (const auto colours = engine_room_colours(assets_); std::ranges::any_of(
+            colours, [](const int* colour) { return ui::is_own_colour(*colour); })) {
+        ui::colour_places places(assets_.palette);
+        for (const auto* const picture : {assets_.backdrop.get(), assets_.sheet_a.get(),
+                                          assets_.sheet_b.get(), assets_.fan_sheet.get()})
+            if (picture)
+                places.keep(ui::entries_used(*picture));
+        places.place(colours);
+        assets_.palette = places.palette();
+    }
     for (const auto& c : assets_.cuts_a)
         a_.push_back(assets_.sheet_a ? slice_of(*assets_.sheet_a, c.x, c.y, c.w, c.h)
                                      : content::image{});

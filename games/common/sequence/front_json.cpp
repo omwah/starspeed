@@ -99,10 +99,11 @@ bool json_reader::number(const nlohmann::json& in, std::string_view key, int low
 }
 
 bool json_reader::colour(const nlohmann::json& in, std::string_view key, int& out,
-                         std::string_view where, int low) {
+                         std::string_view where, int low, bool needed) {
     const auto at = in.find(key);
     if (at == in.end())
-        return true;
+        return needed ? fail(where, core::tr("front_json.needed_give_colour", {in_quotes(key)}))
+                      : true;
     std::string why;
     const auto read = colour_of(*at, key, low, names_, why);
     if (!read)

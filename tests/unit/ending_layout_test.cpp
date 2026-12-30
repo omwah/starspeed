@@ -8,6 +8,7 @@
 #include "games/common/campaign/screen_parts.h"
 #include "games/common/session.h"
 #include "games/common/space3d/computed_tables.h"
+#include "games/common/ui/colour_places.h"
 #include "games/common/ui/ui.h"
 #include "games/dos16/supply/original_ending_layout.h"
 #include "games/wide/pack/pack_content.h"
@@ -453,8 +454,8 @@ TEST(ending_layout, a_bad_record_is_refused_naming_the_file_and_the_place) {
     };
     const std::vector<bad_case> cases{
         {"/colour", 3, "layouts/ending.json: there is nothing called 'colour'"},
-        {"/text_colour", 256, "'text_colour' must be a whole number from 0 to 255"},
-        {"/text_colour", "ten", "'text_colour' must be a whole number"},
+        {"/text_colour", 256, "'text_colour' must be a colour"},
+        {"/text_colour", true, "'text_colour' must be a colour"},
         {"/space", nlohmann::json::array({10, 200}), "'space' must be two whole numbers"},
         {"/stars/field", nlohmann::json::array({1280, 200}),
          "stars: 'field' must be 2 whole numbers from 16 to 512"},
@@ -529,6 +530,9 @@ TEST(ending_layout, the_schema_names_the_keys_the_reader_knows) {
     std::set<std::string> required(schema["required"].begin(), schema["required"].end());
     auto needed = keys(record);
     needed.erase("shape");
+    // (The shade is needed only where the words' colour is an entry.)
+    for (const auto& key : schema["then"]["required"])
+        required.insert(key.get<std::string>());
     EXPECT_EQ(required, needed);
 }
 
@@ -727,8 +731,7 @@ TEST(ending_layout, a_page_has_a_heading_and_a_ground_only_where_the_record_give
                     "layouts/ending.json: 'page_heading' must be 2 whole numbers"));
     EXPECT_TRUE(has(refused("/page_panel/rect", nlohmann::json::array({0, 0, 0, 5})),
                     "page_panel: 'rect' must be at least a unit across and down"));
-    EXPECT_TRUE(has(refused("/page_panel/colour", 256),
-                    "page_panel: 'colour' must be a whole number from 0 to 255"));
+    EXPECT_TRUE(has(refused("/page_panel/colour", 256), "page_panel: 'colour' must be a colour"));
     EXPECT_TRUE(has(refused("/page_panel/edge", 17),
                     "page_panel: 'edge' must be a whole number from 0 to 16"));
     EXPECT_TRUE(has(refused("/page_panel/foot", -1),
@@ -1258,4 +1261,65 @@ TEST(ending_full_colour, a_pack_gives_its_pictures_and_colours) {
     const auto refused = common::ending_parts_of(**wrong);
     ASSERT_FALSE(refused);
     EXPECT_NE(refused.error().message.find("ending_glow.png"), std::string::npos);
+}
+
+TEST(ending_layout, a_text_colour_that_is_no_entry_is_faded_to_as_it_is) {
+    const ui::colour_names names{{"gold", {240, 201, 61}}};
+    auto in = original_json();
+    in["text_colour"] = "gold";
+    in.erase("text_shade");
+    const auto read = common::read_ending_layout(in.dump(), "x.json", &names);
+    ASSERT_TRUE(read) << read.error().message;
+    EXPECT_EQ(read->text_colour, ui::own_colour({240, 201, 61}));
+    in["text_colour"] = "tin";
+    EXPECT_FALSE(common::read_ending_layout(in.dump(), "x.json", &names));
+    in["text_colour"] = 10;
+    EXPECT_FALSE(common::read_ending_layout(in.dump(), "x.json", &names))
+        << "an entry needs its shade";
+    auto l = *read;
+    l.fonts = original().fonts;
+    l.page.at = {20, 20};
+    const content::rgb behind{200, 100, 50};
+    for (const bool full : {false, true}) {
+        SCOPED_TRACE(full);
+        auto a = assets_for(l);
+        if (full) {
+            auto scene = std::make_shared<formats::pan_file>(*scene_at(0, 0));
+            scene->sprites[0] = full_picture(320, 200, {behind.r, behind.g, behind.b, 255});
+            a.scene = scene;
+        }
+        run of(std::move(a), core::shared_rng(7));
+        std::unique_ptr<render::renderer> r;
+        if (full)
+            r = std::make_unique<render::two_plane_renderer>(1, l.space);
+        else
+            r = std::make_unique<render::indexed_renderer>(l.space);
+        ASSERT_TRUE(of.until(phase::page_in));
+        const auto before = seen(of, *r, 20, 20);
+        EXPECT_EQ(before, full ? behind : content::rgb{}) << "the words are not there yet";
+        ASSERT_TRUE(of.until(phase::page_wait));
+        EXPECT_EQ(seen(of, *r, 20, 20), (content::rgb{240, 201, 61}));
+    }
+}
+
+TEST(ending_layout, a_text_colour_left_no_entry_does_not_change_the_one_the_pictures_are_drawn_in) {
+    auto l = original();
+    l.text_colour = ui::own_colour({240, 201, 61});
+    l.page.at = {20, 20};
+    auto a = assets_for(l);
+    // (The planet is drawn in every entry; the nearest to the words' colour is 200.)
+    a.planet.width = 256, a.planet.height = 1;
+    a.planet.pixels.resize(256);
+    for (std::size_t i = 0; i < 256; ++i)
+        a.planet.pixels[i] = static_cast<std::uint8_t>(i);
+    a.palette_picture.pal->colors[200] = {240, 200, 60};
+    run of(std::move(a), core::shared_rng(7));
+    render::indexed_renderer r(l.space);
+    const std::array<int, 3> as_it_is{60, 50, 15};
+    EXPECT_EQ(of.screen->colour(200), as_it_is);
+    ASSERT_TRUE(of.until(phase::page_in));
+    EXPECT_NE(of.drawn(r).pixels[20 * 320 + 20], 200) << "the words are not there yet";
+    ASSERT_TRUE(of.until(phase::page_wait));
+    EXPECT_EQ(of.screen->colour(200), as_it_is);
+    EXPECT_EQ(of.drawn(r).pixels[20 * 320 + 20], 200);
 }

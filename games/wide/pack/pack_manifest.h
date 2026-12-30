@@ -176,6 +176,11 @@ inline constexpr int colours_format = 11;
 /// has one needs it, as a starspeed from before refuses the looks.
 inline constexpr int glass_format = 11;
 
+/// The pack format that brought balls painted from a picture in full colour, and their `ball_night`
+/// (a list of `models/`): a pack that has either needs it, as a starspeed from before draws the
+/// mesh in the ball's place and refuses a list with the key.
+inline constexpr int full_colour_balls_format = 11;
+
 /// The pack format that brought a game's own default keys (`[bindings]` in `game.toml`): a pack
 /// that has them needs it, as a starspeed from before takes the table for one of the game's options
 /// and refuses it.

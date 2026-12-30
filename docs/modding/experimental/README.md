@@ -503,15 +503,16 @@ false with no game being played, no such system, or no room left for the game's 
 
 ```lua
 starspeed.chart_mark(4, { text = "HAUNTED", colour = 12, ring = 8 })
+starspeed.chart_mark(5, { text = "SAFE", colour = { 90, 200, 110 } })
 starspeed.chart_mark(4, nil)
 ```
 
 | Entry | What it is |
 |---|---|
 | `text` | words under the system's name, at most 40 plain letters |
-| `colour` | the palette entry of the words and the ring, 0 to 255 (15) |
+| `colour` | the colour of the words and the ring: a palette entry, 0 to 255 (15), `{red, green, blue}` or a name of `colours.json` ([how a colour is given](packs.md#how-a-colour-is-given)) |
 | `ring` | half the width of a box round the system's place, in the chart's units, 0 to 100 (0: none) |
-| `name_colour` | the palette entry the system's name is drawn in while it is not the chosen one |
+| `name_colour` | the colour, given the same way, the system's name is drawn in while it is not the chosen one |
 | `dim` | `true`: the system is drawn dull and faint |
 
 They are drawn where the chart is a *map* or the turning view of *space*

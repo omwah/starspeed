@@ -8,6 +8,7 @@
 #include "games/common/old_names.h"
 #include "games/common/script/builtin_scripts.h"
 #include "games/common/script/fleet_ships_told.h"
+#include "games/common/script/lua_colour.h"
 #include "games/common/script/lua_hooks.h"
 #include "games/common/script/lua_pages.h"
 #include "games/common/script/lua_species.h"
@@ -704,11 +705,26 @@ void lua_mod_loader::give_functions(lua_mod& mod, const std::shared_ptr<lua_page
                     std::ranges::all_of(std::string_view(words, size),
                                         [](unsigned char c) { return c >= 0x20 && c < 0x7F; }))
                     mark->text.assign(words, size);
-                else if (key == "colour" && within(255))
-                    mark->colour = static_cast<int>(number);
-                else if (key == "name_colour" && within(255))
-                    mark->name_colour = static_cast<int>(number);
-                else if (key == "ring" && within(screens::most_mark_ring))
+                else if (key == "colour" || key == "name_colour") {
+                    static const ui::colour_names none;
+                    const auto* const names =
+                        sources_.colour_names ? sources_.colour_names() : nullptr;
+                    bool read = false;
+                    {
+                        std::string why;
+                        const auto colour = colour_at(l, -1, key, names ? names : &none, why);
+                        if (colour) {
+                            (key == "colour" ? mark->colour : mark->name_colour) = *colour;
+                            read = true;
+                        } else {
+                            luaL_where(l, 1);
+                            lua_pushfstring(l, "chart_mark: %s", why.c_str());
+                            lua_concat(l, 2);
+                        }
+                    }
+                    if (!read)
+                        return lua_error(l);
+                } else if (key == "ring" && within(screens::most_mark_ring))
                     mark->ring = static_cast<int>(number);
                 else if (key == "dim" && lua_isboolean(l, -1))
                     mark->dim = lua_toboolean(l, -1) != 0;

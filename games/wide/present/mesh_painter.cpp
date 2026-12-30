@@ -417,10 +417,14 @@ std::uint64_t shape_of(const mesh_model& model) {
     mix(model.patterns.size());
     if (model.ball) {
         mix_float(*model.ball);
+        mix_float(model.ball_night);
         // (A ball's picture may be all that another has changed.)
-        const auto& pixels = model.textures.front().pixels;
-        for (std::size_t at = 0; at < pixels.size(); at += 997)
-            mix(pixels[at]);
+        // (One in full colour has four bytes to a pixel: as many of its pixels are looked at, in
+        // every channel by turns, as this is done for each picture drawn.)
+        const auto& front = model.textures.front();
+        const std::size_t apart = ball_in_colour(front) ? 3989 : 997;
+        for (std::size_t at = 0; at < front.pixels.size(); at += apart)
+            mix(front.pixels[at]);
     }
     for (const auto& t : model.textures) {
         mix(static_cast<std::uint64_t>(t.width));
@@ -582,7 +586,8 @@ std::size_t ball_level(const mesh_model& model, const mesh_placement& place) {
 }
 
 /// Draws a ball (`mesh_model::ball`) placed so: at each pixel of `cut` whose ray meets it, the
-/// colour its picture has there in the tone of how far it faces the light, where it is the nearest.
+/// colour its picture has there in the tone of how far it faces the light (or, of a picture in full
+/// colour, as much of it as that light shows), where it is the nearest.
 void paint_ball(const mesh_model& model, const mesh_placement& place, const paint_target& target,
                 const render::rect& cut, std::vector<float>& depth) {
     using vec = std::array<double, 3>;
@@ -606,6 +611,7 @@ void paint_ball(const mesh_model& model, const mesh_placement& place, const pain
     if (!(outside > 0))
         return; // (the eye is inside it)
     const auto& level = model.textures[ball_level(model, place)];
+    const bool in_colour = ball_in_colour(level);
     const bool lit = place.light != std::array<float, 3>{};
     const vec light{place.light[0], place.light[1], place.light[2]};
     const double step = 1.0 / (static_cast<double>(place.focal) * place.per_unit);
@@ -677,6 +683,16 @@ void paint_ball(const mesh_model& model, const mesh_placement& place, const pain
                 along = std::clamp(along + detail, std::min(1.0f, along),
                                    static_cast<float>(ball_tones - 1));
             }
+            auto* p = target.rgba + i * 4;
+            p[3] = 255;
+            if (in_colour) {
+                const auto full = ball_full_colour(level, -at[0], at[1], -at[2]);
+                const float shown = ball_light(along, model.ball_night);
+                for (std::size_t ch = 0; ch < 3; ++ch)
+                    p[ch] = static_cast<std::uint8_t>(
+                        std::lround(static_cast<float>(full[ch]) * shown));
+                continue;
+            }
             const auto low = static_cast<std::size_t>(along);
             const float share = along - static_cast<float>(low);
             auto colour = ball_colour(level, -at[0], at[1], -at[2], low);
@@ -687,8 +703,7 @@ void paint_ball(const mesh_model& model, const mesh_placement& place, const pain
                         static_cast<float>(colour[ch]) +
                         (static_cast<float>(next[ch]) - static_cast<float>(colour[ch])) * share));
             }
-            auto* p = target.rgba + i * 4;
-            p[0] = colour[0], p[1] = colour[1], p[2] = colour[2], p[3] = 255;
+            p[0] = colour[0], p[1] = colour[1], p[2] = colour[2];
         }
     }
 }
@@ -2550,6 +2565,8 @@ private:
                     continue;
                 d.texture = kept.textures[level];
                 d.ball = ball_side_of(model.textures[level]);
+                d.ball_in_colour = ball_in_colour(model.textures[level]);
+                d.ball_night = model.ball_night;
                 d.light =
                     lit ? std::array<float, 4>{place.light[0], place.light[1], place.light[2], 0}
                         : std::array<float, 4>{0, 0, 0, 1};
@@ -3372,7 +3389,7 @@ void light_evenly(mesh_model& model) {
     }
 }
 
-core::result<mesh_model> make_ball_model(const content::image& picture, float radius) {
+core::result<mesh_model> make_ball_model(const content::image& picture, float radius, float night) {
     auto levels = ball_levels(picture);
     if (!levels)
         return std::unexpected(levels.error());
@@ -3434,6 +3451,7 @@ core::result<mesh_model> make_ball_model(const content::image& picture, float ra
     out.parts.push_back(std::move(part));
     out.textures = std::move(*levels);
     out.ball = radius;
+    out.ball_night = std::clamp(night, 0.0f, 1.0f);
     out.closed = true;
     out.box = mesh_model::mesh_box{{-radius, -radius, -radius}, {radius, radius, radius}, radius};
     return out;

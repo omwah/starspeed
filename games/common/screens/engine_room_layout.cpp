@@ -28,7 +28,7 @@ constexpr int lowest = -4096, highest = 8191, most_pictures = 1024, most_frames 
 /// Reads the record's parts, remembering the first thing that is wrong.
 class reader {
 public:
-    explicit reader(const std::string& file) : r_(file) {}
+    reader(const std::string& file, const ui::colour_names* names) : r_(file, names) {}
 
     sequence::json_reader& base() { return r_; }
 
@@ -119,8 +119,9 @@ bool picture_of(int n, std::size_t count) {
     return n >= 0 && static_cast<std::size_t>(n) < count;
 }
 
-core::result<layout> read(const json& in, const std::string& file, bool own_ship) {
-    reader rd(file);
+core::result<layout> read(const json& in, const std::string& file, bool own_ship,
+                          const ui::colour_names* names) {
+    reader rd(file, names);
     auto& r = rd.base();
     layout out;
     const auto failed = [&]() -> core::result<layout> { return std::unexpected(r.error()); };
@@ -157,7 +158,7 @@ core::result<layout> read(const json& in, const std::string& file, bool own_ship
     if (!font || !r.words(*font, "name", out.text_font.name, "font", true, true) ||
         !r.number(*font, "index", 0, 15, out.text_font.index, "font"))
         return failed();
-    if (!r.number(in, "clear", 0, 255, out.clear, "") ||
+    if (!r.colour(in, "clear", out.clear, "") ||
         !rd.point(in, "backdrop_at", out.backdrop_at, "", false) ||
         !rd.cuts(in, "cuts_a", out.cuts_a, "") || !rd.cuts(in, "cuts_b", out.cuts_b, "") ||
         !rd.point(in, "offset_a", out.offset_a, "", false) ||
@@ -258,7 +259,7 @@ core::result<layout> read(const json& in, const std::string& file, bool own_ship
                     !r.number(*line, "from", lowest, highest, rule.x0, at + " line", true) ||
                     !r.number(*line, "to", lowest, highest, rule.x1, at + " line", true) ||
                     !r.number(*line, "y", lowest, highest, rule.y, at + " line", true) ||
-                    !r.number(*line, "colour", 0, 255, rule.colour, at + " line", true))
+                    !r.colour(*line, "colour", rule.colour, at + " line", 0, true))
                     return false;
                 made.rule = rule;
             }
@@ -335,9 +336,9 @@ core::result<layout> read(const json& in, const std::string& file, bool own_ship
             made.cells.push_back(cell);
         }
         if (!rd.box(*rack, "up", made.up, "rack") || !rd.box(*rack, "down", made.down, "rack") ||
-            !r.number(*rack, "arrow", 0, 255, made.arrow, "rack", true) ||
-            !r.number(*rack, "dim", 0, 255, made.dim, "rack", true) ||
-            !r.number(*rack, "choose", 0, 255, made.choose, "rack"))
+            !r.colour(*rack, "arrow", made.arrow, "rack", 0, true) ||
+            !r.colour(*rack, "dim", made.dim, "rack", 0, true) ||
+            !r.colour(*rack, "choose", made.choose, "rack"))
             return failed();
     }
     const bool racked = !out.rack.cells.empty();
@@ -515,13 +516,13 @@ core::result<layout> read(const json& in, const std::string& file, bool own_ship
         !r.number(*zone_name, "x", lowest, highest, out.zone_name.x, "zone_name", true) ||
         !r.number(*zone_name, "width", 0, highest, out.zone_name.width, "zone_name", true) ||
         !r.number(*zone_name, "y", lowest, highest, out.zone_name.y, "zone_name", true) ||
-        !r.number(*zone_name, "colour", 0, 255, out.zone_name.colour, "zone_name", true))
+        !r.colour(*zone_name, "colour", out.zone_name.colour, "zone_name", 0, true))
         return failed();
     const auto* listing = object("listing", {"at", "step", "colour", "shown_colour", "separator"});
     if (!listing || !rd.point(*listing, "at", out.listing.at, "listing") ||
         !r.number(*listing, "step", 0, highest, out.listing.step, "listing", true) ||
-        !r.number(*listing, "colour", 0, 255, out.listing.colour, "listing", true) ||
-        !r.number(*listing, "shown_colour", 0, 255, out.listing.shown_colour, "listing", true) ||
+        !r.colour(*listing, "colour", out.listing.colour, "listing", 0, true) ||
+        !r.colour(*listing, "shown_colour", out.listing.shown_colour, "listing", 0, true) ||
         !r.words(*listing, "separator", out.listing.separator, "listing"))
         return failed();
     // The tip, when the record has one.
@@ -537,8 +538,8 @@ core::result<layout> read(const json& in, const std::string& file, bool own_ship
             !r.number(*tip, "width", 1, highest, t.width, "tip", true) ||
             !r.number(*tip, "step", 1, highest, t.step, "tip", true) ||
             !r.number(*tip, "lines", 0, 16, t.lines, "tip", true) ||
-            !r.number(*tip, "name_colour", 0, 255, t.name_colour, "tip", true) ||
-            !r.number(*tip, "colour", 0, 255, t.colour, "tip", true) ||
+            !r.colour(*tip, "name_colour", t.name_colour, "tip", 0, true) ||
+            !r.colour(*tip, "colour", t.colour, "tip", 0, true) ||
             !r.words(*tip, "joiner", t.joiner, "tip") || !r.words(*tip, "empty", t.empty, "tip") ||
             !r.words(*tip, "empty_about", t.empty_about, "tip") ||
             !r.words(*tip, "also_takes", t.also_takes, "tip") ||
@@ -555,10 +556,10 @@ core::result<layout> read(const json& in, const std::string& file, bool own_ship
     if (const auto kept = in.find("keepsakes"); kept != in.end()) {
         auto& k = out.keepsakes;
         if (!r.keys(*kept, {"frame", "fill", "glyph", "text", "slots"}, "keepsakes") ||
-            !r.number(*kept, "frame", 0, 255, k.frame, "keepsakes", true) ||
-            !r.number(*kept, "fill", 0, 255, k.fill, "keepsakes", true) ||
-            !r.number(*kept, "glyph", 0, 255, k.glyph, "keepsakes", true) ||
-            !r.number(*kept, "text", 0, 255, k.text, "keepsakes", true) ||
+            !r.colour(*kept, "frame", k.frame, "keepsakes", 0, true) ||
+            !r.colour(*kept, "fill", k.fill, "keepsakes", 0, true) ||
+            !r.colour(*kept, "glyph", k.glyph, "keepsakes", 0, true) ||
+            !r.colour(*kept, "text", k.text, "keepsakes", 0, true) ||
             !rd.list(
                 *kept, "slots", most_keepsakes, "keepsakes", true,
                 [&](const json& s, const std::string& at) {
@@ -601,8 +602,8 @@ core::result<layout> read(const json& in, const std::string& file, bool own_ship
         auto& n = out.spare_count;
         n.present = true;
         if (!r.keys(*counted, {"colour", "fill"}, "spare_count") ||
-            !r.number(*counted, "colour", 0, 255, n.colour, "spare_count", true) ||
-            !r.number(*counted, "fill", 0, 255, n.fill, "spare_count", true))
+            !r.colour(*counted, "colour", n.colour, "spare_count", 0, true) ||
+            !r.colour(*counted, "fill", n.fill, "spare_count", 0, true))
             return failed();
     }
     // The button that fits the ship as new, when the record has one.
@@ -613,9 +614,9 @@ core::result<layout> read(const json& in, const std::string& file, bool own_ship
             !rd.box(*button, "area", n.area, "refit") ||
             !r.words(*button, "label", n.label, "refit", true) ||
             !r.words(*button, "about", n.about, "refit") ||
-            !r.number(*button, "colour", 0, 255, n.colour, "refit", true) ||
-            !r.number(*button, "fill", 0, 255, n.fill, "refit", true) ||
-            !r.number(*button, "frame", 0, 255, n.frame, "refit", true))
+            !r.colour(*button, "colour", n.colour, "refit", 0, true) ||
+            !r.colour(*button, "fill", n.fill, "refit", 0, true) ||
+            !r.colour(*button, "frame", n.frame, "refit", 0, true))
             return failed();
     }
     // The hull's gauge, when the record has one.
@@ -632,13 +633,13 @@ core::result<layout> read(const json& in, const std::string& file, bool own_ship
             !r.number(*gauge, "low", 0, 100, h.low, "hull") ||
             !r.words(*gauge, "label", h.label, "hull", true) ||
             !r.words(*gauge, "about", h.about, "hull") ||
-            !r.number(*gauge, "fill", 0, 255, h.fill, "hull", true) ||
-            !r.number(*gauge, "warn", 0, 255, h.warn, "hull", true) ||
-            !r.number(*gauge, "dim", 0, 255, h.dim, "hull", true) ||
-            !r.number(*gauge, "frame", 0, 255, h.frame, "hull", true) ||
-            !r.number(*gauge, "point", 0, 255, h.point, "hull", true) ||
-            !r.number(*gauge, "armed", 0, 255, h.armed, "hull", true) ||
-            !r.number(*gauge, "text", 0, 255, h.number.colour, "hull", true))
+            !r.colour(*gauge, "fill", h.fill, "hull", 0, true) ||
+            !r.colour(*gauge, "warn", h.warn, "hull", 0, true) ||
+            !r.colour(*gauge, "dim", h.dim, "hull", 0, true) ||
+            !r.colour(*gauge, "frame", h.frame, "hull", 0, true) ||
+            !r.colour(*gauge, "point", h.point, "hull", 0, true) ||
+            !r.colour(*gauge, "armed", h.armed, "hull", 0, true) ||
+            !r.colour(*gauge, "text", h.number.colour, "hull", 0, true))
             return failed();
         const auto number = gauge->find("number");
         if (number == gauge->end())
@@ -704,12 +705,13 @@ core::result<layout> read(const json& in, const std::string& file, bool own_ship
 } // namespace
 
 core::result<engine_room_layout> read_engine_room_layout(std::string_view text,
-                                                         const std::string& file, bool own_ship) {
+                                                         const std::string& file, bool own_ship,
+                                                         const ui::colour_names* names) {
     const auto in = json::parse(text, nullptr, false);
     if (in.is_discarded())
         return core::fail(core::errc::invalid, core::tr("engine_room_layout.not_json",
                                                         {file, core::json_fault_note(text)}));
-    return read(in, file, own_ship);
+    return read(in, file, own_ship, names);
 }
 
 std::string engine_room_layout::take_items(const trade::item_table& items,

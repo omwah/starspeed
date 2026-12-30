@@ -9,7 +9,8 @@ Where each part goes is the layout's. Lightspeed and Hyperspeed have their own a
 The layout has a space of its own (`"space": [across, down]`, from 16 to 4096 each, and `"shape"`, `"tall"` or
 `"square"`; 320 by 200 and tall unless it says otherwise). Every position is in its units, from its top left corner,
 and so are the pointer and the places it hits: a layout for 1280 by 720 is laid out in 1280 by 720 units. Colours
-are palette entries (0 to 255). A point is `[x, y]`, a rectangle `[x, y, width, height]`.
+are palette entries (0 to 255), `[red, green, blue]` or names of `colours.json`
+([how a colour is given](packs.md#how-a-colour-is-given)). A point is `[x, y]`, a rectangle `[x, y, width, height]`.
 
 ## The panel's places
 
@@ -65,10 +66,11 @@ A click takes the place under the pointer; the arrow keys move along `moves`; Re
 | `arrow_colour`, `arrow_flash` | in a lit scroll button's place likewise, while there are words that way |
 | `more_above`, `more_below` | the scroll arrows' lights while there are words above or below: `{"area": [...], "from": n, "to": n}` |
 
-The buttons' picture may be a palette picture or [in full colour](packs.md#the-games-palette) (an RGB or RGBA PNG). The
-colours that flash or light are entries of the palette all the same: in full colour, a pixel of the lit button (or, for
-`more_above` and `more_below`, of the scroll button) in just the colour of the first entry takes that of the second, and
-one near it changes as far as it is near, so that a smooth edge stays smooth. Draw what is to flash in that entry's colour:
+The buttons' picture may be a palette picture or [in full colour](packs.md#the-games-palette) (an RGB or RGBA PNG). In
+a palette picture what flashes is found by its entry (a colour given as red, green and blue is the entry of the picture
+that has just that colour). In full colour, a pixel of the lit button (or, for
+`more_above` and `more_below`, of the scroll button) in just the first colour takes the second, and
+one near it changes as far as it is near, so that a smooth edge stays smooth. Draw what is to flash in that colour:
 `starspeed-pack check` warns of a lit button that has nothing near it.
 
 The words are drawn in the species' font of the `talk` fonts, the labels in the font `label_font` names; the buttons'
@@ -100,7 +102,7 @@ The list shows what the talk has said and what was answered since it was opened;
 button, or one of `review_keys` (input codes, such as `key:r`), opens it at its end, and either of them or Escape
 closes it. Up, Down, Page Up, Page Down and the wheel move it.
 
-The captions' colours are palette entries, and 240 to 255 hold the program's own colours while they are shown.
+Of the palette entries, 240 to 255 hold the program's own colours while they are shown.
 
 ## Calls over the cockpit
 
@@ -175,7 +177,7 @@ before each choice: `talk_actions::refresh` is told the variables and does so.
 
 The picture may be an RGB or RGBA PNG: nothing more is said in the JSON, and each pixel is shown in its own colour
 (where it is clear, the layout's `clear_colour` shows). A pack with one says `format = 11` or later. The words and the
-buttons' labels keep the colours the layout names, which are then entries of [the game's palette](packs.md#the-games-palette),
+buttons' labels keep the colours the layout names, whose numbers are then entries of [the game's palette](packs.md#the-games-palette),
 that of [the colours file](packs.md#the-colours-file-coloursjson) and of the picture behind the menus. Where the colours file is
 all there is, the entries it does not give are those of the first of the terrain's sprites that has a palette; a game with
 neither has a built-in set. The speaker's palette then sets the layout's first `scene_colours` entries, as over any terrain:

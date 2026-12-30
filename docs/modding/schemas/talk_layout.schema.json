@@ -89,7 +89,7 @@
               ],
               "properties": {
                 "first": {
-                  "$ref": "#/$defs/colour"
+                  "$ref": "sequence.schema.json#/$defs/entry"
                 },
                 "count": {
                   "type": "integer",
@@ -543,9 +543,7 @@
       "maximum": 4096
     },
     "colour": {
-      "type": "integer",
-      "minimum": 0,
-      "maximum": 255
+      "$ref": "sequence.schema.json#/$defs/colour"
     },
     "point": {
       "type": "array",

@@ -132,7 +132,7 @@ const written_kind written[] = {
      "bays new_ship above_count practice roles refit_saved_ships numbers hit_table hull:object"},
     {"chart layout", "json_kinds.what_chart_layout", "chart_layout.schema.json",
      "layouts/chart.json", false, "", "",
-     "space shape cockpit view centre bar:object fuel_required fuel_onboard clear_colour:integer "
+     "space shape cockpit view centre bar:object fuel_required fuel_onboard clear_colour "
      "marks below stars:objects information plain:object steps:object eye:object mode map"},
     {"place encounter", "json_kinds.what_place_encounter", "encounter.schema.json",
      "encounters/*.json", false, "at", "",
@@ -156,10 +156,10 @@ const written_kind written[] = {
      "target_mark flight_path glare_colour doors missile crafts plain:object"},
     {"ending layout", "json_kinds.what_ending_layout", "ending_layout.schema.json",
      "layouts/ending.json", false,
-     "space text_colour text_shade fonts text_font title_font stars scene page narration "
+     "space text_colour fonts text_font title_font stars scene page narration "
      "closing_title closing_line planet glow fades outcomes",
      "",
-     "space:array shape text_colour:integer text_shade fonts:string text_font title_font "
+     "space:array shape text_colour text_shade fonts:string text_font title_font "
      "stars:object scene:array page:object narration closing_title closing_line page_heading "
      "page_panel planet glow:array fades outcomes"},
     {"engine room layout", "json_kinds.what_engine_room_layout", "engine_room_layout.schema.json",
@@ -167,7 +167,7 @@ const written_kind written[] = {
      "pictures font cuts_a cuts_b lists board flash_pictures lights columns picks zone_name "
      "listing",
      "",
-     "space:array shape pictures:object font:object rows clear:integer backdrop_at cuts_a cuts_b "
+     "space:array shape pictures:object font:object rows clear backdrop_at cuts_a cuts_b "
      "offset_a offset_b lists board flash_pictures lights:object columns picks pick_order zones "
      "zone_name listing tip keepsakes spare_count rack refit:object hull:object fans "
      "unpictured:object leave_actions key_step pointer_start"},
@@ -184,10 +184,10 @@ const written_kind written[] = {
      "shadow label_colour label_shadow lit_inset choice_colour choice_flash arrow_colour "
      "arrow_flash more_above more_below",
      "",
-     "space shape scene:array clear_colour:integer scene_colours terrains choices buttons "
+     "space shape scene:array clear_colour scene_colours terrains choices buttons "
      "places:objects probe arrangements moves sprites bar:object button_area scroll_up_at "
      "scroll_down_at window:array window_colour text_x text_depth centred_width "
-     "text_colour:integer left_label buttons_picture label_font label_over_lit right_label_dx "
+     "text_colour left_label buttons_picture label_font label_over_lit right_label_dx "
      "right_label_x right_label_dy shadow label_colour label_shadow lit_inset choice_colour "
      "choice_flash arrow_colour arrow_flash more_above more_below captions:object "
      "live_call:object"},

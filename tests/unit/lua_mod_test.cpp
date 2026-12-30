@@ -154,6 +154,15 @@ protected:
                 return lua_sources::socket_view{"", false, true};
             return std::nullopt;
         };
+        sources.colour_names = [] {
+            static const starspeed::games::ui::colour_names named{{"gold", {240, 201, 61}}};
+            return &named;
+        };
+        sources.chart_mark = [this](std::string_view, int system, const auto& mark) {
+            if (mark)
+                marks_[system] = *mark;
+            return true;
+        };
         sources.has_model = [this](std::string_view model) { return models_.contains(model); };
         sources.data = &data_;
         sources.game_module = "starspeed.some-game";
@@ -200,8 +209,29 @@ protected:
     bool playing_ = true;
     std::string port_;                                     ///< the docking port that holds the ship
     std::set<std::string, std::less<>> models_{"ships:1"}; ///< what `ss.has_model` finds
+    std::map<int, starspeed::games::screens::chart_mark> marks_; ///< what `ss.chart_mark` put
     std::vector<std::string> log_;
 };
+
+TEST_F(lua_mods, mark_the_chart_in_entries_in_red_green_and_blue_and_by_name) {
+    namespace ui = starspeed::games::ui;
+    ASSERT_TRUE(load_experimental(R"(
+        local ss = starspeed
+        ss.on("game_loaded", function()
+            ss.chart_mark(1, {text = "A", colour = 12, name_colour = 9})
+            ss.chart_mark(2, {text = "B", colour = {180 / 2, 200, 110}, name_colour = "gold"})
+            print(pcall(ss.chart_mark, 3, {text = "C", colour = "tin"}))
+            print(pcall(ss.chart_mark, 3, {text = "C", colour = 256}))
+        end))"));
+    publish(hooks::game_loaded{});
+    EXPECT_EQ(marks_.at(1).colour, 12);
+    EXPECT_EQ(marks_.at(1).name_colour, 9);
+    EXPECT_EQ(marks_.at(2).colour, ui::own_colour({90, 200, 110}));
+    EXPECT_EQ(marks_.at(2).name_colour, ui::own_colour({240, 201, 61}));
+    EXPECT_FALSE(marks_.contains(3));
+    ASSERT_EQ(log_.size(), 2u);
+    EXPECT_NE(log_[0].find("\"tin\""), std::string::npos) << log_[0];
+}
 
 TEST_F(lua_mods, run_their_entry_when_they_load) {
     file("first", "main.lua", "print('first here', require('part'))");

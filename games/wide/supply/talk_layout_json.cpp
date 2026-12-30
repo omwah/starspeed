@@ -32,6 +32,13 @@ std::string place_of(std::string_view where, std::string_view key) {
 json point_json(const layout::point& p) {
     return json::array({p.x, p.y});
 }
+/// A colour as it is read: its entry, or its red, green and blue.
+json colour_json(int colour) {
+    if (!ui::is_own_colour(colour))
+        return colour;
+    const auto c = ui::rgb_of_own(colour);
+    return json::array({c.r, c.g, c.b});
+}
 json rect_json(const render::rect& r) {
     return json::array({r.x, r.y, r.w, r.h});
 }
@@ -39,7 +46,7 @@ json rect_json(const render::rect& r) {
 /// Reads the parts of a layout, noting the first that is wrong in the reader.
 class layout_reader {
 public:
-    explicit layout_reader(const std::string& file) : in_(file) {}
+    layout_reader(const std::string& file, const ui::colour_names* names) : in_(file, names) {}
 
     sequence::json_reader& base() { return in_; }
 
@@ -89,6 +96,10 @@ public:
                 std::string_view where) {
         return in_.number(in, key, low, high, out, where, true);
     }
+    /// Reads a colour at `key`, which must be there.
+    bool colour(const json& in, std::string_view key, int& out, std::string_view where) {
+        return in_.colour(in, key, out, where, 0, true);
+    }
     /// Reads `{"area": [...], "colour": n}` at `key`.
     bool fill(const json& in, std::string_view key, layout::fill& out, std::string_view where) {
         const std::string place = place_of(where, key);
@@ -96,7 +107,7 @@ public:
         if (at == in.end())
             return in_.fail(where, core::tr("talk_layout_json.needed", {std::string(key)}));
         return in_.keys(*at, {"area", "colour"}, place) && rect(*at, "area", out.area, place) &&
-               needed(*at, "colour", 0, colours, out.colour, place);
+               colour(*at, "colour", out.colour, place);
     }
     /// Reads `{"area": [...], "from": n, "to": n}` at `key`.
     bool swap(const json& in, std::string_view key, layout::swap& out, std::string_view where) {
@@ -105,8 +116,7 @@ public:
         if (at == in.end())
             return in_.fail(where, core::tr("talk_layout_json.needed", {std::string(key)}));
         return in_.keys(*at, {"area", "from", "to"}, place) && rect(*at, "area", out.area, place) &&
-               needed(*at, "from", 0, colours, out.from, place) &&
-               needed(*at, "to", 0, colours, out.to, place);
+               colour(*at, "from", out.from, place) && colour(*at, "to", out.to, place);
     }
 
 private:
@@ -259,7 +269,7 @@ bool read_captions(layout_reader& r, const json& in, layout& out) {
     const auto needed = [&](const char* key, int low, int high, int& to) {
         return r.needed(*at, key, low, high, to, where);
     };
-    const auto colour = [&](const char* key, int& to) { return needed(key, 0, colours, to); };
+    const auto colour = [&](const char* key, int& to) { return r.colour(*at, key, to, where); };
     const auto keys = [&] {
         const auto list = at->find("review_keys");
         if (list == at->end() || !list->is_array() || list->size() > 8)
@@ -425,7 +435,7 @@ json talk_layout_to_json(const layout& l) {
     out["space"] = json::array({l.space.width, l.space.height});
     out["shape"] = l.space.shape == core::layout_space::pixel_shape::square ? "square" : "tall";
     out["scene"] = point_json(l.scene);
-    out["clear_colour"] = l.clear_colour;
+    out["clear_colour"] = colour_json(l.clear_colour);
     out["scene_colours"] = l.scene_colours;
     out["terrains"] = json::array();
     for (const auto& t : l.terrains) {
@@ -470,65 +480,65 @@ json talk_layout_to_json(const layout& l) {
         out["sprites"]["right_button"] = rect_json(*l.right_button_cut);
         out["sprites"]["right_button_lit"] = rect_json(*l.right_button_lit_cut);
     }
-    out["bar"] = {{"area", rect_json(l.bar.area)}, {"colour", l.bar.colour}};
+    out["bar"] = {{"area", rect_json(l.bar.area)}, {"colour", colour_json(l.bar.colour)}};
     out["button_area"] = {{"area", rect_json(l.button_area.area)},
-                          {"colour", l.button_area.colour}};
+                          {"colour", colour_json(l.button_area.colour)}};
     out["scroll_up_at"] = point_json(l.scroll_up_at);
     out["scroll_down_at"] = point_json(l.scroll_down_at);
     out["window"] = rect_json(l.window);
-    out["window_colour"] = l.window_colour;
+    out["window_colour"] = colour_json(l.window_colour);
     out["text_x"] = l.text_x;
     out["text_depth"] = l.text_depth;
     out["centred_width"] = l.centred_width;
-    out["text_colour"] = l.text_colour;
+    out["text_colour"] = colour_json(l.text_colour);
     out["left_label"] = point_json(l.left_label);
     out["right_label_x"] = l.right_label_x;
     out["right_label_dy"] = l.right_label_dy;
     if (l.right_label_dx)
         out["right_label_dx"] = *l.right_label_dx;
     out["shadow"] = point_json(l.shadow);
-    out["label_colour"] = l.label_colour;
-    out["label_shadow"] = l.label_shadow;
+    out["label_colour"] = colour_json(l.label_colour);
+    out["label_shadow"] = colour_json(l.label_shadow);
     out["lit_inset"] = point_json(l.lit_inset);
     if (l.label_over_lit)
         out["label_over_lit"] = true;
-    out["choice_colour"] = l.choice_colour;
-    out["choice_flash"] = l.choice_flash;
-    out["arrow_colour"] = l.arrow_colour;
-    out["arrow_flash"] = l.arrow_flash;
+    out["choice_colour"] = colour_json(l.choice_colour);
+    out["choice_flash"] = colour_json(l.choice_flash);
+    out["arrow_colour"] = colour_json(l.arrow_colour);
+    out["arrow_flash"] = colour_json(l.arrow_flash);
     out["more_above"] = {{"area", rect_json(l.more_above.area)},
-                         {"from", l.more_above.from},
-                         {"to", l.more_above.to}};
+                         {"from", colour_json(l.more_above.from)},
+                         {"to", colour_json(l.more_above.to)}};
     out["more_below"] = {{"area", rect_json(l.more_below.area)},
-                         {"from", l.more_below.from},
-                         {"to", l.more_below.to}};
+                         {"from", colour_json(l.more_below.from)},
+                         {"to", colour_json(l.more_below.to)}};
     if (const auto& c = l.captions)
         out["captions"] = {{"bezel_top", c->bezel_top},
                            {"bezel_edge", c->bezel_edge},
-                           {"bezel_colour", c->bezel_colour},
-                           {"bezel_line", c->bezel_line},
-                           {"name_colour", c->name_colour},
-                           {"light_colour", c->light_colour},
+                           {"bezel_colour", colour_json(c->bezel_colour)},
+                           {"bezel_line", colour_json(c->bezel_line)},
+                           {"name_colour", colour_json(c->name_colour)},
+                           {"light_colour", colour_json(c->light_colour)},
                            {"scene", point_json(c->scene)},
                            {"width", c->width},
                            {"bottom", c->bottom},
                            {"line", c->line},
-                           {"colour", c->colour},
-                           {"marks_colour", c->marks_colour},
+                           {"colour", colour_json(c->colour)},
+                           {"marks_colour", colour_json(c->marks_colour)},
                            {"shade_top", c->shade_top},
                            {"shade_bottom", c->shade_bottom},
                            {"shade_alpha", c->shade_alpha},
                            {"choices_top", c->choices_top},
                            {"choice_step", c->choice_step},
                            {"choice_rows", c->choice_rows},
-                           {"choice_colour", c->choice_colour},
-                           {"chosen_colour", c->chosen_colour},
+                           {"choice_colour", colour_json(c->choice_colour)},
+                           {"chosen_colour", colour_json(c->chosen_colour)},
                            {"review_label", c->review_label},
                            {"review_button", rect_json(c->review_button)},
                            {"review_keys", c->review_keys},
                            {"review_area", rect_json(c->review_area)},
-                           {"review_panel", c->review_panel},
-                           {"review_line", c->review_line}};
+                           {"review_panel", colour_json(c->review_panel)},
+                           {"review_line", colour_json(c->review_line)}};
     if (const auto& c = l.call)
         out["live_call"] = {{"captions_bottom", c->captions_bottom},
                             {"letters_per_second", c->letters_per_second},
@@ -555,8 +565,9 @@ json talk_layout_to_json(const layout& l) {
     return out;
 }
 
-core::result<layout> talk_layout_from_json(const json& in, const std::string& file) {
-    layout_reader r(file);
+core::result<layout> talk_layout_from_json(const json& in, const std::string& file,
+                                           const ui::colour_names* names) {
+    layout_reader r(file, names);
     auto& base = r.base();
     layout out;
     const bool ok =
@@ -583,7 +594,7 @@ core::result<layout> talk_layout_from_json(const json& in, const std::string& fi
                        "captions",        "live_call"},
                   "") &&
         base.space(in, out.space, "") && r.point(in, "scene", out.scene, "") &&
-        base.number(in, "clear_colour", 0, colours, out.clear_colour, "") &&
+        base.colour(in, "clear_colour", out.clear_colour, "") &&
         base.number(in, "scene_colours", 0, 256, out.scene_colours, "") &&
         base.number(in, "choices", 1, layout::most_choices, out.choice_count, "") &&
         base.number(in, "buttons", 1, layout::most_buttons, out.button_count, "") &&
@@ -596,22 +607,22 @@ core::result<layout> talk_layout_from_json(const json& in, const std::string& fi
         r.point(in, "scroll_up_at", out.scroll_up_at, "") &&
         r.point(in, "scroll_down_at", out.scroll_down_at, "") &&
         r.rect(in, "window", out.window, "") &&
-        base.number(in, "window_colour", 0, colours, out.window_colour, "") &&
+        base.colour(in, "window_colour", out.window_colour, "") &&
         r.needed(in, "text_x", -far, far, out.text_x, "") &&
         r.needed(in, "text_depth", 0, far, out.text_depth, "") &&
         r.needed(in, "centred_width", 0, far, out.centred_width, "") &&
-        r.needed(in, "text_colour", 0, colours, out.text_colour, "") &&
+        r.colour(in, "text_colour", out.text_colour, "") &&
         r.point(in, "left_label", out.left_label, "") &&
         r.needed(in, "right_label_x", -far, far, out.right_label_x, "") &&
         r.needed(in, "right_label_dy", -far, far, out.right_label_dy, "") &&
         r.point(in, "shadow", out.shadow, "") &&
-        r.needed(in, "label_colour", 0, colours, out.label_colour, "") &&
-        r.needed(in, "label_shadow", 0, colours, out.label_shadow, "") &&
+        r.colour(in, "label_colour", out.label_colour, "") &&
+        r.colour(in, "label_shadow", out.label_shadow, "") &&
         r.point(in, "lit_inset", out.lit_inset, "") &&
-        r.needed(in, "choice_colour", 0, colours, out.choice_colour, "") &&
-        r.needed(in, "choice_flash", 0, colours, out.choice_flash, "") &&
-        r.needed(in, "arrow_colour", 0, colours, out.arrow_colour, "") &&
-        r.needed(in, "arrow_flash", 0, colours, out.arrow_flash, "") &&
+        r.colour(in, "choice_colour", out.choice_colour, "") &&
+        r.colour(in, "choice_flash", out.choice_flash, "") &&
+        r.colour(in, "arrow_colour", out.arrow_colour, "") &&
+        r.colour(in, "arrow_flash", out.arrow_flash, "") &&
         r.swap(in, "more_above", out.more_above, "") &&
         r.swap(in, "more_below", out.more_below, "") && read_captions(r, in, out) &&
         read_live_call(r, in, out);
@@ -623,7 +634,8 @@ core::result<layout> talk_layout_from_json(const json& in, const std::string& fi
     return out;
 }
 
-core::result<std::optional<layout>> read_talk_layout(const vfs::vfs& files) {
+core::result<std::optional<layout>> read_talk_layout(const vfs::vfs& files,
+                                                     const ui::colour_names* names) {
     if (!files.exists(talk_layout_path))
         return std::optional<layout>{};
     const auto bytes = files.read(talk_layout_path);
@@ -638,7 +650,7 @@ core::result<std::optional<layout>> read_talk_layout(const vfs::vfs& files) {
                      {std::string(talk_layout_path),
                       core::json_fault_note(std::string_view(
                           reinterpret_cast<const char*>(bytes->data()), bytes->size()))}));
-    auto made = talk_layout_from_json(in, talk_layout_path);
+    auto made = talk_layout_from_json(in, talk_layout_path, names);
     if (!made)
         return std::unexpected(made.error());
     return std::optional<layout>(std::move(*made));

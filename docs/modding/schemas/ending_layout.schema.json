@@ -4,13 +4,15 @@
   "description": "Where the ending puts what it shows, its colours and its fades, in layouts/ending.json of a pack. Places are in the units of the space. Experimental.",
   "type": "object",
   "additionalProperties": false,
-  "required": ["space", "text_colour", "text_shade", "fonts", "text_font", "title_font", "stars", "scene", "page",
+  "required": ["space", "text_colour", "fonts", "text_font", "title_font", "stars", "scene", "page",
                "narration", "closing_title", "closing_line", "planet", "glow", "fades", "outcomes"],
+  "if": {"properties": {"text_colour": {"type": "integer"}}},
+  "then": {"required": ["text_shade"]},
   "properties": {
     "space": {"description": "The units across and down the ending is laid out in.", "$ref": "#/$defs/space"},
     "shape": {"description": "The shape of a unit (default tall).", "enum": ["tall", "square"]},
-    "text_colour": {"description": "The palette entry the words are drawn in.", "$ref": "#/$defs/colour"},
-    "text_shade": {"description": "That entry's colour once the words have faded in (red, green, blue, each 0 to 63).", "$ref": "#/$defs/shade"},
+    "text_colour": {"description": "The colour of the words. A palette entry takes the colour text_shade as the words fade in; [red, green, blue] or a name of colours.json is that colour itself.", "$ref": "#/$defs/colour"},
+    "text_shade": {"description": "The colour of the palette entry text_colour once the words have faded in (red, green, blue, each 0 to 63). Needed where text_colour is an entry; not used where it is another colour.", "$ref": "#/$defs/shade"},
     "fonts": {"description": "The name of the fonts the words are in (fonts/<fonts>.json).", "type": "string", "pattern": "^[A-Za-z0-9_-][A-Za-z0-9._-]{0,63}$"},
     "text_font": {"description": "Which of those fonts the words are in, from 0.", "type": "integer", "minimum": 0, "maximum": 63},
     "title_font": {"description": "Which of them the closing title is in, from 0.", "type": "integer", "minimum": 0, "maximum": 63},
@@ -38,7 +40,7 @@
       "required": ["rect", "colour"],
       "properties": {
         "rect": {"description": "Its x, y, width and height.", "type": "array", "prefixItems": [{"$ref": "#/$defs/coordinate"}, {"$ref": "#/$defs/coordinate"}, {"type": "integer", "minimum": 1, "maximum": 4096}, {"type": "integer", "minimum": 1, "maximum": 4096}], "minItems": 4, "maxItems": 4},
-        "colour": {"description": "The palette entry it is filled with.", "$ref": "#/$defs/colour"},
+        "colour": {"description": "The colour it is filled with.", "$ref": "#/$defs/colour"},
         "edge": {"description": "The width of the frame drawn inside it in the words' colour, fading with them (default 0, none).", "type": "integer", "minimum": 0, "maximum": 16},
         "foot": {"description": "With it, the ground ends this many units under the page's last line, where that is above the bottom of rect: a short page has a short ground.", "type": "integer", "minimum": 0, "maximum": 4096}
       }
@@ -56,7 +58,7 @@
         "gone": {"description": "Its top once it is carried off (above stop).", "$ref": "#/$defs/coordinate"}
       }
     },
-    "glow": {"description": "The first and last palette entries that start black as the planet comes in. A planet in full colour has none: pictures/ending_glow.png is laid over it instead.", "type": "array", "items": {"$ref": "#/$defs/colour"}, "minItems": 2, "maxItems": 2},
+    "glow": {"description": "The first and last palette entries that start black as the planet comes in. A planet in full colour has none: pictures/ending_glow.png is laid over it instead.", "type": "array", "items": {"$ref": "sequence.schema.json#/$defs/entry"}, "minItems": 2, "maxItems": 2},
     "fades": {
       "description": "The colour fades: the entries of 'colours' become a gradient while the last of them goes from 'from' to 'to'.",
       "type": "array",
@@ -69,7 +71,7 @@
         "properties": {
           "from": {"$ref": "#/$defs/shade"},
           "to": {"$ref": "#/$defs/shade"},
-          "colours": {"description": "The first and last palette entries.", "type": "array", "items": {"$ref": "#/$defs/colour"}, "minItems": 2, "maxItems": 2}
+          "colours": {"description": "The first and last palette entries.", "type": "array", "items": {"$ref": "sequence.schema.json#/$defs/entry"}, "minItems": 2, "maxItems": 2}
         }
       }
     },
@@ -108,7 +110,7 @@
     "space": {"type": "array", "items": {"type": "integer", "minimum": 16, "maximum": 4096}, "minItems": 2, "maxItems": 2},
     "coordinate": {"type": "integer", "minimum": -4096, "maximum": 4096},
     "place": {"description": "x and y.", "type": "array", "items": {"$ref": "#/$defs/coordinate"}, "minItems": 2, "maxItems": 2},
-    "colour": {"type": "integer", "minimum": 0, "maximum": 255},
+    "colour": {"$ref": "sequence.schema.json#/$defs/colour"},
     "shade": {"type": "array", "items": {"type": "integer", "minimum": 0, "maximum": 63}, "minItems": 3, "maxItems": 3},
     "text": {
       "type": "object",

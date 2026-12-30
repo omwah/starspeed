@@ -86,6 +86,9 @@ struct mesh_model {
     /// model's one part, looking the colours up in `textures`, which are the picture's levels
     /// (`ball_levels`), the largest first.
     std::optional<float> ball;
+    /// Of a ball whose picture is in full colour: the part of its colours that its night side
+    /// shows, 0 to 1.
+    float ball_night = render::ambient_light;
     std::vector<content::image> textures; ///< RGBA pictures
     /// The patterns and markings its parts have (shared by the models that have the same).
     std::vector<std::shared_ptr<const render::pattern>> patterns;
@@ -198,9 +201,10 @@ mesh_model make_lamp_ball(const std::array<float, 3>& at, float radius,
                           const std::array<float, 3>& colour);
 
 /// A smooth ball of `radius` model units about the origin painted from `picture` (see
-/// `ball_picture.h`): one part of 3,920 triangles for the GPU, closed. A picture of another form is
-/// refused, saying what is wrong.
-core::result<mesh_model> make_ball_model(const content::image& picture, float radius);
+/// `ball_picture.h`): one part of 3,920 triangles for the GPU, closed. `night` is its `ball_night`.
+/// A picture of another form is refused, saying what is wrong.
+core::result<mesh_model> make_ball_model(const content::image& picture, float radius,
+                                         float night = render::ambient_light);
 
 /// How far the furthest point of `model`, its glass among them, is from its origin.
 float reach_of(const mesh_model& model);

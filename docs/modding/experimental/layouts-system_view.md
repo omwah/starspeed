@@ -45,7 +45,7 @@ deposits, the menu...): `{"space": [200, 150]}` alone is refused, naming `title`
 | `leave_by_flow` | `true`: the leaving line, Escape, and the end of a conversation begun from the page take the page's place with the screen the game's [flow](game-flow.md) names for the `fly` event (a page brought up by the probe has nothing under it to go back to) | false: leaving pops the page |
 | `menu_without` | a list of menu lines to leave out and close up, of `talk`, `trade`, `mine`, `fly`, `ship` (the line for leaving stays). In a pack's game the lines the game cannot do are left out and closed up as well, without being listed (see below); the list adds to them | none |
 | `show_closed_lines` | `true`: a pack's page keeps the lines its game cannot do, dimmed, as the original games' page does | false |
-| `colours` | palette entries for `background`, `text`, `dim`, `highlight` (the name, the message and the menu's bar), `highlight_text` (the chosen line) and `frame`; one left out is the toolkit's own | the toolkit's |
+| `colours` | the colours ([how a colour is given](packs.md#how-a-colour-is-given): a palette entry, `[red, green, blue]` or a name of `colours.json`) of `background`, `text`, `dim`, `highlight` (the name, the message and the menu's bar), `highlight_text` (the chosen line) and `frame`; one left out is the toolkit's own | the toolkit's |
 
 **Lines the game cannot do.** In a pack's game the page leaves out, and closes up, the menu lines
 the game has nothing behind, whatever the layout: `Talk to` without the `talks` subsystem, `Trade

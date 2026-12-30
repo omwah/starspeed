@@ -29,7 +29,7 @@ constexpr int reach = 4096;
 /// Reads the layout's JSON, keeping the first mistake.
 class layout_reader {
 public:
-    explicit layout_reader(const std::string& file) : in_(file) {}
+    layout_reader(const std::string& file, const ui::colour_names* names) : in_(file, names) {}
 
     /// The record, or the first mistake in `top`.
     core::result<ending_layout> read(const json& top) {
@@ -41,8 +41,10 @@ public:
                        "outcomes"},
                       "") ||
             !needs(top, {"space"}, "") || !in_.space(top, out.space, "") ||
-            !in_.number(top, "text_colour", 0, 255, out.text_colour, "", true) ||
-            !numbers(top, "text_shade", out.text_shade, 0, 63, "") ||
+            !in_.colour(top, "text_colour", out.text_colour, "", 0, true) ||
+            // (Only an entry of the palette has a shade to be told.)
+            (!(ui::is_own_colour(out.text_colour) && !top.contains("text_shade")) &&
+             !numbers(top, "text_shade", out.text_shade, 0, 63, "")) ||
             !in_.words(top, "fonts", out.fonts, "", true, true) ||
             !in_.number(top, "text_font", 0, 63, out.text_font, "", true) ||
             !in_.number(top, "title_font", 0, 63, out.title_font, "", true) ||
@@ -120,7 +122,7 @@ private:
         ending_layout::ground made;
         if (!in_.keys(in, {"rect", "colour", "edge", "foot"}, "page_panel") ||
             !numbers(in, "rect", rect, -reach, reach, "page_panel") ||
-            !in_.number(in, "colour", 0, 255, made.colour, "page_panel", true) ||
+            !in_.colour(in, "colour", made.colour, "page_panel", 0, true) ||
             !in_.number(in, "edge", 0, 16, made.edge, "page_panel") ||
             !in_.number(in, "foot", 0, reach, made.foot, "page_panel"))
             return false;
@@ -299,12 +301,13 @@ int ending_layout::outcome_index(std::string_view name, int variant) const {
     return -1;
 }
 
-core::result<ending_layout> read_ending_layout(std::string_view text, const std::string& file) {
+core::result<ending_layout> read_ending_layout(std::string_view text, const std::string& file,
+                                               const ui::colour_names* names) {
     const auto top = json::parse(text, nullptr, false);
     if (top.is_discarded())
         return core::fail(core::errc::invalid,
                           core::tr("ending_layout.not_json", {file, core::json_fault_note(text)}));
-    return layout_reader(file).read(top);
+    return layout_reader(file, names).read(top);
 }
 
 } // namespace starspeed::games::common

@@ -63,7 +63,8 @@ struct sprite_frame {
     content::image picture;
     int part_x = 0, part_y = 0; ///< where `picture` lies in the cut (0, 0 for a palette picture)
     /// For a frame in full colour whose sprite has a dye mask: of each pixel of `picture`, the
-    /// palette entry it is dyed as (0: it keeps its colour). Empty without one.
+    /// palette entry it is dyed as (0: it keeps its colour), or, of a mask in plain colours, the
+    /// colour that says which cloth it is of (a grey one is of its greys). Empty without one.
     content::image dye_mask;
 };
 
@@ -191,8 +192,10 @@ struct sprite_sheet {
     std::vector<sprite_layer> layers; ///< by name: drawn in that order, over the sprite
     sprite_hit hit = sprite_hit::box;
     /// The sheet's colours (the pack's palette), where its picture has them; of a sheet in full
-    /// colour, those of its dye mask, where it has one.
+    /// colour, those of its dye mask, where it has one that is a palette picture.
     std::optional<content::palette> palette;
+    /// A sheet in full colour that has a dye mask, of either kind.
+    bool masked = false;
     int pal_first = 0, pal_last = 255;
     std::shared_ptr<const late_frames> late; ///< the frames with their pictures, if not in `frames`
 
@@ -208,11 +211,13 @@ struct sprite_sheet {
 };
 
 /// Holds as `f`'s picture what is not clear of its cut in `sheet`, a picture in full colour, and
-/// the same part of `mask`, a palette picture of the sheet's size (null: no dye mask).
+/// the same part of `mask`, a picture of the sheet's size (null: no dye mask).
 void take_full_colour(sprite_frame& f, const content::image& sheet, const content::image* mask);
-/// The same from rows: `sheet` and `mask` (empty: none) give the pixels of a row of theirs.
+/// The same from rows: `sheet` and `mask` (empty: none) give the pixels of a row of theirs, the
+/// mask's being of `mask_format`.
 using row_of_pixels = std::function<const std::uint8_t*(int y)>;
-void take_full_colour(sprite_frame& f, const row_of_pixels& sheet, const row_of_pixels& mask);
+void take_full_colour(sprite_frame& f, const row_of_pixels& sheet, const row_of_pixels& mask,
+                      content::pixel_format mask_format = content::pixel_format::indexed8);
 
 /// The whole of the cut of a frame in full colour: its picture, and the clear pixels about it.
 content::image whole_cut(const sprite_frame& f);

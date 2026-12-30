@@ -18,6 +18,7 @@
 #include "games/common/screens/picture_slice.h"
 #include "games/common/session.h"
 #include "games/common/trade/item_table.h"
+#include "games/common/ui/colour_places.h"
 #include "games/common/ui/ui.h"
 #include "games/dos16/present/original_presentation.h"
 #include "games/dos16/supply/original_engine_room.h"
@@ -1048,7 +1049,7 @@ TEST(engine_room_layout, the_reader_refuses_what_it_does_not_know_naming_the_fil
         {[](nlohmann::json& j) { j["lights"]["cycle"] = 0; },
          "lights: 'cycle' must be a whole number from 1"},
         {[](nlohmann::json& j) { j["listing"]["colour"] = 256; },
-         "listing: 'colour' must be a whole number from 0 to 255"},
+         "listing: 'colour' must be a colour"},
         {[](nlohmann::json& j) { j.erase("pictures"); }, "'pictures' is needed"},
         {[](nlohmann::json& j) { j["pictures"]["backdrop"] = "../room"; },
          "'backdrop' must be a plain name"},
@@ -3040,4 +3041,33 @@ TEST(engine_room_layout, the_reader_reads_a_hull_gauge_and_refuses_a_wrong_one) 
         EXPECT_NE(refused.error().message.find(c.said), std::string::npos)
             << refused.error().message;
     }
+}
+
+TEST(engine_room_layout, colours_of_no_entry_are_read_and_drawn_over_its_pictures_as_they_were) {
+    const content::rgb gold{240, 201, 61}, rust{151, 71, 41};
+    const games::ui::colour_names names{{"gold", gold}};
+    auto j = to_json(wide_layout());
+    j["clear"] = {rust.r, rust.g, rust.b};
+    j["listing"]["shown_colour"] = "gold";
+    const auto read = sc::read_engine_room_layout(j.dump(), "x.json", false, &names);
+    ASSERT_TRUE(read) << read.error().message;
+    j["listing"]["shown_colour"] = "tin";
+    EXPECT_FALSE(sc::read_engine_room_layout(j.dump(), "x.json", false, &names));
+    const auto& l = *read;
+    const auto was = loaded(l).palette;
+    const sc::engine_room room(loaded(l));
+    auto ship = ship_in(0);
+    auto an = room.start();
+    render::indexed_renderer r(l.space);
+    r.set_palette(0, room.palette().colors);
+    const auto pointer = centre(*l.columns[10].area);
+    room.draw(r, ship, an, pointer.x, pointer.y);
+    const auto units = r.pixels(0);
+    const auto at = [&](int x, int y) {
+        return room.palette().colors[units[static_cast<std::size_t>(y * l.space.width + x)]];
+    };
+    EXPECT_EQ(at(l.listing.at.x, l.listing.at.y), gold);
+    const auto cell = l.columns[9].cells[0]->at;
+    EXPECT_EQ(at(cell.x + 1, cell.y + 1), was.colors[20]);
+    EXPECT_EQ(std::ranges::count(room.palette().colors, rust), 1);
 }

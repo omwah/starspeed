@@ -15,11 +15,11 @@ struct chart_mark {
     entt::entity system = entt::null;
     /// Words set under the system's name (empty: none).
     std::string text;
-    /// The palette entry of the words and of the ring.
+    /// The colour of the words and of the ring: a palette entry, or another (ui/colour_places.h).
     int colour = 0;
     /// Half the width of a box drawn round the system's place, in the chart's units (0: none).
     int ring = 0;
-    /// The palette entry the system's name is set in (-1: the layout's own).
+    /// The colour the system's name is set in, the same (-1: the layout's own).
     int name_colour = -1;
     /// The whole system is dimmed: its place is drawn from the layout's `map.dim` picture (where
     /// the layout has one) and its name keeps `name_colour` even when it is the chosen system (the

@@ -3,6 +3,7 @@
 /// whole numbers, words, true or false, or JSON; each raises an error in the script naming the
 /// call where the value is wrong. (Shared by the calls of 3D scenes and of rooms.)
 #include "core/words.h"
+#include "games/common/script/lua_colour.h"
 #include "games/common/script/lua_store.h"
 #include "games/common/sequence/front_json.h"
 #include "script/lua_fail.h"
@@ -107,21 +108,7 @@ inline std::optional<int> colour_field(lua_State* l, int index, const char* name
     std::optional<int> read;
     {
         std::string why;
-        const int type = lua_type(l, -1);
-        int whole = 0;
-        const lua_Integer entry = type == LUA_TNUMBER ? lua_tointegerx(l, -1, &whole) : 0;
-        auto given = type == LUA_TSTRING  ? nlohmann::json(lua_tostring(l, -1))
-                     : whole              ? nlohmann::json(entry)
-                     : type == LUA_TTABLE ? json_at(l, -1, call)
-                                          : nlohmann::json();
-        // (A whole number a script worked out, as 480 / 2, is one however Lua holds it.)
-        if (given.is_array())
-            for (auto& part : given)
-                if (part.is_number_float() && part.get<double>() >= 0 &&
-                    part.get<double>() <= 255 &&
-                    std::floor(part.get<double>()) == part.get<double>())
-                    part = static_cast<int>(part.get<double>());
-        read = sequence::colour_of(given, name, 0, names, why);
+        read = colour_at(l, -1, name, names, why);
         if (!read) {
             luaL_where(l, 1);
             lua_pushfstring(l, "%s: %s", call, why.c_str());

@@ -51,6 +51,9 @@ struct mesh_entry {
     /// `present::ball_levels`), or none: its radius is that of the mesh's farthest point from its
     /// middle, and the mesh's own triangles and colours are not drawn.
     std::string ball{};
+    /// How much of its colours the night side of a ball whose picture is in full colour shows, in
+    /// per cent (`present::mesh_model::ball_night`); none: as much as of any mesh.
+    std::optional<int> ball_night{};
     /// Its coarser forms, each shown under fewer pixels than the one before it.
     std::vector<mesh_level_entry> levels{};
 };

@@ -17,12 +17,21 @@
 
 namespace starspeed::games::screens {
 
+/// A cloth of a costume whose dye mask is in plain colours: the colour the mask has where it is,
+/// the colours it is drawn in, from its darkest to its lightest, and those they become (as many).
+struct dyed_cloth {
+    content::rgb mask;
+    std::vector<content::rgb> from, to;
+    friend bool operator==(const dyed_cloth&, const dyed_cloth&) = default;
+};
+
 /// A costume's cloth in other colours: the palette entry each entry becomes, and the runs of
-/// entries (the first, and how many) that are each one cloth from its darkest to its lightest. A
-/// palette sprite uses the table alone.
+/// entries (the first, and how many) that are each one cloth from its darkest to its lightest; or,
+/// with no palette, its cloths. A palette sprite uses the table alone.
 struct sprite_dye {
     std::array<render::color_index, 256> table{};
     std::vector<std::pair<int, int>> runs;
+    std::vector<dyed_cloth> cloths{};
 
     /// Every entry itself.
     static sprite_dye none();
@@ -48,8 +57,21 @@ content::image lit(const content::image& picture, const sprite_light& light,
 /// entry its mask gives: it takes the place as far between the two they become, and keeps how far
 /// it was off the run itself, so smooth shading stays smooth. Where a scheme gives a run two ramps
 /// by turns (a duller cloth, mixed by the eye in a palette sprite), they are mixed.
+///
+/// With `cloths` in `dye` a pixel is of the cloth whose mask colour its mask is nearest to (see
+/// `cloth_at`), and takes its place between the two of the cloth's colours it lies nearest to.
 content::image dyed(const animation::sprite_frame& frame, const sprite_dye& dye,
                     const content::palette& colours);
+
+/// The colours by which `dyed` knows the entries of a sprite's mask: the sheet's palette, or of a
+/// mask that is grey or in full colour the 256 greys.
+const content::palette& mask_colours(const animation::sprite_sheet& sheet);
+
+/// The place in `cloths` of the cloth that the pixel `i` of `mask` is of: the one whose mask colour
+/// is nearest to the pixel's; -1 where black is nearer to it than any, or it is less than half
+/// opaque. A mask of one byte a pixel is of the entries of `colours`, its entry 0 of no cloth.
+int cloth_at(const content::image& mask, std::size_t i, const std::vector<dyed_cloth>& cloths,
+             const content::palette& colours);
 
 /// What of `picture`, one in full colour, is drawn as another colour, to be laid over it: its
 /// pixels inside `area` near `from`, moved as far toward `to` as they are near, so that a smooth

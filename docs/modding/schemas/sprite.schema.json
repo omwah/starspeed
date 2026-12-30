@@ -22,7 +22,7 @@
   "properties": {
     "format": {"description": "The form of the file: 1.", "type": "integer", "const": 1},
     "sheet": {"description": "The plain name of a picture beside the sprite: a palette picture on the game's palette, its colour 0 clear, or one in full colour (RGB or RGBA), as clear as its alpha says.", "type": "string", "pattern": "^[A-Za-z0-9_-][A-Za-z0-9._-]*$", "maxLength": 64},
-    "dye_mask": {"description": "For a sheet in full colour: the plain name of a palette picture beside it, of its size, whose entries say which entry of a suit's ramp each pixel is dyed as (0: it keeps its colour).", "type": "string", "pattern": "^[A-Za-z0-9_-][A-Za-z0-9._-]*$", "maxLength": 64},
+    "dye_mask": {"description": "For a sheet in full colour: the plain name of a picture beside it, of its size, that says which cloth of a suit each pixel is of: in full colour or grey, each cloth in a colour of its own (black or clear: the pixel keeps its colour); or a palette picture, whose entries are those of a suit's ramp (0: it keeps its colour).", "type": "string", "pattern": "^[A-Za-z0-9_-][A-Za-z0-9._-]*$", "maxLength": 64},
     "frames": {
       "description": "The frames, by their places in this list (0 first). Their cuts may come to at most 67108864 pixels (64 MPx) all told.",
       "type": "array", "minItems": 1, "maxItems": 4096,

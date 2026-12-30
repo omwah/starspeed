@@ -9,7 +9,8 @@ of Lightspeed and Hyperspeed's own chart, so `{}` is their chart exactly. The sc
 Places are whole units of the chart's space, counted from its top left; the space is `"space": [across, down]`
 (16 to 4096 each, 320 by 200 unless the file says otherwise) with `"shape": "tall"` or `"square"`. How many pixels
 make a unit is the display's business, so a layout for 1280 by 720 is drawn the same at any window size. Colours
-are palette entries (0 to 255). The words the chart shows are the game's own; only where they go is the layout's.
+are palette entries (0 to 255), `[red, green, blue]` or names of `colours.json` ([how a colour is given](packs.md#how-a-colour-is-given)); the runs of 32
+shades under the view are entries alone. The words the chart shows are the game's own; only where they go is the layout's.
 
     {"space": [1280, 720], "shape": "square",
      "cockpit": {"x": 480, "y": 260},
@@ -176,7 +177,7 @@ The words before each number are the game's own, the first, second and fifth of 
 and `DISTANCE: `). The fuel needed is the number the journey itself asks for (the drive's rules,
 the whole of a journey's legs where journeys must be paid), the same as the fuel line of a chart
 drawn as a map. When the ship has less fuel than that the line of the fuel needed is drawn in
-`warning_colour` (a palette entry; left out, the toolkit's warning colour, a clear red); the lines
+`warning_colour` (left out, the toolkit's warning colour, a clear red); the lines
 are drawn afresh every frame, so they follow the chosen system as the list scrolls. While the ship
 is at the chosen system no line is drawn.
 
