@@ -1463,7 +1463,7 @@ a colour is:
 - **A colour with no `entry`** takes one that is that colour already. With no palette picture behind the menus it is else
   given a free one, from 239 down to 16. Do not count on its number: give an `entry` to a colour that is used by number.
 - The palette is used where a screen has none of its own: a [room](rooms.md#a-backdrop-in-full-colour) whose backdrop
-  is in full colour, a sprite [drawn in Aseprite](sprites.md#a-sprite-drawn-in-aseprite-spritesnamease) in indexed
+  is in full colour, a [talk](layouts-talk.md#a-terrain-in-full-colour) whose terrain is, a sprite [drawn in Aseprite](sprites.md#a-sprite-drawn-in-aseprite-spritesnamease) in indexed
   colour, and the pack tool. A screen that shows a palette picture still puts up that picture's palette, so
   `check` warns of a picture whose entries differ from those the file gives. `--palette mygame/colours.json` brings a
   picture onto it.

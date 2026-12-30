@@ -609,8 +609,14 @@ TEST(talk_layout, buttons_in_full_colour_flash_and_light) {
         SCOPED_TRACE(two_plane);
         const auto l = base_layout();
         talk_run run(l, two_plane, two_plane ? 2 : 1);
-        const auto base = scene_palette();
+        // (An earlier entry is the colour that flashes too: the nearest to it is not the one
+        // named.)
+        auto base = scene_palette();
+        base.colors[1] = base.colors[button_lit_colour];
         auto t = translator_for(l);
+        auto terrain = std::make_shared<content::image>(*t.backdrop);
+        terrain->pal = base;
+        t.backdrop = terrain;
         t.buttons = in_full_colour(*t.buttons, base);
         run.talk->set_translator(std::move(t), 3);
         const auto colour_of = [&](int entry) {

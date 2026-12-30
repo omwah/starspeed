@@ -1271,13 +1271,33 @@ private:
         return supply::read_terrain_sprites(
             text, path, [this](const std::string& name) { return sprite(name); });
     }
+    /// The colours of what is drawn over a terrain in full colour, which has none: the game's
+    /// palette, or without one the built-in set. The entries the game states nothing of are those
+    /// of the first of the terrain's `sprites` that has a palette (but for the interface's own,
+    /// from 240), as in a room.
+    content::palette colours_over_full(const std::vector<animation::placed_sprite>& sprites) const {
+        // (A colours file that cannot be read has stopped the game already.)
+        const auto game = supply::game_palette_in(files_);
+        const bool known = game && *game;
+        auto out = known ? (*game)->colours : supply::built_in_palette();
+        const auto own = std::ranges::find_if(
+            sprites, [](const auto& s) { return s.sheet->palette.has_value(); });
+        if (own == sprites.end())
+            return out;
+        const auto& sheet = *own->sheet;
+        for (int i = std::max(0, sheet.pal_first); i <= std::min(239, sheet.pal_last); ++i)
+            if (const auto at = static_cast<std::size_t>(i); !known || !(*game)->stated.test(at))
+                out.colors[at] = sheet.palette->colors[at];
+        return out;
+    }
     /// The picture of the terrain scene `scenes/2d/<name>.json`, whose sprites can be read too.
     core::result<content::image> read_terrain(std::string_view name) const {
         const auto text = terrain_text(name);
         if (!text)
             return std::unexpected(text.error());
         const auto path = terrain_path(name);
-        if (const auto sprites = read_terrain_sprites(*text, path); !sprites)
+        const auto sprites = read_terrain_sprites(*text, path);
+        if (!sprites)
             return std::unexpected(sprites.error());
         auto terrain = supply::read_terrain_scene(
             *text, path, [this](const std::string& file) -> core::result<content::image> {
@@ -1287,9 +1307,7 @@ private:
                 return formats::decode_png(*bytes);
             });
         if (terrain && terrain->format == content::pixel_format::rgba8)
-            // (A colours file that cannot be read has stopped the game already.)
-            if (const auto palette = supply::game_palette_in(files_); palette && *palette)
-                terrain->pal = (*palette)->colours;
+            terrain->pal = colours_over_full(*sprites);
         return terrain;
     }
     /// The list of meshes of the set `name` (`models/<name>.json`): a null pointer if the pack

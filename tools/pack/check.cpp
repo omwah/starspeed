@@ -3800,7 +3800,8 @@ private:
         const std::pair<const char*, render::rect> lit[] = {
             {"button_lit", t.button_lit_cut},
             {"right_button_lit", t.right_button_lit_cut.value_or(t.button_lit_cut)}};
-        const auto& flashing = colours->second.colours.colors[static_cast<std::uint8_t>(t.choice_colour)];
+        const auto& flashing =
+            colours->second.colours.colors[static_cast<std::uint8_t>(t.choice_colour)];
         for (const auto& [name, cut] : lit) {
             if (std::string_view(name) == "right_button_lit" && !t.right_button_lit_cut)
                 continue;

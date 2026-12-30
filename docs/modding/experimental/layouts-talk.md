@@ -175,7 +175,11 @@ before each choice: `talk_actions::refresh` is told the variables and does so.
 
 The picture may be an RGB or RGBA PNG: nothing more is said in the JSON, and each pixel is shown in its own colour
 (where it is clear, the layout's `clear_colour` shows). A pack with one says `format = 11` or later. The words and the
-buttons' labels keep the colours the layout names, which are then entries of [the game's palette](packs.md#the-games-palette).
+buttons' labels keep the colours the layout names, which are then entries of [the game's palette](packs.md#the-games-palette),
+that of [the colours file](packs.md#the-colours-file-coloursjson) and of the picture behind the menus. Where the colours file is
+all there is, the entries it does not give are those of the first of the terrain's sprites that has a palette; a game with
+neither has a built-in set. The speaker's palette then sets the layout's first `scene_colours` entries, as over any terrain:
+give fewer than 256 where the words' colours are to stay the game's.
 A picture made of 256 colours alone shows the nearest colour of that palette for each pixel; it is worked out by the game.
 
 A speaker of either kind is drawn over it: a [sprite](sprites.md), which may be in full colour too, or a flip-book

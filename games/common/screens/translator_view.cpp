@@ -290,13 +290,16 @@ void conversation_screen::draw_translator(screen_context& ctx) {
     // (What `replace_color` does to entries, for the picture of a button in full colour at `at`.)
     const auto recolour_button = [&](const talk_layout::point& at, const content::image& picture,
                                      const render::rect& area, int from, int to) {
-        if (picture.format != content::pixel_format::rgba8 || !r.draws_full_colour())
+        if (picture.format != content::pixel_format::rgba8)
             return;
         const auto& entries = r.palette().colors;
-        r.draw_sprite({}, at.x, at.y,
-                      recoloured_part(picture, {area.x - at.x, area.y - at.y, area.w, area.h},
-                                      entries[static_cast<std::uint8_t>(from)],
-                                      entries[static_cast<std::uint8_t>(to)]));
+        auto part = recoloured_part(picture, {area.x - at.x, area.y - at.y, area.w, area.h},
+                                    entries[static_cast<std::uint8_t>(from)],
+                                    entries[static_cast<std::uint8_t>(to)]);
+        // (In 256 colours too: the nearest entry need not be `from`, where two are one colour.)
+        if (!r.draws_full_colour())
+            part = render::in_nearest_entries(part, r.palette());
+        r.draw_sprite({}, at.x, at.y, part);
     };
     draw_button(l.scroll_up_at, sprites_.scroll_up);
     draw_button(l.scroll_down_at, sprites_.scroll_down);
