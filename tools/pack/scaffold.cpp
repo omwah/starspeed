@@ -100,7 +100,7 @@ constexpr std::string_view readme_text =
 
 What is here, and what to fill in:
 
-- `game.toml`: the game's `id` (for saves and files) and `name`. Add `[display]` to give it a window of its own.
+- `game.toml`: the game's `id` (for saves and files) and `name`, and how it is shown (`[display]`).
 - `clusters/1.json`: the systems of the first cluster. Add more systems, and clusters 2, 3 ... as files of their own.
 - `fonts/body.json`, `fonts/body.png`: the `body` font, all the game's words are drawn in (the file lists
   two fonts: the first is for messages, the second for the game's words). The picture is a placeholder: every letter is a box. Draw the glyphs (95 of them, from the space, in 8 by 12 cells, 16 to a row, ink
@@ -109,7 +109,8 @@ What is here, and what to fill in:
   scenes' set files. A 3D scene is a function of the game's script (`script` in `game.toml`) with, as it likes, a set
   file here, in a game whose fights are in the wide world.
 - Not here yet: `menus.json` and `sequences/` (a title and menus; with none the game starts at once), `cues.json` (the
-  sounds), `pictures/`, `layouts/` (how each screen is laid out), `content/` (the game's words), and `mods/`.
+  sounds), `pictures/` (PNG files in full colour; `starspeed-pack picture` brings one to a size), `colours.json` (names
+  for the game's colours), `layouts/` (how each screen is laid out), `content/` (the game's words), and `mods/`.
 
 Check the pack with `starspeed-pack check <this directory>`; add `--provenance <ledger.toml>` to check that each
 file is listed with its hash, its licence and what made it.
@@ -141,7 +142,10 @@ core::result<void> scaffold_pack(const fs::path& dir) {
         "id = \"" + id + "\"\nname = \"" + id + "\"\napi = 1\n" +
         "# The pack format this game needs; an older starspeed refuses a newer one.\n"
         "format = " +
-        std::to_string(games::pack::pack_format) + "\n";
+        std::to_string(games::pack::pack_format) +
+        "\n\n# How the game is shown: its size in pixels, and its pictures in full colour (false: "
+        "in 256 "
+        "colours).\n[display]\nwidth = 640\nheight = 360\ntruecolour = true\n";
     if (auto r = write_text(dir / "game.toml", manifest); !r)
         return r;
     if (auto r = write_text(dir / "clusters" / "1.json", cluster_text); !r)

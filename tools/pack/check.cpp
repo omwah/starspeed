@@ -2560,14 +2560,18 @@ private:
         return reference_ ? &*reference_ : nullptr;
     }
 
-    /// How a message tells of bringing a picture to the pack's palette, for the picture at `path`.
+    /// How a message tells of making the picture at `path` again, as large as `width` by `height`
+    /// (0: as it is): in full colour, or on the pack's palette where it is a palette picture.
     std::string convert_words(const std::string& path, int width = 0, int height = 0) {
+        const std::string size =
+            width > 0 ? " --size " + std::to_string(width) + "x" + std::to_string(height)
+                      : std::string();
+        const auto f = facts_of(path);
+        if (f && !is_8_bit(f->kind))
+            return core::tr("check.starspeed_pack_picture_png", {path, size});
         const auto* const ref = reference();
-        return core::tr(
-            "check.starspeed_pack_picture_png_palette",
-            {path, (ref ? ref->first : core::tr("check.palette_picture_pack")),
-             (width > 0 ? " --size " + std::to_string(width) + "x" + std::to_string(height)
-                        : std::string())});
+        return core::tr("check.starspeed_pack_picture_png_palette",
+                        {path, (ref ? ref->first : core::tr("check.palette_picture_pack")), size});
     }
 
     /// Notes a picture drawn whole, at its own size in a space `space_w` by `space_h`, that is more
@@ -3831,32 +3835,25 @@ private:
         return out;
     }
 
-    /// How to bring the picture at `path` to `w` by `h`: the pack tool's command for a palette
-    /// picture, else in words (the command writes a palette picture).
-    std::string scale_words(const std::string& path, picture_kind kind, int w, int h) {
-        if (kind == picture_kind::palette)
-            return core::tr("check.fit_stretch_when_proportions_not",
-                            {convert_words(path, w, h), std::to_string(w), std::to_string(h)});
-        return core::tr("check.scale_picture_editor", {by(w, h)});
+    /// How to bring the picture at `path` to `w` by `h`: the pack tool's command.
+    std::string scale_words(const std::string& path, int w, int h) {
+        return core::tr("check.fit_stretch_when_proportions_not",
+                        {convert_words(path, w, h), std::to_string(w), std::to_string(h)});
     }
 
     /// What to do when cuts reach past a picture of `sw` by `sh` (they reach `rx` by `ry`).
     /// Scaling the picture is the right fix only when it is the cuts' canvas at another scale
     /// (the same proportions, within 3%, and larger or smaller both ways); otherwise it would
     /// move the cuts that are inside it, and the cuts or the sheet's grid are what to change.
-    std::string outside_fix(const std::string& path, picture_kind kind, int sw, int sh, int rx,
-                            int ry) {
+    std::string outside_fix(const std::string& path, int sw, int sh, int rx, int ry) {
         const long long across = static_cast<long long>(sw) * ry,
                         down = static_cast<long long>(sh) * rx;
         const bool alike = rx > 0 && ry > 0 && (sw < rx) == (sh < ry) && sw != rx && sh != ry &&
                            std::abs(across - down) * 100 <= 3 * down;
         const std::string sizes = core::tr("check.picture_cuts_reach", {by(sw, sh), by(rx, ry)});
         if (alike)
-            return core::tr(
-                "check.same_proportions_may_cuts_canvas",
-                {sizes, (kind == picture_kind::palette
-                             ? core::tr("check.fit_stretch", {convert_words(path, rx, ry)})
-                             : core::tr("check.scale_picture_editor", {by(rx, ry)}))});
+            return core::tr("check.same_proportions_may_cuts_canvas",
+                            {sizes, core::tr("check.fit_stretch", {convert_words(path, rx, ry)})});
         return core::tr("check.change_layouts_cuts_pictures_own", {sizes});
     }
 
@@ -3900,7 +3897,7 @@ private:
                  path, by(f->width, f->height),
                  (nothing ? core::tr("check.nothing_drawn")
                           : core::tr("check.game_draws_what_lies_outside")),
-                 outside_fix(path, f->kind, f->width, f->height, reach_x, reach_y)});
+                 outside_fix(path, f->width, f->height, reach_x, reach_y)});
             if (nothing)
                 add(file, name, what);
             else
@@ -3919,7 +3916,7 @@ private:
                         core::tr("check.cuts_reach_only_sheet_game",
                                  {by(reach_x, reach_y), path, by(f->width, f->height),
                                   percent_of(reach_x, reach_y, f->width, f->height),
-                                  scale_words(path, f->kind, reach_x, reach_y)}));
+                                  scale_words(path, reach_x, reach_y)}));
     }
 
     /// The words on the trading page's buttons, and the width of the button each is drawn on.
@@ -4211,8 +4208,7 @@ private:
                               path, by(sheet->width, sheet->height),
                               (nothing ? core::tr("check.nothing_drawn")
                                        : core::tr("check.game_draws_what_lies_outside_clear")),
-                              outside_fix(path, sheet->kind, sheet->width, sheet->height, reach_x,
-                                          reach_y)});
+                              outside_fix(path, sheet->width, sheet->height, reach_x, reach_y)});
                 if (nothing)
                     add(file, place, what);
                 else
@@ -4597,10 +4593,10 @@ private:
                 // when a conversation names the scene; the reader's other faults are still told.)
                 frames_told_.insert(file);
                 add(file, "frames[" + std::to_string(i) + "]",
-                    core::tr("check.frame_not_inside_picture_scene",
-                             {rectangle(f), picture, by(image->width, image->height),
-                              outside_fix(picture, kind_of(*image), image->width, image->height,
-                                          frames_x, frames_y)}));
+                    core::tr(
+                        "check.frame_not_inside_picture_scene",
+                        {rectangle(f), picture, by(image->width, image->height),
+                         outside_fix(picture, image->width, image->height, frames_x, frames_y)}));
                 continue;
             }
             reach_x = std::max(reach_x, f[0] + f[2]);
@@ -4629,7 +4625,7 @@ private:
                         core::tr("check.frames_cover_only_picture_they",
                                  {percent_of(reach_x, reach_y, image->width, image->height),
                                   picture, by(reach_x, reach_y), by(image->width, image->height),
-                                  scale_words(picture, kind_of(*image), reach_x, reach_y)}));
+                                  scale_words(picture, reach_x, reach_y)}));
         const auto list = [](const std::vector<int>& at) {
             std::string out;
             for (std::size_t i = 0; i < at.size(); ++i)
@@ -4704,7 +4700,7 @@ private:
                       (larger && smaller ? core::tr("check.and") : ""),
                       (smaller ? core::tr("check.leaving_rest_scene_clear", {(larger ? "" : ", ")})
                                : ""),
-                      scale_words(picture, f->kind, want_w, want_h)}));
+                      scale_words(picture, want_w, want_h)}));
     }
 
     /// A terrain in full colour: the pack says the format that brought it, has a palette for the
