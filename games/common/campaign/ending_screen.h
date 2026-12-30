@@ -26,8 +26,8 @@ namespace starspeed::games::common {
 /// stars drifting down the screen, the page that tells how the expedition went (green, fading in
 /// and out), then the new colony's planet rising through the stars while its colours change to
 /// those of the outcome, held a while and carried off the top. A key skips ahead from the page on,
-/// and ends a scene that has words under it. Where it all goes, and in which colours, is its layout
-/// record's.
+/// and ends a scene that has words under it or that would never end by itself. Where it all goes,
+/// and in which colours, is its layout record's.
 ///
 /// A scene, a planet or its glow in full colour is put together on an `ending_canvas` instead of
 /// from colour numbers. A planet in full colour has no numbers to change: its glow picture is laid

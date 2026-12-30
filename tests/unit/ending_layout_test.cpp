@@ -12,6 +12,7 @@
 #include "games/dos16/supply/original_ending_layout.h"
 #include "games/wide/pack/pack_content.h"
 #include "games/wide/pack/withheld_screens.h"
+#include "games/wide/supply/flipbook_scene.h"
 #include "render/indexed_renderer.h"
 #include "render/two_plane_renderer.h"
 #include "vfs/vfs.h"
@@ -1039,6 +1040,44 @@ TEST(ending_layout, an_outcome_that_gives_only_its_picture_has_no_page_and_can_b
     EXPECT_FALSE(page_seen) << "an outcome with no words has no page";
     EXPECT_TRUE(held) << "the planet still rises and its colours still change";
     EXPECT_NE(shown.session.screens().top(), shown.screen) << "the ending is left, in " << ticks;
+}
+
+TEST(ending_layout, the_second_pass_runs_where_the_first_has_no_fades) {
+    auto l = original();
+    for (auto& outcome : l.outcomes)
+        outcome.passes = {std::vector<int>{}, std::vector<int>{1}};
+    run of(l);
+    ASSERT_TRUE(of.until(phase::closing_wait));
+    EXPECT_GT(of.screen->colour(63)[2], 50);
+}
+
+// ------------------------------------------------------------------ a scene without an end
+
+TEST(ending_layout, a_key_ends_a_flip_book_without_words_and_no_scene_that_ends_by_itself) {
+    const auto book = supply::read_flipbook_scene(
+        R"({"picture": "a.png", "at": [0, 0], "frames": [[0, 0, 2, 2]], "loop": [0],
+            "ticks_a_frame": 3})",
+        "scenes/2d/ending.json", [](const std::string&) -> core::result<content::image> {
+            content::image out;
+            out.width = out.height = 2;
+            out.pixels.assign(4, scene_ink);
+            return out;
+        });
+    ASSERT_TRUE(book) << book.error().message;
+    auto a = assets_for(original());
+    a.page.narration.clear();
+    auto with_book = a;
+    with_book.scene = std::make_shared<const formats::pan_file>(*book);
+    run endless(std::move(with_book), core::shared_rng(7));
+    run ending(std::move(a), core::shared_rng(7));
+    for (int i = 0; i < 100; ++i)
+        endless.session.tick(), ending.session.tick();
+    ASSERT_EQ(endless.screen->current(), phase::scene);
+    endless.session.tap("key:return"), ending.session.tap("key:return");
+    EXPECT_EQ(endless.screen->current(), phase::page_in);
+    EXPECT_EQ(ending.screen->current(), phase::scene) << "it plays to its end, as the originals'";
+    EXPECT_TRUE(ending.until(phase::page_in));
+    EXPECT_TRUE(endless.until(phase::closing_wait));
 }
 
 // --------------------------------------------------------------------- an ending in full colour

@@ -104,13 +104,13 @@ Every key is needed but `shape`, `stars.spread`, `page_heading` and `page_panel`
 of range, a planet that does not rise, or an outcome that names a fade not in the list stops the launcher, which names
 the file and the place in it.
 
-The ending needs no pointer: a key moves it on (from its page on, and over a scene that has words under it). Its times
+The ending needs no pointer: a key moves it on (from its page on, over a scene that has words under it once they are
+set, and over a [flip-book](packs.md) without words, which would never end by itself, at any time). Its times
 (how long the scene's steps, the fades and the hold take) are not part of the record.
 
 A pack's catalogue of screens offers the ending only when the pack gives its record (`layouts/ending.json`), its
 picture (`pictures/ending.png`, which the planet is cut from, with `pictures/ending_glow.png` if it has one) and its scene (`scenes/2d/ending.json`, a
-[flip-book](packs.md); one that goes on for ever is ended by a key once the words under it are set, so a scene like that
-needs `narration`). The words of the page are the outcomes' `paragraphs`, or what the rules of a module of the
+[flip-book](packs.md), which goes round until a key ends it). The words of the page are the outcomes' `paragraphs`, or what the rules of a module of the
 program write, see below.
 
 ### A page written by the game's rules

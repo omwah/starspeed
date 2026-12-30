@@ -35,6 +35,9 @@ struct pan_file {
     std::vector<content::image> sprites;        ///< in file order
     std::vector<bool> sprite_four_bit;          ///< parallel to `sprites`
     core::byte_vector control;                  ///< animation bytecode
+    /// Whether it is known to go round and round, never ending by itself (a flip-book of a pack's;
+    /// no original file says so).
+    bool endless = false;
 
     int width() const { return max_x + 1; }
     int height() const { return max_y + 1; }

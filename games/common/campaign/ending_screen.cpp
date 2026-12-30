@@ -378,9 +378,10 @@ ui::screen_action ending_screen::update(ui::screen_context& ctx) {
         }
         ++ticks_;
         const int clock = static_cast<int>(static_cast<long long>(ticks_) * clock_scale / clock_div);
-        // A key ends only a scene with words under it, and only once they have been set; without them the
-        // scene plays to its end.
-        bool leave = key && !narration_.empty() && scene_steps_ > narration_from_step + 1;
+        // A key ends a scene with words under it once they have been set. Without them the scene
+        // plays to its end, unless it has none: a key ends that one too.
+        bool leave = key && (narration_.empty() ? assets_.scene->endless
+                                                : scene_steps_ > narration_from_step + 1);
         // (Each step is two ticks of the PC's clock.)
         while (!leave && clock >= next_step_) {
             next_step_ += 2;
@@ -471,13 +472,14 @@ ui::screen_action ending_screen::update(ui::screen_context& ctx) {
             begin_fades();
         break;
     case phase::fades: {
-        auto& pass = pass_[pass_index_];
-        // One group a tick (the original waits for the screen to take each colour change).
-        const int n = static_cast<int>(pass.size());
-        if (n == 0) {
+        while (pass_index_ < 2 && pass_[pass_index_].empty())
+            ++pass_index_;
+        if (pass_index_ >= 2) {
             end_fades();
             break;
         }
+        // One group a tick (the original waits for the screen to take each colour change).
+        const int n = static_cast<int>(pass_[pass_index_].size());
         apply_group(in_round_);
         if (++in_round_ >= n) {
             in_round_ = 0;

@@ -185,6 +185,7 @@ core::result<formats::pan_file> read_flipbook_scene(std::string_view text, const
     }
     control.push_back(static_cast<std::uint8_t>(anim::actor_op::rewind));
     pan.control = std::move(control);
+    pan.endless = true;
     return pan;
 }
 
