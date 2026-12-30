@@ -18,7 +18,7 @@ player points into, `packs/examples/small-rooms` has every part (section 14).
     cp -r packs/examples/small-trade mygame     # or packs/examples/small-flight, if it flies
 
 Open `mygame/game.toml`; change `id` (lower case letters, digits, `-`, `_`) and `name`. Keep
-its `format` (6 for small-trade). Then `starspeed-pack check mygame` prints nothing and exits 0:
+its `format` (11 for small-trade; 12 once a screen has a full-colour picture alone). Then `starspeed-pack check mygame` prints nothing and exits 0:
 the pack is good.
 
 ## 3. The loop
@@ -68,7 +68,8 @@ backdrop. The colours of words and lines are given as `[red, green, blue]` or by
 [`colours.json`](packs.md#the-colours-file-coloursjson).
 
 An image generator gives pictures far larger than the screen. Scale each to its place, or to twice
-its place for a window that large (1280 by 720 for a background of 640 by 360):
+its place for a window that large (1280 by 720 for a background of 640 by 360; the trade page's
+pictures are drawn a pixel to a unit, so they stay at its size):
 
     starspeed-pack picture art/title.png mygame/pictures/title.png --size 1280x720
 

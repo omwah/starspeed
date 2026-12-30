@@ -378,7 +378,7 @@ palette picture. For each picture that is not a palette picture it says so (`a f
 picture with alpha` for an RGBA one that is not wholly opaque, `a grey picture without a palette`), and for each palette
 picture on another palette it names the entries in which they differ (`in entries 216-239`). Pictures on the palette
 are not listed; the last line counts all. Exit status 0 whenever it can tell (a picture that is full colour is not an
-error here: every screen takes one, and only the frames of a flip-book speaker need a palette picture), 1 if the pack or the reference cannot be
+error here: every screen takes one, and only the frames of a flip-book speaker and the picture a form takes its `palette` from need a palette picture), 1 if the pack or the reference cannot be
 read.
 
 ## `cuts`

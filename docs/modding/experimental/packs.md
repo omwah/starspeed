@@ -1398,7 +1398,7 @@ has one), where that is a palette picture.
   [`layouts/chart.json`](layouts-chart.md), the pictures of [`layouts/engine_room.json`](layouts-engine_room.md), of
   [a system](layouts-system_view.md) and of [the trade page](layouts-trade.md) may be RGB or RGBA PNGs, with
   `format = 12`. A backdrop is drawn as large as its page, so one of twice the page's size (1280 by 720 for a page of
-  640 by 360) shows every pixel in a window that large. A display of 256 colours shows it in the nearest colours of the
+  640 by 360) shows every pixel in a window that large; the trade page's pictures are drawn a pixel to a unit. A display of 256 colours shows it in the nearest colours of the
   game's palette. So may [the cockpit's](ship-content.md#a-cockpit-in-full-colour) (`format = 12`), [a room's
   backdrop](rooms.md#a-backdrop-in-full-colour), [a talk's terrain](layouts-talk.md#a-terrain-in-full-colour), a
   [sprite's](sprites.md#a-sprite-in-full-colour) sheet, [the ending](layouts-ending.md#an-ending-in-full-colour), a
@@ -1406,11 +1406,13 @@ has one), where that is a palette picture.
 - **`full_colour`, the older spelling.** Each of those backdrops, the cockpit's `picture` and `map.picture` may have
   `full_colour` beside it: `"background": "title", "full_colour": "title_full"`. With a palette picture under it, that
   one gives the page its colours and is what a display of 256 colours shows, and the one in full colour is drawn over
-  it, as large. With none under it, it is the backdrop itself. It needs `format = 11`.
+  it, as large. It needs `format = 11`. With none under it, it is the
+  backdrop itself, and needs `format = 12`.
 - **What is still told.** A grey picture with no palette says no colours: behind a menu its words are drawn in the
   colours the last screen left, the engine room cannot be made of one, and a trade page with neither a palette picture
   nor two in full colour stops the game as it loads. The frames of a speaker that is a flip-book of `scenes/2d/` are a
-  palette picture; a speaker in full colour is a [sprite](sprites.md#a-speaker-that-is-a-sprite-scenes2dnamejson).
+  palette picture, and so is the one a [form](controls.md#the-look) takes its `palette` from; a speaker in full colour
+  is a [sprite](sprites.md#a-speaker-that-is-a-sprite-scenes2dnamejson).
   `starspeed-pack check` says so for each. A picture in full colour takes no part in palette effects
   ([drawing](drawing.md)).
 - **All on the same 256 entries.** A palette picture whose table differs draws the entries the
