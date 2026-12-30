@@ -151,8 +151,8 @@ A conversation's index (`dialog/<name>.json`, named by `[program] conversations`
 `pan`, the name of the species' scene (`scenes/2d/<name>.json`, kind `speaker`, or kind `sprite` for a
 [speaker that is a sprite](sprites.md), drawn over the terrain), and may give `terrain`, the name of a
 terrain scene (`scenes/2d/<name>.json`, kind `terrain`) with `terrain_number` (default 1), the number the layout's
-`terrains` turn colours under. A terrain scene is `{"kind": "terrain", "picture": "<file>.png", ...}`: an indexed
-picture with a palette, on [the game's palette](packs.md#the-games-palette) (not full colour), the size the scene is drawn at (the game draws it whole, at its own size, from the layout's `scene` corner, and cuts off what lies past the page's space; `starspeed-pack check` warns of a picture that is larger than the page's space there or is not the `size` note's); the other keys (`system`, `space`, `size`, `at`, `turns`) are
+`terrains` turn colours under. A terrain scene is `{"kind": "terrain", "picture": "<file>.png", ...}`: a
+picture [in full colour](#a-terrain-in-full-colour) or a palette picture on [the game's palette](packs.md#the-games-palette), the size the scene is drawn at (the game draws it whole, at its own size, from the layout's `scene` corner, and cuts off what lies past the page's space; `starspeed-pack check` warns of a picture that is larger than the page's space there or is not the `size` note's); the other keys (`system`, `space`, `size`, `at`, `turns`) are
 notes that are checked and not used. A game may show another in its place as it goes on ([stand-ins](ship-content.md#what-stands-in-for-a-picture-or-a-model-as-the-game-goes-on-contentstand_insjson)). A terrain an entry names that cannot be read stops the launcher.
 
 An entry may also give `ship_terrain`, the name of a second terrain scene (the same kind, the same size as the first)
@@ -164,3 +164,15 @@ without `ship_terrain`, is as before. A ship terrain an entry names that cannot 
 
 A game that keeps variables the words read (what the ship holds, where it is) may make them afresh as a talk opens and
 before each choice: `talk_actions::refresh` is told the variables and does so.
+
+### A terrain in full colour
+
+The picture may be an RGB or RGBA PNG: nothing more is said in the JSON, and each pixel is shown in its own colour
+(where it is clear, the layout's `clear_colour` shows). A pack with one says `format = 11` or later. The words and the
+buttons' labels keep the colours the layout names, which are then entries of [the game's palette](packs.md#the-games-palette).
+A picture made of 256 colours alone shows the nearest colour of that palette for each pixel; it is worked out by the game.
+
+A speaker of either kind is drawn over it: a [sprite](sprites.md), which may be in full colour too, or a flip-book
+(`kind: "speaker"`), whose frames stay a palette picture. A speaker in full colour is a sprite.
+
+The colours of such a terrain do not turn (the layout's `terrains`).

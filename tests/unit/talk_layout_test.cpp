@@ -9,6 +9,7 @@
 #include "games/dos16/present/original_presentation.h"
 #include "games/wide/pack/pack_content.h"
 #include "games/wide/pack/withheld_screens.h"
+#include "games/wide/supply/flipbook_scene.h"
 #include "games/wide/supply/talk_layout_json.h"
 #include "render/two_plane_renderer.h"
 #include "vfs/vfs.h"
@@ -535,6 +536,58 @@ void check_centred(const layout& l) {
 }
 
 } // namespace
+
+namespace {
+
+/// The colour the talk shows at the unit `x`, `y`.
+content::rgb shown_at(talk_run& run, int x, int y) {
+    const auto& now = *run.shown_;
+    const auto i = static_cast<std::size_t>(y * run.k * now.width + x * run.k);
+    if (now.format == content::pixel_format::rgba8)
+        return {now.pixels[i * 4], now.pixels[i * 4 + 1], now.pixels[i * 4 + 2]};
+    return now.pal->colors[now.pixels[i]];
+}
+
+} // namespace
+
+// A terrain in full colour is shown in its own colours (the nearest of 256, where those are all
+// there are), whatever colours the layout turns, and a flip-book's frames are drawn over it.
+TEST(talk_layout, a_terrain_in_full_colour_is_shown_under_the_scenes_actors) {
+    const content::rgb own{201, 33, 77}; // (of no entry of the palette)
+    for (const bool two_plane : {false, true}) {
+        SCOPED_TRACE(two_plane);
+        const auto l = base_layout();
+        talk_run run(l, two_plane, two_plane ? 2 : 1);
+        auto t = translator_for(l);
+        auto terrain = std::make_shared<content::image>();
+        terrain->width = 30, terrain->height = 20;
+        terrain->format = content::pixel_format::rgba8;
+        for (int i = 0; i < 600; ++i)
+            terrain->pixels.insert(terrain->pixels.end(), {own.r, own.g, own.b, 255});
+        terrain->pal = scene_palette();
+        t.backdrop = terrain;
+        // (An actor of one picture, at (5, 5).)
+        auto sheet = content::image{};
+        sheet.width = 2, sheet.height = 2;
+        sheet.pixels.assign(4, scene_colour);
+        const auto pan = games::supply::read_flipbook_scene(
+            R"({"picture": "a.png", "at": [5, 5], "frames": [[0, 0, 2, 2]], "loop": [0],
+                "ticks_a_frame": 1})",
+            "a.json",
+            [&](const std::string&) -> core::result<content::image> { return sheet; });
+        ASSERT_TRUE(pan) << pan.error().message;
+        t.pan = std::make_shared<formats::pan_file>(*pan);
+        run.talk->set_translator(std::move(t), 3);
+        const auto base = scene_palette();
+        const auto wanted = two_plane ? own : base.colors[render::nearest_entry(base, own)];
+        for (int i = 0; i < 60; ++i) {
+            run.tick();
+            run.draw();
+            ASSERT_EQ(shown_at(run, l.scene.x + 1, l.scene.y + 1), wanted) << i;
+            ASSERT_EQ(shown_at(run, l.scene.x + 5, l.scene.y + 5), base.colors[scene_colour]) << i;
+        }
+    }
+}
 
 TEST(talk_layout, the_test_layout_is_drawn_and_hit_where_it_says) {
     check_layout(base_layout(), false, 1);

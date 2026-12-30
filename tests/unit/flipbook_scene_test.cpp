@@ -204,4 +204,19 @@ TEST(flipbook_scene, a_terrain_scene_gives_its_picture_and_refuses_what_is_not_o
     fails("\"face.png\"", "\"../face.png\"", "'picture' must be a plain file name");
     fails("\"system\": \"Harbour\"", "\"colour\": 2", "'colour' is not a key of a terrain");
     fails("face.png", "none.png", "none.png");
+    // A picture without a palette is read in full colour, and refused in grey.
+    const auto plain_png = [](content::pixel_format format) {
+        return [format](const std::string&) -> core::result<content::image> {
+            content::image s;
+            s.width = 8, s.height = 4, s.format = format;
+            s.pixels.assign(32 * static_cast<std::size_t>(s.bytes_per_pixel()), 255);
+            return s;
+        };
+    };
+    const auto full =
+        supply::read_terrain_scene(text, "t.json", plain_png(content::pixel_format::rgba8));
+    ASSERT_TRUE(full) << full.error().message;
+    EXPECT_EQ(full->format, content::pixel_format::rgba8);
+    EXPECT_FALSE(
+        supply::read_terrain_scene(text, "t.json", plain_png(content::pixel_format::indexed8)));
 }

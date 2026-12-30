@@ -136,8 +136,9 @@ public:
         return {};
     }
     /// The terrain picture a conversation names in its entry of the game's list of conversations
-    /// (a picture with its own colours, which the species' scene is drawn over); null if the game
-    /// has none of that name or it cannot be read. The original games name theirs by a table of
+    /// (a palette picture, or one in full colour whose `pal` is what the words and the buttons are
+    /// drawn in, which the species' scene is drawn over); null if the game has none of that name or
+    /// it cannot be read. The original games name theirs by a table of
     /// strings instead and give none here.
     virtual std::shared_ptr<const content::image> terrain(std::string_view name) const {
         (void)name;

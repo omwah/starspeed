@@ -662,6 +662,9 @@
   "check.cannot_imported_again_game_reads": "cannot be imported again ({0}); the game reads sprites/{1}.json, not this file",
   "check.no_speaker_scene_scenes_2d": "no speaker (a scene of scenes/2d/ of kind \"sprite\"), no sprite's layer, no room's set file and no suit of pilot.json names it: the game never shows it (a room's script may, with r.object)",
   "check.game_has_sprites_which_pack": "the game has sprites ({0}), which pack format {1} brought: say format = {1} (a starspeed from before sprites shows the game without them, and says nothing)",
+  "check.full_colour_terrain_needs_format": "The terrain {0} has a picture in full colour ({1}), which pack format {2} brought. Say format = {2}, so that a starspeed from before says it is too old for the game; without it, that starspeed stops at the terrain as it starts.",
+  "check.full_colour_terrain_no_palette": "The picture {0} is in full colour, and the game has no palette for the words and the buttons of the talk over it, whose colours in layouts/talk.json are entries of it. Give the game its palette, for example with a palette picture as the 'background' of a page of menus.json.",
+  "check.full_colour_terrain_turns": "The picture {0} is in full colour, so it has no colours that turn, and nothing moves in it. Leave 'turns' out.",
   "check.sprite_full_colour_which_pack": "The sprite {0} is in full colour, which pack format {1} brought. Say format = {1}, so that a starspeed from before says it is too old for the game; without it, that starspeed fails as the sprite is to be shown.",
   "check.frame_not_inside_picture_scene": "the frame {0} is not inside the picture {1} ({2}): the scene cannot be made and the game stops. {3}",
   "check.frames_cover_only_picture_they": "the frames cover only {0}% of the picture {1} (they reach {2} of its {3}): the game cuts the frames from the picture's own pixels, so the rest of the sheet is never shown. Scale the sheet to {2}: {4}, or change the frames",
@@ -1575,7 +1578,7 @@
   "flipbook_scene.list_most_16_runs_colours": "a list of at most 16 runs of colours",
   "flipbook_scene.runs_first_0_255_count": "runs of 'first' (0 to 255), 'count' (1 to 256) and 'way' (1 or -1)",
   "flipbook_scene.not_key_terrain": "'{0}' is not a key of a terrain",
-  "flipbook_scene.picture_must_palette_picture_colours": "'picture' must be a palette picture with its colours ({0}), and '{1}' is {2}",
+  "flipbook_scene.terrain_picture_has_no_colours": "'picture' names '{0}', which is {1}. A terrain takes a picture with colours: a PNG in full colour (RGB or RGBA), or a palette PNG. Save it as RGB, for example.",
 
   "fnt.fnt_directory_truncated": "fnt: directory is truncated",
   "fnt.fnt_font_offset_inside_directory": "fnt: font offset inside the directory",

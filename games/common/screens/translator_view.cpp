@@ -20,6 +20,16 @@ constexpr int no_place = 99;
 content::image crop(const content::image& from, const render::rect& c) {
     return slice_of(from, c.x, c.y, c.w, c.h);
 }
+
+/// A clear palette picture of the size of `of`, with its palette.
+content::image clear_over(const content::image& of) {
+    content::image out;
+    out.width = of.width, out.height = of.height;
+    out.pixels.assign(
+        static_cast<std::size_t>(out.width) * static_cast<std::size_t>(out.height), 0);
+    out.pal = of.pal, out.pal_first = of.pal_first, out.pal_last = of.pal_last;
+    return out;
+}
 } // namespace
 
 void conversation_screen::set_translator(translator t, int terrain) {
@@ -29,7 +39,12 @@ void conversation_screen::set_translator(translator t, int terrain) {
         tr_.reset();
         return;
     }
-    scene_ = std::make_unique<animated_scene>(*tr_->backdrop, tr_->pan,
+    drawn_ = sprite_pictures(16);
+    // (The actors are drawn in palette entries, which a terrain in full colour cannot hold.)
+    terrain_apart_ = full_colour_terrain();
+    scene_ = std::make_unique<animated_scene>(terrain_apart_ ? clear_over(*tr_->backdrop)
+                                                             : *tr_->backdrop,
+                                              tr_->pan,
                                               static_cast<std::int16_t>(runner_.music()));
     if (tr_->sprite)
         speaker_view_ = std::make_unique<sprite_speaker_view>(tr_->sprite);
@@ -73,7 +88,8 @@ std::array<content::rgb, 256>
 conversation_screen::cycled_colours(const std::array<content::rgb, 256>& base) const {
     auto out = base;
     const auto* const colours = terrain_colours();
-    if (!colours)
+    // (A terrain in full colour has no entries to turn.)
+    if (!colours || full_colour_terrain())
         return out;
     for (const auto& t : colours->turns) {
         if (t.count <= 0)
@@ -197,6 +213,29 @@ bool conversation_screen::words_below(std::size_t node, int first_line, int y) c
            y + (lines - first_line) * tr_->text_font.rows_in_units() > tr_->layout.text_depth;
 }
 
+const content::image& conversation_screen::as_drawn(const render::renderer& r,
+                                                    const content::image& p) {
+    return p.format != content::pixel_format::rgba8 || r.draws_full_colour()
+               ? p
+               : drawn_.entries_of(p, r.palette());
+}
+
+void conversation_screen::draw_scene(render::renderer& r, const render::view& v, int x, int y,
+                                     int w, int h, bool stretched) {
+    const auto put = [&](const content::image& p) {
+        if (stretched)
+            r.draw_sprite_scaled(v, x, y, w, h, p);
+        else
+            r.draw_sprite(v, x, y, p);
+    };
+    if (terrain_apart_) {
+        put(as_drawn(r, *tr_->backdrop));
+        if (tr_->pan->sprites.empty())
+            return;
+    }
+    put(scene_->image());
+}
+
 void conversation_screen::draw_translator(screen_context& ctx) {
     auto& r = ctx.renderer;
     const auto& l = tr_->layout;
@@ -211,7 +250,7 @@ void conversation_screen::draw_translator(screen_context& ctx) {
         r.set_palette(0, cycled_colours(colours));
     }
     r.clear(0, static_cast<render::color_index>(l.clear_colour));
-    r.draw_sprite({}, l.scene.x, l.scene.y, scene);
+    draw_scene(r, {}, l.scene.x, l.scene.y, scene.width, scene.height, false);
     if (speaker_view_) {
         // (A speaker that is a sprite is drawn over the scene, inside it.)
         render::view inside;

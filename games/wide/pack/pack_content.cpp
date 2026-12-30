@@ -899,8 +899,9 @@ public:
         return speaker || speaker.error().code == core::errc::not_found ? std::string()
                                                                         : speaker.error().message;
     }
-    /// A conversation's terrain: `scenes/2d/<name>.json` of kind "terrain" with the palette picture
-    /// it names beside it (see `read_terrain_scene`); null if there is none or it is bad.
+    /// A conversation's terrain: `scenes/2d/<name>.json` of kind "terrain" with the picture it names
+    /// beside it (see `read_terrain_scene`); null if there is none or it is bad. One in full colour
+    /// carries the game's palette, which the talk's words and buttons are drawn in.
     std::shared_ptr<const content::image> terrain(std::string_view name) const override {
         auto scene = read_terrain(name);
         return scene ? std::make_shared<const content::image>(std::move(*scene)) : nullptr;
@@ -1249,13 +1250,17 @@ private:
         if (!*text)
             return core::fail(core::errc::not_found,
                               core::tr("pack_content.there_no_such_file", {path}));
-        return supply::read_terrain_scene(
+        auto terrain = supply::read_terrain_scene(
             **text, path, [this](const std::string& file) -> core::result<content::image> {
                 const auto bytes = files_.read(std::string(scenes_2d) + file);
                 if (!bytes)
                     return std::unexpected(bytes.error());
                 return formats::decode_png(*bytes);
             });
+        if (terrain && terrain->format == content::pixel_format::rgba8)
+            if (const auto palette = game_palette())
+                terrain->pal = palette->colours;
+        return terrain;
     }
     /// The list of meshes of the set `name` (`models/<name>.json`): a null pointer if the pack
     /// has none, an error naming the file if it is bad.

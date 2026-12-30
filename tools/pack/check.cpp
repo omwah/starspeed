@@ -4047,6 +4047,8 @@ private:
         const auto f = facts_of(picture);
         if (!f)
             return;
+        if (!is_8_bit(f->kind) && f->kind != picture_kind::grey)
+            check_full_colour_terrain(file, in, picture);
         const auto note = in.contains("size") ? whole_numbers(in.at("size"), 2) : std::nullopt;
         std::string says;
         int want_w = 0, want_h = 0;
@@ -4083,6 +4085,20 @@ private:
                       (smaller ? core::tr("check.leaving_rest_scene_clear", {(larger ? "" : ", ")})
                                : ""),
                       scale_words(picture, f->kind, want_w, want_h)}));
+    }
+
+    /// A terrain in full colour: the pack says the format that brought it, has a palette for the
+    /// talk's words and buttons, and does not count on colours that turn.
+    void check_full_colour_terrain(const std::string& file, const json& in,
+                                   const std::string& picture) {
+        if (manifest_ && manifest_->format < gp::full_colour_views_format)
+            add(std::string(gp::manifest_file), "format",
+                core::tr("check.full_colour_terrain_needs_format",
+                         {file, picture, std::to_string(gp::full_colour_views_format)}));
+        if (!reference())
+            add_warning(file, "picture", core::tr("check.full_colour_terrain_no_palette", {picture}));
+        if (in.contains("turns") && !in.at("turns").empty())
+            add_warning(file, "turns", core::tr("check.full_colour_terrain_turns", {picture}));
     }
 
     /// The game as the launcher loads it: the pack's files with its bundled mods over them, its own
@@ -5914,7 +5930,7 @@ private:
 
     /// A scene a conversation names (`pan`: the speaker's flip-book; `terrain` and `ship_terrain`:
     /// the picture behind it) reads as the game reads it. Told in the reader's own words, which
-    /// name the scene's file (and say when its picture is not a palette picture), once for each
+    /// name the scene's file (and say when its picture is not one the scene takes), once for each
     /// scene.
     void check_scene(const std::string& file, const std::string& place, const std::string& key,
                      const std::string& name, bool terrain) {

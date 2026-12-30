@@ -229,7 +229,7 @@ TEST(pack_picture_check, a_full_colour_engine_room_backdrop_is_told_and_does_not
     EXPECT_FALSE(says(lines, {"has no colours of its own"})) << joined(lines);
 }
 
-TEST(pack_picture_check, a_full_colour_speaker_or_terrain_sheet_is_told_in_the_readers_words) {
+TEST(pack_picture_check, a_full_colour_speaker_sheet_is_told_and_a_terrain_is_not) {
     const auto pack = copy_of("small-trade", "pcheck_sheets");
     // (A flip-book, which is a palette picture, in the place of the sprite the example ships.)
     for (const char* file : {"quayfolk.json", "quayfolk.png"})
@@ -241,10 +241,7 @@ TEST(pack_picture_check, a_full_colour_speaker_or_terrain_sheet_is_told_in_the_r
     EXPECT_TRUE(says(lines, {"scenes/2d/quayfolk.json", "'picture' must be a palette picture",
                              "'quayfolk.png' is a full-colour picture"}))
         << joined(lines);
-    EXPECT_TRUE(
-        says(lines, {"scenes/2d/quay.json", "'picture' must be a palette picture with its colours",
-                     "'quay.png' is a full-colour picture"}))
-        << joined(lines);
+    EXPECT_FALSE(says(lines, {"scenes/2d/quay.json"})) << joined(lines);
 }
 
 TEST(pack_picture_check, a_scene_the_conversations_name_that_is_not_there_is_told) {
