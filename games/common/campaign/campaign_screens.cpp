@@ -2092,6 +2092,7 @@ std::unique_ptr<screens::credits_screen> campaign::make_credits() {
     if (fights_part().cockpit->pal)
         for (std::size_t i = 192; i < 256; ++i)
             a.palette.colors[i] = fights_part().cockpit->pal->colors[i];
+    a.drawn_over = ui::entries_used(*doors);
     auto credits = std::make_unique<screens::credits_screen>(std::move(a), std::move(pages), rng_);
     credits->open_with({std::move(doors),
                         {cues::engines_quiet, cues::bay_doors},

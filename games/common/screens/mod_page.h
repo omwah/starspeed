@@ -4,7 +4,6 @@
 
 #include <algorithm>
 #include <array>
-#include <bitset>
 #include <functional>
 #include <memory>
 #include <nlohmann/json_fwd.hpp>
@@ -158,7 +157,7 @@ private:
     page_source source_;
     page_content content_;
     std::unique_ptr<cockpit_panel> panel_;
-    std::bitset<256> placed_; ///< the entries of the layout's colours that were given as none
+    window_places placed_; ///< where the layout's colours are that were given as no entries
     std::vector<row> laid_;
     std::optional<row> heading_; ///< a table's column titles, which do not scroll
     std::size_t first_ = 0, selected_ = 0;

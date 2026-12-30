@@ -22,11 +22,18 @@ content::image window_backdrop(const window_pages_layout& layout, cockpit_panel*
 /// Puts the colours of `layout` that are no entries in entries of `palette` that nothing on the
 /// page uses, and the entries in the layout. `also` are entries the page draws in beside the
 /// cockpit or the backdrop; `planet`: it shows the status page's planet, whose colours are written
-/// over the palette. Gives the entries they are in.
-std::bitset<256> place_window_colours(window_pages_layout& layout, content::palette& palette,
-                                      cockpit_panel* panel, const instrument_readings& readings,
-                                      const std::shared_ptr<const content::image>& backdrop,
-                                      const std::bitset<256>& also = {}, bool planet = false);
+/// over the palette.
+struct window_places {
+    std::bitset<256> entries; ///< those the colours are in
+    /// Whether the menu's `green`, which comes up from black in some pages, was one of the colours,
+    /// and whether its entry is its alone, so that the page may change it.
+    bool menu_own = false, menu_alone = false;
+    bool page_own = false; ///< whether a mod page's `green` was one
+};
+window_places place_window_colours(window_pages_layout& layout, content::palette& palette,
+                                   cockpit_panel* panel, const instrument_readings& readings,
+                                   const std::shared_ptr<const content::image>& backdrop,
+                                   const std::bitset<256>& also = {}, bool planet = false);
 
 /// Draws `picture`, as `window_backdrop` made it: over the cockpit's picture in full colour where
 /// the page is in the cockpit `panel` has, and that has one.

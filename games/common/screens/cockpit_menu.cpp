@@ -30,6 +30,7 @@ cockpit_menu_screen::cockpit_menu_screen(std::string name, assets a, std::string
     else
         for (const auto colour : t.colours)
             stars.set(static_cast<std::size_t>(colour & 0xFF));
+    stars |= assets_.drawn_over;
     placed_ = place_window_colours(assets_.layout, assets_.palette, panel_.get(),
                                    assets_.instruments, assets_.backdrop, stars);
     stars_->scatter(rng_, assets_.star_tables, assets_.layout.window.w, assets_.layout.window.h);
@@ -238,10 +239,11 @@ void cockpit_menu_screen::draw(screen_context& ctx) {
     r.set_palette(0, assets_.palette.colors);
     if (panel_)
         panel_->apply_colours(r);
-    if (green_level_ >= 0) {
+    // (A colour of the layout's own that shares its entry with the picture stays as it is.)
+    if (green_level_ >= 0 && (!placed_.menu_own || placed_.menu_alone)) {
         const auto level = static_cast<std::uint8_t>(green_level_ > 63 ? 63 : green_level_);
         auto colour = content::palette::from_vga6(0, level, 0);
-        if (placed_.test(static_cast<std::size_t>(m.green))) {
+        if (placed_.menu_own) {
             // (A colour of the layout's own comes up from black to itself.)
             const auto up = [level](std::uint8_t full) {
                 return static_cast<std::uint8_t>(full * level / 63);
@@ -288,9 +290,9 @@ void cockpit_menu_screen::draw(screen_context& ctx) {
         for (const auto pixel : picture.pixels)
             used[pixel] = true;
         // (Down to the words' colour, unless it stands where there was room for it.)
-        const int least = placed_.test(static_cast<std::size_t>(m.green)) ? 0 : m.green;
+        const int least = placed_.menu_own ? 0 : m.green;
         for (int i = std::min(m.faint_from, 255); i > least; --i)
-            if (!used[i] && !placed_.test(static_cast<std::size_t>(i)) && i != m.white) {
+            if (!used[i] && !placed_.entries.test(static_cast<std::size_t>(i)) && i != m.white) {
                 faint = i;
                 const content::rgb colour = content::palette::from_vga6(
                     static_cast<std::uint8_t>(m.faint.r), static_cast<std::uint8_t>(m.faint.g),

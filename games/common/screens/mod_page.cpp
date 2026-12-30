@@ -325,9 +325,9 @@ void mod_page_screen::draw(screen_context& ctx) {
         for (const auto pixel : picture.pixels)
             used[pixel] = true;
         std::size_t next = 0;
-        const int least = placed_.test(static_cast<std::size_t>(pl.green)) ? 0 : pl.green;
+        const int least = placed_.page_own ? 0 : pl.green;
         for (int i = std::min(pl.shades_from, 255); i > least && next < pl.shades.size(); --i)
-            if (!used[i] && !placed_.test(static_cast<std::size_t>(i))) {
+            if (!used[i] && !placed_.entries.test(static_cast<std::size_t>(i))) {
                 const auto& shade = pl.shades[next];
                 const content::rgb colour = content::palette::from_vga6(
                     static_cast<std::uint8_t>(shade.r), static_cast<std::uint8_t>(shade.g),

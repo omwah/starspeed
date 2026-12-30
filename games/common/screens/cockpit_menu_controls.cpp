@@ -37,8 +37,8 @@ void cockpit_menu_screen::dress() {
             used[pixel] = true;
     // (Nor in the menu's own colours, which the rest of the menu is written in.)
     used[assets_.layout.menu.green] = used[assets_.layout.menu.white] = true;
-    for (std::size_t i = 0; i < placed_.size(); ++i)
-        used[i] = used[i] || placed_.test(i);
+    for (std::size_t i = 0; i < placed_.entries.size(); ++i)
+        used[i] = used[i] || placed_.entries.test(i);
     // (Nor in the entries the cockpit's panel writes over on every frame: its glow and its
     // blinking lamps.)
     content::palette looked = assets_.palette;

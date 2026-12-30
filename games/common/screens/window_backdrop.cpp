@@ -32,11 +32,11 @@ content::image window_backdrop(const window_pages_layout& layout, cockpit_panel*
     return picture;
 }
 
-std::bitset<256> place_window_colours(window_pages_layout& layout, content::palette& palette,
-                                      cockpit_panel* panel, const instrument_readings& readings,
-                                      const std::shared_ptr<const content::image>& backdrop,
-                                      const std::bitset<256>& also, bool planet) {
-    std::bitset<256> placed;
+window_places place_window_colours(window_pages_layout& layout, content::palette& palette,
+                                   cockpit_panel* panel, const instrument_readings& readings,
+                                   const std::shared_ptr<const content::image>& backdrop,
+                                   const std::bitset<256>& also, bool planet) {
+    window_places placed;
     const auto colours = window_colours(layout);
     if (std::ranges::none_of(colours, [](const int* c) { return ui::is_own_colour(*c); }))
         return placed;
@@ -53,10 +53,18 @@ std::bitset<256> place_window_colours(window_pages_layout& layout, content::pale
     }
     for (int i = 0; planet && i < 32; ++i)
         places.leave(layout.status.planet_colour + i);
+    placed.menu_own = ui::is_own_colour(layout.menu.green);
+    placed.page_own = ui::is_own_colour(layout.page.green);
+    if (placed.menu_own) {
+        for (const int* const colour : colours)
+            places.keep(*colour);
+        if (const auto alone = places.entry_alone(layout.menu.green))
+            layout.menu.green = *alone, placed.menu_alone = true;
+    }
     places.place(colours);
     palette = places.palette();
     for (const auto& [entry, colour] : places.placed())
-        placed.set(static_cast<std::size_t>(entry));
+        placed.entries.set(static_cast<std::size_t>(entry));
     return placed;
 }
 

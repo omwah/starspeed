@@ -221,11 +221,57 @@ TEST(own_colours, the_windows_pages_have_them_beside_the_backdrop_and_the_planet
     EXPECT_EQ(layout.menu_controls.theme.at("button"), layout.status.fore);
     EXPECT_EQ(layout.menu_controls.theme.at("panel"), -1);
     EXPECT_EQ(layout.menu.white, 9);
-    EXPECT_TRUE(placed.test(static_cast<std::size_t>(layout.menu.green)));
+    EXPECT_TRUE(placed.entries.test(static_cast<std::size_t>(layout.menu.green)));
     for (int i = 1; i <= 230; ++i)
         EXPECT_EQ(colour(i), picture->pal->colors[static_cast<std::size_t>(i)]) << i;
     EXPECT_FALSE(pack::read_window_pages_layout(R"({"menu": {"green": "tin"}})",
                                                 "layouts/window_pages.json", &names));
+}
+
+TEST(own_colours, a_sequences_picture_that_brings_no_colours_keeps_those_of_the_one_before) {
+    const auto first = shades(100, 50, 200), second = shades(100, 50, 239);
+    const auto read = sequence::read_sequence(
+        R"({"space": [160, 100], "steps": [{"picture": "a"},
+            {"text": "AB", "x": 2, "y": 70, "colour": "gold"}, {"wait": 1}, {"clear": 0},
+            {"picture": "b", "colours": false}, {"input": 0}]})",
+        "sequences/a.json", &names);
+    ASSERT_TRUE(read) << read.error().message;
+    sequence::sequence_screen screen(
+        "s", *read, [&](std::string_view name) { return name == "a" ? first : second; });
+    const input::bindings bindings;
+    const input::input_state input(bindings);
+    const auto font = letters();
+    const ui::theme colours;
+    render::indexed_renderer r(read->space);
+    ui::screen_context ctx{r, input, font, colours};
+    static_cast<void>(screen.update(ctx));
+    screen.draw(ctx);
+    EXPECT_GT(count_of(r.screen_image(), gold), 0);
+    for (int i = 0; i < 3; ++i)
+        static_cast<void>(screen.update(ctx));
+    screen.draw(ctx);
+    const auto& frame = r.screen_image();
+    for (int y = 0; y < 50; ++y)
+        for (int x = 0; x < 100; ++x)
+            ASSERT_EQ(seen(frame, x, y), seen(*second, x, y)) << x << ", " << y;
+}
+
+TEST(own_colours, the_menus_words_that_fade_have_an_entry_the_picture_does_not_show) {
+    for (const int used : {230, 239}) {
+        const auto picture = shades(160, 100, used);
+        picture->pal->colors[7] = gold; // (which the picture shows)
+        auto layout = *pack::read_window_pages_layout(
+            R"({"backdrop": "p", "space": [160, 100], "window": [0, 0, 160, 100],
+                "menu": {"green": "gold"}})",
+            "layouts/window_pages.json", &names);
+        auto palette = *picture->pal;
+        const auto placed = screens::place_window_colours(layout, palette, nullptr, {}, picture);
+        EXPECT_TRUE(placed.menu_own);
+        EXPECT_EQ(palette.colors[static_cast<std::size_t>(layout.menu.green)], gold);
+        // (Where there is no such entry the page may not change the one it has.)
+        EXPECT_EQ(placed.menu_alone, used == 230);
+        EXPECT_EQ(layout.menu.green > used, placed.menu_alone);
+    }
 }
 
 TEST(own_colours, a_room_draws_its_captions_and_boxes_in_them_with_its_people_as_they_are) {
