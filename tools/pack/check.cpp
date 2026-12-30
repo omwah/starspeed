@@ -1834,8 +1834,7 @@ private:
         std::string full; // (the first of its pictures in full colour)
         const auto judge = [&](const std::string& path) {
             const auto f = facts_of(path);
-            if (full.empty() && f && f->kind != picture_kind::palette &&
-                f->kind != picture_kind::grey)
+            if (full.empty() && f && !is_8_bit(f->kind))
                 full = path;
         };
         judge("pictures/" + ending.picture + ".png");
@@ -1861,6 +1860,9 @@ private:
                      !fault.empty() && lfs_.empty() && told_.insert(scene).second)
                 add_error(scene, core::error{core::errc::invalid, fault});
         }
+        const std::string planet = "pictures/" + ending.picture + ".png";
+        if (const auto f = facts_of(planet); f && !is_8_bit(f->kind) && !reference())
+            add_warning(file, "(file)", core::tr("check.ending_no_palette", {planet}));
         if (full.empty() || !manifest_)
             return;
         if (manifest_->format < gp::full_colour_views_format)

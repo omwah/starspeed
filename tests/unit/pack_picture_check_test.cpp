@@ -168,6 +168,15 @@ TEST(pack_picture_check, an_ending_may_be_in_full_colour_and_is_checked) {
         << joined(lines_of(pack));
 }
 
+TEST(pack_picture_check, an_ending_in_full_colour_in_a_pack_with_no_palette_is_a_warning) {
+    const auto pack = copy_of("small-trade", "pcheck_ending_palette");
+    make_full_colour(pack / "pictures/ending.png");
+    make_full_colour(pack / "pictures/title.png");
+    EXPECT_TRUE(says(lines_of(pack),
+                     {"layouts/ending.json", "warning", "pictures/ending.png", "colours.json"}))
+        << joined(lines_of(pack));
+}
+
 TEST(pack_picture_check, a_picture_in_full_colour_over_a_menu_is_told_when_it_cannot_be_shown) {
     EXPECT_TRUE(lines_of(copy_of("small-rooms", "pcheck_rooms")).empty());
     const auto pack = copy_of("small-rooms", "pcheck_view");
