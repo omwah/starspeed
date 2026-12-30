@@ -30,18 +30,18 @@ content::image in_full_colour(const content::image& picture, bool clear_first) {
 namespace {
 
 /// The entries a picture in full colour may take on a display of 256 colours: neither 0, which is
-/// clear, nor those from 192, which the ships of a fight bring their own colours for.
-constexpr std::size_t first_ship_entry = 192;
+/// clear, nor those from 240, which are the toolkit's.
+constexpr std::size_t first_toolkit_entry = 240;
 
 } // namespace
 
 content::image entries_nearest(const content::image& picture, const content::palette& colours,
                                const std::bitset<256>& changing) {
     const auto allowed = [&](std::size_t entry) {
-        return entry < first_ship_entry && !changing.test(entry);
+        return entry < first_toolkit_entry && !changing.test(entry);
     };
     std::size_t first = 1;
-    while (first + 1 < first_ship_entry && !allowed(first))
+    while (first + 1 < first_toolkit_entry && !allowed(first))
         ++first;
     // (An entry that may not be taken is given the colour of one that may, and is then that one.)
     auto from = colours;

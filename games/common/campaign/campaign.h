@@ -1524,6 +1524,11 @@ private:
     screens::laid_picture laid_picture_of(const std::string& name, const core::layout_space& space,
                                           const std::bitset<256>& changing = {},
                                           const std::string& over = {}) const;
+    /// The frame `name` of a craft's view, over which the view is seen where it is clear: on a
+    /// display of 256 colours one in full colour is made once, in the nearest entries of those that
+    /// do not change.
+    std::shared_ptr<const content::image>
+    craft_frame_of(const std::string& name, const screens::cockpit_layout& layout) const;
     /// The pictures of the glows of `layout`, in their order.
     std::vector<std::shared_ptr<const content::image>>
     glow_pictures_of(const screens::cockpit_layout& layout) const;

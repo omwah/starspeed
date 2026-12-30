@@ -1159,8 +1159,16 @@ campaign::engine_room_screen_over(combat::ship_model& ship, std::function<void()
             : !ship.systems())
         return nullptr;
     if (!ship_part().engine_room) {
-        // (What the display draws is known only now: the pictures were read before it was.)
-        if (!draws_full_colour())
+        // (What the display draws is known only now: the pictures were read before it was, and
+        // those in full colour are read again for a display of 256 colours.)
+        const auto& room = *ship_part().engine_ui;
+        const bool coloured =
+            room.view ||
+            std::ranges::any_of(std::array{room.sheet_a, room.sheet_b, room.fan_sheet},
+                                [](const auto& sheet) {
+                                    return sheet && sheet->format == content::pixel_format::rgba8;
+                                });
+        if (coloured && !draws_full_colour())
             load_engine_room(false);
         ship_part().engine_room =
             std::make_shared<const screens::engine_room>(*ship_part().engine_ui);

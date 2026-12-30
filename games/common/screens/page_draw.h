@@ -84,7 +84,8 @@ void draw_view_over(render::renderer& r, kept_pictures& kept, const content::ima
 content::image in_full_colour(const content::image& picture, bool clear_first = false);
 
 /// `picture` (in full colour) in the entries of `colours` nearest to it, but for those of
-/// `changing` and those from 192, which the ships of a fight bring their own colours for.
+/// `changing` (`changing_entries`, for one that is seen in the cockpit) and the toolkit's, from
+/// 240.
 content::image entries_nearest(const content::image& picture, const content::palette& colours,
                                const std::bitset<256>& changing);
 

@@ -648,8 +648,10 @@ flight::radar::tables with_layout_ranges(const cockpit_layout& layout,
 /// The original games' cockpit.
 const cockpit_layout& original_cockpit_layout();
 
+/// The first of the entries that the ships of a fight bring their own colours for.
+inline constexpr std::size_t first_ship_entry = 192;
 /// The entries of the cockpit's palette a picture is not drawn in, as their colours are not the
-/// palette's: the glow's, the blinking lights' and those of the pack's own colours.
+/// palette's: the glow's, the blinking lights', those of the pack's own colours and the ships'.
 std::bitset<256> changing_entries(const cockpit_layout& layout);
 
 /// The palette entry nearest to the same colour at 55 per cent, among those darker than `entry`

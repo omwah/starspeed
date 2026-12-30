@@ -537,6 +537,7 @@ public:
         return below_->make_painter(trig);
     }
     bool wants_gpu() const override { return below_->wants_gpu(); }
+    bool draws_full_colour() const override { return true; }
     bool draws_meshes() const override { return below_->draws_meshes(); }
     bool meshes_on_gpu() const override { return below_->meshes_on_gpu(); }
     void show_surface_detail(std::optional<bool> shown) override {

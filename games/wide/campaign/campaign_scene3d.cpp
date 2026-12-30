@@ -486,7 +486,7 @@ std::unique_ptr<ui::screen> wide_campaign_scenes::scene3d_screen_of(
                         std::make_shared<screens::cockpit_picture>(std::move(laid.full), true);
             }
             if (!craft.frame.empty())
-                art.frame = fits(self->content_->picture(craft.frame));
+                art.frame = fits(self->craft_frame_of(craft.frame, layout));
             a.cockpit.crafts.push_back(std::move(art));
         }
         if (!self->fights_part().cockpit)

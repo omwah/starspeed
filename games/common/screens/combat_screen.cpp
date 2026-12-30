@@ -234,6 +234,7 @@ void combat_screen::start() {
             cockpit_full_ = cockpit_view(assets_.cockpit_view, assets_.cockpit,
                                          assets_.layout.window, changing);
         }
+        cockpit_full_.keep_from(changing_entries(assets_.layout));
         if (!assets_.layout.glows.empty())
             cockpit_full_.set_glows(assets_.layout, assets_.glow_pictures);
         // (A craft's panel has its view across the top.)

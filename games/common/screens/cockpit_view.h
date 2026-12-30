@@ -8,6 +8,8 @@
 #include "games/common/screens/page_draw.h"
 #include "render/renderer.h"
 
+#include <bitset>
+#include <cstddef>
 #include <cstdint>
 #include <map>
 #include <memory>
@@ -70,8 +72,9 @@ public:
     /// Something cut from a picture in full colour and laid on the cockpit.
     struct piece {
         std::shared_ptr<const content::image> from;
-        render::rect cut{};    ///< in the picture's pixels
-        cockpit_rect at{};     ///< where it goes, in units
+        render::rect cut{};   ///< in the picture's pixels
+        cockpit_rect at{};    ///< where it goes, in units
+        cockpit_rect units{}; ///< what is cut of the cockpit's own picture, in units (else no size)
         cockpit_rect within{}; ///< the part of the cockpit it is seen in (no size: all of it)
         bool over = false;     ///< over what is drawn in the palette's colours, not under it
         int strength = 100;    ///< in per cent
@@ -86,6 +89,8 @@ public:
     /// Darkens a part of the cockpit's own picture.
     void shade(const cockpit_rect& part);
     const std::vector<piece>& pieces() const { return pieces_; }
+    /// Entries that no piece takes on a display of 256 colours, as their colours change.
+    void keep_from(const std::bitset<256>& changing);
 
     /// The glows' pictures, one for each of `layout.glows` (a missing one is not drawn), and how
     /// bright each is (`glow_levels`; one not told is dark).
@@ -94,8 +99,17 @@ public:
     void set_glow_levels(std::vector<int> levels) { levels_ = std::move(levels); }
 
 private:
-    void draw_piece(render::renderer& r, const piece& p, int x, int y);
+    /// A glow: its picture and place (its strength is its level's), and it at each strength as
+    /// drawn, apart from the others', so that any number of them come and go without being made
+    /// again.
+    struct glow {
+        piece laid;
+        kept_pictures kept;
+    };
+    void draw_piece(render::renderer& r, kept_pictures& kept, const piece& p, int x, int y);
     void put_in_entries(render::renderer& r, content::image& shown);
+    void put_in_entries(render::renderer& r, const piece& p, content::image& shown);
+    int glow_strength(std::size_t glow) const;
     void draw_glows(render::renderer& r, int x, int y);
 
     std::shared_ptr<cockpit_picture> view_;
@@ -104,9 +118,10 @@ private:
     /// Of each byte of the picture: whether it may be seen through.
     std::vector<std::uint8_t> through_;
     std::vector<piece> pieces_;
-    std::vector<piece> glows_; ///< (each with its picture and place; its strength is its level's)
+    std::vector<glow> glows_;
     std::vector<int> levels_;
-    kept_pictures cut_; ///< the pieces and glows as drawn
+    std::bitset<256> changing_; ///< no piece takes these
+    kept_pictures cut_;         ///< the pieces as drawn
     /// The pictures pieces are cut from in palette entries, for a display of 256 colours.
     std::map<const content::image*, content::image> entries_;
 };

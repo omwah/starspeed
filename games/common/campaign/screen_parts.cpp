@@ -49,9 +49,10 @@ core::result<screens::engine_room::assets> engine_room_parts(const supply::conte
         return core::fail(
             core::errc::invalid,
             core::tr("screen_parts.picture_not_there_cannot_read", {a.pictures.fans}));
-    a.view = laid.full                        ? std::move(laid.full)
-             : a.pictures.full_colour.empty() ? nullptr // (then the backdrop is seen)
-                                              : content.picture(a.pictures.full_colour);
+    // (Without either the backdrop is seen.)
+    a.view = a.pictures.full_colour.empty() ? nullptr : content.picture(a.pictures.full_colour);
+    if (!a.view)
+        a.view = std::move(laid.full);
     if (!a.backdrop->pal)
         return core::fail(
             core::errc::invalid,

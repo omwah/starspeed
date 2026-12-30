@@ -757,13 +757,22 @@ std::unique_ptr<ui::screen> campaign::make_chart() {
             screens::starmap_screen::map_assets map;
             map.picture = std::move(laid.entries), map.view = std::move(laid.full);
             map.math = fights_part().flight_math;
+            // (What is laid over the map: on a display of 256 colours, in the map's nearest.)
+            const auto over_map = [&](const std::string& name) {
+                auto picture = content_->picture(name);
+                if (picture && picture->format == content::pixel_format::rgba8 &&
+                    !draws_full_colour() && map.picture->pal)
+                    picture = std::make_shared<const content::image>(
+                        screens::entries_nearest(*picture, *map.picture->pal, {}));
+                return picture;
+            };
             const auto& words = chart_part().chart_text;
             if (words.size() >= 2)
                 map.fuel_required = words[0], map.fuel_onboard = words[1];
             if (words.size() >= 5 && !words[4].empty())
                 map.distance = words[4];
             if (look->tide && !look->tide->picture.empty()) {
-                map.tide_picture = content_->picture(look->tide->picture);
+                map.tide_picture = over_map(look->tide->picture);
                 if (!map.tide_picture && missing_pictures_.insert(look->tide->picture).second)
                     std::fputs(
                         core::tr("campaign_chart.chart_has_no_tide_picture", {look->tide->picture})
@@ -780,7 +789,7 @@ std::unique_ptr<ui::screen> campaign::make_chart() {
                         stderr);
             }
             if (look->dial) {
-                map.dial_sheet = content_->picture(look->dial->sheet);
+                map.dial_sheet = over_map(look->dial->sheet);
                 if (!map.dial_sheet && missing_pictures_.insert(look->dial->sheet).second)
                     std::fputs(
                         core::tr("campaign_chart.chart_has_no_dial_picture", {look->dial->sheet})
@@ -1018,8 +1027,8 @@ std::optional<screens::status_screen::assets> campaign::status_assets() {
     if (auto picture = content_->picture(ending_part().status_picture_name)) {
         // (The icons are cut from it byte by byte.)
         if (picture->format == content::pixel_format::rgba8)
-            picture = std::make_shared<const content::image>(
-                screens::entries_nearest(*picture, a.palette, {}));
+            picture = std::make_shared<const content::image>(screens::entries_nearest(
+                *picture, a.palette, screens::changing_entries(cockpit_layout_in_use())));
         constexpr std::array<std::array<int, 2>, 4> at{
             {{1, 1}, {1, 0x13}, {0x15, 1}, {0x15, 0x13}}};
         for (std::size_t i = 0; i < 4; ++i) {

@@ -58,6 +58,7 @@ cockpit_panel::cockpit_panel(assets a, const content::palette& palette)
     if (assets_.view)
         view_ =
             cockpit_view(assets_.view, assets_.picture, assets_.layout.window, written_entries());
+    view_.keep_from(changing_entries(assets_.layout));
     if (!assets_.layout.glows.empty())
         view_.set_glows(assets_.layout, std::move(assets_.glow_pictures));
 }

@@ -53,6 +53,9 @@ cockpit_view::cockpit_view(std::shared_ptr<cockpit_picture> view,
         view_.reset();
         return;
     }
+    for (const int entry : changing)
+        if (entry >= 0 && entry < 256)
+            changing_.set(static_cast<std::size_t>(entry));
     std::array<std::uint8_t, 256> still;
     still.fill(1);
     // (The companion of a picture that is alone has none of its own that change.)
@@ -125,22 +128,20 @@ void cockpit_view::lay_under(render::renderer& r, content::image& shown, int x, 
     }
     for (const auto& p : pieces_)
         if (!p.over)
-            draw_piece(r, p, x, y);
+            draw_piece(r, cut_, p, x, y);
     draw_glows(r, x, y);
 }
 
 void cockpit_view::lay_over(render::renderer& r, int x, int y) {
     // (Under a picture in entries nothing in full colour is seen: what goes under it is in it.)
-    const bool full = r.draws_full_colour();
-    if (full)
+    if (r.draws_full_colour())
         for (const auto& p : pieces_)
             if (p.over || !seen_on(r))
-                draw_piece(r, p, x, y);
-    if (!full)
-        draw_glows(r, x, y);
+                draw_piece(r, cut_, p, x, y);
 }
 
-void cockpit_view::draw_piece(render::renderer& r, const piece& p, int x, int y) {
+void cockpit_view::draw_piece(render::renderer& r, kept_pictures& kept, const piece& p, int x,
+                              int y) {
     if (!p.from || p.at.w <= 0 || p.at.h <= 0)
         return;
     render::view cut;
@@ -152,55 +153,77 @@ void cockpit_view::draw_piece(render::renderer& r, const piece& p, int x, int y)
     look.how = picture_look::fit::stretch;
     look.part = p.cut;
     look.strength = p.strength;
-    cut_.draw(r, *p.from, {p.at.x - w.x, p.at.y - w.y, p.at.w, p.at.h}, look, cut);
+    kept.draw(r, *p.from, {p.at.x - w.x, p.at.y - w.y, p.at.w, p.at.h}, look, cut);
+}
+
+int cockpit_view::glow_strength(std::size_t glow) const {
+    // (In twentieths, so that each picture is made at a few strengths only.)
+    return glow < levels_.size() ? (std::clamp(levels_[glow], 0, 100) + 2) / 5 * 5 : 0;
 }
 
 void cockpit_view::draw_glows(render::renderer& r, int x, int y) {
-    for (std::size_t i = 0; i < glows_.size() && i < levels_.size(); ++i) {
-        // (In twentieths, so that each picture is made at a few strengths only.)
+    for (std::size_t i = 0; i < glows_.size(); ++i) {
         auto& glow = glows_[i];
-        glow.strength = (std::clamp(levels_[i], 0, 100) + 2) / 5 * 5;
-        if (glow.strength > 0)
-            draw_piece(r, glow, x, y);
+        glow.laid.strength = glow_strength(i);
+        if (glow.laid.strength > 0)
+            draw_piece(r, glow.kept, glow.laid, x, y);
     }
 }
 
-// Each piece in the entries nearest to it: one that goes under what is drawn in the palette's
-// colours is put only where nothing is drawn.
 void cockpit_view::put_in_entries(render::renderer& r, content::image& shown) {
-    for (const auto& p : pieces_) {
-        if (!p.from || p.at.w <= 0 || p.at.h <= 0)
-            continue;
+    for (const auto& p : pieces_)
+        put_in_entries(r, p, shown);
+    for (std::size_t i = 0; i < glows_.size(); ++i) {
+        glows_[i].laid.strength = glow_strength(i);
+        put_in_entries(r, glows_[i].laid, shown);
+    }
+}
+
+// A piece in the entries nearest to it: one that goes under what is drawn in the palette's colours
+// is put only where nothing is drawn. What is less than half solid is left out.
+void cockpit_view::put_in_entries(render::renderer& r, const piece& p, content::image& shown) {
+    if (!p.from || !p.from->valid() || p.at.w <= 0 || p.at.h <= 0 || p.strength <= 0)
+        return;
+    const bool dark = p.from == shadow();
+    // (The cockpit's own picture is in entries already, a pixel to a unit.)
+    const bool own = p.units.w > 0 && picture_ && picture_->valid();
+    const content::image* from = own ? picture_.get() : nullptr;
+    if (!own && !dark) {
         const auto [made, fresh] = entries_.try_emplace(p.from.get());
         if (fresh)
-            made->second = entries_nearest(*p.from, r.palette(), {});
-        const auto& from = made->second;
-        const cockpit_rect within =
-            p.within.w > 0 ? p.within : cockpit_rect{0, 0, shown.width, shown.height};
-        const int left = std::max({p.at.x, within.x, 0}), top = std::max({p.at.y, within.y, 0});
-        const int right = std::min({p.at.x + p.at.w, within.x + within.w, shown.width}),
-                  bottom = std::min({p.at.y + p.at.h, within.y + within.h, shown.height});
-        for (int y = top; y < bottom; ++y)
-            for (int x = left; x < right; ++x) {
-                const int cut_x = p.cut.x + (x - p.at.x) * p.cut.w / p.at.w,
-                          cut_y = p.cut.y + (y - p.at.y) * p.cut.h / p.at.h;
-                if (cut_x < 0 || cut_y < 0 || cut_x >= from.width || cut_y >= from.height)
-                    continue;
-                const auto entry = p.from == shadow()
-                                       ? std::uint8_t{0}
-                                       : from.pixels[static_cast<std::size_t>(cut_y) *
-                                                         static_cast<std::size_t>(from.width) +
-                                                     static_cast<std::size_t>(cut_x)];
-                const auto at =
-                    static_cast<std::size_t>(y) * static_cast<std::size_t>(shown.width) +
-                    static_cast<std::size_t>(x);
-                if (entry == 0 && p.from != shadow())
-                    continue;
-                if (p.over || !picture_ || at >= picture_->pixels.size() ||
-                    shown.pixels[at] == picture_->pixels[at])
-                    shown.pixels[at] = entry;
-            }
+            made->second = entries_nearest(*p.from, r.palette(), changing_);
+        from = &made->second;
     }
+    const auto cut = own ? render::rect{p.units.x, p.units.y, p.units.w, p.units.h} : p.cut;
+    const cockpit_rect within =
+        p.within.w > 0 ? p.within : cockpit_rect{0, 0, shown.width, shown.height};
+    const int left = std::max({p.at.x, within.x, 0}), top = std::max({p.at.y, within.y, 0});
+    const int right = std::min({p.at.x + p.at.w, within.x + within.w, shown.width}),
+              bottom = std::min({p.at.y + p.at.h, within.y + within.h, shown.height});
+    for (int y = top; y < bottom; ++y)
+        for (int x = left; x < right; ++x) {
+            const auto at = static_cast<std::size_t>(y) * static_cast<std::size_t>(shown.width) +
+                            static_cast<std::size_t>(x);
+            if (!p.over && picture_ && at < picture_->pixels.size() &&
+                shown.pixels[at] != picture_->pixels[at])
+                continue;
+            if (dark) {
+                shown.pixels[at] = 0;
+                continue;
+            }
+            const int cut_x = cut.x + (x - p.at.x) * cut.w / p.at.w,
+                      cut_y = cut.y + (y - p.at.y) * cut.h / p.at.h;
+            if (cut_x < 0 || cut_y < 0 || cut_x >= from->width || cut_y >= from->height)
+                continue;
+            const auto pixel =
+                static_cast<std::size_t>(cut_y) * static_cast<std::size_t>(from->width) +
+                static_cast<std::size_t>(cut_x);
+            const auto entry = from->pixels[pixel];
+            if (entry == 0 ||
+                (p.strength < 100 && p.from->pixels[pixel * 4 + 3] * p.strength < 128 * 100))
+                continue;
+            shown.pixels[at] = entry;
+        }
 }
 
 void cockpit_view::lay_own_piece(const cockpit_rect& cut, int x, int y,
@@ -216,12 +239,17 @@ void cockpit_view::lay_own_piece(const cockpit_rect& cut, int x, int y,
     p.cut = {across(cut.x), down(cut.y), across(cut.x + cut.w) - across(cut.x),
              down(cut.y + cut.h) - down(cut.y)};
     p.at = {x, y, cut.w, cut.h};
+    p.units = cut;
     p.within = within;
     // (What of the cut is outside the picture is not there to be drawn.)
     if (p.cut.x < 0 || p.cut.y < 0 || p.cut.x + p.cut.w > from.width ||
         p.cut.y + p.cut.h > from.height || p.cut.w <= 0 || p.cut.h <= 0)
         return;
     lay_piece(std::move(p));
+}
+
+void cockpit_view::keep_from(const std::bitset<256>& changing) {
+    changing_ |= changing;
 }
 
 void cockpit_view::shade(const cockpit_rect& part) {
@@ -231,6 +259,7 @@ void cockpit_view::shade(const cockpit_rect& part) {
 void cockpit_view::set_glows(const cockpit_layout& layout,
                              std::vector<std::shared_ptr<const content::image>> pictures) {
     glows_.clear();
+    changing_ |= changing_entries(layout);
     for (std::size_t i = 0; i < layout.glows.size(); ++i) {
         const auto& glow = layout.glows[i];
         piece p;
@@ -242,7 +271,7 @@ void cockpit_view::set_glows(const cockpit_layout& layout,
             if (p.at.w <= 0 || p.at.h <= 0)
                 p.at.w = p.from->width, p.at.h = p.from->height;
         }
-        glows_.push_back(std::move(p));
+        glows_.push_back({std::move(p), {}});
     }
 }
 

@@ -5,6 +5,7 @@
 #include "games/common/campaign/game_data_files.h"
 #include "games/common/campaign/screen_parts.h"
 #include "games/common/combat/fight_shape.h"
+#include "games/common/screens/cockpit_panel.h"
 #include "games/common/screens/trade_page_record.h"
 #include "games/common/space3d/computed_tables.h"
 #include "games/common/supply/words_json.h"
@@ -350,6 +351,10 @@ public:
     ui::own_colours read_with() const {
         return {&colour_names_, [this](int own) { return fight_entry(own); }};
     }
+    static bool is_rgb(const json& value) {
+        return value.is_array() && value.size() == 3 &&
+               std::ranges::all_of(value, [](const json& n) { return n.is_number_integer(); });
+    }
     /// The entries `value` draws in, of a file of the cockpit, the fights or the pages in the
     /// cockpit's window: the numbers under keys of colours (`colour`), and what its pictures are
     /// drawn in.
@@ -357,24 +362,45 @@ public:
         static constexpr std::string_view colours[] = {"glow_shades", "dark_bar", "ring", "back",
                                                        "frame",       "off",      "on",   "edge",
                                                        "lit",         "shadow",   "blink"};
+        // (Colours where they are a number, and words or places where they are not.)
+        static constexpr std::string_view numbers[] = {
+            "outline", "text", "fill",  "dim",  "highlight", "highlight_text", "button",
+            "panel",   "mark", "point", "warn", "arrow",     "glyph",          "clear"};
+        // (The first of 32 shades that a world or a sun of the chart is drawn in.)
+        static constexpr std::string_view shades[] = {"star_colours", "colours", "upper"};
         static constexpr std::string_view pictures[] = {"picture", "panel",    "frame",
                                                         "sheet",   "backdrop", "bracket_picture"};
         if (value.is_number_integer()) {
             if (const auto n = value.get<long long>(); colour && n >= 0 && n < 256)
                 used.set(static_cast<std::size_t>(n));
         } else if (value.is_array()) {
+            // (Three numbers in a list are one colour by its red, green and blue, not entries.)
             for (const auto& one : value)
-                note_entries(one, colour, used);
+                if (!is_rgb(one))
+                    note_entries(one, colour, used);
         } else if (value.is_object()) {
             for (const auto& [key, one] : value.items()) {
+                // (So are those of a key that takes one colour.)
+                if (is_rgb(one) && !key.ends_with("colours") && key != "glow_shades")
+                    continue;
                 if (one.is_string() && std::ranges::find(pictures, key) != std::end(pictures)) {
                     if (const auto shown = picture(one.get<std::string>()))
                         used |= ui::entries_used(*shown);
                     continue;
                 }
+                const auto among = [&key](const auto& names) {
+                    return std::ranges::find(names, key) != std::end(names);
+                };
+                if (one.is_number_integer() && among(shades)) {
+                    const auto first = one.get<long long>();
+                    for (long long n = std::max(first, 0LL); n < 256 && n - first < 32; ++n)
+                        used.set(static_cast<std::size_t>(n));
+                }
+                // (`marks` and `theme` name colours and nothing else.)
                 note_entries(one,
-                             colour || key.find("colour") != std::string::npos ||
-                                 std::ranges::find(colours, key) != std::end(colours),
+                             colour || key.find("colour") != std::string::npos || key == "marks" ||
+                                 key == "theme" || among(colours) ||
+                                 (one.is_number_integer() && among(numbers)),
                              used);
             }
         }
@@ -395,10 +421,17 @@ public:
             if (!parsed.is_object())
                 continue;
             note_entries(parsed, false, used);
-            if (path == "content/cockpit.json")
+            if (path == "content/cockpit.json") {
+                // (The stars of a ramp are drawn in the greys from entry 36.)
+                if (const auto stars = parsed.find("stars");
+                    stars != parsed.end() && stars->is_object() && stars->contains("vga_ramp") &&
+                    stars->at("vga_ramp") == true)
+                    for (std::size_t entry = 36; entry < 72; ++entry)
+                        used.set(entry);
                 for (const char* key : {"full_colour", "picture"})
                     if (const auto at = parsed.find(key); at != parsed.end() && at->is_string())
                         cockpit = at->get<std::string>();
+            }
         }
         const auto shown = colours_of(cockpit);
         auto& places = fight_places_.emplace(shown ? shown->colors : supply::built_in_palette());
@@ -406,6 +439,12 @@ public:
         // (The numbers the instruments draw in where a record says nothing, the radar's among
         // them, are the original layout's.)
         for (int entry = 1; entry <= 16; ++entry)
+            places.keep(entry);
+        // (And those of the lights and of the glow's shades, where the pack gives none.)
+        const screens::cockpit_panel::assets unsaid;
+        for (const int entry : unsaid.light_colours)
+            places.keep(entry);
+        for (const int entry : unsaid.glow_shades)
             places.keep(entry);
         for (int entry = 192; entry < 256; ++entry)
             places.leave(entry);

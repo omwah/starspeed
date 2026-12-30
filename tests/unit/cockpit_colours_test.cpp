@@ -12,6 +12,7 @@
 #include <filesystem>
 #include <fstream>
 #include <gtest/gtest.h>
+#include <set>
 #include <string>
 #include <utility>
 
@@ -84,6 +85,34 @@ TEST(cockpit_colours, each_is_drawn_in_one_entry_that_nothing_else_is_drawn_in) 
     // (The same colour again, from a fight's effects, is in the same entry.)
     EXPECT_EQ(made.fight_entry(games::ui::own_colour({1, 250, 3})), l->sight_colour);
     EXPECT_EQ(made.fight_entry(77), 77);
+}
+
+// (The chart and the cinematic views are seen with the cockpit's colours up too, and an instrument
+// whose colours the pack does not give is drawn in entries of its own.)
+TEST(cockpit_colours, the_numbers_of_the_pages_over_the_cockpit_and_those_unsaid_are_not_taken) {
+    const small_pack pack(
+        "pages", true,
+        {{"layouts/cockpit.json", R"({"sight_colour": [1, 250, 3], "glare_colour": [2, 250, 3]})"},
+         {"content/cockpit.json", R"({"picture": "cockpit", "stars": {"vga_ramp": true}})"},
+         {"layouts/chart.json", R"({"marks": {"course": 59, "chosen": 58}})"},
+         {"layouts/cinematic.json", R"({"free": {"allowed": true}, "banner": {"outline": 57}})"}});
+    const auto read = games::pack::read_pack_content(pack.files);
+    ASSERT_TRUE(read) << read.error().message;
+    const auto own = (*read)->cockpit_layout()->own;
+    ASSERT_EQ(own.size(), 2u);
+    for (const auto& one : own)
+        EXPECT_TRUE(one.entry > 16 && one.entry < 36) << one.entry;
+    const small_pack bare("bare", false, {{"layouts/cockpit.json", R"({"sight_colour": 3})"}});
+    const auto plain = games::pack::read_pack_content(bare.files);
+    ASSERT_TRUE(plain) << plain.error().message;
+    for (int i = 0; i < 200; ++i) {
+        const int entry = (*plain)->fight_entry(games::ui::own_colour(
+            {static_cast<std::uint8_t>(i), 77, static_cast<std::uint8_t>(255 - i)}));
+        const bool given = std::ranges::any_of((*plain)->fight_colours(),
+                                               [&](const auto& one) { return one.entry == entry; });
+        EXPECT_FALSE(given && std::set<int>({73, 168, 174, 163, 164, 165}).contains(entry))
+            << entry;
+    }
 }
 
 TEST(cockpit_colours, a_pack_that_gives_only_numbers_changes_no_entry) {

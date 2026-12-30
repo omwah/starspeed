@@ -41,7 +41,13 @@ std::shared_ptr<const content::image> campaign::load_cockpit() {
     // (A picture of another size than the cockpit's layout cannot be drawn in it: none.)
     if (picture && !screens::cockpit_panel::fits(*picture, layout))
         return nullptr;
-    if (picture && !fights_part().cockpit_view && !fights_part().cockpit_view_name.empty())
+    // (With both of its pictures in full colour there is no palette picture: the one named so is
+    // the cockpit.)
+    if (full && !fights_part().cockpit_view_name.empty())
+        if (auto named = content_->picture(fights_part().cockpit_view_name);
+            named && named->format == content::pixel_format::rgba8)
+            full = std::move(named);
+    if (picture && !full && !fights_part().cockpit_view && !fights_part().cockpit_view_name.empty())
         if (auto view = content_->picture(fights_part().cockpit_view_name))
             fights_part().cockpit_view =
                 std::make_shared<screens::cockpit_picture>(std::move(view));
@@ -68,9 +74,15 @@ screens::laid_picture campaign::laid_picture_of(const std::string& name,
         return {std::move(picture), over.empty() ? nullptr : content_->picture(over)};
     // (Colours that cannot be read have stopped the game already.)
     const auto colours = content_->game_colours();
-    return screens::lay_picture(std::move(picture), space,
-                                colours && *colours ? **colours : content::palette{},
-                                draws_full_colour(), changing);
+    auto laid = screens::lay_picture(std::move(picture), space,
+                                     colours && *colours ? **colours : content::palette{},
+                                     draws_full_colour(), changing);
+    // (One named to go over it does so all the same.)
+    if (!over.empty())
+        if (auto above = content_->picture(over);
+            above && above->format == content::pixel_format::rgba8)
+            laid.full = std::move(above);
+    return laid;
 }
 
 std::vector<std::shared_ptr<const content::image>>
@@ -79,6 +91,14 @@ campaign::glow_pictures_of(const screens::cockpit_layout& layout) const {
     for (const auto& glow : layout.glows)
         out.push_back(content_->picture(glow.picture));
     return out;
+}
+
+std::shared_ptr<const content::image>
+campaign::craft_frame_of(const std::string& name, const screens::cockpit_layout& layout) const {
+    auto picture = content_->picture(name);
+    if (!picture || picture->format != content::pixel_format::rgba8 || draws_full_colour())
+        return picture;
+    return laid_picture_of(name, layout.space, screens::changing_entries(layout)).entries;
 }
 
 void campaign::load_missile_panel() {
@@ -227,7 +247,8 @@ std::shared_ptr<const content::image> campaign::load_bracket() {
     if (fights_part().bracket_picture_name.empty())
         return nullptr;
     const auto picture = content_->picture(fights_part().bracket_picture_name);
-    if (!picture || picture->width < left + width || picture->height < top + height)
+    if (!picture || (picture->format != content::pixel_format::rgba8 &&
+                     (picture->width < left + width || picture->height < top + height)))
         return nullptr;
     content::image piece;
     piece.width = width;
@@ -235,10 +256,14 @@ std::shared_ptr<const content::image> campaign::load_bracket() {
     if (picture->format == content::pixel_format::rgba8) {
         // (Its place is in units of the cockpit's space, which the picture may have finer.)
         const auto layout = cockpit_layout_in_use();
-        const int fine = std::max(1, picture->width / layout.space.width);
-        piece = screens::scaled_picture(*picture,
-                                        {left * fine, top * fine, width * fine, height * fine},
-                                        width, height, screens::picture_look::fit::stretch);
+        const auto across = [&](int n) { return n * picture->width / layout.space.width; };
+        const auto down = [&](int n) { return n * picture->height / layout.space.height; };
+        const render::rect cut{across(left), down(top), across(left + width) - across(left),
+                               down(top + height) - down(top)};
+        if (cut.x + cut.w > picture->width || cut.y + cut.h > picture->height)
+            return nullptr;
+        piece = screens::scaled_picture(*picture, cut, width, height,
+                                        screens::picture_look::fit::stretch);
         if (!draws_full_colour())
             if (const auto colours = content_->game_colours(); colours && *colours)
                 piece =
@@ -522,7 +547,7 @@ std::unique_ptr<ui::screen> campaign::make_combat(int species, int level, bool a
                 art.view = std::make_shared<screens::cockpit_picture>(std::move(laid.full), true);
         }
         if (!craft.frame.empty())
-            art.frame = content_->picture(craft.frame);
+            art.frame = craft_frame_of(craft.frame, a.layout);
         a.craft_art.push_back(std::move(art));
     }
     a.gauge_bars = ship_part().gauge_bars;

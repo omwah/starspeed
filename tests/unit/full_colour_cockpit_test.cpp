@@ -254,6 +254,47 @@ TEST(full_colour_cockpit, a_glow_is_as_strong_as_its_light_and_comes_and_goes) {
     }
 }
 
+TEST(full_colour_cockpit, a_glow_on_256_colours_is_under_the_instruments_and_in_no_changing_entry) {
+    auto a = panel_assets(false);
+    // (Over the wall and over a missile's cross, in the very colour of an entry that blinks.)
+    const content::rgb spot{1, 200, 1};
+    auto shown = colours();
+    shown.colors[13] = spot, shown.colors[103] = {1, 190, 1};
+    a.layout.blink = {13, 16, 17, 18};
+    a.layout.glows = {{.picture = "spot", .at = {26, 28, 8, 4}, .light = cockpit_glow::kind::run}};
+    a.glow_pictures = {plain(8, 4, spot)};
+    a.glow_shades = {0, 0, 0, 0, 0, 0};
+    cockpit_panel panel(std::move(a), shown);
+    render::indexed_renderer r(space);
+    instrument_readings now;
+    now.missiles = 1;
+    bool seen_lit = false, seen_dark = false;
+    for (int i = 0; i < 12; ++i) {
+        panel.tick();
+        panel.frame();
+        r.set_palette(0, shown.colors);
+        r.clear(0, 0);
+        content::image picture;
+        picture.width = space.width, picture.height = space.height;
+        picture.pixels = panel.compose(now);
+        panel.show(r, picture);
+        const int at = r.get_pixel(0, 31, 30);
+        seen_lit |= at == 103, seen_dark |= at == 100;
+        EXPECT_TRUE(at == 103 || at == 100) << at;
+        EXPECT_EQ(r.get_pixel(0, 27, 29), lit) << "the missile carried";
+    }
+    EXPECT_TRUE(seen_lit && seen_dark);
+}
+
+TEST(full_colour_cockpit, a_page_may_use_the_entries_that_a_fights_ships_change) {
+    auto shown = colours();
+    shown.colors[200] = {255, 0, 255}, shown.colors[250] = {0, 255, 255};
+    const auto ship = plain(2, 2, {255, 0, 255}), toolkit = plain(2, 2, {0, 255, 255});
+    EXPECT_EQ(entries_nearest(*ship, shown, {}).pixels[0], 200);
+    EXPECT_LT(entries_nearest(*ship, shown, changing_entries(layout())).pixels[0], 192);
+    EXPECT_LT(entries_nearest(*toolkit, shown, {}).pixels[0], 240);
+}
+
 TEST(full_colour_cockpit, glows_are_read_and_a_wrong_one_is_told) {
     const auto read = read_cockpit_layout(
         R"({"glows": [{"picture": "spot", "at": [4, 5], "size": [6, 7], "light": "amber"},
