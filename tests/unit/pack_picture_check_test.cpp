@@ -104,6 +104,36 @@ TEST(pack_picture_check, a_full_colour_menu_background_is_told_with_what_it_does
         << joined(lines);
 }
 
+TEST(pack_picture_check, the_sheet_of_a_blows_sprites_may_be_in_full_colour_and_is_checked) {
+    const auto pack = copy_of("small-flight", "pcheck_blow");
+    const auto effects = pack / "rules/fight_effects.json";
+    auto rules = nlohmann::json::parse(std::ifstream(effects));
+    rules["sheet"] = "blows";
+    rules["dealt"]["bolt"]["hull"]["picture"] = "spark";
+    std::ofstream(effects) << rules.dump(1);
+    EXPECT_TRUE(says(lines_of(pack), {"rules/fight_effects.json", "pictures/blows.png"}));
+    write_rgba_picture(pack / "pictures/blows.png", 16, 8,
+                       [](int x, int y) { return std::array<int, 4>{x * 9, y * 9, 90, x * 16}; });
+    EXPECT_TRUE(says(lines_of(pack), {"there is no pictures/blows.cuts.json"}));
+    const auto cuts = [&pack](const std::string& name, int width) {
+        std::ofstream(pack / "pictures/blows.cuts.json")
+            << R"({"cuts": {"a": [0, 0, )" << width << R"(, 8]}, "strips": {")" << name
+            << R"(": {"frames": ["a"], "centre": [4, 4]}}})";
+    };
+    cuts("spark", 99);
+    EXPECT_TRUE(says(lines_of(pack), {"cut a lies outside the picture"}));
+    cuts("glow", 8);
+    EXPECT_TRUE(says(lines_of(pack), {"strip spark"}));
+    cuts("spark", 8);
+    EXPECT_TRUE(lines_of(pack).empty()) << joined(lines_of(pack));
+    std::ifstream in(pack / "game.toml");
+    std::string manifest((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
+    in.close();
+    manifest.replace(manifest.find("\nformat = 11"), 12, "\nformat = 10");
+    std::ofstream(pack / "game.toml") << manifest;
+    EXPECT_TRUE(says(lines_of(pack), {"game.toml", "pictures/blows.png", "Say format = 11"}));
+}
+
 TEST(pack_picture_check, a_picture_in_full_colour_over_a_menu_is_told_when_it_cannot_be_shown) {
     EXPECT_TRUE(lines_of(copy_of("small-rooms", "pcheck_rooms")).empty());
     const auto pack = copy_of("small-rooms", "pcheck_view");

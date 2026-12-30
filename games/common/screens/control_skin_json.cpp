@@ -212,8 +212,51 @@ void put_tint(content::image& picture, const tint_map& tint) {
         p = tint[p];
 }
 
+/// The `tint` of a picture in full colour: what each pixel's red, green, blue and alpha is
+/// multiplied by, in 255ths. It is one colour: `[red, green, blue]`, an entry of the page's palette
+/// (`palette`) or a name of the theme's; -1 leaves the picture clear, as it leaves a palette
+/// picture's entry.
+bool read_shade(sequence::json_reader& in, const json& at, const ui::control_theme& theme,
+                const content::palette* palette, std::array<std::uint8_t, 4>& out,
+                const std::string& where) {
+    out.fill(255);
+    const auto tint = at.find("tint");
+    if (tint == at.end())
+        return true;
+    if (tint->is_array()) {
+        if (tint->size() != 3 || !std::ranges::all_of(*tint, [](const json& part) {
+                return sequence::whole_between(part, 0, 255);
+            }))
+            return in.fail(where, core::tr("control_skin_json.tint_full_colour_one"));
+        for (std::size_t i = 0; i < 3; ++i)
+            out[i] = (*tint)[i].get<std::uint8_t>();
+        return true;
+    }
+    if (!tint->is_string() && !sequence::whole_between(*tint, -1, 255))
+        return in.fail(where, core::tr("control_skin_json.tint_full_colour_one"));
+    int entry = 0;
+    if (!read_colour(in, at, "tint", theme, entry, where))
+        return false;
+    if (entry < 0) {
+        out.fill(0);
+        return true;
+    }
+    if (!palette)
+        return in.fail(where, core::tr("control_skin_json.tint_needs_palette"));
+    const auto& c = palette->colors[static_cast<std::size_t>(entry)];
+    out = {c.r, c.g, c.b, 255};
+    return true;
+}
+
+void put_shade(content::image& picture, const std::array<std::uint8_t, 4>& shade) {
+    for (std::size_t i = 0; i < picture.pixels.size(); ++i)
+        picture.pixels[i] =
+            static_cast<std::uint8_t>((picture.pixels[i] * shade[i % 4] + 127) / 255);
+}
+
 bool read_state(sequence::json_reader& in, const sequence::picture_source& from, const json& at,
-                const ui::control_theme& theme, ui::state_look& out, const std::string& where) {
+                const ui::control_theme& theme, const content::palette* palette,
+                ui::state_look& out, const std::string& where) {
     if (!known_keys(in, at, {"text", "fill", "frame", "mark", "picture", "cut", "border", "tint"},
                     where))
         return false;
@@ -229,15 +272,18 @@ bool read_state(sequence::json_reader& in, const sequence::picture_source& from,
         *to = colour;
     }
     std::shared_ptr<const content::image> sheet;
-    if (!read_control_picture(in, from, at, "picture", sheet, where))
+    if (!read_control_picture(in, from, at, "picture", sheet, where, picture_wanted::any))
         return false;
     if (sheet) {
+        const bool full = sheet->format == content::pixel_format::rgba8;
         render::rect cut{};
         int border = 1;
         tint_map tint{};
+        std::array<std::uint8_t, 4> shade{};
         if (!read_control_cut(in, at, cut, where) ||
             !in.number(at, "border", 1, 64, border, where) ||
-            !read_tint(in, at, theme, tint, where))
+            !(full ? read_shade(in, at, theme, palette, shade, where)
+                   : read_tint(in, at, theme, tint, where)))
             return false;
         const auto parts = ui::cut_stretched(*sheet, cut, border);
         if (!parts)
@@ -245,7 +291,10 @@ bool read_state(sequence::json_reader& in, const sequence::picture_source& from,
         // (The parts alone are tinted: a sheet is far larger than what is cut of it.)
         auto drawn = std::make_shared<ui::stretched_picture>(*parts);
         for (auto& part : drawn->parts)
-            put_tint(part, tint);
+            if (full)
+                put_shade(part, shade);
+            else
+                put_tint(part, tint);
         out.picture = std::move(drawn);
     }
     return true;
@@ -346,8 +395,9 @@ bool read_controls_look(sequence::json_reader& in, const sequence::picture_sourc
         constexpr const char* states[] = {"normal", "focused", "held", "greyed"};
         auto& kept = out.looks.looks[name];
         for (std::size_t i = 0; i < ui::control_states; ++i)
-            if (look.contains(states[i]) && !read_state(in, from, look.at(states[i]), theme,
-                                                        kept[i], at_look + "." + states[i]))
+            if (look.contains(states[i]) &&
+                !read_state(in, from, look.at(states[i]), theme, colours.palette, kept[i],
+                            at_look + "." + states[i]))
                 return false;
     }
     return true;

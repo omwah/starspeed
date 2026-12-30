@@ -43,6 +43,9 @@ struct ink {
 /// The entry of `colours` nearest `wanted`, the first of them where several are as near. Entry 0,
 /// which pictures have for clear, is not taken.
 color_index nearest_entry(const content::palette& colours, const content::rgb& wanted);
+/// `picture` (in full colour) in the entries of `colours`, for a renderer of 256 colours: the
+/// nearest to each pixel at least half opaque, the others entry 0, which is clear.
+content::image in_nearest_entries(const content::image& picture, const content::palette& colours);
 
 /// A drawing window on a page. Coordinates passed to drawing calls are
 /// relative to the origin; sprites and copies are clipped to

@@ -11,6 +11,7 @@
 #include <cstring>
 #include <limits>
 #include <span>
+#include <unordered_map>
 #include <utility>
 #include <vector>
 
@@ -569,6 +570,27 @@ color_index nearest_entry(const content::palette& colours, const content::rgb& w
             least = off, best = i;
     }
     return static_cast<color_index>(best);
+}
+
+content::image in_nearest_entries(const content::image& picture, const content::palette& colours) {
+    content::image out;
+    if (picture.format != content::pixel_format::rgba8 || !picture.valid())
+        return out;
+    out.width = picture.width, out.height = picture.height;
+    out.pal = colours;
+    out.pixels.assign(picture.pixels.size() / 4, 0);
+    std::unordered_map<std::uint32_t, color_index> known;
+    for (std::size_t i = 0; i < out.pixels.size(); ++i) {
+        const auto* const p = &picture.pixels[i * 4];
+        if (p[3] < 128)
+            continue;
+        const auto [at, fresh] = known.try_emplace(
+            static_cast<std::uint32_t>(p[0] << 16 | p[1] << 8 | p[2]), color_index{0});
+        if (fresh)
+            at->second = nearest_entry(colours, {p[0], p[1], p[2]});
+        out.pixels[i] = at->second;
+    }
+    return out;
 }
 
 void renderer::smooth_line(const view& v, const ink& colour, double x0, double y0, double x1,

@@ -176,6 +176,7 @@ public:
             check_own_light();
             check_model_looks();
             check_fight_particles();
+            check_blow_sheet();
             check_textures();
             check_even_light_format();
             check_glass_format();
@@ -1784,6 +1785,40 @@ private:
             add_warning(file, "particles",
                         core::tr("check.pack_has_no_no_particles",
                                  {std::string(games::supply::lighting_path)}));
+    }
+
+    /// The picture the sprites of a blow are cut from (`sheet` of `rules/fight_effects.json`) and
+    /// its cuts are there and hold what the looks name: a fight goes on without them, so each is a
+    /// warning. One in full colour needs the pack format that brought it.
+    void check_blow_sheet() {
+        const std::string file(games::common::fight_effects_file);
+        const auto* const game = loaded_game();
+        if (!game || game->data().fight_effects.sheet.empty())
+            return;
+        const auto& effects = game->data().fight_effects;
+        const auto path = "pictures/" + effects.sheet + ".png";
+        if (lfs_.contains(vfs::normalise_path(path)))
+            return;
+        const auto tell = [&](const std::string& what) { add_warning(file, "'sheet'", what); };
+        const auto picture = content().picture(effects.sheet);
+        if (!picture)
+            return tell(core::tr("check.blow_sheet_no_picture", {effects.sheet}));
+        if (picture->format == content::pixel_format::rgba8 && manifest_ &&
+            manifest_->format < gp::full_colour_views_format)
+            add(std::string(gp::manifest_file), "format",
+                core::tr("check.blow_sheet_needs_format",
+                         {file, path, std::to_string(gp::full_colour_views_format)}));
+        const auto cuts = content().picture_cuts(effects.sheet);
+        if (!cuts)
+            return tell(core::tr("check.blow_sheet_no_cuts", {effects.sheet}));
+        std::string wrong;
+        std::vector<std::string> lacks;
+        if (!games::screens::make_wide_fight_parts()->read_blow_art(*cuts, *picture, effects, wrong,
+                                                                    lacks))
+            return tell(core::tr("check.blow_sheet_cuts_wrong", {effects.sheet, wrong}));
+        const std::set<std::string> each(lacks.begin(), lacks.end());
+        for (const auto& what : each)
+            tell(core::tr("check.blow_sheet_lacks", {effects.sheet, what}));
     }
 
     /// Each part of `parts` is a material of the model `name` in one of the sets `found` (each with
@@ -4927,6 +4962,29 @@ private:
                                    core::layout_space{under->width, under->height});
     }
 
+    /// The pictures the parts of a skin are cut from: one in full colour needs the pack format that
+    /// brought it. (Its reader tells of one that is not there or cannot be shown.)
+    void check_skin_parts(const std::string& file, const json& skin) {
+        const auto looks = skin.is_object() ? skin.find("looks") : skin.end();
+        if (!manifest_ || manifest_->format >= gp::full_colour_views_format ||
+            looks == skin.end() || !looks->is_object())
+            return;
+        for (const auto& look : *looks)
+            for (const auto& state : look.is_object() ? look : json::object()) {
+                const auto at = state.is_object() ? state.find("picture") : state.end();
+                if (at == state.end() || !at->is_string())
+                    continue;
+                const auto path = "pictures/" + at->get<std::string>() + ".png";
+                const auto facts = facts_of(path);
+                if (!facts || is_8_bit(facts->kind) || facts->kind == picture_kind::grey)
+                    continue;
+                add(std::string(gp::manifest_file), "format",
+                    core::tr("check.form_picture_needs_format",
+                             {file, path, std::to_string(gp::full_colour_views_format)}));
+                return; // (once for a skin)
+            }
+    }
+
     /// The text of a Lua file with its comments blanked, line for line.
     static std::string without_comments(std::string text) {
         const auto blank = [&text](std::size_t from, std::size_t to) {
@@ -5085,8 +5143,10 @@ private:
                 continue; // (told as every file that is not JSON is)
             if (const auto read = sc::read_form_look(asked, sources); !read)
                 add(path, "(file)", read.error().message);
-            else if (asked.keys.contains("skin") && asked.keys.at("skin").is_object())
+            else if (asked.keys.contains("skin") && asked.keys.at("skin").is_object()) {
                 check_skin_view(path, asked.keys.at("skin"));
+                check_skin_parts(path, asked.keys.at("skin"));
+            }
             if (!named(scripts, path))
                 add_warning(path, "(file)",
                             core::tr("check.no_script_names_look_layout", {stem_of(path)}).c_str());
@@ -5098,6 +5158,7 @@ private:
             const auto text = read_text(dir_ / path);
             const auto keys = json::parse(text.value_or(std::string()), nullptr, false);
             check_skin_view(path, keys);
+            check_skin_parts(path, keys);
             // (A skin a look's file names was read with it; any other is read here, named by a
             // script or by none.)
             if (!keys.is_discarded() && std::ranges::none_of(files, asked)) {

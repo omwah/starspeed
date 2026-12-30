@@ -904,8 +904,8 @@ The screen shows what a pack's `rules/fight_effects.json` says
   the window, and no mark is made or kept. A mark stays `life_frames` and then fades over `fade_frames`. The marks are kept for the
   fight only; a new fight starts with a clean window. A shield that took the blow marks nothing. With `picture` (and the
   file's `sheet`) each mark also lays a sprite of soot and one of cracks over the window, over the drawn ones.
-- `sheet` names a picture of the pack's (`pictures/<sheet>.png`, a palette picture whose colour 0 is clear) with
-  `pictures/<sheet>.cuts.json` beside it, which says where everything is: `cuts` (a name to `[x, y, width, height]`),
+- `sheet` names a picture of the pack's (`pictures/<sheet>.png`, a palette picture whose colour 0 is clear, or
+  [one in full colour](#sprites-of-a-blow-in-full-colour)) with `pictures/<sheet>.cuts.json` beside it, which says where everything is: `cuts` (a name to `[x, y, width, height]`),
   `strips` (a name to `frames` (cut names, in order), the `centre` of a frame, which is the place of the blow, and
   whether it `loops`) and `marks` (`scorch` and `crack`, each a list of cut names, and their `centre`). A look's
   `picture` is the name of a strip. The strip runs through its frames over the look's `life` (frame = age x frames /
@@ -925,6 +925,16 @@ The screen shows what a pack's `rules/fight_effects.json` says
 The player can turn all of it off (Settings, Display, Hit effects; `hit_effects = false` under `[video]` in the settings
 file) but the bursts of `destroyed`, which are how the fight shows a body's end; the shake and the nudge below are part
 of the fight's feel and stay. A pack that gives the file without `hit_effects` 1 is refused.
+
+### Sprites of a blow in full colour
+
+The `sheet` may be an RGB or RGBA PNG: its strips, its marks and the pieces and embers of a
+destroyed body are then drawn in their own colours, and the fight is seen through what is clear or half clear, so a
+glow or smoke may have a soft edge. An RGB picture has nothing clear: save one with alpha. The flash, the sparks and
+the drawn soot and cracks keep their palette entries. On a display of 256 colours the game draws the sheet in the
+nearest colours of the fight's palette, what is less than half opaque being clear and the rest opaque; no palette
+picture is needed beside it. A sheet in full colour needs `format = 11`. `starspeed-pack check` says so, and warns of a
+sheet or its cuts that are not there or cannot be read, and of a strip a look names that the cuts lack.
 
 ### What a destroyed body shows
 

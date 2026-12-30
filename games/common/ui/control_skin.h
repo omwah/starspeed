@@ -1,7 +1,8 @@
 #pragma once
 // The looks of the controls (controls.h): for each kind of control, and each variant of a kind,
 // what it is drawn with at rest, with the focus, held down and greyed. A look is colours (entries
-// of the page's palette) and, if wanted, a picture stretched from its corners.
+// of the page's palette) and, if wanted, a picture stretched from its corners, which has a palette
+// or is in full colour (and clear where it is).
 
 #include "content/content.h"
 #include "games/common/ui/controls.h"
@@ -23,11 +24,18 @@ inline constexpr std::size_t control_states = 4;
 /// A picture cut in nine at `border` pixels from each edge: the corners keep their size, the edges
 /// and the middle are stretched, so that one small picture makes a box of any size.
 struct stretched_picture {
-    std::array<content::image, 9> parts;
+    std::array<content::image, 9> parts; ///< all with a palette's entries, or all in full colour
     int border = 0;
+    /// The parts of one in full colour in the entries of the palette they were last drawn in, where
+    /// 256 colours are drawn (null: not drawn there yet).
+    struct in_entries {
+        content::palette colours;
+        std::array<content::image, 9> parts;
+    };
+    mutable std::shared_ptr<const in_entries> entries{};
 };
-/// Cuts `cut` of `sheet` (an indexed picture) in nine. Null if the cut is not inside the sheet or
-/// the border does not fit in it.
+/// Cuts `cut` of `sheet` (of a palette or in full colour) in nine. Null if the cut is not inside
+/// the sheet or the border does not fit in it.
 std::shared_ptr<const stretched_picture> cut_stretched(const content::image& sheet,
                                                        const render::rect& cut, int border);
 void draw_stretched(render::renderer& r, const stretched_picture& picture,
