@@ -54,7 +54,7 @@ new` writes the key.
 | 9 | [textures](textures.md) (`textures/textures.json`, and `texture`, `marks`, `areas` and `same_as` in `content/model_looks.json`): a pack that has them must say `format = 9`, or `starspeed-pack check` reports it: a starspeed from before refuses such looks |
 | 10 | the [star map in three dimensions](layouts-chart.md) (`"mode": "space"` in `layouts/chart.json`): a pack that has it must say `format = 10`, or `starspeed-pack check` reports it: a starspeed from before refuses the mode; also with format 10 came [how that map looks](layouts-chart.md#how-the-star-map-looks) (`content/star_map.json`), a mesh's [`smooth`](ship-content.md) and a texture's [`strength`](textures.md) above 100, which `starspeed-pack check` reports in the same way: a starspeed from before refuses the list of meshes, or the looks |
 | 11 | sprites [in full colour](sprites.md#a-sprite-in-full-colour) (a sheet of `sprites/` that is an RGB or RGBA PNG, its `dye_mask` and [the cloths of a suit](pilot.md#a-suits-colours) it shows, or an Aseprite file in full colour): a pack that has one must say `format = 11`, or `starspeed-pack check` reports it: a starspeed from before refuses the sprite as its room is entered; also with format 11 came [where a new game starts](#where-a-new-game-starts-rulesnew_gamejson) (`rules/new_game.json`) and `room` among the `checkpoints` of [`rules/saving.json`](saves.md#where-a-game-may-be-saved-rulessavingjson), and [a picture in full colour behind the menus](#the-games-palette) (`full_colour` of `menus.json` and `layouts/window_pages.json`), and [on the chart, in the engine room, in the cockpit and on a form](#the-games-palette), and a form's `picture` item [in full colour](controls.md#pictures-in-full-colour) and the pictures of its skin's parts, and [the sprites of a blow](fight-world.md#sprites-of-a-blow-in-full-colour), and the picture of [a ball](ship-content.md) in full colour with its `ball_night`, and [the terrain of a talk in full colour](layouts-talk.md#a-terrain-in-full-colour) and [the sprites that move in one](layouts-talk.md#what-moves-in-a-terrain), reported in the same way, and the lines of a menu as [buttons](#the-front-end-a-title-menus-and-sequences) (`buttons` of `menus.json`, and `align` of its `lines`), and parts of [see-through glass](lighting.md#glass) (`glass` in `content/model_looks.json`), which a starspeed from before refuses, and [the game's own keys](#the-games-own-keys-bindings) (`[bindings]` of `game.toml`) and [those it shares on purpose](#keys-that-are-shared-on-purpose-shared_keys) (`[shared_keys]`), and [a limit on the scripts](#a-limit-on-the-scripts-script_instructions) (`script_instructions` of `game.toml`), and set files of `rooms/` of format 6 ([the arrow keys that walk](rooms.md#walking-with-the-arrow-keys), the `font` of a room's words, an object that is `scaled`), a caption's `font`, [a room over a room](rooms.md#a-room-over-a-room) (`r.visit`) and [the weapons a game leaves out](#weapons-the-game-leaves-out) (`without` of `rules/fight_shape.json`), reported in the same way; also with format 11 came [the colours file](#the-colours-file-coloursjson) (`colours.json`), which a starspeed from before leaves unread, and [a colour given as red, green and blue or by its name](#how-a-colour-is-given) in menus, layouts, rooms and scripts, which it refuses |
-| 12 | pictures [in full colour with no palette picture beside them](ship-content.md#a-cockpit-in-full-colour) in the cockpit (its own, its dials', a craft's panel, the target's bracket) and as [the main picture of any other screen](#the-games-palette), and the cockpit's [`glows`](layouts-cockpit.md#glows), and [colours given by name or by red, green and blue](#how-a-colour-is-given) in the cockpit, its radar and `rules/fight_effects.json`: a pack that has one must say `format = 12`, or `starspeed-pack check` reports it: a starspeed from before refuses the pack as it loads |
+| 12 | pictures [in full colour with no palette picture beside them](ship-content.md#a-cockpit-in-full-colour) in the cockpit (its own, its dials', a craft's panel, the target's bracket) and as [the main picture of any other screen](#the-games-palette), and the cockpit's [`glows`](layouts-cockpit.md#glows), and [colours given by name or by red, green and blue](#how-a-colour-is-given) in the cockpit, its radar and `rules/fight_effects.json`: a pack that has one must say `format = 12`, or `starspeed-pack check` reports it: a starspeed from before refuses the pack as it loads; also from format 12 on a game is [in true colour](#the-window-and-the-picture-display) unless it says `truecolour = false` |
 
 A starspeed from before formats existed says `game.toml: there is nothing called 'format'` to a pack that gives the key.
 That message means the starspeed is too old for the pack: use a newer one.
@@ -66,11 +66,15 @@ A pack may say how it is shown, in a table of `game.toml`:
     [display]
     width = 1920         # the reference picture, in pixels: 160 to 7680 (default 320)
     height = 1080        # 160 to 7680 (default 200)
-    truecolour = true    # draw in true colour at that picture's size (default false)
+    truecolour = true    # draw in true colour at that picture's size (the default from format = 12 on)
     soft_text = true     # blend the edges of the letters of a soft font (default true)
     smooth = true        # the window filters the picture where it scales it (default false)
 
-Without `[display]` the window is the original games': a multiple of 320 by 200 (`--scale`, or Settings, Display,
+A game that says `format = 12` or later is drawn in true colour whether or not it says so here (and with no
+`[display]` at 320 by 200 pixels); `truecolour = false` keeps it to 256 colours. An older game, one that gives no format
+and one on a `module` of the original games are in true colour only where they say `truecolour = true`.
+
+Without `[display]` an older game's window is the original games': a multiple of 320 by 200 (`--scale`, or Settings, Display,
 Window size), and the pack's screens are drawn a pixel to a unit as theirs are. With it:
 
 - **The window** shows the reference picture whole, scaled up or down to fit and letterboxed with bars where the
@@ -95,7 +99,7 @@ Window size), and the pack's screens are drawn a pixel to a unit as theirs are. 
 - **`smooth`** (default false) makes the window scale the picture with a linear filter instead of repeating its pixels.
   Shown at half size (the default for a game that names its own picture size), each pixel of the window is then the
   mean of four of the picture's, which is what keeps thin strokes whole; the original games keep their blocks.
-- Without `truecolour` the picture stays the original games' indexed one, shown in the window of this size: the game
+- With no true colour the picture stays the original games' indexed one, shown in the window of this size: the game
   picks what it draws, and the window follows. Only a [room's backdrop in full
   colour](rooms.md#a-backdrop-in-full-colour) and [sprites in full colour](sprites.md#a-sprite-in-full-colour) are shown in
   colours of their own, and in a game that has one of those, [an ending in full
@@ -1059,7 +1063,7 @@ sequence takes the place of the pack's.
 ## The pages a pack gets by default
 
 A game on the common module that gives no layout for a screen is shown a default page for it, laid out for the frame
-the game is drawn in. A game with `[display]` and `truecolour` has its `width` by `height` as the frame; any other
+the game is drawn in. A game in true colour has its `width` by `height` as the frame; any other
 game has the original games' 320 by 200. The page's space is the frame divided by whole pixels to a unit, as many as
 set about thirty lines of the game's `body` font to the frame's height (a 1920 by 1080 game with a font twelve rows
 high gets 640 by 360 units, 3 pixels to a unit, and one with no `[display]` gets 320 by 200), so it is not the

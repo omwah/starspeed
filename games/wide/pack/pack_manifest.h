@@ -21,7 +21,8 @@ struct pack_display {
     /// shows the picture whole, with bars where its shape is not the picture's.
     int width = 320, height = 200;
     /// Whether the game is drawn in true colour (see the presentation): each screen's space is then
-    /// shown at the whole pixels to a unit that fill the reference picture.
+    /// shown at the whole pixels to a unit that fill the reference picture. A game that does not
+    /// say is, from pack format `full_colour_default_format` on.
     bool truecolour = false;
     /// Whether a soft font (see `read_font_atlas`) is drawn with blended edges (`soft_text`,
     /// default true; false draws such a font's bits, as any other font is drawn). Only a truecolour
@@ -210,6 +211,10 @@ inline constexpr int weapons_left_out_format = 11;
 /// The pack format that brought a game's own limit on its scripts' calls (`script_instructions` in
 /// `game.toml`): a pack that has it needs it, as a starspeed from before refuses the key.
 inline constexpr int script_instructions_format = 11;
+
+/// The pack format from which a game of the common module is drawn in true colour unless its
+/// `[display]` says `truecolour = false`.
+inline constexpr int full_colour_default_format = 12;
 
 /// The most mods a game may bundle.
 inline constexpr std::size_t most_bundled_mods = 16;

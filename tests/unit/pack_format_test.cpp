@@ -52,6 +52,29 @@ TEST(pack_format, the_format_a_pack_says_is_kept_and_one_it_leaves_out_is_0) {
     EXPECT_EQ(unsaid->format, 0);
 }
 
+TEST(pack_format, a_pack_is_in_true_colour_from_format_12_on_unless_it_says_it_is_not) {
+    const auto truecolour = [](const std::string& more) {
+        const auto read = games::pack::read_pack_manifest(head + more);
+        EXPECT_TRUE(read) << read.error().message;
+        return read && read->display && read->display->truecolour;
+    };
+    EXPECT_TRUE(truecolour("format = 12\n"));
+    EXPECT_TRUE(truecolour("format = 12\n[display]\nwidth = 640\nheight = 360\n"));
+    EXPECT_FALSE(truecolour("format = 12\n[display]\ntruecolour = false\n"));
+    // (Older packs stay as they are, and so does one that does not say its format.)
+    EXPECT_FALSE(truecolour("format = 11\n[display]\nwidth = 640\n"));
+    EXPECT_FALSE(truecolour(""));
+    EXPECT_TRUE(truecolour("format = 11\n[display]\ntruecolour = true\n"));
+}
+
+TEST(pack_format, a_game_on_an_original_games_module_is_in_true_colour_only_where_it_says_so) {
+    const std::string_view modules[] = {"starspeed.one"};
+    const auto read = games::pack::read_pack_manifest(
+        head + "module = \"starspeed.one\"\nformat = 12\n", modules);
+    ASSERT_TRUE(read) << read.error().message;
+    EXPECT_FALSE(read->display && read->display->truecolour);
+}
+
 TEST(pack_format, sprites_came_after_format_2_and_this_program_reads_their_format) {
     // (A starspeed of format 2 reads a pack with sprites without them, saying nothing: a pack with
     // them says the format that brought them, which such a starspeed refuses.)
