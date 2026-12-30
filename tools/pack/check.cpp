@@ -200,6 +200,7 @@ public:
             check_dialogs();
             check_palettes();
             check_sizes();
+            check_full_colour_screens();
             check_trade_cuts();
             check_talk_cuts();
             check_talk_text();
@@ -2461,12 +2462,7 @@ private:
         const std::string path = "pictures/" + name + ".png";
         if (under.empty())
             add(file, place, core::tr("check.full_colour_names_there_no", {path, under_key}));
-        if (manifest_ && !(manifest_->display && manifest_->display->truecolour))
-            add_warning(file, place, core::tr("check.full_colour_names_game_not", {path}));
-        if (manifest_ && manifest_->format < gp::full_colour_views_format)
-            add(std::string(gp::manifest_file), "format",
-                core::tr("check.names_picture_full_colour_full",
-                         {file, std::to_string(gp::full_colour_views_format)}));
+        check_full_colour_game(file, place, path);
         const auto f = facts_of(path);
         if (!f)
             return;
@@ -2476,7 +2472,26 @@ private:
                          {path, kind_words(f->kind), under_key}));
             return;
         }
-        if (f->width * space.height != f->height * space.width || f->width < space.width)
+        check_full_colour_size(file, place, path, space);
+    }
+
+    /// The game that has `path` drawn in full colour over a palette picture draws full colour, and
+    /// says the pack format that brought it.
+    void check_full_colour_game(const std::string& file, const std::string& place,
+                                const std::string& path) {
+        if (manifest_ && !(manifest_->display && manifest_->display->truecolour))
+            add_warning(file, place, core::tr("check.full_colour_names_game_not", {path}));
+        if (manifest_ && manifest_->format < gp::full_colour_views_format)
+            add(std::string(gp::manifest_file), "format",
+                core::tr("check.names_picture_full_colour_full",
+                         {file, std::to_string(gp::full_colour_views_format)}));
+    }
+
+    /// `path`, drawn as large as `space`, has its shape and is no coarser.
+    void check_full_colour_size(const std::string& file, const std::string& place,
+                                const std::string& path, const core::layout_space& space) {
+        const auto f = facts_of(path);
+        if (f && (f->width * space.height != f->height * space.width || f->width < space.width))
             add_warning(
                 file, place,
                 core::tr("check.drawn_large_page_stretched_coarse",
@@ -3174,6 +3189,38 @@ private:
                             core::tr("check.palette_differs_from_packs_behind",
                                      {ref->first, runs_text(runs), convert_words(path)}));
         }
+    }
+
+    /// The pictures in full colour of the chart's map, the engine room and the cockpit, each drawn
+    /// over a palette picture and as large as it.
+    void check_full_colour_screens() {
+        if (!whole_ || !numbers_read_)
+            return;
+        const auto over = [this](const std::string& file, const std::string& place,
+                                 const std::string& name, const std::string& under,
+                                 const char* under_key) {
+            if (name.empty())
+                return;
+            const auto f = facts_of("pictures/" + under + ".png");
+            check_full_colour_view(file, place, name, under, under_key,
+                                   f ? core::layout_space{f->width, f->height}
+                                     : content().chart_layout().space);
+        };
+        if (const auto& map = content().chart_layout().map) {
+            const std::string file = "layouts/chart.json";
+            over(file, "map.full_colour", map->full_colour, map->picture, "picture");
+            if (map->dim)
+                over(file, "map.dim.full_colour", map->dim->full_colour, map->dim->picture,
+                     "picture");
+            // (A dimmed square of one kind on a map of the other is seen as a patch.)
+            if (map->dim && map->full_colour.empty() != map->dim->full_colour.empty())
+                add_warning(file, "map.dim", core::tr("check.dim_map_full_colour_both"));
+        }
+        if (const auto& room = content().engine_room())
+            over("layouts/engine_room.json", "pictures.full_colour",
+                 room->layout.pictures.full_colour, room->layout.pictures.backdrop, "backdrop");
+        over("content/cockpit.json", "'full_colour'", content().cockpit().full_colour,
+             content().cockpit().picture, "picture");
     }
 
     /// A layout's pictures and cuts are drawn at their own size in the layout's units: one more
@@ -4819,6 +4866,111 @@ private:
                         core::tr("check.not_what_tiles_drawn_game", {path, how, again}).c_str());
     }
 
+    /// The picture in full colour of a skin that was read: the game can show it, and it has the
+    /// shape of the backdrop it is drawn over. (Its reader tells of one that is not there.)
+    void check_skin_view(const std::string& file, const json& skin) {
+        const auto name_at = [&skin](const char* key) {
+            const auto at = skin.is_object() ? skin.find(key) : skin.end();
+            return at != skin.end() && at->is_string() ? at->get<std::string>() : std::string();
+        };
+        const auto view = name_at("full_colour"), backdrop = name_at("backdrop");
+        if (view.empty())
+            return;
+        const std::string path = "pictures/" + view + ".png";
+        check_full_colour_game(file, "'full_colour'", path);
+        if (const auto under = facts_of("pictures/" + backdrop + ".png"))
+            check_full_colour_size(file, "'full_colour'", path,
+                                   core::layout_space{under->width, under->height});
+    }
+
+    /// The text of a Lua file with its comments blanked, line for line.
+    static std::string without_comments(std::string text) {
+        const auto blank = [&text](std::size_t from, std::size_t to) {
+            for (std::size_t i = from; i < std::min(to, text.size()); ++i)
+                if (text[i] != '\n')
+                    text[i] = ' ';
+        };
+        // The end of the long bracket that opens at `at` ("[[", "[=["), or none where none does.
+        const auto long_end = [&text](std::size_t at) -> std::optional<std::size_t> {
+            if (at >= text.size() || text[at] != '[')
+                return std::nullopt;
+            std::size_t level = 0;
+            while (at + 1 + level < text.size() && text[at + 1 + level] == '=')
+                ++level;
+            if (at + 1 + level >= text.size() || text[at + 1 + level] != '[')
+                return std::nullopt;
+            const auto close = "]" + std::string(level, '=') + "]";
+            const auto end = text.find(close, at + 2 + level);
+            return end == std::string::npos ? text.size() : end + close.size();
+        };
+        for (std::size_t i = 0; i < text.size();) {
+            if (text[i] == '"' || text[i] == '\'') {
+                const char quote = text[i++];
+                while (i < text.size() && text[i] != quote && text[i] != '\n')
+                    i += text[i] == '\\' ? 2 : 1;
+                ++i;
+            } else if (text.compare(i, 2, "--") == 0) {
+                const auto end =
+                    long_end(i + 2).value_or(std::min(text.find('\n', i), text.size()));
+                blank(i, end);
+                i = end;
+            } else if (const auto end = long_end(i)) {
+                i = *end;
+            } else {
+                ++i;
+            }
+        }
+        return text;
+    }
+
+    /// The pictures a script writes out by name for its forms (`picture`, `palette`, and the
+    /// `backdrop` and `full_colour` of a skin): one that is not there or cannot be shown is a
+    /// warning, as the page is only a message in its place. (A name the script puts together is
+    /// not seen here.)
+    void check_form_pictures(const std::string& file, const std::string& script) {
+        const auto text = without_comments(script);
+        static const std::regex names(
+            R"re(\b(picture|palette|backdrop|full_colour)\s*=\s*(["'])([^"'\n]+)\2(?!\s*\.\.))re");
+        std::set<std::pair<std::string, std::string>> told;
+        for (std::sregex_iterator at(text.begin(), text.end(), names), end; at != end; ++at) {
+            const std::string key = (*at)[1], name = (*at)[3];
+            if (!told.emplace(key, name).second)
+                continue;
+            const std::string place =
+                "line " +
+                std::to_string(1 + std::count(text.begin(), text.begin() + at->position(), '\n'));
+            // (A mod's own pictures go in with the pack's.)
+            std::string path = "pictures/" + name + ".png";
+            for (const auto& [id, mod_dir] : mod_dirs_)
+                if (!has(path) && has(mod_dir + "/pictures/" + name + ".png"))
+                    path = mod_dir + "/pictures/" + name + ".png";
+            if (lfs_.contains(vfs::normalise_path(path)))
+                continue;
+            const auto facts = facts_of(path);
+            const bool full = facts && !is_8_bit(facts->kind) && facts->kind != picture_kind::grey;
+            const bool any = key == "picture", view = key == "full_colour";
+            if (!has(path))
+                add_warning(file, place, core::tr("check.form_picture_not_there", {key, path}));
+            else if (!facts)
+                add_warning(file, place, core::tr("check.form_picture_not_read", {key, path}));
+            else if (facts->kind == picture_kind::grey || (full && !any && !view) ||
+                     (!full && view))
+                add_warning(file, place,
+                            any    ? core::tr("check.form_picture_wrong_kind",
+                                              {key, path, kind_words(facts->kind)})
+                            : view ? core::tr("check.form_view_wrong_kind",
+                                              {key, path, kind_words(facts->kind)})
+                                   : core::tr("check.form_palette_wrong_kind",
+                                              {key, path, kind_words(facts->kind)}));
+            else if (view)
+                check_full_colour_game(file, place, path);
+            else if (full && manifest_ && manifest_->format < gp::full_colour_views_format)
+                add(std::string(gp::manifest_file), "format",
+                    core::tr("check.form_picture_needs_format",
+                             {file, path, std::to_string(gp::full_colour_views_format)}));
+        }
+    }
+
     /// The looks of forms (a script's page of the interface's controls, `kind = "form"`): every
     /// file of layouts/controls/ reads as a form's look and is one a script names, and every look
     /// of layouts/control_skins/ is one a page uses. What is on a form only its function says: the
@@ -4838,6 +4990,7 @@ private:
                         into->push_back(path);
         }
         std::string scripts;
+        std::vector<std::pair<std::string, std::string>> script_files;
         bool has_form = false;
         for (const auto& n : names_)
             if (n.ends_with(".lua") && !lfs_.contains(vfs::normalise_path(n))) {
@@ -4845,7 +4998,11 @@ private:
                 static const std::regex form(R"(kind\s*=\s*["']form["'])");
                 has_form = has_form || std::regex_search(text, form);
                 scripts += text + "\n";
+                script_files.emplace_back(n, text);
             }
+        if (has_form)
+            for (const auto& [path, text] : script_files)
+                check_form_pictures(path, text);
         if (files.empty() && skins.empty() && !has_form)
             return;
         if (manifest_ && has_form && manifest_->format < gp::forms_format)
@@ -4884,6 +5041,8 @@ private:
                 continue; // (told as every file that is not JSON is)
             if (const auto read = sc::read_form_look(asked, sources); !read)
                 add(path, "(file)", read.error().message);
+            else if (asked.keys.contains("skin") && asked.keys.at("skin").is_object())
+                check_skin_view(path, asked.keys.at("skin"));
             if (!named(scripts, path))
                 add_warning(path, "(file)",
                             core::tr("check.no_script_names_look_layout", {stem_of(path)}).c_str());
@@ -4892,11 +5051,12 @@ private:
             const auto asked = [&](const std::string& file) {
                 return named(read_text(dir_ / file).value_or(std::string()), path);
             };
+            const auto text = read_text(dir_ / path);
+            const auto keys = json::parse(text.value_or(std::string()), nullptr, false);
+            check_skin_view(path, keys);
             // (A skin a look's file names was read with it; any other is read here, named by a
             // script or by none.)
-            if (const auto text = read_text(dir_ / path);
-                text && !json::parse(*text, nullptr, false).is_discarded() &&
-                std::ranges::none_of(files, asked)) {
+            if (!keys.is_discarded() && std::ranges::none_of(files, asked)) {
                 sc::form_look_asked look;
                 look.keys = json::object({{"skin", stem_of(path)}});
                 look.what = core::tr("check.look_form").c_str();

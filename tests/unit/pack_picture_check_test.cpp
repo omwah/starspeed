@@ -395,6 +395,31 @@ int times(const std::string& text, const std::string& part) {
     return n;
 }
 
+TEST(pack_picture_check,
+     a_picture_in_full_colour_on_the_chart_in_the_room_or_the_cockpit_is_judged) {
+    const auto pack = copy_of("small-flight", "pcheck_views");
+    const auto name_view = [&pack](const std::string& file, const std::string& key) {
+        std::ifstream in(pack / file);
+        auto text = std::string(std::istreambuf_iterator<char>(in), {});
+        in.close();
+        const auto at = text.find(key);
+        ASSERT_NE(at, std::string::npos) << file;
+        text.insert(at, "\"full_colour\": \"view\", ");
+        std::ofstream(pack / file) << text;
+    };
+    name_view("content/cockpit.json", R"("picture": "cockpit")");
+    name_view("layouts/chart.json", R"("picture": "chart_table")");
+    name_view("layouts/engine_room.json", R"("backdrop": "room_back")");
+    const std::vector<std::string> files{"content/cockpit.json", "layouts/chart.json",
+                                         "layouts/engine_room.json"};
+    auto lines = lines_of(pack);
+    for (const auto& file : files)
+        EXPECT_TRUE(says(lines, {file, "pictures/view.png"})) << file << "\n" << joined(lines);
+    write_rgba_picture(pack / "pictures/view.png", 1280, 720,
+                       [](int x, int y) { return std::array<int, 4>{x % 256, y % 256, 90, 255}; });
+    EXPECT_TRUE(lines_of(pack).empty()) << joined(lines_of(pack));
+}
+
 TEST(pack_picture_notes,
      a_picture_the_game_leaves_out_is_said_once_on_stderr_and_a_good_pack_says_nothing) {
     const auto good = walk_output(copy_of("small-trade", "pnote_good"));
