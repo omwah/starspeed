@@ -9,7 +9,7 @@ reason the game would give.
 
     starspeed-pack check <dir> [--provenance <ledger.toml>] [--script-limit N] [--unused <trace>...]
     starspeed-pack new <dir>
-    starspeed-pack picture <in.png> <out.png> --palette <picture.png | palette.json>
+    starspeed-pack picture <in.png> <out.png> --palette <picture.png | palette.json | colours.json>
                            [--size WxH] [--fit contain|stretch] [--entries 1-239] [--pad clear|black] [--dither]
     starspeed-pack palette <dir> [--reference <picture.png>]
     starspeed-pack cuts <dir> <out dir>
@@ -110,8 +110,8 @@ is clean has none. It reads and judges:
   `picture`, a craft's `panel`, and the trading page's backdrop and sheet where neither is a palette picture.
   A `full_colour` beside one of these, in the cockpit or in a form's skin, that is not there or is not an RGB or RGBA
   picture is a problem too, and one of another shape than the palette picture or coarser than it is a warning.
-  A **warning** is given for a palette picture of `pictures/` or `scenes/` whose palette differs from the pack's (that of
-  the picture behind the menus) in some entries, naming them, and for a picture drawn whole (a page's `background`,
+  A **warning** is given for a palette picture of `pictures/` or `scenes/` whose palette differs from the pack's (the entries
+  its [colours file](packs.md#the-colours-file-coloursjson) gives, and those of the picture behind the menus) in some entries, naming them, and for a picture drawn whole (a page's `background`,
   the chart's `map`, the engine room's and the trading page's `backdrop`) or a cut of the talk's buttons that is more
   than twice as wide or as high as the space it is drawn in: the game draws a picture at its own size in the
   layout's units. Twice the space or less is not warned of.
@@ -316,7 +316,7 @@ or with more than 200000 files are refused, each naming the ledger and the place
 
 ## `picture`
 
-`starspeed-pack picture <in.png> <out.png> --palette <picture.png | palette.json>` brings any PNG (palette, grey,
+`starspeed-pack picture <in.png> <out.png> --palette <picture.png | palette.json | colours.json>` brings any PNG (palette, grey,
 full colour or with alpha, as an image generator gives them) onto the palette of a pack, and writes an 8-bit palette
 PNG that the game draws on its palette screens. It
 
@@ -333,7 +333,8 @@ PNG that the game draws on its palette screens. It
   of the drawn parts or the ending's ramp;
 - writes the **whole 256-entry palette** of `--palette`, unchanged, so that all of a pack's pictures stay on the same
   palette. `--palette` is a picture of the pack (a palette picture; its palette is the one used) or a `.json` list of 1 to
-  256 `[red, green, blue]`, entry 0 first, the entries it does not give black. No colours are made up and no median cut is
+  256 `[red, green, blue]`, entry 0 first, the entries it does not give black, or a pack's `colours.json`, for [the palette](packs.md#the-colours-file-coloursjson)
+  of the pack it is in. No colours are made up and no median cut is
   done: a picture of colours the palette lacks is drawn in the palette's nearest ones;
 - does not dither unless `--dither` is given (an ordered 4 by 4 dither, which hides the steps between entries in
   gradients and adds a texture to flat paint).
@@ -352,7 +353,7 @@ eight originals instead (it is the way to make a palette; this command is the wa
 
 `starspeed-pack palette <dir> [--reference <picture.png>]` tells which pictures of the pack in `dir` (the `.png` files
 of `pictures/` and `scenes/`, folders below them included) are not on the pack's palette. The pack's palette is that of
-`--reference` (a path in the pack, or any path) or, without it, of the picture behind the menus (the `background` of
+`--reference` (a path in the pack, or any path) or, without it, the one its `colours.json` states or, with no such file, that of the picture behind the menus (the `background` of
 the page `menus.json` starts at, or else of the first page that has one), or, with no menus background, of the first
 palette picture. For each picture that is not a palette picture it says so (`a full-colour picture`, `a full-colour
 picture with alpha` for an RGBA one that is not wholly opaque, `a grey picture without a palette`), and for each palette
@@ -501,7 +502,7 @@ the JSON is no longer what the file imports to.
 
 The file must be named `.ase` (the game reads `sprites/<name>.ase`; rename a `.aseprite` file). The palette a file of indexed colour is held
 to is `--palette` (a palette picture, or a `.json` list of colours), else, for a file in a pack's `sprites/` folder,
-the pack's as the game finds it in the pack's files (that of the picture behind its menus), else none (the file's own),
+the pack's as the game finds it in the pack's files (that of its `colours.json` and of the picture behind its menus), else none (the file's own),
 as also where that picture is full colour or grey. The import does not mount the pack's bundled mods, as the game and
 `check` do: where a bundled mod puts another picture behind the menus, name it with `--palette`. What is
 written is first read as the game reads it, its layers' sprites with it: a layer or an event kept from the JSON that

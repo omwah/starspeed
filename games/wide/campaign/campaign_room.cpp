@@ -253,9 +253,15 @@ std::unique_ptr<ui::screen> wide_campaign_scenes::room_screen_of(campaign& game,
             return nullptr;
         }
         // (One in full colour has no palette for the sprites and the words: they take the game's.)
-        if (a.backdrop->format == content::pixel_format::rgba8)
-            if (const auto pal = supply::game_palette_in(self->files()))
-                a.colours = pal->colours;
+        if (a.backdrop->format == content::pixel_format::rgba8) {
+            const auto pal = supply::game_palette_in(self->files());
+            if (!pal) {
+                why = pal.error().message;
+                return nullptr;
+            }
+            if (*pal)
+                a.colours = (*pal)->colours;
+        }
     }
     // The windows, each with the mask of its glass.
     for (const auto& window : set.windows) {

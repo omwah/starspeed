@@ -1641,12 +1641,13 @@ core::result<std::string> import_map(const fs::path& tiled, const room_import_op
         context.palette = *pal;
         context.palette_from = core::tr("room_import.that_of", {utf8_of_path(options.palette)});
     } else if (context.pack) {
-        vfs::vfs files;
-        if (auto source = vfs::directory_source::open(*context.pack))
-            files.mount("pack", std::move(*source));
-        if (auto pal = games::supply::game_palette_in(files)) {
-            context.palette = pal->colours;
-            context.palette_from = pal->from;
+        const auto pal = palette_of_pack(*context.pack);
+        if (!pal)
+            return std::unexpected(pal.error());
+        // (One of which the pack states only some entries is nothing to hold a picture to.)
+        if (*pal && (*pal)->stated.all()) {
+            context.palette = (*pal)->colours;
+            context.palette_from = (*pal)->from;
         }
     }
     // (The set file there before, whose states are kept: one there that cannot be read refuses

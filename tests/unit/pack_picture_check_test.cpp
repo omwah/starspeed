@@ -3,6 +3,7 @@
 // much larger than the space they are drawn in. Each is made by changing one picture of an example
 // pack.
 #include "pack/pack_tool.h"
+#include "pack/palettes.h"
 #include "pack_picture_files.h"
 #include "run_program.h"
 #include "temp_root.h"
@@ -502,6 +503,35 @@ TEST(pack_picture_check, a_trading_page_with_no_palette_is_refused_and_one_with_
     const auto said = walk_output(pack);
     EXPECT_NE(said.find("pictures/trade_sheet.png"), std::string::npos) << said;
     EXPECT_EQ(said.find("walk: "), std::string::npos) << said;
+}
+
+TEST(pack_picture_check, a_packs_colours_file_is_checked_and_its_pictures_are_held_to_it) {
+    const auto pack = copy_of("small-flight", "pcheck_colours");
+    const auto title = read_picture(pack / "pictures/title.png");
+    const auto now = title.pal->colors[20];
+    const auto write_colours = [&pack](const std::string& gold) {
+        std::ofstream(pack / "colours.json") << "{\"named_colours\": {\"gold\": " << gold << "}}";
+    };
+    const auto with_entry = [](int r, int g, int b) {
+        return nlohmann::json({{"rgb", {r, g, b}}, {"entry", 20}}).dump();
+    };
+    // The colour the pictures have there already, and one with no entry, change nothing.
+    write_colours(with_entry(now.r, now.g, now.b));
+    EXPECT_TRUE(lines_of(pack).empty()) << joined(lines_of(pack));
+    write_colours("[1, 2, 3]");
+    EXPECT_TRUE(lines_of(pack).empty()) << joined(lines_of(pack));
+    // Another is told of each picture that has the old one, and the pack tool brings one onto it.
+    write_colours(with_entry(now.r ^ 255, now.g, now.b));
+    EXPECT_TRUE(says(lines_of(pack), {"warning: pictures/title.png", "colours.json", "entries 20"}))
+        << joined(lines_of(pack));
+    const auto pal = read_palette(pack / "colours.json");
+    ASSERT_TRUE(pal) << pal.error().message;
+    EXPECT_EQ(pal->colors[20].r, now.r ^ 255);
+    EXPECT_EQ(pal->colors[21], title.pal->colors[21]);
+    // A bad file stops the check's reading and the game.
+    write_colours("[1, 2]");
+    EXPECT_TRUE(says(lines_of(pack), {"colours.json", "'gold'"})) << joined(lines_of(pack));
+    EXPECT_EQ(walk_output(pack).find("walk: "), std::string::npos);
 }
 
 TEST(pack_picture_notes,

@@ -200,6 +200,7 @@ public:
             check_forms();
             check_benchmarks();
             check_dialogs();
+            check_colours();
             check_palettes();
             check_sizes();
             check_full_colour_screens();
@@ -271,7 +272,8 @@ private:
     /// How the conversations use each variable, by the file of each use (judged once all are read).
     std::vector<std::pair<std::string, games::dialog::variable_use>> variable_uses_;
     bool reference_read_ = false;
-    std::optional<std::pair<std::string, content::palette>> reference_; ///< the pack's palette
+    /// The pack's palette, and the file it is taken from.
+    std::optional<std::pair<std::string, games::supply::game_palette>> reference_;
     /// The pack's palette, as the sprites of Aseprite files are held to it.
     std::optional<games::supply::game_palette> sprite_palette_;
     /// The game as the launcher loads it, its scripts and bundled mods with it (`loaded_game`),
@@ -2382,14 +2384,19 @@ private:
         return std::move(*image);
     }
 
-    /// The picture the pack's palette is taken from: the one behind the menus, if it is a palette
-    /// picture. Its path in the pack, and what its palette is.
-    const std::pair<std::string, content::palette>* reference() {
+    /// The file the pack's palette is taken from, as a path in the pack, and the palette: the
+    /// pack's colours file, or else the picture behind the menus, if it is a palette picture.
+    const std::pair<std::string, games::supply::game_palette>* reference() {
         if (!reference_read_) {
             reference_read_ = true;
-            if (const auto background = menu_background_of(dir_))
-                if (const auto f = facts_of(background->path); f && f->pal)
-                    reference_ = std::make_pair(background->path, *f->pal);
+            if (auto pal = games::supply::game_palette_in(files_); pal && *pal) {
+                const auto background = menu_background_of(dir_);
+                reference_ =
+                    std::make_pair(has(games::supply::colours_file) ? games::supply::colours_file
+                                   : background                     ? background->path
+                                                                    : std::string(),
+                                   std::move(**pal));
+            }
         }
         return reference_ ? &*reference_ : nullptr;
     }
@@ -3192,12 +3199,21 @@ private:
             const auto f = facts_of(path);
             if (!f || f->kind != picture_kind::palette || !f->pal)
                 continue;
-            const auto runs = differing_entries(*f->pal, ref->second);
+            const auto runs = games::supply::differing_entries(*f->pal, ref->second);
             if (!runs.empty())
                 add_warning(path, "(file)",
                             core::tr("check.palette_differs_from_packs_behind",
-                                     {ref->first, runs_text(runs), convert_words(path)}));
+                                     {ref->second.from, runs_text(runs), convert_words(path)}));
         }
+    }
+
+    /// The pack's colours file (its reader's faults are told as the content is read): the pack says
+    /// it needs the format that brought it.
+    void check_colours() {
+        if (has(games::supply::colours_file) && manifest_->format < gp::colours_format)
+            add(std::string(gp::manifest_file), "format",
+                core::tr("check.colours_file_needs_format",
+                         {games::supply::colours_file, std::to_string(gp::colours_format)}));
     }
 
     /// The pictures in full colour of the chart's map, the engine room and the cockpit, each drawn
@@ -3832,7 +3848,9 @@ private:
         // Aseprite file to hold to it.)
         if (!in_folder("sprites", ".ase").empty()) {
             const auto* const game = manifest_ ? loaded_game() : nullptr;
-            sprite_palette_ = games::supply::game_palette_in(game ? game_files() : files_);
+            // (A colours file that cannot be read has been told of.)
+            if (auto pal = games::supply::game_palette_in(game ? game_files() : files_))
+                sprite_palette_ = std::move(*pal);
         }
         std::set<std::string> named;
         std::string first_sprite; // (the first file that needs the format of sprites)
@@ -4799,9 +4817,10 @@ private:
         // (Tiles are drawn as the import draws them, to be held to the picture there: not where the
         // pack's pictures are not all fetched from Git LFS.)
         context.draw_tiles = lfs_.empty();
-        if (auto pal = games::supply::game_palette_in(files_)) {
-            context.palette = pal->colours;
-            context.palette_from = pal->from;
+        if (const auto pal = games::supply::game_palette_in(files_);
+            pal && *pal && (*pal)->stated.all()) {
+            context.palette = (*pal)->colours;
+            context.palette_from = (*pal)->from;
         }
         // (A backdrop on the palette that the map does not ask for was asked for as the map was
         // imported, with --paletted, or was drawn before full colour was the way.)
