@@ -76,6 +76,9 @@ struct page_source {
     /// The action whose key opened the page, if one did: pressing it again (with no Alt held, as it
     /// opens the page) closes the page, as Escape does.
     std::string close_action;
+    /// Set once `show` had nothing to show because the script chose so, and not for a fault (null:
+    /// not told).
+    std::shared_ptr<const bool> closed_by_choice{};
 };
 
 /// A page a mod has made: words, a list of choices, a table, words placed on a grid of cells, or a
@@ -96,7 +99,13 @@ public:
     ~mod_page_screen() override;
 
     std::string_view name() const override { return source_.name; }
+    /// Whether the script closed the page by its own choice, to be looked at after the page has
+    /// gone (null: not told).
+    std::shared_ptr<const bool> closed_by_choice() const { return source_.closed_by_choice; }
     core::layout_space layout() const override;
+    /// (Until its first tick, in which the script may close it, it stands in the space of what is
+    /// on display: that would be blanked for one of another size.)
+    bool keeps_layout() const override { return !shown_; }
     bool asks_player() const override { return shows_form(); }
     screen_action update(screen_context& ctx) override;
     void draw(screen_context& ctx) override;

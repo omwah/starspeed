@@ -11,6 +11,7 @@
 #include <memory>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 namespace starspeed::games::ui {
@@ -33,10 +34,13 @@ struct theme {
 /// the d-pad and face buttons on a gamepad.
 input::bindings default_bindings();
 
+/// `binding_entry::where` of what a room uses.
+inline constexpr int used_in_rooms = 16;
+
 /// One of the actions the game asks the player's input for: its name, the codes it has by default
 /// and what it does. `where` says which screens use it (1 a fight, 2 the menus and trading, 3
-/// both, 4 the chart, 8 the trading page's own reading of the menu keys, 128 the star map in three
-/// dimensions, which has its own keys and not the chart's), which is what makes two
+/// both, 4 the chart, 8 the trading page's own reading of the menu keys, 16 a room, 128 the star
+/// map in three dimensions, which has its own keys and not the chart's), which is what makes two
 /// actions on one code a clash.
 struct binding_entry {
     std::string action;
@@ -72,6 +76,9 @@ std::vector<std::string> keys_page_actions(const std::vector<binding_entry>& tab
                                            const input::bindings& bound, const std::string& group,
                                            const keys_offer& offer);
 
+/// The codes a game means several of its actions to have, with those actions.
+using meant_sharing = std::map<input::input_code, std::vector<std::string>>;
+
 /// The actions of a run: the program's own (`binding_table`) and, after them, those registered
 /// since.
 class action_registry {
@@ -79,7 +86,7 @@ public:
     action_registry();
     /// Adds an action registered by `owner` (a module or a mod). A name that is taken is refused,
     /// naming who has it, as are a code that is not "key:", "pad:" or "mouse:" and a name, and a
-    /// `where` other than 1 to 4.
+    /// `where` other than 1 to 4 and `used_in_rooms`.
     core::result<void> add(std::string_view owner, binding_entry entry);
     /// Gives one of the program's own actions the codes it has by default in this run (a game's own
     /// keys, where it differs from the original games'); refused for a name that is not one of them
@@ -93,12 +100,16 @@ public:
     void set_label(std::string_view action, std::string label);
     /// What the Keys page calls the action.
     std::string label_of(const std::string& action) const;
+    /// What the game says it means its actions to share.
+    void set_shared(meant_sharing shared) { shared_ = std::move(shared); }
+    const meant_sharing& shared() const { return shared_; }
     const std::vector<binding_entry>& table() const { return table_; }
     /// The codes every action has until the settings say otherwise.
     input::bindings defaults() const;
 
 private:
     std::vector<binding_entry> table_;
+    meant_sharing shared_;
     std::map<std::string, std::string, std::less<>> owners_; ///< of the actions registered, by name
 };
 
@@ -119,10 +130,11 @@ std::vector<input::input_code> rebound(const std::string& action, const std::vec
                                        const input::input_code& code);
 
 /// The codes that two actions used on the same screen share (one line each), for warning about a
-/// settings file that binds them so.
+/// settings file that binds them so. What the game means them to share (`shared`) is left out.
 std::vector<std::string>
 binding_conflicts(const input::bindings& b,
-                  const std::vector<binding_entry>& table = binding_table());
+                  const std::vector<binding_entry>& table = binding_table(),
+                  const meant_sharing& shared = {});
 
 /// The table of actions as Markdown (the body of docs/controls.md).
 std::string controls_markdown();

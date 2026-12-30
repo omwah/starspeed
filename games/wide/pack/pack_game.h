@@ -60,7 +60,8 @@ core::result<void> apply_pack_options(hooks::game_data& data, const pack_manifes
 /// have loaded: the player's settings go over them, and "restore defaults" comes back to them. What
 /// cannot be given (an action that is none of the program's, a code that is no key, button or mouse
 /// button) is left out, a sentence for each in what is returned. The codes the menus always have
-/// (`ui::always_bound`) stay.
+/// (`ui::always_bound`) stay. What the manifest says the actions are meant to share
+/// (`[shared_keys]`) is kept with them.
 std::vector<std::string> apply_pack_bindings(ui::action_registry& actions,
                                              const pack_manifest& manifest);
 

@@ -53,7 +53,7 @@ new` writes the key.
 | 8 | lighting (`content/lighting.json`, see [the lighting schema](../schemas/lighting.schema.json)): a pack with the file must say `format = 8`, or `starspeed-pack check` reports it: a starspeed from before leaves the file unread. The file asks for [lighting](lighting.md) (`{}` is the usual look) and may give the strengths `sun`, `shade`, `lamps`, `shine`, `particles` and `shadow_edge`, each a whole number from 0 to 200 in per cent, the way to the sun where a system shows none (`sun_from`) and the models that keep their own light (`own_light`). Also lamps on models (`content/model_looks.json`, see [lighting](lighting.md#lamps)) and particles (`content/particles.json`, see [lighting](lighting.md#particles)), in 3D scenes and [in rooms](rooms.md#particles) (a set file of `rooms/` of format 5) |
 | 9 | [textures](textures.md) (`textures/textures.json`, and `texture`, `marks`, `areas` and `same_as` in `content/model_looks.json`): a pack that has them must say `format = 9`, or `starspeed-pack check` reports it: a starspeed from before refuses such looks |
 | 10 | the [star map in three dimensions](layouts-chart.md) (`"mode": "space"` in `layouts/chart.json`): a pack that has it must say `format = 10`, or `starspeed-pack check` reports it: a starspeed from before refuses the mode; also with format 10 came [how that map looks](layouts-chart.md#how-the-star-map-looks) (`content/star_map.json`), a mesh's [`smooth`](ship-content.md) and a texture's [`strength`](textures.md) above 100, which `starspeed-pack check` reports in the same way: a starspeed from before refuses the list of meshes, or the looks |
-| 11 | sprites [in full colour](sprites.md#a-sprite-in-full-colour) (a sheet of `sprites/` that is an RGB or RGBA PNG, its `dye_mask`, or an Aseprite file in full colour): a pack that has one must say `format = 11`, or `starspeed-pack check` reports it: a starspeed from before refuses the sprite as its room is entered; also with format 11 came [where a new game starts](#where-a-new-game-starts-rulesnew_gamejson) (`rules/new_game.json`) and `room` among the `checkpoints` of [`rules/saving.json`](saves.md#where-a-game-may-be-saved-rulessavingjson), and [a picture in full colour behind the menus](#the-games-palette) (`full_colour` of `menus.json` and `layouts/window_pages.json`), reported in the same way, and the lines of a menu as [buttons](#the-front-end-a-title-menus-and-sequences) (`buttons` of `menus.json`, and `align` of its `lines`), and parts of [see-through glass](lighting.md#glass) (`glass` in `content/model_looks.json`), which a starspeed from before refuses, and [the game's own keys](#the-games-own-keys-bindings) (`[bindings]` of `game.toml`), and [a limit on the scripts](#a-limit-on-the-scripts-script_instructions) (`script_instructions` of `game.toml`), and set files of `rooms/` of format 6 ([the arrow keys that walk](rooms.md#walking-with-the-arrow-keys), the `font` of a room's words, an object that is `scaled`), a caption's `font`, [a room over a room](rooms.md#a-room-over-a-room) (`r.visit`) and [the weapons a game leaves out](#weapons-the-game-leaves-out) (`without` of `rules/fight_shape.json`), reported in the same way |
+| 11 | sprites [in full colour](sprites.md#a-sprite-in-full-colour) (a sheet of `sprites/` that is an RGB or RGBA PNG, its `dye_mask`, or an Aseprite file in full colour): a pack that has one must say `format = 11`, or `starspeed-pack check` reports it: a starspeed from before refuses the sprite as its room is entered; also with format 11 came [where a new game starts](#where-a-new-game-starts-rulesnew_gamejson) (`rules/new_game.json`) and `room` among the `checkpoints` of [`rules/saving.json`](saves.md#where-a-game-may-be-saved-rulessavingjson), and [a picture in full colour behind the menus](#the-games-palette) (`full_colour` of `menus.json` and `layouts/window_pages.json`), reported in the same way, and the lines of a menu as [buttons](#the-front-end-a-title-menus-and-sequences) (`buttons` of `menus.json`, and `align` of its `lines`), and parts of [see-through glass](lighting.md#glass) (`glass` in `content/model_looks.json`), which a starspeed from before refuses, and [the game's own keys](#the-games-own-keys-bindings) (`[bindings]` of `game.toml`) and [those it shares on purpose](#keys-that-are-shared-on-purpose-shared_keys) (`[shared_keys]`), and [a limit on the scripts](#a-limit-on-the-scripts-script_instructions) (`script_instructions` of `game.toml`), and set files of `rooms/` of format 6 ([the arrow keys that walk](rooms.md#walking-with-the-arrow-keys), the `font` of a room's words, an object that is `scaled`), a caption's `font`, [a room over a room](rooms.md#a-room-over-a-room) (`r.visit`) and [the weapons a game leaves out](#weapons-the-game-leaves-out) (`without` of `rules/fight_shape.json`), reported in the same way |
 
 A starspeed from before formats existed says `game.toml: there is nothing called 'format'` to a pack that gives the key.
 That message means the starspeed is too old for the pack: use a newer one.
@@ -157,6 +157,25 @@ a key is written):
   there is none of, a code that is not written as the controls say (a key's name in lower case, with `_` for a space; a
   gamepad's or the mouse's button by its name there), and two actions used on the same screen that share a
   key because of the table. The game starts all the same, without the entries it cannot use.
+
+### Keys that are shared on purpose: `[shared_keys]`
+
+Where two actions used on the same screen have the same key, the game says so as it starts, and so does
+`starspeed-pack check`: `key:tab is bound to both room.act and room.next`. Both actions hear the key. A pack that means
+it so says which actions share which key, in a table of `game.toml`:
+
+    [bindings]
+    "room.act" = ["key:tab", "key:return", "mouse:left"]
+
+    [shared_keys]
+    "key:tab" = ["room.act", "room.next"]
+
+- Each key or button has a list of two actions or more, the program's or those a script registers
+  (`mod.<id>.<action>`). Nothing is said of that key on any two of them. Every other sharing is told as before, that of
+  the same two actions on another key among them, and so what a player's own choice of keys brings.
+- It only silences the warning: it gives no action a key.
+- A pack that has the table says `format = 11`. `starspeed-pack check` reports one that does not, and warns of an action
+  in a list that does not have the key.
 
 ## A game's own module, script and mods
 

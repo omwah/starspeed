@@ -1440,6 +1440,27 @@ TEST(window_pages,
     EXPECT_EQ(taken, (std::vector<std::string>{"B1", "B1"}));
 }
 
+TEST(window_pages, a_mods_page_of_another_size_that_closes_at_once_never_blanks_the_picture) {
+    session run{small_font(), ui::default_bindings()};
+    run.screens().push(std::make_unique<plain_screen>());
+    run.tick();
+    const content::image before = run.draw();
+    screens::page_source source;
+    source.name = "mod.m.shut";
+    source.show = [] { return std::optional<screens::page_content>(); };
+    run.screens().push(std::make_unique<screens::mod_page_screen>(wide_assets(), source));
+    const content::image opened = run.draw();
+    EXPECT_EQ(opened.width, before.width);
+    EXPECT_EQ(opened.pixels, before.pixels);
+    run.tick();
+    EXPECT_EQ(run.screens().top()->name(), plain_screen().name());
+    // (One that has something to show has its own size as soon as it shows it.)
+    source.show = [] { return std::optional(screens::page_content{}); };
+    run.screens().push(std::make_unique<screens::mod_page_screen>(wide_assets(), source));
+    run.tick();
+    EXPECT_EQ(run.draw().width, 1280);
+}
+
 TEST(window_pages,
      a_mods_page_laid_out_at_1280_by_720_is_drawn_and_answers_at_one_and_two_pixels_to_a_unit) {
     const auto l = wide_layout();

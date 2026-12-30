@@ -234,6 +234,29 @@ core::result<pack_manifest> read_pack_manifest(std::string_view text,
                                                             {read.error().message}));
         out.bindings = std::move(read->binding_overrides);
     }
+    if (const auto* given = table.get("shared_keys")) {
+        const auto refused = [] {
+            return core::fail(core::errc::invalid,
+                              core::tr("pack_manifest.game_toml_shared_keys_form"));
+        };
+        const auto* t = given->as_table();
+        if (!t)
+            return refused();
+        for (const auto& [code, list] : *t) {
+            const auto* const names = list.as_array();
+            auto& actions = out.shared_keys[std::string(code.str())];
+            if (!names)
+                return refused();
+            for (const auto& entry : *names) {
+                const auto* const name = entry.as_string();
+                if (!name || name->get().empty())
+                    return refused();
+                actions.push_back(name->get());
+            }
+            if (actions.size() < 2)
+                return refused();
+        }
+    }
     // The tables left are the game's options, given to the data reader as a game.json.
     toml::table options;
     for (const auto& [key, value] : table) {
@@ -241,7 +264,7 @@ core::result<pack_manifest> read_pack_manifest(std::string_view text,
         if (name == "id" || name == "name" || name == "api" || name == "module" ||
             name == "display" || name == "script" || name == "mods" || name == "own_rules" ||
             name == "subsystems" || name == "format" || name == "bindings" ||
-            name == "script_instructions")
+            name == "shared_keys" || name == "script_instructions")
             continue;
         if (!value.is_table())
             return core::fail(core::errc::invalid,

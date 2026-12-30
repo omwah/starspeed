@@ -3,7 +3,8 @@
 /// a page's function returns.
 ///
 /// A page's function is given the value the page was opened with (or nil), each time the page is
-/// shown, and returns a table:
+/// shown, and returns `"close"` (the page closes at once, and what the function asked for with a
+/// request, such as a room, is opened over the screen the page was over) or a table:
 ///
 /// - `title`, a string, and `kind`: `"text"` (the default), `"list"`, `"table"`, `"free"` or
 ///   `"form"`;

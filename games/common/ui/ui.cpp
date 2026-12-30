@@ -162,7 +162,7 @@ const std::vector<binding_entry>& binding_table() {
         {"flight.cinematic_next",
          {"key:f2", "pad:back"},
          core::tr("ui.fight_next_cinematic_view_camera"),
-         1},
+         1 | used_in_rooms}, // (photo mode, in a room)
         {"flight.kamikaze", {"key:k"}, core::tr("ui.fight_launch_kamikaze_missile_you"), 1},
         {"flight.guided_missile", {"key:g"}, core::tr("ui.fight_launch_guided_missile_follows"), 1},
         {"flight.fighter", {"key:f"}, core::tr("ui.fight_launch_fighter_small_ship"), 1},
@@ -228,7 +228,8 @@ core::result<void> action_registry::add(std::string_view owner, binding_entry en
     for (const auto& e : table_)
         if (e.action == entry.action)
             return refused(core::tr("ui.one_programs_own"));
-    if (entry.opens_page ? entry.where != 5 : entry.where < 1 || entry.where > 4)
+    if (entry.opens_page ? entry.where != 5
+                         : (entry.where < 1 || entry.where > 4) && entry.where != used_in_rooms)
         return refused(core::tr("ui.not_said_used_anywhere"));
     for (const auto& code : entry.codes) {
         const auto colon = code.find(':');
@@ -366,10 +367,17 @@ std::vector<std::string> keys_page_actions(const std::vector<binding_entry>& tab
 }
 
 std::vector<std::string> binding_conflicts(const input::bindings& b,
-                                           const std::vector<binding_entry>& table) {
+                                           const std::vector<binding_entry>& table,
+                                           const meant_sharing& shared) {
     std::map<std::string, int> where;
     for (const auto& e : table)
         where[e.action] = e.unused ? 0 : e.where;
+    const auto meant = [&shared](const input::input_code& code, const std::string& one,
+                                 const std::string& other) {
+        const auto at = shared.find(code);
+        return at != shared.end() && std::ranges::find(at->second, one) != at->second.end() &&
+               std::ranges::find(at->second, other) != at->second.end();
+    };
     std::vector<std::string> out;
     const auto& all = b.all();
     for (auto a = all.begin(); a != all.end(); ++a)
@@ -380,7 +388,8 @@ std::vector<std::string> binding_conflicts(const input::bindings& b,
             if ((wa & wc) == 0 || meant_to_share(a->first, c->first, table))
                 continue;
             for (const auto& code : a->second)
-                if (std::find(c->second.begin(), c->second.end(), code) != c->second.end())
+                if (std::find(c->second.begin(), c->second.end(), code) != c->second.end() &&
+                    !meant(code, a->first, c->first))
                     out.push_back(core::tr("ui.bound_both", {code, a->first, c->first}));
         }
     return out;

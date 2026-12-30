@@ -110,6 +110,7 @@ target_sources(starspeed_unit_tests PRIVATE unit/room_walk_test.cpp) # walking i
 target_sources(starspeed_unit_tests PRIVATE unit/room_exits_test.cpp) # rooms entered by entries and left by exits, saved in and loaded back into, the trade page over a room, room_state:, the Settings' Rooms keys
 target_sources(starspeed_unit_tests PRIVATE unit/room_windows_test.cpp) # the windows of rooms: the set file's record, a view laid on a pane and cut to its glass
 target_sources(starspeed_unit_tests PRIVATE unit/text_variables_test.cpp) # the variables that hold text through small-trade copied: a talk and a script setting and testing them, a save and a load, replays
+target_sources(starspeed_unit_tests PRIVATE unit/journey_picture_test.cpp) # the pictures as a journey begins from a cockpit's chart: all of one size
 target_sources(starspeed_unit_tests PRIVATE unit/room_example_test.cpp) # the example pack small-rooms played by its recordings through its real screens: every part of the sprite and room layer, a save and a load
 target_sources(starspeed_unit_tests PRIVATE unit/room_speech_test.cpp) # speech in rooms: words over who says them, the choice strip, a talk shown in a room or as a menu
 target_sources(starspeed_wide_tests PRIVATE unit/sprite_ase_test.cpp) # sprites drawn in Aseprite: the reader against the same sprite as JSON, refusals, files cut short or spoilt, the import's text

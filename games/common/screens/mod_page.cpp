@@ -288,6 +288,10 @@ screen_action mod_page_screen::update_form(screen_context& ctx) {
 }
 
 void mod_page_screen::draw(screen_context& ctx) {
+    // (Until its first tick it has asked the script nothing, and may have nothing to show: what was
+    // on display stays.)
+    if (!shown_)
+        return;
     if (shows_form())
         return form_->draw(ctx);
     auto& r = ctx.renderer;

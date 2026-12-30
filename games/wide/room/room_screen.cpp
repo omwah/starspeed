@@ -843,6 +843,25 @@ void screen::point(ui::screen_context& ctx) {
     }
 }
 
+void screen::hear_keys(const ui::screen_context& ctx) {
+    // (The room's own keys went first: what one of them began, or the way out it took, goes before
+    // the script's. A key with Alt held is the program's, as over the chart and a cockpit.)
+    auto& script = *assets_.script;
+    auto& d = *assets_.room;
+    const auto& in = ctx.input;
+    if (in.code_down("key:left_alt") || in.code_down("key:right_alt"))
+        return;
+    for (const auto& name : script.keys()) {
+        if (script.blocking() || d.leaving() || pause_asked_ || !failure_.empty())
+            return;
+        if (!in.pressed(name))
+            continue;
+        // (The player's actor goes on to where it was sent, but acts on nothing there.)
+        drop_pending();
+        static_cast<void>(failed(script.key(d, name)));
+    }
+}
+
 bool screen::at_rest() const {
     const auto& d = *assets_.room;
     return begun_ && !over_ && !assets_.script->blocking() && !d.choice() && !talk_ &&
@@ -1141,7 +1160,12 @@ ui::screen_action screen::update(ui::screen_context& ctx) {
             clicks_.erase(clicks_.begin());
             click_at(x, y);
         } else {
+            const auto walk_before = pending_walk_;
             point(ctx);
+            // (A walk to a thing just begun is what the key did: its act is not dropped for the
+            // script's.)
+            if (pending_walk_ == 0 || pending_walk_ == walk_before)
+                hear_keys(ctx);
         }
         // (Left and Right, Page Up and Page Down turn the pages of words that have more than one:
         // while a handler blocks, as the arrows go through the objects otherwise.)

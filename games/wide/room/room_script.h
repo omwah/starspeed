@@ -71,6 +71,14 @@ public:
     /// The player clicked (or chose) the object at `index`: its `on_click` starts as the thread
     /// that blocks and runs until it waits or returns. `taken` says whether it had one.
     virtual state click(director& d, int index, bool& taken) = 0;
+    /// The actions (of the player's keys) the script listens for, in the order it asked for them.
+    virtual std::vector<std::string> keys() const { return {}; }
+    /// The key of the action `name` was pressed while the room takes the player's clicks: the
+    /// function the script gave for it starts as the thread that blocks, as an `on_click` does.
+    virtual state key(director& d, std::string_view name) {
+        static_cast<void>(d), static_cast<void>(name);
+        return state::running;
+    }
     /// The names the objects' frames fired: each object's `on_frame` is called with the name, as a
     /// plain call that cannot wait.
     virtual state frame_events(director& d,

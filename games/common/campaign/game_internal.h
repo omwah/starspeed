@@ -208,6 +208,9 @@ private:
 class handoff_screen final : public ui::screen {
 public:
     std::string_view name() const override { return "handoff"; }
+    /// (It draws nothing: for its one tick the picture there was stays, in the space it was drawn
+    /// in, and is not blanked to be of another size.)
+    bool keeps_layout() const override { return true; }
     ui::screen_action update(ui::screen_context&) override { return ui::screen_action::pop(); }
     void draw(ui::screen_context&) override {}
 };

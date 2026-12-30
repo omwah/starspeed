@@ -246,6 +246,8 @@ other options the recording was made with (`--mods`, `--fight` and so on).
   the saved games changed): the checks in the recording find that out, and nothing is written. Record the run again.
 - **A recording with no checks** (made by an older version, or written by hand) is refused; `--unchecked` makes the
   video of it as it comes out, which may not be what was played.
+- **Screens of different sizes** go into one video: the pictures of one laid out in a space of another shape or size are
+  fitted into the game's own picture, as they are in the window, with black beside them.
 - **The camera**: where `run.txt.camera` is beside the recording, the video is seen through it. `--camera FILE` takes
   another file, `--no-camera` none.
 

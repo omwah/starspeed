@@ -1029,8 +1029,7 @@ TEST_F(lua_mods, add_actions_for_the_players_keys) {
     const auto loaded = load_one(R"(
         local ss = starspeed
         ss.register_action("mod.m.journal", {"key:j", "pad:north"}, "chart")
-        ss.register_action("mod.m.shout", {}, "fight")
-        ss.on("game_loaded", function() ss.register_action("mod.m.late", {}, "both") end))");
+        ss.register_action("mod.m.shout", {}, "fight"))");
     ASSERT_TRUE(loaded) << loaded.error().message;
     ASSERT_EQ(actions_.table().size(), own + 2);
     const auto& journal = actions_.table()[own];
@@ -1048,8 +1047,22 @@ TEST_F(lua_mods, add_actions_for_the_players_keys) {
     EXPECT_EQ(ui::actions_sharing(bound, "mod.m.journal", actions_.table()),
               std::vector<std::string>{"chart.zoom_in"});
     EXPECT_EQ(ui::binding_conflicts(bound, actions_.table()).size(), 1u);
+    // A key of the rooms' is used where the rooms' own are.
+    modules_ = {};
+    const auto in_rooms = load_one("starspeed.register_action('mod.m.bag', {'key:tab'}, 'room')");
+    ASSERT_TRUE(in_rooms) << in_rooms.error().message;
+    EXPECT_EQ(ui::actions_sharing(actions_.defaults(), "mod.m.bag", actions_.table()),
+              std::vector<std::string>{"room.next"});
+}
+
+TEST_F(lua_mods, add_no_action_after_they_have_loaded) {
+    const auto loaded = load_one(R"(
+        local ss = starspeed
+        ss.on("game_loaded", function() ss.register_action("mod.m.late", {}, "both") end))");
+    ASSERT_TRUE(loaded) << loaded.error().message;
+    const auto own = actions_.table().size();
     publish(hooks::game_loaded{});
-    EXPECT_EQ(actions_.table().size(), own + 2);
+    EXPECT_EQ(actions_.table().size(), own);
     ASSERT_EQ(log_.size(), 1u);
     EXPECT_NE(log_[0].find("main chunk"), std::string::npos) << log_[0];
 }
@@ -1061,6 +1074,7 @@ TEST_F(lua_mods, are_refused_actions_that_are_not_theirs_to_add) {
              {"('mod.m.', {}, 'chart')", "a mod's action is named"},
              {"('ui.up', {}, 'menus')", "a mod's action is named"},
              {"('mod.m.a', {}, 'trade')", "invalid option 'trade'"},
+             {"('mod.m.a', {}, 'room', 'page')", "cannot open the page"},
              {"('mod.m.a', {'z'}, 'chart')", "not key:, pad: or mouse:"},
              {"('mod.m.a', {'key:'}, 'chart')", "not key:, pad: or mouse:"},
              {"('mod.m.a', {1}, 'chart')", "a code is a string"},
@@ -1728,11 +1742,31 @@ TEST_F(lua_page, is_opened_by_the_key_of_an_action_but_not_with_alt_held) {
     EXPECT_EQ(pages_[0].show()->title, "Log");
 }
 
+TEST_F(lua_page, whose_function_answers_close_shows_nothing_and_leaves_its_mod_on) {
+    const auto loaded = load_one(R"(
+        local ss = starspeed
+        local shown = 0
+        ss.page("p", function()
+            shown = shown + 1
+            if shown == 1 then return {title = "Once"} end
+            return "close"
+        end)
+        ss.menu_line("pause_menu", {label = "P", opens = "p"}))");
+    ASSERT_TRUE(loaded) << loaded.error().message;
+    auto& page = opened();
+    ASSERT_TRUE(page.show());
+    EXPECT_FALSE(*page.closed_by_choice);
+    EXPECT_FALSE(page.show());
+    EXPECT_TRUE(*page.closed_by_choice);
+    EXPECT_TRUE(loader_->mod("m")->active());
+    EXPECT_FALSE(logged("switched off"));
+}
+
 TEST_F(lua_page, that_fails_or_returns_nonsense_switches_its_mod_off_and_closes) {
     script_instructions_ = 1'000'000;
     const std::pair<const char*, const char*> cases[] = {
         {"error('broken page')", "broken page"},
-        {"return 4", "did not return a table"},
+        {"return 4", "neither a table nor"},
         {"return {kind = 'poster'}", "no kind of page"},
         {"return {lines = {{text = 'x', colour = 'mauve'}}}", "no colour"},
         {"return {lines = 'x'}", "is not a list"},
@@ -4313,6 +4347,46 @@ TEST_F(lua_mods, a_rooms_objects_play_their_states_wait_for_their_tags_and_hear_
     EXPECT_NE(log_[8].find("the sprite 'none': no sprite none"), std::string::npos) << log_[8];
     EXPECT_EQ(log_.back(), "m: left\t8");
     EXPECT_FALSE(run.room->pointable(0));
+}
+
+TEST_F(lua_mods, a_rooms_script_hears_the_keys_it_registered_while_no_handler_blocks) {
+    using state = room::room_script::state;
+    ASSERT_TRUE(load_experimental(R"(
+        local ss = starspeed
+        ss.register_action("mod.m.bag", { "key:i" }, "room")
+        ss.register_action("mod.m.map", { "key:m" }, "room")
+        ss.register_action("mod.m.log", { "key:l" }, "chart")
+        ss.room("hall", { set = false }, function(r)
+            r.on_key("bag", function(r)
+                print("bag", r.tick())
+                r.wait(3)
+                print("shut", r.tick())
+                r.on_key("mod.m.bag", function() print("another") end)
+            end)
+            r.on_key("map", print)
+            r.on_key("map", nil)
+            print(pcall(r.on_key, "log", print))
+            print(pcall(r.on_key, "bag", 3))
+            r.wait(2)
+        end))"));
+    room_run run(*loader_, "hall");
+    ASSERT_TRUE(run.tick());
+    EXPECT_EQ(run.script->keys(), std::vector<std::string>{"mod.m.bag"});
+    ASSERT_EQ(log_.size(), 2u);
+    EXPECT_TRUE(log_[0].starts_with("m: false")) << "a key of the chart's is not heard in a room";
+    EXPECT_TRUE(log_[1].starts_with("m: false")) << log_[1];
+    log_.clear();
+    // (The room's function still blocks: the key is lost.)
+    EXPECT_EQ(run.script->key(*run.room, "mod.m.bag"), state::running);
+    ASSERT_TRUE(run.ticks(3));
+    ASSERT_FALSE(run.script->blocking());
+    EXPECT_TRUE(log_.empty());
+    EXPECT_EQ(run.script->key(*run.room, "mod.m.bag"), state::running);
+    EXPECT_TRUE(run.script->blocking()) << "it runs as an on_click does";
+    ASSERT_TRUE(run.ticks(5));
+    EXPECT_FALSE(run.script->blocking());
+    EXPECT_EQ(run.script->key(*run.room, "mod.m.bag"), state::running);
+    EXPECT_EQ(log_, (std::vector<std::string>{"m: bag\t4", "m: shut\t7", "m: another"}));
 }
 
 TEST_F(lua_mods, a_room_that_is_watched_is_skipped_by_its_own_function) {
