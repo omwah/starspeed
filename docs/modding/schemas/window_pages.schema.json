@@ -38,9 +38,7 @@
     },
     "clear": {
       "description": "The colour behind everything, without the cockpit.",
-      "type": "integer",
-      "minimum": 0,
-      "maximum": 255,
+      "$ref": "sequence.schema.json#/$defs/colour",
       "default": 0
     },
     "menu": {
@@ -148,16 +146,12 @@
         },
         "green": {
           "description": "The colour of the words.",
-          "type": "integer",
-          "minimum": 0,
-          "maximum": 255,
+          "$ref": "sequence.schema.json#/$defs/colour",
           "default": 19
         },
         "white": {
           "description": "The colour of the chosen line.",
-          "type": "integer",
-          "minimum": 0,
-          "maximum": 255,
+          "$ref": "sequence.schema.json#/$defs/colour",
           "default": 15
         },
         "faint": {
@@ -289,13 +283,9 @@
           "enum": ["check", "switch", "pair"]
         },
         "theme": {
-          "description": "Single colours by name (button, panel_edge...) that go over the scheme's: an entry of the backdrop's palette, or -1 for one that is not drawn.",
+          "description": "Single colours by name (button, panel_edge...) that go over the scheme's: a colour, or -1 for one that is not drawn.",
           "type": "object",
-          "additionalProperties": {
-            "type": "integer",
-            "minimum": -1,
-            "maximum": 255
-          }
+          "additionalProperties": {"$ref": "sequence.schema.json#/$defs/colour_or_none"}
         }
       }
     },
@@ -414,30 +404,22 @@
         },
         "fill": {
           "description": "The colour the window is cleared to.",
-          "type": "integer",
-          "minimum": 0,
-          "maximum": 255,
+          "$ref": "sequence.schema.json#/$defs/colour",
           "default": 0
         },
         "green": {
           "description": "The colour of the words.",
-          "type": "integer",
-          "minimum": 0,
-          "maximum": 255,
+          "$ref": "sequence.schema.json#/$defs/colour",
           "default": 2
         },
         "white": {
           "description": "The colour of the chosen file and of the name typed.",
-          "type": "integer",
-          "minimum": 0,
-          "maximum": 255,
+          "$ref": "sequence.schema.json#/$defs/colour",
           "default": 15
         },
         "red": {
           "description": "The colour of what went wrong.",
-          "type": "integer",
-          "minimum": 0,
-          "maximum": 255,
+          "$ref": "sequence.schema.json#/$defs/colour",
           "default": 4
         }
       }
@@ -449,23 +431,17 @@
       "properties": {
         "fill": {
           "description": "The window's colour.",
-          "type": "integer",
-          "minimum": 0,
-          "maximum": 255,
+          "$ref": "sequence.schema.json#/$defs/colour",
           "default": 8
         },
         "shadow": {
           "description": "The colour of the words' and lines' shadow.",
-          "type": "integer",
-          "minimum": 0,
-          "maximum": 255,
+          "$ref": "sequence.schema.json#/$defs/colour",
           "default": 130
         },
         "fore": {
           "description": "The colour of the words and lines.",
-          "type": "integer",
-          "minimum": 0,
-          "maximum": 255,
+          "$ref": "sequence.schema.json#/$defs/colour",
           "default": 156
         },
         "shadow_offset": {
@@ -1081,16 +1057,12 @@
         },
         "green": {
           "description": "The colour of green words.",
-          "type": "integer",
-          "minimum": 0,
-          "maximum": 255,
+          "$ref": "sequence.schema.json#/$defs/colour",
           "default": 19
         },
         "white": {
           "description": "The colour of white words and of the chosen line.",
-          "type": "integer",
-          "minimum": 0,
-          "maximum": 255,
+          "$ref": "sequence.schema.json#/$defs/colour",
           "default": 15
         },
         "shades": {

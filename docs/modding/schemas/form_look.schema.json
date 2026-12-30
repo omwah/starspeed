@@ -85,10 +85,8 @@
   },
   "$defs": {
     "colour": {
-      "description": "A colour: an entry of the page's palette, 0 to 255, -1 for one that is not drawn.",
-      "type": "integer",
-      "minimum": -1,
-      "maximum": 255
+      "description": "A colour: an entry of the page's palette, 0 to 255, [red, green, blue], a name of colours.json, or -1 for one that is not drawn.",
+      "$ref": "sequence.schema.json#/$defs/colour_or_none"
     }
   }
 }

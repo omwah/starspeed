@@ -8,8 +8,8 @@
   "$defs": {
     "place": {"type": "integer", "minimum": 0, "maximum": 4096},
     "size": {"type": "integer", "minimum": 1, "maximum": 4096},
-    "colour": {"description": "A palette entry.", "type": "integer", "minimum": 0, "maximum": 255},
-    "colour_or_none": {"description": "A palette entry, or -1: not drawn.", "type": "integer", "minimum": -1, "maximum": 255},
+    "colour": {"$ref": "sequence.schema.json#/$defs/colour"},
+    "colour_or_none": {"$ref": "sequence.schema.json#/$defs/colour_or_none"},
     "font": {"description": "A font of the pack (fonts/<font>.json).", "type": "string", "pattern": "^[A-Za-z0-9_-][A-Za-z0-9._-]{0,63}$"},
     "words": {
       "description": "The talk page's words: a panel with the speaker's name over the words, wrapped, in pages turned with Left and Right.",
