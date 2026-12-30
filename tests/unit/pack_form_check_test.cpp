@@ -230,3 +230,36 @@ TEST(pack_own_colours, check_tells_of_an_older_format_for_a_forms_look_too) {
     EXPECT_TRUE(with("10"));
     EXPECT_FALSE(with("11"));
 }
+
+TEST(pack_own_colours, check_tells_of_those_of_the_layouts_of_the_games_pages) {
+    const auto pack = copy_of("own_page_colours");
+    std::ofstream(pack / "colours.json") << R"({"named_colours": {"gold": [240, 201, 61]}})";
+    fs::create_directories(pack / "layouts");
+    const auto told = [&](std::string_view what) {
+        for (const auto& p : check_pack(pack))
+            if ((p.file == "layouts/chart.json" || p.file == "game.toml") &&
+                format(p).find(what) != std::string::npos)
+                return true;
+        return false;
+    };
+    const auto text = [&](std::string_view colour) {
+        std::ofstream(pack / "layouts/chart.json")
+            << R"({"map": {"picture": "all", "help_colour": )" << colour << "}}";
+    };
+    const auto picture = [&](int used) {
+        starspeed::test_files::write_palette_picture(
+            pack / "pictures/all.png", 320, 200, starspeed::test_files::spread_palette(),
+            [used](int x, int y) { return (y * 320 + x) % used; });
+    };
+    picture(256);
+    text(R"("gold")");
+    EXPECT_TRUE(told("gold"));
+    picture(200);
+    EXPECT_FALSE(told("gold"));
+    change(pack / "game.toml", "format = 11", "format = 10");
+    EXPECT_TRUE(told("layouts/chart.json gives a colour as red, green and blue"));
+    text("12");
+    EXPECT_FALSE(told("layouts/chart.json gives a colour as red, green and blue"));
+    text(R"("tin")");
+    EXPECT_TRUE(told("tin"));
+}

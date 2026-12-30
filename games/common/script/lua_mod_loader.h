@@ -66,6 +66,7 @@
 #include "games/common/screens/chart_overlay.h"
 #include "games/common/script/lua_parts.h"
 #include "games/common/script/lua_species_binding.h"
+#include "games/common/ui/colour_places.h"
 #include "games/common/world/text_variables.h"
 #include "script/lua_runtime.h"
 
@@ -132,6 +133,8 @@ struct lua_sources {
     std::function<bool(std::string_view mod, int system,
                        const std::optional<screens::chart_mark>& mark)>
         chart_mark;
+    /// The colours the game's content names (null: it names none).
+    std::function<const ui::colour_names*()> colour_names;
     /// Leaves a line for the cockpit's console, or puts it there `now` (`ss.notice`): false where
     /// it is not kept, or not shown.
     std::function<bool(std::string_view line, bool now)> notice;

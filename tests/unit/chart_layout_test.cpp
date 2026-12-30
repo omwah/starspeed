@@ -2,6 +2,7 @@
 // element drawn where the record puts it, and the chart at 1280 by 720.
 #include "games/common/campaign/campaign.h"
 #include "games/common/sequence/front_json.h"
+#include "games/common/ui/colour_places.h"
 #include "games/wide/pack/pack_game.h"
 #include "games/wide/screens/cockpit_layout_json.h"
 #include "games/wide/supply/chart_layout_json.h"
@@ -703,7 +704,7 @@ TEST(chart_layout, a_file_with_an_unknown_key_a_wrong_kind_or_a_place_outside_is
              {R"({"colour": 3})", "'colour'"},
              {R"({"marks": {"course": 9, "curse": 1}})", "marks: there is nothing called 'curse'"},
              {R"({"view": {"x": "left", "y": 1, "width": 2, "height": 2}})", "view: 'x'"},
-             {R"({"bar": {"colour": 256}})", "bar: 'colour' must be a whole number from 0 to 255"},
+             {R"({"bar": {"colour": 256}})", "bar: 'colour' must be a colour"},
              {R"({"below": {"planets": []}})", "below: 'planets'"},
              {R"({"below": {"planets": [{"colours": 240, "radius": 3}]}})",
               "below.planets.0: 'colours'"},
@@ -1810,8 +1811,7 @@ TEST(chart_layout, a_file_places_the_journey_and_refuses_what_is_wrong_by_name) 
              {R"({"plain": {"distance": {"x": "a", "y": 2}}})", "plain.distance: 'x'"},
              {R"({"plain": {"distance": {"x": 400, "y": 2}}})",
               "plain.distance: lies outside 320 by 200"},
-             {R"({"plain": {"warning_colour": 256}})",
-              "plain: 'warning_colour' must be a whole number from 0 to 255"},
+             {R"({"plain": {"warning_colour": 256}})", "plain: 'warning_colour' must be a colour"},
              {R"({"plain": {"warning": 3}})", "plain: there is nothing called 'warning'"}}) {
         const auto bad = supply::read_chart_layout(text, "layouts/chart.json");
         ASSERT_FALSE(bad) << text;
@@ -2009,4 +2009,56 @@ TEST(chart_mode, the_schema_names_the_mode_and_its_four_values) {
         read_text(source_dir + "/docs/modding/schemas/chart_layout.schema.json"));
     const auto& mode = schema.at("properties").at("mode");
     EXPECT_EQ(mode.at("enum"), nlohmann::json::parse(R"(["plain", "map", "space", "cockpit"])"));
+}
+
+TEST(chart_map, colours_of_no_entry_are_read_and_drawn_over_the_picture_as_it_was) {
+    const content::rgb gold{240, 201, 61}, rust{151, 71, 41}, teal{20, 140, 150};
+    const ui::colour_names names{{"gold", gold}};
+    const auto read = supply::read_chart_layout(
+        R"({"marks": {"course": "gold"}, "bar": {"colour": [151, 71, 41]}})", "x.json", &names);
+    ASSERT_TRUE(read) << read.error().message;
+    EXPECT_EQ(read->course_colour, ui::own_colour(gold));
+    EXPECT_EQ(read->bar_colour, ui::own_colour(rust));
+    EXPECT_FALSE(supply::read_chart_layout(R"({"marks": {"course": "tin"}})", "x.json", &names));
+    auto l = map_layout();
+    l.map->title_colour = ui::own_colour(gold);
+    l.bar_colour = ui::own_colour(rust);
+    test::chart_rig rig;
+    auto map = rig.chart(l, true);
+    auto parts = map_parts(rig);
+    auto picture = std::make_shared<content::image>(*parts.picture);
+    for (int i = 0; i < 256; ++i)
+        picture->pal->colors[static_cast<std::size_t>(i)] = {static_cast<std::uint8_t>(i), 3, 5};
+    parts.picture = picture;
+    map->set_map(std::move(parts));
+    screens::chart_overlay put;
+    put.marks.push_back({rig.systems[1], "ABC", ui::own_colour(teal), 5, 0x75});
+    map->set_overlay([&put] { return put; });
+    render::indexed_renderer r(l.space);
+    draw_on(r, *map, test::chart_font());
+    const auto& shown = r.screen_image();
+    const auto count = [&](const content::rgb& c) {
+        return std::ranges::count_if(shown.pixels,
+                                     [&](std::uint8_t p) { return shown.pal->colors[p] == c; });
+    };
+    EXPECT_GT(count(gold), 0) << "the title";
+    EXPECT_GT(count(teal), 0) << "the mark";
+    EXPECT_EQ(shown.pal->colors[shown.pixels[std::size_t{10} * 800 + 8]], picture->pal->colors[7]);
+}
+
+TEST(chart_map, a_marks_own_colour_is_kept_by_a_saved_game_and_a_damaged_one_is_no_colour_past_it) {
+    screens::chart_mark mark;
+    mark.text = "SAFE", mark.colour = ui::own_colour({20, 140, 150}), mark.name_colour = 7;
+    const auto text = screens::text_of_mark(mark);
+    const auto back = screens::mark_of_text(text);
+    EXPECT_EQ(back.colour, mark.colour);
+    EXPECT_EQ(back.name_colour, 7);
+    for (const char* damaged : {"999999999", "-5", "300"}) {
+        auto bad = text;
+        const auto own = std::to_string(mark.colour);
+        ASSERT_NE(bad.find(own), std::string::npos) << text;
+        bad.replace(bad.find(own), own.size(), damaged);
+        const auto got = screens::mark_of_text(bad).colour;
+        EXPECT_TRUE(ui::is_own_colour(got) || (got >= -1 && got <= 255)) << damaged << " " << got;
+    }
 }

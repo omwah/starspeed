@@ -34,7 +34,8 @@ a room laid out in 1280 by 720 is clicked and stepped through in those units, wh
 | `offset_a`, `offset_b` | where a sheet's picture goes from the place it is drawn at (default `[0, 0]`) |
 
 The first sheet holds the pieces, their frames, the lights and the spares; the second the marks a piece leaves when it
-is knocked out and the places lit up. Colours are palette entries.
+is knocked out and the places lit up. Each colour is a palette entry, `[red, green, blue]` or a
+name of `colours.json` ([how a colour is given](packs.md#how-a-colour-is-given)).
 
 ## The board
 
@@ -140,7 +141,7 @@ does not change what either looks like. A part no place has a list for is shown 
 ## Keepsakes
 
 A record may have `keepsakes`: things the ship holds that are no part of it, such as loans, each shown in its own box while the
-hold has one, so that the player sees it is aboard. `frame`, `fill`, `glyph` and `text` are palette entries, and `slots` a
+hold has one, so that the player sees it is aboard. `frame`, `fill`, `glyph` and `text` are colours, and `slots` a
 list of at most 16: the `item` (its id in the game's items; each once), the `area` box it is drawn and pointed at in, its
 `name` (written in the box), `about` (written under the name in the tip while the pointer is on the box) and the picture in
 the box's left square, which is either the room's own drawing named by `glyph` (`plain`, `chart`, `weld`, `line` or `ice`) or, when
@@ -154,7 +155,7 @@ is the fuel aboard.
 
 ## Counts on the spares
 
-With `spare_count` (`colour` and `fill`, palette entries) each column of spares that has something also says how many, over its
+With `spare_count` (`colour` and `fill`) each column of spares that has something also says how many, over its
 bottom right corner. A record without it shows only the pictures.
 
 ## A rack
@@ -165,7 +166,7 @@ With `rack` the room has one column of places for everything loose, in place of 
 |---|---|
 | `cells` | the places, from the top: 1 to 32 boxes |
 | `up`, `down` | the boxes of the two arrows |
-| `arrow`, `dim` | palette entries: an arrow (and the outline of the place the pointer is on), and an arrow that can go no further |
+| `arrow`, `dim` | the colours of an arrow (and the outline of the place the pointer is on), and an arrow that can go no further |
 | `choose` | optional palette entry: parts can be chosen in the rack, and the chosen one is outlined in it |
 
 What stands in it is every column of spares that has a cell and has something, in the columns' order, and then every
@@ -195,7 +196,7 @@ dark bed for it:
 | `bar`, `segments`, `gap` | the row of lamps (default 10, 2 units apart). As many are lit as the hundredths come to, rounded up: any hull at all lights one, and none is lit at 0 |
 | `number` | `{"x": 711, "width": 139, "y": 827}`: the number with a `%`, centred across `width` |
 | `low` | at this many hundredths and under it warns (default 30): the lit lamps, the number and the frame turn `warn` |
-| `fill`, `warn`, `dim`, `frame`, `point`, `armed`, `text` | palette entries: a lit lamp, the warning, an unlit lamp, the frame, the frame while it is pointed at, the frame while a click would mend the hull, and the number |
+| `fill`, `warn`, `dim`, `frame`, `point`, `armed`, `text` | the colours of a lit lamp, the warning, an unlit lamp, the frame, the frame while it is pointed at, the frame while a click would mend the hull, and the number |
 | `label`, `about` | what the tip says while it is pointed at: the label and the number, then the words |
 
 The room knows no hull. The game's code tells the room's screen (`engine_room_screen::set_hull`) three things: the
@@ -227,8 +228,8 @@ one picture.
 ## The button of a practice fight's room
 
 A game whose ship gives [`practice`](packs.md#the-ship) opens the room from a practice fight, and there the record's
-`refit` button is shown, when it has one: `area` (a box), `label`, an optional `about` for the tip, and the palette
-entries `colour` (the words, and the frame while it is pointed at), `fill` and `frame`. A click on it fits every socket as
+`refit` button is shown, when it has one: `area` (a box), `label`, an optional `about` for the tip, and the
+colours `colour` (the words, and the frame while it is pointed at), `fill` and `frame`. A click on it fits every socket as
 a new ship's from the spares at hand and makes the practice ship that later fights copy as at first. No other room shows
 it.
 

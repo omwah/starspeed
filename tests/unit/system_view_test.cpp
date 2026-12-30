@@ -7,6 +7,7 @@
 #include "games/common/screens/screens.h"
 #include "games/common/screens/system_view_layout.h"
 #include "games/common/session.h"
+#include "games/common/ui/colour_places.h"
 #include "games/common/ui/ui.h"
 #include "games/common/world/components.h"
 #include "games/dos16/present/original_presentation.h"
@@ -272,7 +273,7 @@ TEST(system_view_layout, refuses_what_it_does_not_know_naming_the_file_and_the_p
         {R"({"deposits": {"columns": 0}})",
          "'deposits': 'columns' must be a whole number from 1 to 11"},
         {R"({"deposits": {"across": 400}})", "'deposits': goes beyond the space"},
-        {R"({"colours": {"text": 256}})", "'colours': 'text' must be a whole number from 0 to 255"},
+        {R"({"colours": {"text": 256}})", "'colours': 'text' must be a colour"},
         {R"({"colours": {"ink": 2}})", "'colours': there is nothing called 'ink'"},
         {R"({"space": [8, 8]})", "'space' must be two whole numbers from 16 to 4096"},
         {R"({"space": [100, 100]})", "'title': goes beyond the space (100 by 100)"},
@@ -1226,4 +1227,45 @@ TEST(system_view_hidden, flying_takes_the_page_s_place_when_the_game_gives_a_scr
         s.screens().pop();
         EXPECT_EQ(s.screens().empty(), given) << given;
     }
+}
+
+TEST(system_view_layout, colours_of_no_entry_are_read_and_drawn_over_a_picture_as_it_was) {
+    const content::rgb gold{240, 201, 61}, rust{151, 71, 41};
+    const ui::colour_names names{{"gold", gold}};
+    const auto file = [&](const std::string& text) {
+        return supply::read_system_view_layout(
+            R"({"picture": {"x": 200, "y": 30, "width": 16, "height": 15, "folder": "systems"},
+                "colours": {"text": )" +
+                text + R"(, "background": [151, 71, 41]}})",
+            "layouts/system_view.json", &names);
+    };
+    EXPECT_FALSE(file(R"("tin")"));
+    const auto l = file(R"("gold")");
+    ASSERT_TRUE(l) << l.error().message;
+    // (A picture that uses 240 entries, each a shade of its own.)
+    auto picture = std::make_shared<content::image>();
+    picture->width = 16, picture->height = 15;
+    picture->pal.emplace();
+    for (int i = 0; i < 240; ++i) {
+        picture->pixels.push_back(static_cast<std::uint8_t>(i));
+        picture->pal->colors[static_cast<std::size_t>(i)] = {static_cast<std::uint8_t>(i), 3, 5};
+    }
+    picture->pixels[7] = 6, picture->pixels[9] = 6; // (two entries nothing is drawn in)
+    world_of_one w({{0, 1}});
+    auto page = w.page();
+    page->set_layout(*l);
+    page->set_picture(picture);
+    auto r = drawn(*page, test_font());
+    const auto& shown = r.screen_image();
+    const auto at = [&](int x, int y) {
+        return shown.pal->colors[shown.pixels[static_cast<std::size_t>(y * shown.width + x)]];
+    };
+    EXPECT_EQ(at(0, 199), rust);
+    EXPECT_EQ(at(200 + 4, 30 + 6), picture->pal->colors[100]);
+    EXPECT_EQ(at(200 + 15, 30 + 14), picture->pal->colors[239]);
+    int words = 0;
+    for (int y = 0; y < 200; ++y)
+        for (int x = 0; x < 320; ++x)
+            words += at(x, y) == gold;
+    EXPECT_GT(words, 0);
 }

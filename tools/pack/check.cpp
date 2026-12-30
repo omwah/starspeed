@@ -25,6 +25,7 @@
 #include "games/common/hooks/scene3d_scripts.h"
 #include "games/common/host/game_host.h"
 #include "games/common/old_names.h"
+#include "games/common/screens/drawn_entries.h"
 #include "games/common/screens/form_json.h"
 #include "games/common/screens/pilot.h"
 #include "games/common/screens/scenery_bodies.h"
@@ -2738,6 +2739,13 @@ private:
             if (picture->pal)
                 palette = *picture->pal;
         }
+        check_colours_over(file, place, std::move(colours), used, palette);
+    }
+
+    /// The same over what is drawn in the entries `used` of `palette`.
+    void check_colours_over(const std::string& file, const std::string& place,
+                            std::vector<int> colours, const std::bitset<256>& used,
+                            std::optional<content::palette> palette) {
         if (!palette)
             return; // (what it is drawn in is known only as the game is played)
         std::ranges::copy(games::ui::toolkit_colours(), palette->colors.begin() + 240);
@@ -2922,8 +2930,96 @@ private:
             add(file, place, core::tr("check.there_no_font_fonts_json", {name}));
     }
 
+    /// The numbers of `colours`, which a layout's list of its colours points at.
+    static std::vector<int> colour_values(const std::vector<int*>& colours) {
+        std::vector<int> out;
+        for (const int* const colour : colours)
+            out.push_back(*colour);
+        return out;
+    }
+
+    /// The colours the layouts of the chart, the system page, the trading page, the talk, the
+    /// engine room and the ending give as no entries. (The runs of entries a page is drawn in, or
+    /// whose colours change, go with them as numbers: no colour may take one of those.)
+    void check_page_colours() {
+        if (!whole_)
+            return;
+        const auto run = [](std::vector<int>& colours, int first, int count) {
+            for (int i = first; i < first + count && i < 256; ++i)
+                colours.push_back(i);
+        };
+        auto chart = content().chart_layout();
+        auto of_chart = colour_values(games::screens::chart_colours(chart));
+        std::vector<std::string> pictures;
+        if (const auto& map = chart.map) {
+            if (map->dim)
+                pictures.push_back(map->dim->picture);
+            if (map->tide)
+                pictures.push_back(map->tide->picture);
+            if (map->dial)
+                pictures.push_back(map->dial->sheet);
+            pictures.push_back(map->picture);
+        } else {
+            pictures.push_back(content().cockpit().picture);
+            run(of_chart, chart.below.star_colours, 32);
+            for (const auto& planet : chart.below.planets) {
+                run(of_chart, planet.colours, 32);
+                run(of_chart, planet.upper.value_or(planet.colours), 32);
+            }
+            run(of_chart, chart.below.other_planet.colours, 32);
+        }
+        check_drawn_colours("layouts/chart.json", "(file)", of_chart, pictures);
+        auto system = content().system_view();
+        check_drawn_colours("layouts/system_view.json", "colours",
+                            colour_values(games::screens::system_view_colours(system)), {});
+        if (const auto& page = content().trading().page) {
+            auto layout = page->page.layout;
+            check_drawn_colours(games::screens::trade_page_record_file, "(file)",
+                                colour_values(games::screens::trade_colours(layout)),
+                                {layout.sheet, layout.backdrop});
+        }
+        if (const auto& room = content().engine_room()) {
+            auto layout = room->layout;
+            const auto& named = layout.pictures;
+            check_drawn_colours("layouts/engine_room.json", "(file)",
+                                colour_values(games::screens::engine_room_colours(layout)),
+                                {named.sheet_a, named.sheet_b, named.fans, named.backdrop});
+        }
+        if (auto talk = content().translator().layout) {
+            const std::string file = "layouts/talk.json";
+            const auto colours = colour_values(games::screens::talk_colours(*talk));
+            check_drawn_colours(file, "(file)", colours, {talk->buttons_picture});
+            const auto buttons = content().picture(talk->buttons_picture);
+            if (std::ranges::any_of(colours, games::ui::is_own_colour))
+                for (const auto& path : in_folder("scenes/2d", ".json")) {
+                    const auto name = path.substr(path.rfind('/') + 1);
+                    const auto terrain =
+                        content().terrain(name.substr(0, name.size() - std::size(".json") + 1));
+                    if (!terrain || !terrain->pal)
+                        continue;
+                    auto used = games::ui::entries_used(*terrain);
+                    if (buttons)
+                        used |= games::ui::entries_used(*buttons);
+                    for (const auto& sprite : content().terrain_sprites(
+                             name.substr(0, name.size() - std::size(".json") + 1)))
+                        if (sprite.sheet)
+                            used |= games::screens::entries_drawn(*sprite.sheet);
+                    check_colours_over(file, "over " + path, colours, used, terrain->pal);
+                }
+        }
+        if (auto ending = content().ending().layout) {
+            auto colours = colour_values(games::common::ending_colours(*ending));
+            run(colours, ending->glow_first, ending->glow_last - ending->glow_first + 1);
+            for (const auto& fade : ending->fades)
+                run(colours, fade.first, fade.last - fade.first + 1);
+            check_drawn_colours("layouts/ending.json", "(file)", colours,
+                                {content().ending().picture});
+        }
+    }
+
     /// The pictures and fonts the layouts name are the pack's.
     void check_layout_names() {
+        check_page_colours();
         if (const auto* const boxes = whole_ ? content().boxes() : nullptr)
             for (const auto& [name, box] : boxes->boxes)
                 check_box_colours(std::string(games::supply::boxes_layout_path), "'" + name + "'",
@@ -3431,6 +3527,12 @@ private:
                                               (*cluster)->systems[at->second].name}));
                 }
                 if (found) {
+                    auto view = content().system_view();
+                    if (told_.insert("system colours|" + *found).second)
+                        check_drawn_colours(
+                            "layouts/system_view.json", "colours over " + *found,
+                            colour_values(games::screens::system_view_colours(view)),
+                            {found->substr(9, found->size() - 9 - 4)}); // (no "pictures/", ".png")
                     // (The page draws only an 8-bit picture: any other it leaves out, with no
                     // word.)
                     if (const auto f = facts_of(*found);
@@ -4055,8 +4157,10 @@ private:
         const std::pair<const char*, render::rect> lit[] = {
             {"button_lit", t.button_lit_cut},
             {"right_button_lit", t.right_button_lit_cut.value_or(t.button_lit_cut)}};
-        const auto& flashing =
-            colours->second.colours.colors[static_cast<std::uint8_t>(t.choice_colour)];
+        const auto flashing =
+            games::ui::is_own_colour(t.choice_colour)
+                ? games::ui::rgb_of_own(t.choice_colour)
+                : colours->second.colours.colors[static_cast<std::uint8_t>(t.choice_colour)];
         for (const auto& [name, cut] : lit) {
             if (std::string_view(name) == "right_button_lit" && !t.right_button_lit_cut)
                 continue;
@@ -4067,7 +4171,11 @@ private:
             if (!any)
                 add_warning("layouts/talk.json", "choice_colour",
                             core::tr("check.lit_button_does_not_flash",
-                                     {name, path, std::to_string(t.choice_colour),
+                                     {name, path,
+                                      (games::ui::is_own_colour(t.choice_colour)
+                                           ? std::string("'choice_colour'")
+                                           : core::tr("check.entry_of_games_palette",
+                                                      {std::to_string(t.choice_colour)})),
                                       std::to_string(flashing.r), std::to_string(flashing.g),
                                       std::to_string(flashing.b)}));
         }

@@ -168,7 +168,10 @@ void conversation_screen::hear_words() {
 }
 
 content::rgb conversation_screen::page_ground() const {
-    const int colour = tr_ ? tr_->layout.clear_colour : 0;
+    // (As the layout gives it: the page may have been drawn in another palette.)
+    const int colour = given_.any_own() ? given_.all().front() : tr_ ? tr_->layout.clear_colour : 0;
+    if (ui::is_own_colour(colour))
+        return ui::rgb_of_own(colour);
     if (colour >= 240) // (the toolkit's own)
         return ui::toolkit_colours()[static_cast<std::size_t>(colour - 240)];
     if (scene_)
@@ -185,6 +188,7 @@ void conversation_screen::draw_call_frame(render::renderer& r, const render::rec
     make_captions(r);
     // (The page's colours are the toolkit's: a cockpit's palette may have others there.)
     ui::install_ui_palette(r);
+    place_colours(r, true);
     const auto& l = tr_->layout;
     // (The page's space is finer than the cockpit's: `k` of its units to one of the cockpit's.)
     const int k = std::max(1, l.space.width / std::max(1, screen.w));
@@ -294,11 +298,11 @@ void conversation_screen::open_review(const render::renderer& r) {
         if (!review_lines_.empty())
             review_lines_.push_back({});
         if (!h.reply)
-            review_lines_.push_back({speaker_, look.name_colour});
+            review_lines_.push_back({speaker_, true});
         bool first = true;
         for (auto& line : ui::wrap_text(r, tr_->label_font, h.text, width))
-            review_lines_.push_back({std::move(line), h.reply ? look.chosen_colour : look.colour,
-                                     h.reply, h.reply && std::exchange(first, false)});
+            review_lines_.push_back(
+                {std::move(line), false, h.reply, h.reply && std::exchange(first, false)});
     }
     const int step = tr_->label_font.rows_in_units() + 6;
     review_rows_ = std::max(1, (look.review_area.h - 2 * review_pad) / step);
@@ -391,6 +395,7 @@ void conversation_screen::draw_captions(screen_context& ctx) {
         r.set_palette(0, cycled_colours(colours));
     }
     ui::install_ui_palette(r); // (the captions' colours are the toolkit's, over the scene's)
+    place_colours(r, false);
     r.clear(0, static_cast<render::color_index>(l.clear_colour));
     draw_scene(r, {}, look.scene.x, look.scene.y, scene.width, scene.height, false);
     if (speaker_view_) {
@@ -505,7 +510,9 @@ void conversation_screen::draw_review(screen_context& ctx) {
         const int y = area.y + review_pad + i * step;
         if (line.marked)
             mark(r, area.x + review_pad, y + high / 2, high, look.chosen_colour);
-        auto st = in_colour(line.colour);
+        auto st = in_colour(line.name    ? look.name_colour
+                            : line.reply ? look.chosen_colour
+                                         : look.colour);
         r.draw_text({}, tr_->label_font, st,
                     area.x + review_pad + (line.reply ? choice_mark_room : 0), y, line.text);
     }

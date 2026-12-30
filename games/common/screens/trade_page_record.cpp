@@ -3,6 +3,7 @@
 #include "core/json_fault.h"
 #include "core/words.h"
 #include "games/common/screens/trade_extras.h"
+#include "games/common/sequence/front_json.h"
 #include "games/common/trade/trade.h"
 
 #include <algorithm>
@@ -45,8 +46,9 @@ constexpr std::size_t button_move_entries = 5 * 6 * 4;
 /// Reads the parts of a record, keeping the first fault it finds and the place it was found at.
 class record_reader {
 public:
-    explicit record_reader(std::string file, std::size_t items)
-        : items(items), file_(std::move(file)) {}
+    explicit record_reader(std::string file, std::size_t items,
+                           const ui::colour_names* names = nullptr)
+        : items(items), file_(std::move(file)), names_(names) {}
 
     /// How many items the game has: the pictures and the names are one for each.
     const std::size_t items;
@@ -110,7 +112,14 @@ public:
         return number(in, at, -coordinate_limit, coordinate_limit);
     }
     int size(const json& in, const std::string& at) { return number(in, at, 0, coordinate_limit); }
-    int colour(const json& in, const std::string& at) { return number(in, at, 0, 255); }
+    int colour(const json& in, const std::string& at) {
+        std::string why;
+        const auto key = at.substr(at.rfind('.') + 1); // (`at` is said before it)
+        const auto read = sequence::colour_of(in, key, 0, names_, why);
+        if (!read)
+            refuse(at, why);
+        return read.value_or(0);
+    }
 
     /// Words with numbers in them, each padded to at most `most_format_width` places.
     std::string format(const json& in, const std::string& at) {
@@ -293,6 +302,7 @@ public:
 
 private:
     std::string file_;
+    const ui::colour_names* names_ = nullptr; ///< the colours the pack names
     std::optional<std::string> fault_;
 };
 
@@ -682,10 +692,11 @@ std::string trade_page_items_problem(const trade_page_layout& layout,
     return told;
 }
 
-core::result<trade_page::assets>
-read_trade_page_record(std::string_view text, const std::string& file, std::size_t items) {
+core::result<trade_page::assets> read_trade_page_record(std::string_view text,
+                                                        const std::string& file, std::size_t items,
+                                                        const ui::colour_names* names) {
     const auto in = json::parse(text, nullptr, false);
-    record_reader r(file, items);
+    record_reader r(file, items, names);
     trade_page::assets out;
     if (in.is_discarded())
         return core::fail(core::errc::invalid, core::tr("trade_page_record.not_json",

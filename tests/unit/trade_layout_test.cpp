@@ -6,6 +6,7 @@
 #include "games/common/session.h"
 #include "games/common/trade/trade.h"
 #include "games/common/trade/trade_components.h"
+#include "games/common/ui/colour_places.h"
 #include "games/common/ui/ui.h"
 #include "games/wide/pack/pack_content.h"
 #include "games/wide/pack/withheld_screens.h"
@@ -502,7 +503,7 @@ TEST(trade_page_record, refuses_what_it_does_not_know_naming_the_file_and_the_pl
     EXPECT_TRUE(refused([](json& j) { j["page"]["left_rows"][2][0] = 5000; },
                         "page.left_rows[2][0]: must be a whole number from -4096 to 4096"));
     EXPECT_TRUE(refused([](json& j) { j["colours"]["text"] = 256; },
-                        "colours.text: must be a whole number from 0 to 255"));
+                        "colours.text: 'text' must be a colour"));
     EXPECT_TRUE(refused([](json& j) { j["value_bar"]["marker_places"].erase(0); },
                         "value_bar.marker_places: must have an odd number of places"));
     EXPECT_TRUE(refused(
@@ -651,6 +652,8 @@ void expect_schema_names(const json& schema, const json& node, const json& in,
     const json* n = &node;
     while (n->contains("$ref")) {
         const auto ref = n->at("$ref").get<std::string>();
+        if (ref == "sequence.schema.json#/$defs/colour")
+            return;
         ASSERT_EQ(ref.rfind("#/$defs/", 0), 0u) << at;
         n = &schema.at("$defs").at(ref.substr(8));
     }
@@ -2225,8 +2228,7 @@ TEST(trade_page_record, a_page_may_outline_its_scroll_arrows_with_a_colour) {
         ASSERT_TRUE(edge) << colour << ": " << edge.error().message;
         EXPECT_EQ(edge->layout.arrows->outline, colour);
     }
-    for (const auto& bad :
-         {json(256), json(-1), json("dark"), json(1.5), json(true), json::array()}) {
+    for (const auto& bad : {json(256), json(-1), json(1.5), json(true), json::array()}) {
         auto j = with;
         j["scroll_arrows"]["outline"] = bad;
         const auto refused = games::screens::read_trade_page_record(j.dump(), "t");
@@ -2886,7 +2888,7 @@ TEST(trade_page_record, a_page_may_be_one_page_and_is_then_read_without_a_second
                     "words.resource_count: a page of one page"));
     EXPECT_TRUE(one([](json& j) { j["colours"].erase("heading"); }, "'heading' is missing"));
     EXPECT_TRUE(one([](json& j) { j["colours"]["heading"] = 256; }, "colours.heading"));
-    EXPECT_TRUE(one([](json& j) { j["colours"]["heading"] = "red"; }, "colours.heading"));
+    EXPECT_TRUE(one([](json& j) { j["colours"]["heading"] = true; }, "colours.heading"));
     EXPECT_TRUE(one([](json& j) { j["heading_align"] = "right"; }, "heading_align: must be"));
     EXPECT_TRUE(one([](json& j) { j["heading_align"] = 3; }, "heading_align"));
     // The two pages' number of buttons is too many for it, in the click areas and the words.
@@ -3317,4 +3319,41 @@ TEST(trade_layout, a_page_of_one_page_greys_what_is_refused_and_bars_the_deal) {
     // Taking the refused good off the table lifts the bar.
     run.click(middle(picture_at(l.request_slots[0])));
     EXPECT_EQ(run.trade().refusal_on_table(), nullptr);
+}
+
+TEST(trade_layout, colours_of_no_entry_are_read_and_drawn_over_the_pages_pictures_as_they_were) {
+    const content::rgb gold{240, 201, 61}, rust{151, 71, 41};
+    const games::ui::colour_names names{{"gold", gold}};
+    const auto given = test_assets(test_layout());
+    auto j = record_json(given);
+    j["colours"]["text"] = "gold";
+    j["colours"]["background"] = {rust.r, rust.g, rust.b};
+    const auto read = games::screens::read_trade_page_record(j.dump(), "x.json", 23, &names);
+    ASSERT_TRUE(read) << read.error().message;
+    j["colours"]["text"] = "tin";
+    EXPECT_FALSE(games::screens::read_trade_page_record(j.dump(), "x.json", 23, &names));
+    auto a = given;
+    a.layout.colours = read->layout.colours;
+    auto backdrop = std::make_shared<content::image>(*a.backdrop);
+    backdrop->pal.emplace();
+    for (int i = 0; i < 256; ++i)
+        backdrop->pal->colors[static_cast<std::size_t>(i)] = {static_cast<std::uint8_t>(i), 3, 5};
+    a.backdrop = backdrop;
+    a.palette = *backdrop->pal;
+    const auto& l = a.layout;
+    const trade_page page(a);
+    games::trade::session session(everything(), lots(), 100);
+    trade_page::state st;
+    st.session = &session;
+    st.species_name = "SPECIES";
+    render::indexed_renderer r(l.space);
+    r.set_palette(0, page.palette().colors);
+    page.draw(r, st);
+    const auto& shown = r.screen_image();
+    const auto at = [&](int x, int y) {
+        return shown.pal->colors[shown.pixels[static_cast<std::size_t>(y * shown.width + x)]];
+    };
+    EXPECT_EQ(at(l.title.x, l.title.y), gold);
+    EXPECT_EQ(at(l.backdrop_at.x + 1, l.backdrop_at.y + 1), backdrop->pal->colors[9]);
+    EXPECT_EQ(at(l.buttons[0].area.x0 + 2, l.buttons[0].area.y0 + 2), backdrop->pal->colors[30]);
 }

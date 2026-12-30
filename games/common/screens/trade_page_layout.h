@@ -220,4 +220,22 @@ struct trade_page_layout {
     } values;
 };
 
+/// Every colour of `layout`.
+inline std::vector<int*> trade_colours(trade_page_layout& layout) {
+    auto& c = layout.colours;
+    std::vector<int*> out{&c.background,  &c.text,        &c.scroll_bar,     &c.shadow,
+                          &c.button_text, &c.mark,        &c.mark_alternate, &c.panel,
+                          &c.value_even,  &c.value_short, &c.value_over};
+    if (layout.one_page)
+        out.push_back(&layout.one_page->heading);
+    if (layout.unwanted) {
+        out.push_back(&layout.unwanted->text);
+        for (int& shade : layout.unwanted->ramp)
+            out.push_back(&shade);
+    }
+    if (auto& a = layout.arrows)
+        out.insert(out.end(), {&a->arrow, &a->dim, &a->fill, &a->outline});
+    return out;
+}
+
 } // namespace starspeed::games::screens

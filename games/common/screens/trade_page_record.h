@@ -4,6 +4,7 @@
 #include "core/error.h"
 #include "games/common/screens/trade_extras.h"
 #include "games/common/screens/trade_page.h"
+#include "games/common/ui/colour_places.h"
 
 #include <nlohmann/json_fwd.hpp>
 #include <string>
@@ -20,9 +21,11 @@ inline constexpr const char* trade_page_record_file = "layouts/trade.json";
 /// length is refused, naming `file` and the place in it. The pictures, palette and fonts of the
 /// result are left for whoever loads them. `items` is how many items the game has (the original
 /// games' 23 unless it gives a list of its own): the record gives a picture and a name for each.
+/// `names` are the colours the pack names (null: any name is taken for one, unseen).
 core::result<trade_page::assets>
 read_trade_page_record(std::string_view text, const std::string& file,
-                       std::size_t items = trade::item_table::original()->size());
+                       std::size_t items = trade::item_table::original()->size(),
+                       const ui::colour_names* names = nullptr);
 
 /// Where a pack keeps the buttons the default trading page has besides the deal and the clear.
 inline constexpr const char* trade_buttons_file = "layouts/trade_buttons.json";

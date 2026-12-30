@@ -34,7 +34,7 @@ item count: it may hold any number of cuts from 1 to 256, and each entry of `ite
 | `space`, `shape` | the page's size in units, and the shape of a unit |
 | `pictures` | `sheet` and `backdrop`, pictures of the pack (`pictures/<name>.png`). The page takes its colours from the backdrop (or the sheet, if the backdrop has none) |
 | `fonts` | `labels` and `buttons`: a font of the pack by `name` (`fonts/<name>.json`) and `index` among those kept under it |
-| `colours` | palette entries: `background`, `text`, `scroll_bar`, `shadow`, `button_text`, `mark`, `mark_alternate`, `panel`, `value_even`, `value_short`, `value_over`, and, for a page of one page only, `heading` (the colour of the family headings) |
+| `colours` | the colours of the page, each a palette entry, `[red, green, blue]` or a name of `colours.json` ([how a colour is given](packs.md#how-a-colour-is-given)): `background`, `text`, `scroll_bar`, `shadow`, `button_text`, `mark`, `mark_alternate`, `panel`, `value_even`, `value_short`, `value_over`, and, for a page of one page only, `heading` (the colour of the family headings) |
 | `pieces` | rectangles of the sheet: `button`, `marked_button`, `marker`, `bar` (a list's scroll bar), `blink_area` and, if the pack wants it, `blinked_button` |
 | `items` | `cuts`, the items' pictures as rectangles of the sheet, and `pictures`, which cut each item has: one for each item of the game's [list of items](items.md) (23 in the original games). Optional `unpictured`: which cut is the plain picture of an item without one of its own. The page draws an item by `pictures` alone; the studio gives this cut to an item it adds. Optional `outlines` (with `unpictured`): the cuts of the plain picture's outlines by name, `{"round": 23, "square": 24}`. An item with an [`outline`](items.md) whose entry in `pictures` is the plain picture is drawn with that cut |
 | `page` | the components page (below) |
@@ -90,7 +90,7 @@ the engine room, it is loose and listed. The tank's contents are never offered.
 On the components page the list leaves out what the species does not buy (the resources page's list holds it, and a
 click on it is refused). With `unwanted` both lists hold everything the ship holds: what the species buys first, then
 the rest, each in the order of the game's items. The rest is drawn greyed (its picture's colours go by their lightness
-to the entries of `unwanted.ramp`, its words to the colour `unwanted.text`) and a click or the keys do not put it on
+to the colours of `unwanted.ramp`, its words to the colour `unwanted.text`) and a click or the keys do not put it on
 the table. `words.unwanted_count` is the format of such a row's words (the count; without it, the list's own format)
 and `words.not_bought` is said in the caption's place when one is chosen. A species with no goods for the second
 table has no button to the resources page, greyed or not.
@@ -301,7 +301,7 @@ and the way out. A page of one page has the deal, the clear, the engine room and
 ## What is refused
 
 A key the reader does not know, a value of the wrong kind, a number out of its range (places from -4096 to 4096,
-sizes from 0 to 4096, colours from 0 to 255), a list of the wrong length or a name that is not plain stops the
+sizes from 0 to 4096, colours that are none), a list of the wrong length or a name that is not plain stops the
 launcher, which names the file and the place in it (`layouts/trade.json: page.left_rows[2][0]: must be a whole number
 from -4096 to 4096`). Every key is needed except `shape`, `tables`, `values_view`, `one_page`, `heading_align`, `table_tile`, `take_back`, `scroll_arrows` (and its `fill` and `outline`), `extra_buttons`, `unwanted` (and its words), `words.refusals`, `words.about`,
 `pieces.blinked_button`, a font's `index`

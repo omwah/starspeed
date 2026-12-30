@@ -5,6 +5,7 @@
 #include "games/common/screens/screens.h"
 #include "games/common/session.h"
 #include "games/common/supply/talk_content.h"
+#include "games/common/ui/colour_places.h"
 #include "games/common/ui/ui.h"
 #include "games/dos16/present/original_presentation.h"
 #include "games/wide/pack/pack_content.h"
@@ -753,8 +754,7 @@ TEST(talk_layout, the_reader_refuses_what_is_wrong_naming_the_file_and_the_place
         {[](auto& j) { j["window"][2] = -1; }, "'window': must not be of a negative size"},
         {[](auto& j) { j["scene"] = {1, 99999}; },
          "'scene': each must be a whole number from -4096 to 4096"},
-        {[](auto& j) { j["text_colour"] = 256; },
-         "'text_colour' must be a whole number from 0 to 255"},
+        {[](auto& j) { j["text_colour"] = 256; }, "'text_colour' must be a colour"},
         {[](auto& j) { j.erase("text_x"); }, "'text_x' is needed"},
         {[](auto& j) { j["places"].erase(0); }, "'places': must be a list of 10 places"},
         {[](auto& j) { j["places"][4]["middle"] = 1; },
@@ -764,10 +764,8 @@ TEST(talk_layout, the_reader_refuses_what_is_wrong_naming_the_file_and_the_place
         {[](auto& j) { j["arrangements"][2] = 1; },
          "'arrangements': each must be a whole number from 0 to 0"},
         {[](auto& j) { j["sprites"].erase("button"); }, "'sprites': 'button' is needed"},
-        {[](auto& j) { j["bar"]["colour"] = -1; },
-         "'bar': 'colour' must be a whole number from 0 to 255"},
-        {[](auto& j) { j["more_above"]["to"] = true; },
-         "'more_above': 'to' must be a whole number from 0 to 255"},
+        {[](auto& j) { j["bar"]["colour"] = -1; }, "'bar': 'colour' must be a colour"},
+        {[](auto& j) { j["more_above"]["to"] = true; }, "'more_above': 'to' must be a colour"},
         {[](auto& j) { j["terrains"][0]["turns"][0]["way"] = 0; },
          "terrain 0: run 0: 'way' must be 1 or -1"},
         {[](auto& j) { j["terrains"][0]["turns"][0]["first"] = 254; },
@@ -1278,4 +1276,44 @@ TEST(talk_layout, a_call_between_ships_leaves_out_the_offers_to_trade) {
     EXPECT_EQ(talk.var("trade"), 0) << "the first button is the one that ends the talk";
     EXPECT_EQ(talk.var("end"), 1);
     EXPECT_TRUE(talk.talk->runner().finished());
+}
+
+// ------------------------------------------------- colours given as red, green and blue or by name
+
+TEST(talk_layout, colours_of_no_entry_are_read_written_and_drawn_over_the_scene_as_it_was) {
+    const content::rgb gold{240, 201, 61}, rust{151, 71, 41};
+    const ui::colour_names names{{"gold", gold}};
+    auto json = supply::talk_layout_to_json(base_layout());
+    json["text_colour"] = "gold";
+    json["window_colour"] = {rust.r, rust.g, rust.b};
+    const auto l = supply::talk_layout_from_json(json, "layouts/talk.json", &names);
+    ASSERT_TRUE(l) << l.error().message;
+    EXPECT_EQ(l->text_colour, ui::own_colour(gold));
+    const auto back = supply::talk_layout_from_json(supply::talk_layout_to_json(*l), "x.json");
+    ASSERT_TRUE(back) << back.error().message;
+    EXPECT_TRUE(*back == *l);
+    json["text_colour"] = "tin";
+    EXPECT_FALSE(supply::talk_layout_from_json(json, "layouts/talk.json", &names));
+    json["text_colour"] = 4;
+    json["terrains"] = {
+        {{"terrain", 3}, {"turns", {{{"first", {1, 2, 3}}, {"count", 2}, {"way", 1}}}}}};
+    EXPECT_FALSE(supply::talk_layout_from_json(json, "layouts/talk.json", &names))
+        << "a run of entries starts at an entry";
+    for (const bool two_plane : {false, true}) {
+        SCOPED_TRACE(two_plane);
+        talk_run run(*l, two_plane, 1);
+        bool words = false;
+        run.tick(8); // (the scene is up a tick before the words are)
+        for (int i = 0; i < 60; ++i) {
+            run.tick();
+            run.draw();
+            EXPECT_EQ(shown_at(run, l->window.x, l->window.y), rust);
+            EXPECT_EQ(shown_at(run, l->scene.x + 1, l->scene.y + 1),
+                      scene_palette().colors[scene_colour]);
+            for (int y = 0; y < l->space.height && !words; ++y)
+                for (int x = 0; x < l->space.width && !words; ++x)
+                    words = shown_at(run, x, y) == gold;
+        }
+        EXPECT_TRUE(words) << "the words are in their colour";
+    }
 }

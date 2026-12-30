@@ -1,10 +1,21 @@
 #include "games/common/screens/chart_overlay.h"
 
+#include "games/common/ui/colour_places.h"
+
 #include <algorithm>
 #include <array>
 #include <charconv>
 
 namespace starspeed::games::screens {
+
+namespace {
+/// The colour `number` is, from `low` (0, or -1 for none) up.
+int colour_in(int number, int low) {
+    if (number > ui::own_colour({255, 255, 255}))
+        return 255;
+    return ui::is_own_colour(number) ? number : std::clamp(number, low, 255);
+}
+} // namespace
 
 // The text is four numbers with a space after each (the colour, the ring, the name's colour, and 1
 // for a dimmed system), then the words.
@@ -23,9 +34,9 @@ chart_mark mark_of_text(std::string_view text) {
         text.remove_prefix(std::min(end + 1, text.size()));
     }
     chart_mark mark;
-    mark.colour = std::clamp(numbers[0], 0, 255);
+    mark.colour = colour_in(numbers[0], 0);
     mark.ring = std::clamp(numbers[1], 0, most_mark_ring);
-    mark.name_colour = std::clamp(numbers[2], -1, 255);
+    mark.name_colour = colour_in(numbers[2], -1);
     mark.dim = numbers[3] != 0;
     // (A damaged saved game may hold any words.)
     for (const char c : text.substr(0, most_mark_text))

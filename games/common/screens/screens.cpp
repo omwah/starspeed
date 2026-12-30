@@ -444,16 +444,20 @@ void system_screen::draw(screen_context& ctx) {
     const auto& occ = env_.world.get<system_deposits>(system_);
     // The toolkit's colours, with those the record gives in their place.
     ui::theme c = ctx.colors;
-    const auto take = [](render::color_index& role, std::optional<render::color_index> given) {
+    ui::colour_places* places = nullptr; // (those of its colours that are no entries, once found)
+    const auto take = [&places](render::color_index& role, const std::optional<int>& given) {
         if (given)
-            role = *given;
+            role = static_cast<render::color_index>(places ? places->entry(*given) : *given);
     };
-    take(c.background, L.colours.background);
-    take(c.text, L.colours.text);
-    take(c.dim, L.colours.dim);
-    take(c.highlight, L.colours.highlight);
-    take(c.highlight_text, L.colours.highlight_text);
-    take(c.frame, L.colours.frame);
+    const auto take_all = [&] {
+        take(c.background, L.colours.background);
+        take(c.text, L.colours.text);
+        take(c.dim, L.colours.dim);
+        take(c.highlight, L.colours.highlight);
+        take(c.highlight_text, L.colours.highlight_text);
+        take(c.frame, L.colours.frame);
+    };
+    take_all();
     // The page's body font: the large one, or the small one of the cockpit's messages.
     const content::font& font = body_font(ctx);
     const auto draw_in = [&](int x, int y, std::string_view text, render::color_index colour) {
@@ -480,6 +484,19 @@ void system_screen::draw(screen_context& ctx) {
         ui::install_image_palette(r, *picture_);
         if (L.picture->fitted)
             ui::install_ui_palette(r); // (the default page's colours are the toolkit's)
+    }
+    std::vector<int> given;
+    for (const int* const colour : system_view_colours(layout_))
+        given.push_back(*colour);
+    if (std::ranges::any_of(given, ui::is_own_colour)) {
+        auto used = picture_ ? ui::entries_used(*picture_) : std::bitset<256>();
+        const auto& t = ctx.colors;
+        for (const auto entry : {t.text, t.dim, t.highlight, t.highlight_text, t.frame,
+                                 t.background, t.panel, t.button, t.warning})
+            used.set(entry);
+        places = &places_.in(r.palette(), used, std::move(given));
+        take_all();
+        places->show(r);
     }
     r.clear(0, c.background);
     if (L.picture && L.picture->fitted) {
