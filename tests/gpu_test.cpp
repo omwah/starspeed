@@ -550,7 +550,10 @@ TEST_F(gpu, a_part_that_shines_glints_where_it_mirrors_the_light_to_the_eye) {
     view.lamps = {lamp};
     const auto by_lamp = draw(bright), by_lamp_dull = draw(dull);
     EXPECT_GT(by_lamp.at(160, 100)[0], by_lamp_dull.at(160, 100)[0] + 30);
-    EXPECT_EQ(by_lamp.at(160, 100)[1], by_lamp_dull.at(160, 100)[1]) << "in the lamp's colour";
+    const auto brought = [&](std::size_t c) {
+        return by_lamp.at(160, 100)[c] - by_lamp_dull.at(160, 100)[c];
+    };
+    EXPECT_GT(brought(0), 2 * brought(1)) << "in the lamp's colour";
     // On a colour run the glint is the run's last colour.
     view.lamps.clear();
     view.sun = sun;

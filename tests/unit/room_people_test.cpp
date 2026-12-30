@@ -3,6 +3,7 @@
 #include "full_colour_room.h"
 #include "games/wide/room/people_look.h"
 #include "render/indexed_renderer.h"
+#include "render/light_seen.h"
 #include "render/two_plane_renderer.h"
 
 #include <algorithm>
@@ -286,6 +287,39 @@ TEST(room_people, the_light_of_lamps_thins_out_to_nothing_at_their_reach_and_mix
     const std::vector<room::lamp> high{{{"high", 0, -50, {255, 0, 0}, 100}}};
     EXPECT_TRUE(room::light_on(high, 0, 0, 60, 0, 100).none());
     EXPECT_FALSE(room::light_on(high, 0, 0, 60, 50, 100).none());
+}
+
+TEST(room_people, a_coloured_light_acts_by_how_bright_it_looks_and_never_as_one_pure_colour) {
+    using render::light_seen;
+    const auto white_light = light_seen({1, 1, 1});
+    EXPECT_EQ(white_light.colour, (std::array<float, 3>{1, 1, 1}));
+    EXPECT_NEAR(white_light.strength, 1, 1e-5);
+    const auto red = light_seen({1, 0, 0}), green = light_seen({0, 1, 0}),
+               blue = light_seen({0, 0, 1});
+    EXPECT_GT(white_light.strength, green.strength);
+    EXPECT_GT(green.strength, red.strength);
+    EXPECT_GT(red.strength, blue.strength);
+    // (Its own colour stays the most of it, and a weak lamp has the hue of a strong one.)
+    EXPECT_EQ(red.colour[0], 1);
+    EXPECT_GT(red.colour[1], 0);
+    EXPECT_LT(red.colour[1], 0.5f);
+    const auto dim = light_seen({0.5f, 0, 0});
+    EXPECT_NEAR(dim.colour[1], red.colour[1] / 2, 1e-5);
+    EXPECT_NEAR(dim.strength, red.strength, 1e-5);
+    // Any light stays within its own bounds, and none at all does nothing.
+    for (int c = 0; c < 9 * 9 * 9; ++c) {
+        const std::array<float, 3> colour{static_cast<float>(c / 81) / 8.0f,
+                                          static_cast<float>(c / 9 % 9) / 8.0f,
+                                          static_cast<float>(c % 9) / 8.0f};
+        const auto seen = light_seen(colour);
+        for (std::size_t k = 0; k < 3; ++k) {
+            EXPECT_GE(seen.colour[k], colour[k]);
+            EXPECT_LE(seen.colour[k], std::ranges::max(colour));
+        }
+        EXPECT_GE(seen.strength, 0);
+        EXPECT_LE(seen.strength, 1.0001f);
+    }
+    EXPECT_EQ(light_seen({0, 0, 0}).strength, 0);
 }
 
 TEST(room_people, however_many_lamps_shine_a_person_is_neither_black_nor_white) {

@@ -104,6 +104,20 @@ One body is lit by 6 lamps at most at Medium and 8 at High, the strongest first,
 suns are lit by none. Without a graphics card no lamp lights a surface and nothing glints; the beads and their glow are drawn where the
 player chose Medium or High.
 
+## The colour of a light
+
+Every lamp acts on what it lights by one rule: those of models, shots, blasts, blows and drives on the hulls near them, and those of
+[rooms](rooms.md#the-light-of-lamps) on the people there.
+
+- **It is as strong as it looks bright.** Of lights with the same `strength` and `reach`, a white one does the most,
+  then a green, a red and a blue one. A pure green does about three quarters of what white does, a red a little under
+  three fifths, a blue a little under half.
+- **A strong colour is softened** toward white, by up to three tenths for a pure one. A surface keeps its own colour
+  and is tinted by the light; it does not become red or green. Pale colours, as of a warm lamp, are hardly changed.
+
+Write the colour the lamp has: its bead and its glass are drawn in that colour, and only its light on other things goes by the
+rule. For more of a red or a blue light, raise its `strength`.
+
 ## Shine
 
 `parts` in `content/model_looks.json` says which parts of a model catch the light. A part is what one material of the

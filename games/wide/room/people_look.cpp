@@ -1,5 +1,7 @@
 #include "games/wide/room/people_look.h"
 
+#include "render/light_seen.h"
+
 #include <algorithm>
 #include <array>
 #include <cstddef>
@@ -156,12 +158,13 @@ screens::sprite_light light_on(std::span<const lamp> lamps, std::int64_t tick, i
         const double part = (across * across + down * down) / (double{1} * r.reach * r.reach);
         if (part >= 1)
             continue;
-        const double gives =
-            (1 - part) * (1 - part) * r.strength / 100 * brightness(one, tick) / 256;
+        const auto seen =
+            render::light_seen({r.colour[0] / 255.0f, r.colour[1] / 255.0f, r.colour[2] / 255.0f});
+        const double gives = (1 - part) * (1 - part) * r.strength / 100 * brightness(one, tick) /
+                             256 * seen.strength;
         for (std::size_t c = 0; c < 3; ++c)
-            colour[c] += gives * r.colour[c] / 255;
-        const int most = std::max({r.colour[0], r.colour[1], r.colour[2]});
-        unlit *= 1 - std::min(1.0, gives * most / 255);
+            colour[c] += gives * seen.colour[c];
+        unlit *= 1 - std::min(1.0, gives * std::ranges::max(seen.colour));
     }
     const double most = std::max({colour[0], colour[1], colour[2]});
     if (most <= 0)
