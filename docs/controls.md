@@ -224,7 +224,7 @@ gamepad button its buttons). A key that another action on the same screen alread
 say so. Each Keys page has a line that restores its defaults. A game that has rooms has a page of the rooms' keys
 (Rooms), and one whose mods add actions a page of theirs (Mods).
 
-In the settings file (see the [README](../README.md#settings)):
+In the settings file (see the [settings](playing.md#settings)):
 
     [bindings]
     "flight.fire" = ["key:f", "pad:south"]

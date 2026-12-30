@@ -110,7 +110,7 @@ it as a cue whose name begins with `ambience.`, and say in `"places"`, beside `"
 An `mt32` source plays a Standard MIDI File (format 0 or 1) note for note on the emulated Roland MT-32, the synthesiser
 the original games' MT-32 sound is made on. The ROMs it needs are the player's own and are in no pack. The source is
 chosen only when the player has chosen *Device: Roland MT-32* in Settings (`device = "mt32"` in the settings file; the
-folder of ROMs is `mt32_roms`, see the README's *MT-32 sound*) and the ROMs loaded; otherwise the next source of the
+folder of ROMs is `mt32_roms`, see [MT-32 sound](../../playing.md#mt-32-sound)) and the ROMs loaded; otherwise the next source of the
 cue is tried. A pack that has an `mt32` source anywhere is offered the MT-32 in Settings, as the original games are;
 a pack with none is not. So list the `mt32` source first, then a recording, then a `midi` source on the SoundFont,
 for the player who has no MT-32 or has not chosen it. A mod on one of the original games (Lightspeed or Hyperspeed)
@@ -173,7 +173,7 @@ always skipped there, without a word, and the next source is tried.
   checker warns of a file that asks for more than 1300 in any quarter of a second (counted as a rate). A file that is cut short, is of format 2, counts time in frames or has events the reader does not
   accept is refused with the reason, told once, and the next source is tried.
 
-To hear a file before it is in a cue, render it with `starspeed-mt32-render` (see the README's *MT-32 sound*). The pack
+To hear a file before it is in a cue, render it with `starspeed-mt32-render` (see [MT-32 sound](../../playing.md#mt-32-sound)). The pack
 checker (`starspeed-pack check`) reads each `mt32` file as the game does, and warns of what an MT-32 cannot play as
 written: more than eight melodic channels (an MT-32 has eight melodic parts), notes on channel 1 and on no other
 melodic channel (an MT-32 uses channels 2 to 9 and 10 by default, so they are not heard),

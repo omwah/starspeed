@@ -1,7 +1,7 @@
 # Architecture
 
-starspeed runs *Lightspeed* (1990) and *Hyperspeed* (1991) from the player's own game files. No game data is in this
-repository: the pictures, models, text, music and tables are read from the player's copy when the program starts.
+Starspeed is an engine for games made of content packs, and also runs *Lightspeed* (1990) and *Hyperspeed* (1991)
+from the player's own game files. No data of those two games is in this repository: the pictures, models, text, music and tables are read from the player's copy when the program starts.
 What the repository holds is the program, and the descriptions it needs of where things are in those files and of
 how the games' rules use them.
 
@@ -546,8 +546,8 @@ their code, and says so.
 `tools/import` is `starspeed-import`, which writes a content pack from a game directory, and `tools/inspect` is
 `starspeed-inspect`, which looks inside the program files ([importing](importing.md)). `tools/mt32_render` is
 `starspeed-mt32-render`, which plays a MIDI file through the emulated MT-32 into a WAV file, to hear a pack's music
-before a cue names it (the README's *MT-32 sound*); `tools/pack` is `starspeed-pack`
+before a cue names it ([MT-32 sound](playing.md#mt-32-sound)); `tools/pack` is `starspeed-pack`
 ([the pack tool](modding/experimental/pack-tool.md)).
 
 `tests/unit` needs no game files; its tests are built into the four programs named above. `tests/assets` reads the
-player's copy and runs only when `STARSPEED_DATA` names it (see the [README](../README.md#tests)).
+player's copy and runs only when `STARSPEED_DATA` names it (see the [tests](building.md#tests)).

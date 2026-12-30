@@ -103,4 +103,4 @@ A few things the original does are mistakes with no use in the game, and are lef
 The launcher has options the original has no counterpart for: a practice fight against any species at any level
 (`--fight`), the ending by itself (`--ending`), starting from a saved game of the original (`--import-sav`), and
 drawing one screen to a picture file without a window (`--keys`, `--shot`). They are listed in the
-[README](../README.md).
+[launch options](playing.md#launch-options).
