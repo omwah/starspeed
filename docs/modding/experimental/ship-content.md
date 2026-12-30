@@ -161,8 +161,10 @@ and a craft's pieces) is cut at the layout's units all the same. A dial's sheet 
 
 The game draws the instruments over the picture, in the colours the layout names:
 
-- a lamp, the gun's meter and a missile's cross are painted whole, as large as their places, so the picture needs no
-  cells in the colour of an unlit light;
+- a lamp and a missile's cross are painted whole, as large as their places, so the picture needs no cells in the colour of
+  an unlit light (a cockpit that shows no missiles says `"crosses": {"shown": false}`);
+- the gun's meter is painted in the picture as it is when full: the rows it has not charged are covered with the colour
+  of an unlit light;
 - a dial's frames, the slider and the pieces of the gauges are laid as they are, soft edges and all;
 - the radar, the message line and the hull's bar lie on the picture itself: paint a dark ground where they stand;
 - the bar of a ship's system that no longer works is shaded;
