@@ -107,22 +107,46 @@ void colour_places::show_over(render::renderer& r) const {
 }
 
 colour_places& kept_places::in(const content::palette& shown, const std::bitset<256>& used,
-                               std::vector<int> colours) {
+                               std::vector<int> colours, const std::bitset<256>& left) {
     std::ranges::sort(colours);
     const auto twice = std::ranges::unique(colours);
     colours.erase(twice.begin(), twice.end());
-    if (!places_.empty() && shown.colors == shown_.colors && used == used_ && colours == colours_)
+    if (!places_.empty() && shown.colors == shown_.colors && used == used_ && left == left_ &&
+        colours == colours_)
         return places_.front();
-    shown_ = shown, used_ = used, colours_ = std::move(colours);
+    shown_ = shown, used_ = used, left_ = left, colours_ = std::move(colours);
     places_.clear();
     auto& made = places_.emplace_back(shown);
     made.keep(used);
+    for (std::size_t i = 0; i < left.size(); ++i)
+        if (left.test(i))
+            made.leave(static_cast<int>(i));
     auto placed = colours_;
     std::vector<int*> each;
     for (int& colour : placed)
         each.push_back(&colour);
     made.place(each);
     return made;
+}
+
+void given_colours::take(std::span<int* const> of) {
+    given_.clear();
+    for (const int* const colour : of)
+        given_.push_back(*colour);
+    any_own_ = std::ranges::any_of(given_, is_own_colour);
+}
+
+void given_colours::put(std::span<int* const> of, colour_places& places) const {
+    for (std::size_t i = 0; i < of.size() && i < given_.size(); ++i)
+        *of[i] = places.entry(given_[i]);
+}
+
+int entry_among(int colour, const content::palette& shown, const std::bitset<256>& among) {
+    if (is_own_colour(colour))
+        for (std::size_t i = 1; i < among.size(); ++i)
+            if (among.test(i) && shown.colors[i] == rgb_of_own(colour))
+                return static_cast<int>(i);
+    return colour;
 }
 
 } // namespace starspeed::games::ui

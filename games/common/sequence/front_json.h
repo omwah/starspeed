@@ -45,9 +45,10 @@ public:
                std::string_view where, bool needed = false, bool plain = false);
     /// Reads a colour at `key` into `out`, as a layout holds one (ui/colour_places.h): an entry of
     /// the palette (from `low`, which is -1 where the colour may be none), `[red, green, blue]` or
-    /// a name of the pack's.
+    /// a name of the pack's. (Where it is not there `out` is left as it is; then false only if it
+    /// is `needed`.)
     bool colour(const nlohmann::json& in, std::string_view key, int& out, std::string_view where,
-                int low = 0);
+                int low = 0, bool needed = false);
     const ui::colour_names* colour_names() const { return names_; }
     /// Reads `true` or `false` at `key`.
     bool flag(const nlohmann::json& in, std::string_view key, bool& out, std::string_view where);

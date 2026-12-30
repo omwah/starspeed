@@ -90,15 +90,38 @@ private:
 /// they are found from is another.
 class kept_places {
 public:
-    /// For a picture on `shown` that keeps `used` and draws in `colours` (numbers and others).
+    /// For a picture on `shown` that keeps `used` and draws in `colours` (numbers and others); the
+    /// entries `left` change as it is shown (`colour_places::leave`).
     colour_places& in(const content::palette& shown, const std::bitset<256>& used,
-                      std::vector<int> colours);
+                      std::vector<int> colours, const std::bitset<256>& left = {});
 
 private:
     content::palette shown_;
-    std::bitset<256> used_;
+    std::bitset<256> used_, left_;
     std::vector<int> colours_;
     std::vector<colour_places> places_; ///< (one, once there is one)
 };
+
+/// The colours of a layout as they were given, for a screen that puts the entries they are drawn in
+/// in their place in its own copy of the layout, each time it draws. `of` is every colour of that
+/// layout, always in the same order.
+class given_colours {
+public:
+    /// Takes the colours as they stand.
+    void take(std::span<int* const> of);
+    /// Whether one of them is no entry (if none is, there is nothing to put).
+    bool any_own() const { return any_own_; }
+    const std::vector<int>& all() const { return given_; }
+    /// Puts the entries `places` has for them in their place.
+    void put(std::span<int* const> of, colour_places& places) const;
+
+private:
+    std::vector<int> given_;
+    bool any_own_ = false;
+};
+
+/// `colour`, or where it is no entry the first of the entries `among` that has that very colour in
+/// `shown`, if one has: for a colour that is looked for in a picture drawn in those entries.
+int entry_among(int colour, const content::palette& shown, const std::bitset<256>& among);
 
 } // namespace starspeed::games::ui
