@@ -3520,6 +3520,8 @@
   "room_set.must_list_3_corners_each": "must be a list of 3 to {0} corners, each [x, y] (a technical ceiling)",
   "room_set.facing_must_one_s_sw": "'facing' must be one of \"s\", \"sw\", \"w\", \"nw\", \"n\", \"ne\", \"e\" and \"se\" (south is down the picture)",
   "room_set.came_set_files_format_2": "'{0}' came with the set file's format 2: say \"format\": 2",
+  "room_set.look_must_be_per_cent": "'{0}' must be a whole number from 0 (none) to {1}, in per cent of the usual strength, for example 100",
+  "room_set.people_must_be_object": "'people' must be an object that says how the people of the room are drawn, for example {\"shadow\": 60}",
   "room_set.came_set_files_format_6": "'{0}' came with the set file's format 6: say \"format\": 6",
   "room_set.font_must_name_font": "'font' must name a font of the game's fonts/, with no folder and no .json, for example \"body\"",
   "room_set.arrows_must_walk_things": "'arrows' must be \"walk\" (the arrow keys walk the player's actor) or \"things\" (they go from one thing to the next)",

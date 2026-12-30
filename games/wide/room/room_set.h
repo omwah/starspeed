@@ -65,6 +65,8 @@ constexpr int saved_depth = 64;
 /// before, before the next is refused: a room that goes on at once is not gone through for ever
 /// with no tick the player could leave in.
 constexpr int goes_at_once = 16;
+/// How strongly the look of a person is drawn at the most (its shadow), in per cent of the usual.
+constexpr int look_strength = 200;
 } // namespace ceilings
 
 /// The way an actor faces: the four straight ways and the four between them, as the room is seen
@@ -141,6 +143,9 @@ struct object_record {
     std::optional<facing> walk_facing;
     /// Whether it is drawn at the room's scale for where it stands, as an actor is (format 6).
     bool scaled = false;
+    /// How strong the shadow drawn at its feet is, in per cent (format 6; none: an actor's is as
+    /// the room and the game have it, and another object has none).
+    std::optional<int> shadow;
     /// Its actor's keys, where it is one (its `sprite` is then its costume).
     std::optional<actor_record> actor;
     /// Where acting on it takes the player (format 3; none: its `on_click` runs).
@@ -211,6 +216,9 @@ struct room_set {
     std::vector<object_record> objects;
     /// The font of `fonts/` its words are in (format 6; empty: the game's own).
     std::string font;
+    /// How strong the shadows of its people are, in per cent (format 6; none: as the game has
+    /// them).
+    std::optional<int> people_shadow;
     /// The arrows walk the player's actor (format 6); else they go from one thing to the next.
     bool arrows_walk = false;
     /// The set file's format: 2 where it has anything of walking, 3 where it has entries or

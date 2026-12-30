@@ -212,13 +212,14 @@ the script goes on with it) and `room_left{name}` (however it is left) are [told
 
 | Key | Meaning | Default |
 |---|---|---|
-| `format` | 1; 2 for a room with walking (`walkable`, `walk_behinds`, `scale`, `actors`, and an object's `baseline`, `walk_to` and `facing`); 3 for one with entries or exits (`entries`, and an object's `exit`); 4 for one with `windows`; 5 for one with `emitters`; 6 for one with `arrows`, a `font` or an object that is `scaled`. A starspeed from before walking refuses a set file of format 2 as its room is entered, one from before entries a set file of format 3, one from before windows a set file of format 4, one from before emitters a set file of format 5, and one from before those a set file of format 6 | needed |
+| `format` | 1; 2 for a room with walking (`walkable`, `walk_behinds`, `scale`, `actors`, and an object's `baseline`, `walk_to` and `facing`); 3 for one with entries or exits (`entries`, and an object's `exit`); 4 for one with `windows`; 5 for one with `emitters`; 6 for one with `arrows`, a `font`, `people`, a `shadow` or an object that is `scaled`. A starspeed from before walking refuses a set file of format 2 as its room is entered, one from before entries a set file of format 3, one from before windows a set file of format 4, one from before emitters a set file of format 5, and one from before those a set file of format 6 | needed |
 | `space`, `shape` | the space the room is laid out in, two whole numbers across and down (16 to 4096), and its pixels' shape (`"tall"` or `"square"`), as a [sequence's](../schemas/sequence.schema.json); the pointer is told in it, and the game fits it to the window | the backdrop's size, or else 320 by 200 |
 | `backdrop` | a picture of `pictures/` drawn behind everything, from the top left corner: a palette picture, or one in [full colour](#a-backdrop-in-full-colour) | none |
 | `colour` | the palette entry under everything | 0 |
 | `outline` | `true` or `false`, and nothing else (it takes no colour). `false`: no frame is drawn about what the keys or a pad chose. Its name still shows, so give each object they reach one that can be read | `true` |
 | `arrows` | (format 6) `"walk"`: the arrow keys and a pad's directions [walk the player's actor](#walking-with-the-arrow-keys); `"things"`: they go from one thing to the next | `"things"` |
 | `font` | (format 6) the font of `fonts/` its words are in (`"talk"` for `fonts/talk.json`): its captions, the names over its things, the line at its foot, and what is said and answered in a box that names no `font`. It is drawn as cut, as a box's is. A font the game has not stops the room from being entered, and the check tells of it | the game's own |
+| `people` | (format 6) how the room's people are drawn: `{"shadow": 60}`. See [the light on people](#the-light-on-people) | as `content/lighting.json` says, else 100 |
 | `seed` | the room's own random numbers' seed, with the script's | 1 |
 | `made_by` | the script or tool that writes the file, such as `"tools/bridge_room.py"`. The game does nothing with it; [starspeed-studio](studio.md#rooms) then leaves the file alone until [the room is improved](studio.md#rooms) | none |
 | `made_print` | the generator's fingerprint of what it wrote, by which a change by hand is seen | none |
@@ -242,6 +243,7 @@ An object:
 | `walk_to` | (format 2) `[x, y]` of the room (not from `at`): where the player's actor walks to before the object is acted on (see [walking](#walking)) | none: acted on where the actor stands |
 | `facing` | (format 2) the way the player's actor then faces: `"s"`, `"sw"`, `"w"`, `"nw"`, `"n"`, `"ne"`, `"e"` or `"se"` (south is down the picture) | toward the middle of its area |
 | `scaled` | (format 6) `true`: drawn at the room's `scale` for where it stands, about its `at`, smaller far off and larger near, as an [actor](#walking) is: a crate carried down a corridor, a drone, a cart. It is pointed at as it is drawn, and it changes as the script moves it; an `area` of its own stays the size it is given. The scale is in whole percents, stretched nearest-neighbour | `false`: at 100 percent |
+| `shadow` | (format 6) how strong the soft shadow drawn on the floor at its `at` is, 0 to 200 percent: for a person who is an object and not an actor. See [the light on people](#the-light-on-people) | 0: none |
 | `shown` | `false`: hidden, drawn as nothing and not pointed at, until the script shows it | `true` |
 | `exit` | (format 3) where acting on it takes the player, in place of its `on_click`: `"leave"`, or `{"room": name, "entry": name}`: see [entries and exits](#entries-and-exits) | none: its `on_click` runs |
 | `states` | the object's states by name (as `id`s are named; at most 256): each `{"tag": t, "next": s}`, the tag its sprite plays in it and the state it goes to as that tag ends (a tag that plays for ever never ends; without `next` the object stays, holding the tag's last frame) | one state, `idle`, playing `tag` |
@@ -487,6 +489,7 @@ An actor:
 | `player` | `true`: the player's actor, at most one a room | `false` |
 | `pilot` | `true`: it wears the chosen pilot's costume and colours in place of `costume` ([the pilot of a new game](pilot.md#the-pilot-in-a-room)); a game without a pilot wears `costume` | `false` |
 | `scaled` | `false`: always drawn at 100 percent, whatever the room's `scale` | `true` |
+| `shadow` | (format 6) how strong the soft shadow under its feet is, 0 to 200 percent; 0: none. See [the light on people](#the-light-on-people) | as the room has it |
 | `scale_speed` | `false`: walks as fast at any scale | `true`: as much slower or faster as it is drawn smaller or bigger |
 
 The file is refused, naming the place, for an outline or a hole with fewer than 3 corners, a corner given twice in a
@@ -910,6 +913,28 @@ of the room gives off fewer. `particles` in `content/lighting.json` turns all of
 A graphics card draws those in front by itself. Those at a depth line with others in front of them are drawn by the
 processor, which costs more: one depth line, or none, is best for slow machines. The emitters of a room may have 4
 different depth lines at most, besides those in front of everything.
+
+## The light on people
+
+### Shadows
+
+Each actor has a soft shadow on the floor under its feet. It needs no key: it goes where the actor walks and stands, as
+wide as its feet are apart in its costume's `stand_s`, and it is smaller and larger with the actor by the room's `scale`. Other
+people, walk-behinds and objects nearer than the actor cover it, and it lies under the feet of a person who stands just
+behind. One who rides a lift (`a:raise`) has it on the lift's floor.
+
+- **A costume with a shadow of its own** painted in it ([sprites in full colour](sprites.md#a-sprite-in-full-colour) often
+  have one) is given no second one. The game sees it by the dark, half-clear pixels at the feet. A palette costume whose
+  shadow is a blot of solid pixels cannot be told so: give its actor `"shadow": 0`.
+- **How strong** it is, 0 (none) to 200 percent, is said by the first of these that says anything: the actor's own `shadow`
+  (which draws one even where the costume has one painted), the room's `"people": {"shadow": 60}`, and `people_shadow` in
+  [`content/lighting.json`](lighting.md) for the whole game. Else it is 100.
+- **An object** has none, unless it asks with a `shadow` of its own: a person who stands behind a counter as an object, a crate, a
+  drone.
+
+The player's choice **Off** under [lights and particles](lighting.md#the-players-choice) leaves them out. They cost a slow
+machine next to nothing, so every other choice has them, with a graphics card and without one. A picture made of 256 colours alone
+(a test's) has none.
 
 ## Drawing
 

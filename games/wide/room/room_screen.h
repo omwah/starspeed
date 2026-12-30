@@ -38,6 +38,7 @@
 #include "games/common/ui/control_schemes.h"
 #include "games/common/ui/screen.h"
 #include "games/common/ui/talk_boxes.h"
+#include "games/wide/room/people_look.h"
 #include "games/wide/room/room_director.h"
 #include "games/wide/room/room_particles.h"
 #include "games/wide/room/room_script.h"
@@ -127,9 +128,9 @@ public:
         /// A loaded game's first screen is put in `sink`. Null where no dialog is made (the game
         /// does not let a room be saved). None: the keys do nothing.
         /// Where a save is refused, `refusal` is given the game's words for it (empty: none).
-        std::function<std::unique_ptr<ui::screen>(
-            bool saving, const nlohmann::json& kept,
-            std::shared_ptr<std::unique_ptr<ui::screen>> sink, std::string& refusal)>
+        std::function<std::unique_ptr<ui::screen>(bool saving, const nlohmann::json& kept,
+                                                  std::shared_ptr<std::unique_ptr<ui::screen>> sink,
+                                                  std::string& refusal)>
             files;
         /// Makes the Pause menu over the room (or over a talk's page in it), which the leave key
         /// opens where the player is held in the room: it says in `asked` what was chosen as it
@@ -170,6 +171,9 @@ public:
         /// where the views are and "Free camera" is on (none: no photo mode).
         std::shared_ptr<const screens::cinematic_layout> views;
         std::shared_ptr<screens::cinematic_choice> camera_choice;
+        /// How strongly the room's people have what is drawn of the light about them (a player who
+        /// chose no lights and particles sees none).
+        people_strengths people;
         /// What gives off particles in the room, the game's lighting (its kinds of particles and
         /// how many there are; none: nothing is given off) and the player's choice of them, read
         /// at every picture (none: as a player who never chose).
@@ -289,6 +293,22 @@ private:
     /// The room's picture alone, `per_unit` pixels to a unit.
     content::image room_picture(ui::screen_context& ctx, int per_unit);
     int shown_per_unit() const;
+    /// What each sprite's figure measures, by the sprite, as each is first asked for.
+    std::map<std::shared_ptr<const animation::sprite_sheet>, figure_shape> figures_;
+    const figure_shape& figure_of(const director::object& o);
+    /// The shadows as they were last drawn, by their object.
+    struct kept_shadow {
+        shadow_size size;
+        int strength = 0, per_unit = 0;
+        content::image picture;
+    };
+    std::map<int, kept_shadow> shadows_;
+    /// How strong the shadow drawn at the feet of the object `index` is (0: it has none).
+    int shadow_at(int index);
+    void draw_shadow(render::renderer& r, int index, int strength);
+    /// Of the things drawn, in their order: the objects whose shadows are drawn before each.
+    std::vector<std::vector<int>> shadows_among(const render::renderer& r,
+                                                const std::vector<drawn>& things);
     /// The emitters by their depth lines, and what their particles are drawn on.
     std::vector<emitter_group> emitters_;
     render::mesh_layer particle_layer_;

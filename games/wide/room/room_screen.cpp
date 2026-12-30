@@ -1346,6 +1346,69 @@ void screen::draw_particles(render::renderer& r, const emitter_group& group,
     r.place_layer({}, on.x, on.y, on.w, on.h, particle_layer_);
 }
 
+const figure_shape& screen::figure_of(const director::object& o) {
+    const auto found = figures_.find(o.sheet);
+    return found != figures_.end()
+               ? found->second
+               : figures_.emplace(o.sheet, figure_shape_of(*o.sheet)).first->second;
+}
+
+int screen::shadow_at(int index) {
+    const auto& o = assets_.room->at(index);
+    if (!o.record.shown || !o.figure)
+        return 0;
+    const auto& own = o.record.shadow;
+    const int rooms = o.record.actor ? assets_.people.shadow : 0;
+    // (Its picture is measured only where a shadow may be drawn.)
+    return own.value_or(rooms) > 0 ? shadow_strength(own, figure_of(o), rooms) : 0;
+}
+
+void screen::draw_shadow(render::renderer& r, int index, int strength) {
+    const auto& o = assets_.room->at(index);
+    const auto size = shadow_of(figure_of(o), assets_.room->scale_of(index));
+    if (size.across <= 0)
+        return;
+    const int k = r.pixels_per_unit();
+    auto& kept = shadows_[index];
+    if (kept.size != size || kept.strength != strength || kept.per_unit != k)
+        kept = {size, strength, k, shadow_picture(size, strength, k)};
+    r.draw_sprite_scaled({}, o.record.x - size.across, o.record.y - o.raised - size.down,
+                         2 * size.across + 1, 2 * size.down + 1, kept.picture);
+}
+
+std::vector<std::vector<int>> screen::shadows_among(const render::renderer& r,
+                                                    const std::vector<drawn>& things) {
+    std::vector<std::vector<int>> out(things.size());
+    // (A picture of the palette's colours alone has no place for what is half clear.)
+    if (!r.draws_full_colour() ||
+        (assets_.lights && *assets_.lights == settings::lights_choice::off))
+        return out;
+    const auto& d = *assets_.room;
+    std::vector<floor_thing> floor;
+    std::vector<bool> has(things.size());
+    floor.reserve(things.size());
+    for (std::size_t i = 0; i < things.size(); ++i) {
+        const auto& item = things[i];
+        if (item.behind >= 0) {
+            floor.push_back(
+                {0, d.walk_behinds()[static_cast<std::size_t>(item.behind)].baseline, true, 0});
+            continue;
+        }
+        const auto& o = d.at(item.object);
+        has[i] = shadow_at(item.object) > 0;
+        // (One who rides a lift has its floor under it, in the same order as itself.)
+        const int reach =
+            has[i] && o.raised == 0 ? shadow_of(figure_of(o), d.scale_of(item.object)).down : 0;
+        floor.push_back({o.record.layer, o.record.baseline.value_or(o.record.y),
+                         o.record.actor && o.record.shown, reach});
+    }
+    const auto places = shadow_places(floor);
+    for (std::size_t i = 0; i < things.size(); ++i)
+        if (has[i])
+            out[places[i]].push_back(things[i].object);
+    return out;
+}
+
 void screen::draw(ui::screen_context& ctx) {
     if (photo_ && !picture_only_)
         return draw_photo(ctx);
@@ -1397,7 +1460,12 @@ void screen::draw(ui::screen_context& ctx) {
         for (int i = 0; i < d.count(); ++i)
             if (const auto& o = d.at(i); o.sheet && o.record.shown == shown)
                 o.sheet->begin_pictures();
-    for (const auto& item : d.draw_list()) {
+    const auto things = d.draw_list();
+    const auto shadows = shadows_among(r, things);
+    for (std::size_t at = 0; at < things.size(); ++at) {
+        const auto& item = things[at];
+        for (const int whose : shadows[at])
+            draw_shadow(r, whose, shadow_at(whose));
         if (item.behind >= 0) {
             given_off(0, d.walk_behinds()[static_cast<std::size_t>(item.behind)].baseline);
             const auto& wb = behinds_[static_cast<std::size_t>(item.behind)];

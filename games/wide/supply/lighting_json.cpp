@@ -25,14 +25,15 @@ core::result<pack_lighting> read_lighting_json(std::string_view text, const std:
     if (!in.is_object())
         return bad(core::tr("lighting_json.file_must_hold_object_usual", {form}));
     pack_lighting out;
-    const std::array<std::pair<std::string_view, int*>, 7> strengths{
+    const std::array<std::pair<std::string_view, int*>, 8> strengths{
         {{"sun", &out.sun},
          {"shade", &out.shade},
          {"lamps", &out.lamps},
          {"shine", &out.shine},
          {"particles", &out.particles},
          {"shadow_edge", &out.shadow_edge},
-         {"flight_shade", &out.flight_shade}}};
+         {"flight_shade", &out.flight_shade},
+         {"people_shadow", &out.people_shadow}}};
     for (const auto& [key, value] : in.items()) {
         if (key == "own_light") {
             const std::string names = core::tr("lighting_json.give_list_models_each_set");

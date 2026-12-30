@@ -112,12 +112,32 @@ public:
         return true;
     }
 
+    /// How strongly the look `key` of `one` is drawn, 0 to 200 per cent (format 6).
+    bool look(const json& one, const char* key, std::optional<int>& out,
+              const std::string& inside) {
+        const auto at = one.find(key);
+        if (at == one.end())
+            return true;
+        if (format_ < 6)
+            return in_.fail(inside, core::tr("room_set.came_set_files_format_6", {key}));
+        if (!sequence::whole_between(*at, 0, ceilings::look_strength))
+            return in_.fail(inside, core::tr("room_set.look_must_be_per_cent",
+                                             {key, std::to_string(ceilings::look_strength)}));
+        out = at->get<int>();
+        return true;
+    }
+
+    /// How a person or a thing is drawn among the room's: its `shadow`.
+    bool looks(const json& one, object_record& out, const std::string& inside) {
+        return look(one, "shadow", out.shadow, inside);
+    }
+
     bool actor(const json& one, object_record& out, const std::string& where) {
         if (!one.is_object())
             return in_.fail(where, core::tr("room_set.actor_object_id_costume"));
         if (!in_.keys(one,
                       {"id", "name", "costume", "at", "facing", "speed", "player", "pilot", "layer",
-                       "shown", "scaled", "scale_speed"},
+                       "shown", "scaled", "scale_speed", "shadow"},
                       where))
             return false;
         const auto id = one.find("id");
@@ -150,7 +170,7 @@ public:
             !in_.flag(one, "player", a.player, inside) ||
             !in_.flag(one, "pilot", a.pilot, inside) ||
             !in_.flag(one, "scaled", a.scaled, inside) ||
-            !in_.flag(one, "scale_speed", a.scale_speed, inside))
+            !in_.flag(one, "scale_speed", a.scale_speed, inside) || !looks(one, out, inside))
             return false;
         out.actor = a;
         return true;
@@ -325,7 +345,7 @@ public:
             return in_.fail(where, core::tr("room_set.object_object_id"));
         if (!in_.keys(one,
                       {"id", "name", "sprite", "at", "layer", "shown", "tag", "states", "state",
-                       "area", "baseline", "walk_to", "facing", "exit", "scaled"},
+                       "area", "baseline", "walk_to", "facing", "exit", "scaled", "shadow"},
                       where))
             return false;
         const auto id = one.find("id");
@@ -343,7 +363,7 @@ public:
         }
         if (one.contains("scaled") && format_ < 6)
             return in_.fail(inside, core::tr("room_set.came_set_files_format_6", {"scaled"}));
-        if (!in_.flag(one, "scaled", out.scaled, inside))
+        if (!in_.flag(one, "scaled", out.scaled, inside) || !looks(one, out, inside))
             return false;
         if (const auto sprite = one.find("sprite"); sprite != one.end()) {
             if (!sprite->is_string() || !sequence::plain_name(sprite->get<std::string>()))
@@ -802,10 +822,10 @@ core::result<room_set> read_set(std::string_view text, const std::string& file) 
     sequence::json_reader in(file);
     const auto bad = [&]() -> core::result<room_set> { return std::unexpected(in.error()); };
     if (!in.keys(doc,
-                 {"format",     "space",         "shape",     "backdrop",     "colour", "outline",
-                  "seed",       "objects",       "walkable",  "walk_behinds", "scale",  "actors",
-                  "entries",    "windows",       "emitters",  "arrows",       "font",   "made_by",
-                  "made_print", "improved_from", "base_print"},
+                 {"format",  "space",      "shape",         "backdrop",     "colour", "outline",
+                  "seed",    "objects",    "walkable",      "walk_behinds", "scale",  "actors",
+                  "entries", "windows",    "emitters",      "arrows",       "font",   "made_by",
+                  "people",  "made_print", "improved_from", "base_print"},
                  ""))
         return bad();
     room_set out;
@@ -823,11 +843,21 @@ core::result<room_set> read_set(std::string_view text, const std::string& file) 
             in.fail("", core::tr("room_set.came_set_files_format_2", {key}));
             return bad();
         }
-    for (const char* key : {"arrows", "font"})
+    for (const char* key : {"arrows", "font", "people"})
         if (doc.contains(key) && out.format < 6) {
             in.fail("", core::tr("room_set.came_set_files_format_6", {key}));
             return bad();
         }
+    if (const auto people = doc.find("people"); people != doc.end()) {
+        object_reader r(in, out.format);
+        if (!people->is_object()) {
+            in.fail("", core::tr("room_set.people_must_be_object"));
+            return bad();
+        }
+        if (!in.keys(*people, {"shadow"}, "people") ||
+            !r.look(*people, "shadow", out.people_shadow, "people"))
+            return bad();
+    }
     if (const auto arrows = doc.find("arrows"); arrows != doc.end()) {
         if (*arrows != "walk" && *arrows != "things") {
             in.fail("", core::tr("room_set.arrows_must_walk_things"));

@@ -471,6 +471,11 @@ std::unique_ptr<ui::screen> wide_campaign_scenes::room_screen_of(campaign& game,
         a.camera_choice = self->cinematic_choice_;
     }
     a.presentation = &self->presentation_service();
+    // How its people are drawn: as the room has it, else as the game's lighting does.
+    a.lights = self->lights_;
+    const auto lit = self->content_->lighting();
+    a.people.shadow = set.people_shadow.value_or(lit ? lit->people_shadow
+                                                     : supply::pack_lighting{}.people_shadow);
     // What gives off particles in it, where the game asks for lighting.
     if (auto lighting = self->content_->lighting(); lighting && !set.emitters.empty()) {
         for (const auto& e : set.emitters)
@@ -483,7 +488,6 @@ std::unique_ptr<ui::screen> wide_campaign_scenes::room_screen_of(campaign& game,
                            stderr);
         a.emitters = set.emitters;
         a.lighting = std::make_shared<const supply::pack_lighting>(std::move(*lighting));
-        a.lights = self->lights_;
     }
     a.deals = [self] { return self->deals_made_; };
     a.pause = [self](std::shared_ptr<screens::pause_request> asked) {
