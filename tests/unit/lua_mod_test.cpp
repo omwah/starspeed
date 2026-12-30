@@ -1742,11 +1742,31 @@ TEST_F(lua_page, is_opened_by_the_key_of_an_action_but_not_with_alt_held) {
     EXPECT_EQ(pages_[0].show()->title, "Log");
 }
 
+TEST_F(lua_page, whose_function_answers_close_shows_nothing_and_leaves_its_mod_on) {
+    const auto loaded = load_one(R"(
+        local ss = starspeed
+        local shown = 0
+        ss.page("p", function()
+            shown = shown + 1
+            if shown == 1 then return {title = "Once"} end
+            return "close"
+        end)
+        ss.menu_line("pause_menu", {label = "P", opens = "p"}))");
+    ASSERT_TRUE(loaded) << loaded.error().message;
+    auto& page = opened();
+    ASSERT_TRUE(page.show());
+    EXPECT_FALSE(*page.closed_by_choice);
+    EXPECT_FALSE(page.show());
+    EXPECT_TRUE(*page.closed_by_choice);
+    EXPECT_TRUE(loader_->mod("m")->active());
+    EXPECT_FALSE(logged("switched off"));
+}
+
 TEST_F(lua_page, that_fails_or_returns_nonsense_switches_its_mod_off_and_closes) {
     script_instructions_ = 1'000'000;
     const std::pair<const char*, const char*> cases[] = {
         {"error('broken page')", "broken page"},
-        {"return 4", "did not return a table"},
+        {"return 4", "neither a table nor"},
         {"return {kind = 'poster'}", "no kind of page"},
         {"return {lines = {{text = 'x', colour = 'mauve'}}}", "no colour"},
         {"return {lines = 'x'}", "is not a list"},

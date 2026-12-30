@@ -512,6 +512,46 @@ TEST(example_pack,
     EXPECT_TRUE(provenance.empty()) << all_of(provenance);
 }
 
+TEST(example_pack, a_key_opens_a_room_from_the_chart_and_another_is_heard_in_the_room) {
+    const auto pack = copy_of_example("room_keys");
+    write(pack / "scripts/wheel.lua", text_of(pack / "scripts/wheel.lua") + R"(
+ss.register_action("mod.small-trade.bag", { "key:v" }, "chart", "bag")
+ss.register_action("mod.small-trade.look", { "key:v" }, "room")
+ss.page("bag", function() ss.room_open("bag") return "close" end)
+ss.room("bag", { set = false }, function(r)
+  print("bag open")
+  r.on_key("look", function(r) print("looking") r.wait(20) r.go_to("inside") end)
+  r.wait(60)
+end)
+ss.room("inside", { set = false }, function(r) print("inside") end)
+)");
+    EXPECT_TRUE(check_pack(pack).empty()) << all_of(check_pack(pack));
+    const auto file = starspeed::test_files::temp_root() / "example_pack" / "room_keys.input";
+    const auto played = [&](const std::string& keys) {
+        write(file, "starspeed-input 1\nseed 3\nintro 0\n" + tap(10, "key:return") + keys);
+        std::string said;
+        EXPECT_EQ(launch(pack, "--replay " + quoted(file), said), 0) << said;
+        return said;
+    };
+    // The key opens the room, and does nothing there while the room's own function runs.
+    const auto open = played(tap(40, "key:v") + tap(80, "key:v") + "160 end\n");
+    EXPECT_NE(open.find("bag open"), std::string::npos) << open;
+    EXPECT_EQ(open.find("looking"), std::string::npos) << open;
+    EXPECT_NE(open.find(", screen room.bag,"), std::string::npos) << open;
+    const auto on = played(tap(40, "key:v") + tap(120, "key:v") + "160 end\n");
+    EXPECT_NE(on.find("looking"), std::string::npos) << on;
+    EXPECT_NE(on.find(", screen room.inside,"), std::string::npos) << on;
+    // A key the rooms use already is told of by the check.
+    auto script = text_of(pack / "scripts/wheel.lua");
+    const std::string look = "look\", { \"key:v\" }";
+    script.replace(script.find(look), look.size(), "look\", { \"key:tab\" }");
+    write(pack / "scripts/wheel.lua", script);
+    const auto found = check_pack(pack);
+    EXPECT_TRUE(has_problem(found, "scripts/wheel.lua", "register_action", "room.next"))
+        << all_of(found);
+    EXPECT_EQ(found.size(), 1u) << all_of(found);
+}
+
 // ---------------------------------------------------------------------------------------------------------------
 // small-flight: a pack that flies and fights with files and one script, and no module of its own.
 

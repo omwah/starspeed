@@ -209,6 +209,21 @@ which works over the cockpit and the chart. The game waits while a page is up, i
 page does nothing with Alt held, so it may share a key with an action that needs Alt, such as loading a game (Alt-L). The same key, pressed again with no Alt held, closes the page it opened, as Escape does (but not while a form's text field is typed in).
 Before a game is being played (a main menu), a page cannot read the game's variables.
 
+A page's function may also return `"close"`: the page then shows nothing and closes at once. So a key can open a room, a
+screen or a 3D scene rather than a page. The function asks for it, and it opens as the page has gone:
+
+```lua
+ss.page("bag", function()
+  ss.room_open("inventory")
+  return "close"
+end)
+ss.register_action("mod.my-mod.bag", { "key:i" }, "chart", "bag")
+```
+
+Over a fight what was asked for waits until the fight has ended, as every request does, and from the line of a menu until
+the menu has been left. A page opened from another page goes back to that one. In a room a key is heard
+[by the room's script](rooms.md#keys-of-the-scripts-own) instead.
+
 A page that fails, or returns something that is not one, switches its mod off like any other error.
 
 ## Conversations

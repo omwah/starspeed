@@ -2330,7 +2330,7 @@
   "lua_pages.there_no_colour": "there is no colour '{0}'",
   "lua_pages.not_list": "'{0}' is not a list",
   "lua_pages.has_more_than_entries": "'{0}' has more than {1} entries",
-  "lua_pages.function_did_not_return_table": "its function did not return a table",
+  "lua_pages.function_did_not_return_table": "its function returned neither a table nor \"close\". Return what is on the page, for example {title = \"Log\", lines = {\"Nothing yet.\"}}, or \"close\" for a page that shows nothing",
   "lua_pages.choose_not_function": "'choose' is not a function",
   "lua_pages.column_table": "a column is a table",
   "lua_pages.row_list": "a row is a list",

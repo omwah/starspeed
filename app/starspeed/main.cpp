@@ -840,6 +840,8 @@ std::string one_colour_of(games::session& session, std::unique_ptr<games::ui::sc
     while (!stack.empty())
         stack.pop();
     const bool mods = made->name().starts_with("mod.");
+    const auto* const page_made = dynamic_cast<const games::screens::mod_page_screen*>(made.get());
+    const auto by_choice = page_made ? page_made->closed_by_choice() : nullptr;
     stack.push(std::move(made));
     std::string wrong;
     bool open = true;
@@ -850,7 +852,7 @@ std::string one_colour_of(games::session& session, std::unique_ptr<games::ui::sc
         const auto& frame = session.draw();
         wrong = one_colour_in(frame);
         pictures.keep(frame);
-    } else if (mods)
+    } else if (mods && !(by_choice && *by_choice))
         wrong = core::tr("main.page_closed_opened_error_stream");
     // (A form is also looked at for what does not fit on it.)
     if (const auto* const page =

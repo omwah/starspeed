@@ -191,6 +191,7 @@ public:
                                  {}});
     }
     const std::string& name() const { return name_; }
+    std::shared_ptr<const bool> closed_by_choice() const { return closed_; }
 
 private:
     bool live() const { return !pages_->there.expired() && pages_->mod->active(); }
@@ -208,6 +209,7 @@ private:
     int argument_; ///< in the registry (`LUA_REFNIL` for none)
     maker_of_pages maker_;
     std::vector<int> choices_; ///< of a list's lines or a form's items, in the registry
+    std::shared_ptr<bool> closed_ = std::make_shared<bool>(false);
 };
 
 /// The screen's source for a page; `argument` is a reference in the registry, which the page takes
@@ -218,6 +220,7 @@ screens::page_source source_of(std::shared_ptr<lua_pages> pages, std::string nam
         std::make_shared<open_page>(std::move(pages), std::move(name), argument, std::move(maker));
     screens::page_source source;
     source.name = page->name();
+    source.closed_by_choice = page->closed_by_choice();
     source.show = [page] { return page->show(); };
     source.choose = [page](std::size_t index) { return page->choose(index); };
     source.act = [page](int function, const screens::form_value& value) {
@@ -349,6 +352,12 @@ std::optional<page_content> open_page::show() {
     const auto drawn = pages_->runtime ? pages_->runtime->random_drawn() : 0;
     if (const auto ran = mod.call(1, 1); !ran) {
         mod.switch_off(ran.error());
+        return std::nullopt;
+    }
+    // (Nothing to show: what the function asked for, a room say, comes in the page's place.)
+    if (lua_type(l, -1) == LUA_TSTRING && std::string_view(lua_tostring(l, -1)) == "close") {
+        lua_pop(l, 1);
+        *closed_ = true;
         return std::nullopt;
     }
     auto content = read(l);
