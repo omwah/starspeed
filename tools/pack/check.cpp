@@ -447,7 +447,10 @@ private:
             if (std::ranges::find(before, clash) != before.end())
                 continue;
             const bool registered = std::ranges::find(scripts, clash) != scripts.end();
-            add_warning(registered && !manifest_->script.empty() ? manifest_->script : file,
+            // (The game's own script has the game's id; the others are bundled mods.)
+            const bool own = !manifest_->script.empty() &&
+                             clash.find("mod." + manifest_->id + ".") != std::string::npos;
+            add_warning(registered && own ? manifest_->script : file,
                         registered ? "register_action" : "[bindings]",
                         core::tr("check.bindings_clash", {clash}));
         }
