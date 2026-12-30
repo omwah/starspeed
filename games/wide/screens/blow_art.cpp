@@ -22,7 +22,7 @@ blow_art::frame cut_out(const content::image& sheet, const json& box, const std:
         throw std::runtime_error(core::tr("blow_art.cut_must_x_y_width", {name}));
     const int x = box[0].get<int>(), y = box[1].get<int>(), w = box[2].get<int>(),
               h = box[3].get<int>();
-    if (x < 0 || y < 0 || w <= 0 || h <= 0 || x + w > sheet.width || y + h > sheet.height)
+    if (x < 0 || y < 0 || w <= 0 || h <= 0 || w > sheet.width - x || h > sheet.height - y)
         throw std::runtime_error(core::tr("blow_art.cut_lies_outside_picture", {name}));
     auto out = std::make_shared<content::image>();
     out->width = w, out->height = h;
