@@ -58,10 +58,10 @@ core::result<ending_parts> ending_parts_of(const supply::content_source& content
         return core::fail(core::errc::not_found, core::tr("screen_parts.there_no_ending"));
     const auto& layout = *ending.layout;
     ending_parts parts;
-    parts.scene = content.animation("ending");
+    parts.scene = content.ending_scene("ending");
     if (!parts.scene) {
         // (The reader's own words, where the scene is there and bad.)
-        const auto fault = content.animation_fault("ending");
+        const auto fault = content.ending_scene_fault("ending");
         return core::fail(core::errc::invalid,
                           fault.empty() ? core::tr("screen_parts.endings_scene_not_there") : fault);
     }
@@ -80,11 +80,6 @@ core::result<ending_parts> ending_parts_of(const supply::content_source& content
                           core::tr("screen_parts.endings_fonts_too_few_layout", {layout.fonts}));
     parts.fonts = std::move(*fonts);
     // (The planet is cut from the picture: the cut must lie in it, and so must each outcome's own.)
-    if (parts.picture->valid() && parts.picture->format != content::pixel_format::indexed8)
-        return core::fail(core::errc::invalid,
-                          core::tr("screen_parts.endings_picture_pictures_png_endings",
-                                   {ending.picture, supply::not_palette_words(*parts.picture),
-                                    core::tr(supply::make_palette_words)}));
     if (!parts.picture->valid())
         return core::fail(core::errc::invalid,
                           core::tr("screen_parts.endings_planet_not_cut_from"));
@@ -102,6 +97,28 @@ core::result<ending_parts> ending_parts_of(const supply::content_source& content
             return core::fail(
                 core::errc::invalid,
                 core::tr("screen_parts.endings_outcome_not_cut_from", {std::to_string(o)}));
+    if (parts.picture->format == content::pixel_format::rgba8) {
+        auto colours = content.game_colours();
+        if (!colours)
+            return std::unexpected(colours.error());
+        parts.colours = colours->value_or(content::palette{});
+    }
+    if (ending.glow.empty())
+        return parts;
+    parts.glow = content.picture(ending.glow);
+    if (!parts.glow || !parts.glow->valid())
+        return core::fail(core::errc::invalid,
+                          core::tr("screen_parts.endings_glow_cannot_read", {ending.glow}));
+    if (parts.glow->format != content::pixel_format::rgba8)
+        return core::fail(core::errc::invalid,
+                          core::tr("screen_parts.endings_glow_not_full_colour", {ending.glow}));
+    if (parts.glow->width != parts.picture->width || parts.glow->height != parts.picture->height)
+        return core::fail(core::errc::invalid,
+                          core::tr("screen_parts.endings_glow_size",
+                                   {ending.glow, std::to_string(parts.glow->width),
+                                    std::to_string(parts.glow->height), ending.picture,
+                                    std::to_string(parts.picture->width),
+                                    std::to_string(parts.picture->height)}));
     return parts;
 }
 
@@ -119,12 +136,16 @@ content::image ending_planet_of(const content::image& picture, const ending_layo
     }
     content::image planet;
     planet.width = cut[2], planet.height = cut[3];
-    planet.pixels.resize(static_cast<std::size_t>(planet.width) *
-                         static_cast<std::size_t>(planet.height));
+    planet.format = picture.format;
+    const auto bytes = static_cast<std::size_t>(picture.bytes_per_pixel());
+    const auto row = static_cast<std::size_t>(planet.width) * bytes;
+    planet.pixels.resize(row * static_cast<std::size_t>(planet.height));
     for (int y = 0; y < planet.height; ++y)
-        for (int x = 0; x < planet.width; ++x)
-            planet.pixels[static_cast<std::size_t>(y * planet.width + x)] =
-                picture.pixels[static_cast<std::size_t>((cut[1] + y) * picture.width + cut[0] + x)];
+        std::copy_n(&picture.pixels[(static_cast<std::size_t>(cut[1] + y) *
+                                         static_cast<std::size_t>(picture.width) +
+                                     static_cast<std::size_t>(cut[0])) *
+                                    bytes],
+                    row, &planet.pixels[static_cast<std::size_t>(y) * row]);
     return planet;
 }
 

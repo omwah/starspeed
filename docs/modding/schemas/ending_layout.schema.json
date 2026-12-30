@@ -44,7 +44,7 @@
       }
     },
     "planet": {
-      "description": "The colony's planet: cut from the ending's picture, it rises from start to stop, and is carried off up to gone.",
+      "description": "The colony's planet: cut from the ending's picture (pictures/ending.png, a palette picture or one in full colour), it rises from start to stop, and is carried off up to gone.",
       "type": "object",
       "additionalProperties": false,
       "required": ["cut", "x", "start", "stop", "gone"],
@@ -56,7 +56,7 @@
         "gone": {"description": "Its top once it is carried off (above stop).", "$ref": "#/$defs/coordinate"}
       }
     },
-    "glow": {"description": "The first and last palette entries that start black as the planet comes in.", "type": "array", "items": {"$ref": "#/$defs/colour"}, "minItems": 2, "maxItems": 2},
+    "glow": {"description": "The first and last palette entries that start black as the planet comes in. A planet in full colour has none: pictures/ending_glow.png is laid over it instead.", "type": "array", "items": {"$ref": "#/$defs/colour"}, "minItems": 2, "maxItems": 2},
     "fades": {
       "description": "The colour fades: the entries of 'colours' become a gradient while the last of them goes from 'from' to 'to'.",
       "type": "array",
