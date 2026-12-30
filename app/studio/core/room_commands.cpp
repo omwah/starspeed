@@ -12,6 +12,7 @@
 #include <algorithm>
 #include <cstdint>
 #include <filesystem>
+#include <initializer_list>
 #include <map>
 #include <optional>
 #include <set>
@@ -148,9 +149,14 @@ int format_needed(const json& set) {
         need = 4;
     if (set.contains("emitters"))
         need = 5;
-    if (set.contains("arrows") || set.contains("font") ||
-        std::ranges::any_of(set.value("objects", json::array()),
-                            [](const json& one) { return one.contains("scaled"); }))
+    const auto any = [&set](const char* list, std::initializer_list<const char*> keys) {
+        return std::ranges::any_of(set.value(list, json::array()), [&](const json& one) {
+            return std::ranges::any_of(keys, [&](const char* key) { return one.contains(key); });
+        });
+    };
+    if (set.contains("arrows") || set.contains("font") || set.contains("people") ||
+        set.contains("lamps") || any("objects", {"scaled", "shadow", "light"}) ||
+        any("actors", {"shadow", "light"}))
         need = 6;
     return need;
 }

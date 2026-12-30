@@ -406,6 +406,26 @@ TEST(StudioRooms, EmittersTheGeneratorAddsAreMergedAndRaiseTheFormat) {
                              "effect": "valve_steam", "at": [441, 572]}])")}}}});
 }
 
+TEST(StudioRooms, LampsAndTheLooksOfPeopleRaiseTheFormat) {
+    const std::vector<std::pair<std::string, json>> changes{
+        {"room.set", {{"values", {{"people", {{"shadow", 60}}}}}}},
+        {"room.set",
+         {{"values", {{"lamps", json::parse(R"([{"id": "red", "at": [3, 4], "colour": [255, 0, 0],
+                                       "reach": 9}])")}}}}},
+        {"room.set_thing", {{"id", "keeper"}, {"values", {{"light", 40}}}}}};
+    for (const auto& [command, given] : changes) {
+        auto on = copy_of("people_format", "packs/examples/small-trade");
+        const fs::path set = on.pack.dir() / "rooms/store_room.json";
+        ASSERT_LT(json::parse(slurp(set))["format"], 6);
+        run(on, "room.take_over", {{"room", "store_room"}});
+        json args = given;
+        args["room"] = "store_room";
+        run(on, command, args);
+        run(on, "save", json::object());
+        EXPECT_EQ(json::parse(slurp(set))["format"], 6) << given;
+    }
+}
+
 TEST(StudioRooms, AGeneratedRoomChangedByHandIsKeptToo) {
 #ifdef _WIN32
     GTEST_SKIP() << "the generator is run with python3";
