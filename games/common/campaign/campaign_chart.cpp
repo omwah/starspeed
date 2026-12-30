@@ -252,9 +252,15 @@ std::unique_ptr<ui::screen> campaign::make_ending_screen(ending_page page, int v
     }
     auto pan = parts->scene;
     if (!scene.empty()) { // (the outcome's own animation)
-        const auto own = content_->animation(scene);
-        if (!own)
+        const auto own = content_->ending_scene(scene);
+        if (!own) {
+            const auto fault = content_->ending_scene_fault(scene);
+            const auto why =
+                fault.empty() ? core::tr("campaign_chart.ending_scene_not_there", {scene}) : fault;
+            if (missing_pictures_.insert("ending:" + why).second)
+                std::fputs(core::tr("campaign_chart.ending_cannot_made", {why}).c_str(), stderr);
             return nullptr;
+        }
         pan = std::make_shared<formats::pan_file>(*own);
     }
     const auto& pic = parts->picture;
@@ -262,8 +268,10 @@ std::unique_ptr<ui::screen> campaign::make_ending_screen(ending_page page, int v
     ending_screen::assets a;
     a.scene = pan;
     // (The picture carries the upper colours; the scene's animation has the lower.)
-    a.palette_picture = *pic;
-    a.palette_picture.pal = content::palette{};
+    // (A picture in full colour has none: the numbers mean the game's own.)
+    if (!parts->colours)
+        a.palette_picture = *pic;
+    a.palette_picture.pal = parts->colours.value_or(content::palette{});
     a.palette_picture.pal_first = content::image{}.pal_first;
     a.palette_picture.pal_last = content::image{}.pal_last;
     if (pic->pal)
@@ -271,10 +279,12 @@ std::unique_ptr<ui::screen> campaign::make_ending_screen(ending_page page, int v
             a.palette_picture.pal->colors[static_cast<std::size_t>(i)] =
                 pic->pal->colors[static_cast<std::size_t>(i)];
     a.planet = ending_planet_of(*pic, layout, variant);
+    if (parts->glow)
+        a.planet_glow = ending_planet_of(*parts->glow, layout, variant);
     a.font = (*fonts)[static_cast<std::size_t>(layout.text_font)];
     a.title_font = (*fonts)[static_cast<std::size_t>(layout.title_font)];
     if (!page.closing_scene.empty())
-        a.closing_scene = content_->animation(page.closing_scene);
+        a.closing_scene = content_->ending_scene(page.closing_scene);
     a.page = std::move(page);
     a.title = [this] { return title_page(); };
     a.variant = variant;

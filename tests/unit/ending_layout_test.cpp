@@ -1,6 +1,7 @@
 // The ending takes every place, colour and fade from its layout record: a record that moves each
 // thing moves it, one for another size lays the ending out there, and a pack's record is read
 // strictly.
+#include "formats/modern/png.h"
 #include "games/common/campaign/ending_layout.h"
 #include "games/common/campaign/ending_screen.h"
 #include "games/common/campaign/ending_text.h"
@@ -1038,4 +1039,184 @@ TEST(ending_layout, an_outcome_that_gives_only_its_picture_has_no_page_and_can_b
     EXPECT_FALSE(page_seen) << "an outcome with no words has no page";
     EXPECT_TRUE(held) << "the planet still rises and its colours still change";
     EXPECT_NE(shown.session.screens().top(), shown.screen) << "the ending is left, in " << ticks;
+}
+
+// --------------------------------------------------------------------- an ending in full colour
+
+namespace {
+
+/// A picture in full colour, `width` by `height`, all of `colour` (red, green, blue, alpha).
+content::image full_picture(int width, int height, const std::array<std::uint8_t, 4>& colour) {
+    content::image out;
+    out.format = content::pixel_format::rgba8;
+    out.width = width, out.height = height;
+    for (int i = 0; i < width * height; ++i)
+        out.pixels.insert(out.pixels.end(), colour.begin(), colour.end());
+    return out;
+}
+
+/// What the display shows at the unit (`x`, `y`) of `of` drawn on `r`.
+content::rgb seen(run& of, render::renderer& r, int x, int y) {
+    const auto& shown = of.drawn(r);
+    const auto at = static_cast<std::size_t>(y * shown.width + x);
+    if (shown.format == content::pixel_format::indexed8)
+        return shown.pal->colors[shown.pixels[at]];
+    return {shown.pixels[at * 4], shown.pixels[at * 4 + 1], shown.pixels[at * 4 + 2]};
+}
+
+/// The test's ending with a planet in full colour and a glow over the left of it, no stars seen.
+ending_screen::assets full_assets(const ending_layout& l) {
+    auto a = assets_for(l);
+    for (std::size_t i = 0; i < 256; ++i) // (greys, so that each has a nearest entry of its own)
+        a.palette_picture.pal->colors[i] = {static_cast<std::uint8_t>(i),
+                                            static_cast<std::uint8_t>(i),
+                                            static_cast<std::uint8_t>(i)};
+    a.star_tables.colours = {};
+    a.planet = full_picture(5, 4, {40, 80, 120, 255});
+    a.planet_glow = full_picture(5, 4, {240, 200, 0, 255});
+    for (std::size_t i = 0; i < 20; ++i)
+        if (i % 5 >= 2)
+            a.planet_glow->pixels[i * 4 + 3] = 0;
+    return a;
+}
+
+} // namespace
+
+TEST(ending_full_colour, the_glow_comes_over_the_planet_as_the_fades_run) {
+    const auto l = original();
+    run of(full_assets(l), core::shared_rng(7));
+    render::two_plane_renderer r(1, l.space);
+    ASSERT_TRUE(of.until(phase::fades));
+    const int x = l.planet.x, y = of.screen->planet_y() + 1;
+    const content::rgb planet{40, 80, 120}, glow{240, 200, 0};
+    EXPECT_EQ(of.screen->glow(), 0);
+    EXPECT_EQ(seen(of, r, x, y), planet);
+    for (int i = 0; i < 64; ++i)
+        of.session.tick();
+    EXPECT_NEAR(seen(of, r, x, y).r, 140, 4) << "half the fades have run";
+    EXPECT_EQ(seen(of, r, x + 3, y), planet) << "the glow is clear there";
+    ASSERT_TRUE(of.until(phase::closing_wait));
+    EXPECT_EQ(seen(of, r, x, y), glow);
+    EXPECT_EQ(seen(of, r, x + 3, y), planet);
+}
+
+TEST(ending_full_colour, an_outcome_without_fades_shows_the_glow_too) {
+    auto l = original();
+    for (auto& outcome : l.outcomes)
+        outcome.passes = {};
+    run of(full_assets(l), core::shared_rng(7));
+    ASSERT_TRUE(of.until(phase::closing_wait));
+    EXPECT_EQ(of.screen->glow(), 255);
+}
+
+TEST(ending_full_colour, a_display_of_256_colours_takes_the_nearest_that_do_not_change) {
+    const auto l = original();
+    auto a = full_assets(l);
+    // The words' entry is the very colour of the planet, but it is black before they come in.
+    a.palette_picture.pal->colors[static_cast<std::size_t>(l.text_colour)] = {40, 80, 120};
+    run of(std::move(a), core::shared_rng(7));
+    render::indexed_renderer r;
+    ASSERT_TRUE(of.until(phase::fades));
+    const auto at = seen(of, r, l.planet.x, of.screen->planet_y() + 1);
+    EXPECT_EQ(at.r, at.g) << "one of the greys";
+    EXPECT_NEAR(at.g, 80, 6);
+}
+
+TEST(ending_full_colour, the_words_fade_in_over_what_is_behind_them) {
+    auto l = original();
+    l.page.at = {20, 20};
+    auto a = full_assets(l);
+    // The scene fills the space with one colour, partly clear over the black ground.
+    auto scene = std::make_shared<formats::pan_file>(*scene_at(0, 0));
+    scene->sprites[0] = full_picture(320, 200, {200, 100, 50, 255});
+    a.scene = scene;
+    run of(std::move(a), core::shared_rng(7));
+    render::two_plane_renderer r(1, l.space);
+    ASSERT_TRUE(of.until(phase::page_in));
+    const content::rgb behind{200, 100, 50};
+    EXPECT_EQ(seen(of, r, 20, 20), behind) << "the words are not there yet";
+    for (int i = 0; i < 32; ++i)
+        of.session.tick();
+    // (The words are green: 0, 63, 0.)
+    const auto half = seen(of, r, 20, 20);
+    EXPECT_NEAR(half.r, 100, 8);
+    EXPECT_NEAR(half.g, 178, 8);
+    EXPECT_EQ(seen(of, r, 300, 190), behind);
+    ASSERT_TRUE(of.until(phase::page_wait));
+    EXPECT_EQ(seen(of, r, 20, 20), (content::rgb{0, 255, 0}));
+}
+
+TEST(ending_full_colour, a_partly_clear_scene_is_laid_over_the_ground_by_its_alpha) {
+    const auto l = original();
+    auto a = assets_for(l); // (its planet is a palette picture: the two kinds may be mixed)
+    a.palette_picture.pal->colors[0] = {0, 0, 0};
+    a.star_tables.colours = {};
+    auto scene = std::make_shared<formats::pan_file>(*scene_at(5, 6));
+    scene->sprites[0] = full_picture(3, 2, {200, 100, 50, 128});
+    a.scene = scene;
+    run of(std::move(a), core::shared_rng(7));
+    render::two_plane_renderer r(1, l.space);
+    for (int i = 0; i < 40; ++i)
+        of.session.tick();
+    EXPECT_NEAR(seen(of, r, 5, 6).r, 100, 2);
+    EXPECT_EQ(seen(of, r, 8, 6), (content::rgb{0, 0, 0}));
+    ASSERT_TRUE(of.until(phase::closing_wait));
+    const auto c = of.screen->colour(planet_ink);
+    EXPECT_EQ(seen(of, r, l.planet.x, of.screen->planet_y() + 1),
+              content::palette::from_vga6(static_cast<std::uint8_t>(c[0]),
+                                          static_cast<std::uint8_t>(c[1]),
+                                          static_cast<std::uint8_t>(c[2])));
+}
+
+TEST(ending_full_colour, a_pack_gives_its_pictures_and_colours) {
+    const auto png = [](const content::image& image) {
+        const auto bytes = formats::encode_png(image);
+        EXPECT_TRUE(bytes);
+        return bytes ? *bytes : core::byte_vector{};
+    };
+    const auto pack_of = [&](const content::image& glow) {
+        auto files = std::make_unique<vfs::vfs>();
+        auto source =
+            vfs::directory_source::open(std::string(STARSPEED_SOURCE_DIR) + "/tests/fixtures/pack");
+        EXPECT_TRUE(source);
+        if (source)
+            files->mount("pack", std::move(*source));
+        auto more = std::make_unique<vfs::memory_source>();
+        auto record = original_json();
+        record["fonts"] = "body";
+        record["text_font"] = record["title_font"] = 0;
+        more->add("layouts/ending.json", std::string_view(record.dump()));
+        more->add(
+            "colours.json",
+            std::string_view(R"({"named_colours": {"ink": {"rgb": [1, 2, 3], "entry": 10}}})"));
+        more->add("pictures/ending.png", png(full_picture(320, 200, {40, 80, 120, 255})));
+        more->add("pictures/ending_glow.png", png(glow));
+        more->add("scenes/2d/ending.json",
+                  std::string_view(R"({"picture": "sky.png", "at": [0, 0], "frames": [[0, 0, 4, 4]],
+                                       "loop": [0], "ticks_a_frame": 9})"));
+        more->add("scenes/2d/sky.png", png(full_picture(4, 4, {9, 8, 7, 100})));
+        files->mount("more", std::move(more));
+        return files;
+    };
+    const auto files = pack_of(full_picture(320, 200, {240, 200, 0, 90}));
+    const auto content = pack::read_pack_content(*files);
+    ASSERT_TRUE(content) << content.error().message;
+    const auto parts = common::ending_parts_of(**content);
+    ASSERT_TRUE(parts) << parts.error().message;
+    ASSERT_TRUE(parts->glow && parts->colours);
+    EXPECT_EQ(parts->colours->colors[10], (content::rgb{1, 2, 3}));
+    EXPECT_EQ(parts->scene->sprites[0].format, content::pixel_format::rgba8);
+    const auto planet = common::ending_planet_of(*parts->picture, *(*content)->ending().layout, 0);
+    EXPECT_TRUE(planet.valid());
+    EXPECT_EQ(planet.format, content::pixel_format::rgba8);
+    // (A talk draws no scene in full colour, so it is not given one.)
+    EXPECT_FALSE((*content)->animation("ending"));
+    EXPECT_TRUE(pack::content_makes(**content, "ending"));
+
+    const auto small = pack_of(full_picture(300, 200, {240, 200, 0, 90}));
+    const auto wrong = pack::read_pack_content(*small);
+    ASSERT_TRUE(wrong) << wrong.error().message;
+    const auto refused = common::ending_parts_of(**wrong);
+    ASSERT_FALSE(refused);
+    EXPECT_NE(refused.error().message.find("ending_glow.png"), std::string::npos);
 }

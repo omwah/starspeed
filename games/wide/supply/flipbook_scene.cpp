@@ -94,7 +94,7 @@ void push_constant(core::byte_vector& out, int v) {
 } // namespace
 
 core::result<formats::pan_file> read_flipbook_scene(std::string_view text, const std::string& where,
-                                                    const sheet_loader& load) {
+                                                    const sheet_loader& load, bool full_colour) {
     const auto in = json::parse(text, nullptr, false);
     if (in.is_discarded())
         return std::unexpected(
@@ -125,11 +125,12 @@ core::result<formats::pan_file> read_flipbook_scene(std::string_view text, const
     if (!sheet)
         return std::unexpected(
             bad(where, core::tr("flipbook_scene.picture", {sheet.error().message})));
-    if (sheet->format != content::pixel_format::indexed8 || !sheet->valid())
+    if (!sheet->valid() || (sheet->format != content::pixel_format::indexed8 && !full_colour))
         return std::unexpected(bad(
             where, core::tr("flipbook_scene.picture_must_palette_picture",
                             {core::tr(make_palette_words), picture, not_palette_words(*sheet)})));
 
+    const auto bytes = static_cast<std::ptrdiff_t>(sheet->bytes_per_pixel());
     formats::pan_file pan;
     if (sheet->pal)
         pan.palette = formats::palette_range{sheet->pal_first, sheet->pal_last, *sheet->pal};
@@ -144,11 +145,14 @@ core::result<formats::pan_file> read_flipbook_scene(std::string_view text, const
             return std::unexpected(bad(where, here + " is not wholly inside the picture"));
         content::image cut;
         cut.width = w, cut.height = h;
-        cut.pixels.resize(static_cast<std::size_t>(w) * static_cast<std::size_t>(h));
+        cut.format = sheet->format;
+        cut.pixels.resize(static_cast<std::size_t>(w) * static_cast<std::size_t>(h) *
+                          static_cast<std::size_t>(bytes));
         for (int row = 0; row < h; ++row)
             std::copy_n(sheet->pixels.begin() +
-                            (static_cast<std::ptrdiff_t>(y + row) * sheet->width + x),
-                        w, cut.pixels.begin() + static_cast<std::ptrdiff_t>(row) * w);
+                            (static_cast<std::ptrdiff_t>(y + row) * sheet->width + x) * bytes,
+                        w * bytes,
+                        cut.pixels.begin() + static_cast<std::ptrdiff_t>(row) * w * bytes);
         pan.cel_table[i] = 1;
         pan.sprites.push_back(std::move(cut));
         pan.sprite_four_bit.push_back(false);

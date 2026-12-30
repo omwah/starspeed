@@ -35,9 +35,11 @@ using sheet_loader = std::function<core::result<content::image>(const std::strin
 ///
 /// A key not named, a value of the wrong kind or out of range, a frame that is not wholly inside
 /// the picture, a loop that names a frame there is not, or a picture that is not a palette picture
-/// is refused, naming `where` and the place.
+/// is refused, naming `where` and the place. With `full_colour` the picture may be an RGB or RGBA
+/// one too, whose alpha says what is clear: its frames are then RGBA, and the scene has no colours.
 core::result<formats::pan_file> read_flipbook_scene(std::string_view text, const std::string& where,
-                                                    const sheet_loader& load);
+                                                    const sheet_loader& load,
+                                                    bool full_colour = false);
 
 /// Reads a terrain scene from `text` (the file named `where`) and gives its picture:
 ///

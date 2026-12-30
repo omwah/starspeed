@@ -114,6 +114,20 @@ public:
         (void)name;
         return {};
     }
+    /// A scene the ending plays: as `animation`, but its pictures may be in full colour, which the
+    /// other screens do not draw.
+    virtual std::shared_ptr<const formats::pan_file> ending_scene(std::string_view name) const {
+        return animation(name);
+    }
+    /// Why `ending_scene(name)` is null, as `animation_fault` says it of a scene.
+    virtual std::string ending_scene_fault(std::string_view name) const {
+        return animation_fault(name);
+    }
+    /// The colours the game's numbers mean on a screen that shows no palette picture, or why they
+    /// cannot be read; none if the game has only palette pictures.
+    virtual core::result<std::optional<content::palette>> game_colours() const {
+        return std::optional<content::palette>{};
+    }
     /// A talk's speaker that is a sprite (`scenes/2d/<name>.json` of kind "sprite", with the
     /// sprites of `sprites/` it names); null if the game has none of that name (a flip-book of
     /// that name is not one) or it cannot be read. The original games have none.

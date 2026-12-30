@@ -126,9 +126,9 @@ std::string content_lacks(const supply::content_source& content, std::string_vie
             return core::tr("withheld_screens.there_no_layouts_ending_json");
         if (ending.picture.empty())
             return core::tr("withheld_screens.ending_names_no_picture_pictures");
-        if (!content.animation("ending")) {
+        if (!content.ending_scene("ending")) {
             // (A scene the reader refuses is told in the reader's words, not as a missing file.)
-            const auto fault = content.animation_fault("ending");
+            const auto fault = content.ending_scene_fault("ending");
             return fault.empty() ? core::tr("withheld_screens.there_no_scenes_2d_ending") : fault;
         }
         const auto parts = common::ending_parts_of(content);
