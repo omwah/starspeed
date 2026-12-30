@@ -35,6 +35,12 @@ public:
         /// `contact::dot`, `contact_wide::clamp`). 0 (the default, and the original games'): they
         /// are not.
         int mark_bodies = 0;
+        /// What it is drawn in: its rings, the line under a mark nearer than the middle of the
+        /// field and under one farther, a friend's mark, a missile's, and any other ship's (and the
+        /// box round the chosen one).
+        struct colour_set {
+            int rings = 2, near_mark = 2, far_mark = 10, friendly = 9, missile = 13, ship = 15;
+        } colours;
     };
 
     /// One thing the radar might show: where it is from the ship (the game's axes), what kind it is

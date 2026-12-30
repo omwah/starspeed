@@ -170,6 +170,54 @@ TEST(own_colours, a_sequence_draws_its_words_in_them_and_its_picture_as_it_is) {
             ASSERT_EQ(seen(frame, x, y), seen(*picture, x, y)) << x << ", " << y;
 }
 
+TEST(own_colours, a_menu_over_a_picture_in_full_colour_draws_its_words_in_the_games_colours) {
+    auto picture = std::make_shared<content::image>();
+    picture->width = 320, picture->height = 200;
+    picture->format = content::pixel_format::rgba8;
+    const content::rgb painted{11, 77, 143};
+    for (int i = 0; i < 320 * 200; ++i)
+        picture->pixels.insert(picture->pixels.end(), {painted.r, painted.g, painted.b, 255});
+    content::palette game;
+    game.colors[7] = rust, game.colors[8] = painted;
+    // (Named as the background, or by the older key alone.)
+    for (const char* const key : {"background", "full_colour"}) {
+        const auto read = sequence::read_menus(
+            std::string(R"({"pages": {"main_menu": {"space": [160, 100], ")") + key +
+                R"(": "p", "lines": {"x": 10, "y": 60, "width": 100, "step": 10},
+                 "colours": {"text": "gold", "highlight": 7},
+                 "choices": [{"label": "One", "action": "quit"},
+                             {"label": "Two", "action": "quit"}]}}})",
+            "menus.json", &names);
+        ASSERT_TRUE(read) << read.error().message;
+        const auto lines = [] {
+            std::vector<sequence::live_line> out;
+            for (const char* const words : {"One", "Two"})
+                out.push_back({{words, true}, [] { return ui::screen_action::none(); }});
+            return out;
+        };
+        const input::bindings bindings;
+        const input::input_state input(bindings);
+        const auto font = letters();
+        const ui::theme colours;
+        render::two_plane_renderer full(2, {160, 100});
+        render::indexed_renderer few({160, 100});
+        for (render::renderer* const r :
+             {static_cast<render::renderer*>(&full), static_cast<render::renderer*>(&few)}) {
+            sequence::menu_screen screen(
+                read->pages.at("main_menu"), lines, [&](std::string_view) { return picture; }, {},
+                game);
+            ui::screen_context ctx{*r, input, font, colours};
+            static_cast<void>(screen.update(ctx));
+            screen.draw(ctx);
+            const auto& frame = r->screen_image();
+            EXPECT_GT(count_of(frame, gold), 0) << key;
+            EXPECT_GT(count_of(frame, rust), 0) << key;
+            EXPECT_EQ(seen(frame, frame.width - 1, 0), painted) << key;
+            EXPECT_EQ(seen(frame, 0, frame.height - 1), painted) << key;
+        }
+    }
+}
+
 TEST(own_colours, a_menu_draws_its_words_in_them_and_its_background_as_it_is) {
     const auto picture = shades(160, 100, 230);
     const auto read = sequence::read_menus(

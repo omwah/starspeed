@@ -99,22 +99,20 @@ is clean has none. It reads and judges:
   cluster's file, the system and the path (the plain form), and a file there by the name as it is (`pell's
   landing.png`) that the page would not read. A game that leaves the system view out, or whose
   layout gives no `picture`, is told nothing.
-- **Pictures a screen cannot draw** (see [the game's palette](packs.md#the-games-palette)): a picture the game draws
-  only as a palette picture that is not one is a problem that says what the picture is and what to do
-  (`starspeed-pack picture`): a page's `background` in `menus.json` (full colour, alpha or grey), a system's picture and
-  the chart's `map` (full colour or alpha; a grey 8-bit picture is drawn there and is not reported), the engine room's
-  `backdrop`, and the `picture` of
+- **Pictures a screen cannot draw** (see [the game's palette](packs.md#the-games-palette)): one that
+  says no colours where a screen needs them is a problem that says what the picture is and what to do: a grey
+  `background` in `menus.json` or `backdrop` of the engine room, and a `picture`, not a palette one, of
   every flip-book of `scenes/2d/` a conversation of `dialog/` names (`pan`; one that names a scene
   that is not there, as `pan`, `terrain` or `ship_terrain`, is a problem too). A terrain may be in full colour, in a
   pack that says `format = 11` or later; a *warning* is given where such a pack has no palette for the talk's words, or
   the terrain gives `turns`, as its colours do not turn. A scene that cannot be read is told in its reader's words,
   naming its file.
-  So is a picture in full colour that would stop the game: the cockpit's `picture` and `bracket_picture`, a dial's
-  `picture`, a craft's `panel`, and the trading page's backdrop and sheet where neither is a palette picture.
+  So is a grey picture that would stop the game: the trading page's backdrop or sheet where the other is no palette picture either.
+  A main picture of a screen in full colour, with no palette picture beside it, is a problem in a pack that does not say `format = 12` or later.
   A `full_colour` beside one of these, in the cockpit or in a form's skin, that is not there or is not an RGB or RGBA
   picture is a problem too, and one of another shape than the palette picture or coarser than it is a warning.
   A part of a form's skin, or the `sheet` of `rules/fight_effects.json`, that is in full colour in a pack that does not
-  say `format = 11` or later is a problem, and so is a picture of [the ending](layouts-ending.md#an-ending-in-full-colour).
+  say `format = 11` or later is a problem (one of the cockpit's needs `format = 12`), and so is a picture of [the ending](layouts-ending.md#an-ending-in-full-colour).
   In a game without `truecolour = true`, and with no room or sprite in full colour, such an ending is a warning: it is
   shown in the nearest colours. So is a
   `pictures/ending.png` in full colour in a pack that has no palette for the colour numbers of its layout. A
@@ -333,21 +331,24 @@ or with more than 200000 files are refused, each naming the ledger and the place
 
 ## `picture`
 
-`starspeed-pack picture <in.png> <out.png> --palette <picture.png | palette.json | colours.json>` brings any PNG (palette, grey,
-full colour or with alpha, as an image generator gives them) onto the palette of a pack, and writes an 8-bit palette
-PNG that the game draws on its palette screens. It
+`starspeed-pack picture <in.png> <out.png> [--size WxH]` brings any PNG (full colour or with alpha, as an image generator
+gives them, a palette picture or grey) to the size a screen wants, and writes it in **full colour**, with its alpha. It
 
 - scales the picture by **averaging** the pixels each new pixel covers, to `--size WxH` (default: its own size). It
-  never crops. `--fit contain` (the default) keeps the proportions, centres the picture and pads the rest, with entry 0
-  (clear: not drawn) or with `--pad black` the allowed entry nearest to black; `--fit stretch` makes the picture exactly
-  the size, whatever its proportions. A picture made larger is averaged in the same way: by a whole number of times
-  it repeats its pixels, and by any other ratio a new pixel where two old ones meet is the average of both. The size
-  is at most 16384 by 16384 and at most 67108864 pixels in all (8192 by 8192), the most the game reads of a picture;
+  never crops. `--fit contain` (the default) keeps the proportions, centres the picture and pads the rest, clear or with
+  `--pad black` in black; `--fit stretch` makes the picture exactly the size, whatever its proportions. A picture made
+  larger is averaged in the same way: by a whole number of times it repeats its pixels, and by any other ratio a new
+  pixel where two old ones meet is the average of both. The size is at most 16384 by 16384 and at most 67108864 pixels in
+  all (8192 by 8192), the most the game reads of a picture. Entry 0 of a palette picture is clear.
+
+With `--palette <picture.png | palette.json | colours.json>` it writes an 8-bit palette PNG instead, for a pack that
+keeps its art on one palette. It then
+
 - maps each pixel to the **nearest** colour (red, green and blue weighted 2, 3 and 1) among the entries `--entries` allows
   (runs of 1 to 255, as `1-239` (the default) or `1-63,96-215`). An opaque pixel never takes entry 0, which is clear; a
-  pixel of an RGBA picture that is less than half opaque (after scaling) is clear, and so is entry 0 of a palette picture.
-  Name only the scenic entries (the example's `tools/palette.py` lists them), so that scenery does not take the colours
-  of the drawn parts or the ending's ramp;
+  pixel that is less than half opaque (after scaling) is clear. `--pad black` pads with the allowed entry nearest to
+  black. Name only the scenic entries (the example's `tools/palette.py` lists them), so that scenery does not take the
+  colours of the drawn parts or the ending's ramp;
 - writes the **whole 256-entry palette** of `--palette`, unchanged, so that all of a pack's pictures stay on the same
   palette. `--palette` is a picture of the pack (a palette picture; its palette is the one used) or a `.json` list of 1 to
   256 `[red, green, blue]`, entry 0 first, the entries it does not give black, or a pack's `colours.json`, for [the palette](packs.md#the-colours-file-coloursjson)
@@ -356,7 +357,8 @@ PNG that the game draws on its palette screens. It
 - does not dither unless `--dither` is given (an ordered 4 by 4 dither, which hides the steps between entries in
   gradients and adds a texture to flat paint).
 
-It prints what it wrote, for example `wrote pictures/title.png: 640 by 360, palette picture on pictures/chart_table.png,
+It prints what it wrote, for example `wrote pictures/title.png: 1280 by 720, a full-colour picture`, or on a palette
+`wrote pictures/title.png: 640 by 360, palette picture on pictures/chart_table.png,
 60 of 239 entries used, mean error 36.8` (the mean distance of a pixel's colour from the entry it took, in red, green and blue steps; at most
 about 442). The input and output may be the same file: the picture is written beside it and moved over it, so that a
 failure leaves the old one. The command's exit status is 0 when it wrote the picture, 1 when it could not
@@ -376,7 +378,7 @@ palette picture. For each picture that is not a palette picture it says so (`a f
 picture with alpha` for an RGBA one that is not wholly opaque, `a grey picture without a palette`), and for each palette
 picture on another palette it names the entries in which they differ (`in entries 216-239`). Pictures on the palette
 are not listed; the last line counts all. Exit status 0 whenever it can tell (a picture that is full colour is not an
-error here: only some screens need a palette picture, and `check` says which), 1 if the pack or the reference cannot be
+error here: every screen takes one, and only the frames of a flip-book speaker need a palette picture), 1 if the pack or the reference cannot be
 read.
 
 ## `cuts`

@@ -41,7 +41,7 @@ int size_part(const std::string& text) {
     return value >= 1 && value <= 16384 ? value : 0;
 }
 
-/// `starspeed-pack picture`: brings a picture onto a palette.
+/// `starspeed-pack picture`: brings a picture to a size, and onto a palette if one is named.
 int run_picture(const std::vector<std::string>& args, std::ostream& out, std::ostream& err) {
     picture_options options;
     std::vector<std::string> files;
@@ -85,7 +85,7 @@ int run_picture(const std::vector<std::string>& args, std::ostream& out, std::os
                 err << core::tr("run.entries_entries_pixel_may_take");
                 return 2;
             }
-            options.entries = *runs;
+            options.entries = *runs, options.entries_given = true;
         } else if (a == "--dither") {
             options.dither = true;
         } else if (!a.starts_with("--")) {
@@ -94,11 +94,11 @@ int run_picture(const std::vector<std::string>& args, std::ostream& out, std::os
             return usage(err);
         }
     }
-    if (files.size() != 2 || options.palette.empty()) {
-        if (files.size() == 2)
-            err << core::tr("run.starspeed_pack_picture_needs_palette");
-        else
-            usage(err);
+    if (files.size() != 2)
+        return usage(err);
+    if (options.palette.empty() && (options.dither || options.entries_given)) {
+        err << core::tr("run.picture_option_needs_palette",
+                        {options.dither ? "--dither" : "--entries"});
         return 2;
     }
     const auto done = convert_picture(files[0], files[1], options);

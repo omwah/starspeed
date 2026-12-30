@@ -16,6 +16,7 @@
 #include "games/wide/supply/cinematic_layout_json.h"
 #include "games/wide/supply/lighting_json.h"
 #include "games/wide/supply/mesh_content.h"
+#include "games/wide/supply/pack_colours.h"
 #include "games/wide/supply/ports_json.h"
 #include "games/wide/supply/sprite_json.h"
 #include "games/wide/supply/stand_ins_json.h"
@@ -704,11 +705,13 @@ core::result<void> read_pack_numbers(const vfs::vfs& files, hooks::game_data& da
                                                                core::tr(narrow_world_refused));
             }
     // (What a blow shows: the pack's own file only, and only where the fight keeps blows.)
+    const auto names = supply::colour_names_in(files); // (wrong ones are told of with the content)
     if (const auto layers = files.read_layers(common::fight_effects_file); layers)
         for (const auto& layer : *layers)
             if (layer.origin == pack) {
                 const std::string text(layer.data.begin(), layer.data.end());
-                if (auto added = common::add_game_data(data, common::fight_effects_file, text);
+                if (auto added = common::add_game_data(data, common::fight_effects_file, text,
+                                                       names ? &*names : nullptr);
                     !added)
                     return added;
             }
@@ -1089,6 +1092,9 @@ core::result<loaded_pack> load_pack(const vfs::vfs& files, pack_manifest manifes
     // noise, or its page left out without a word.)
     if (const auto faults = palette_picture_faults(files, **content); !faults.empty())
         return std::unexpected(faults.front().error());
+    // (The effects' own colours take their entries before anything is coloured by the palette.)
+    combat::replace_colours(from.data.fight_effects,
+                            [&](int colour) { return (*content)->fight_entry(colour); });
     from.content = std::move(*content);
     auto campaign =
         common::campaign::load_with(files, save_dir, std::move(from), std::move(chance));

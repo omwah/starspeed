@@ -6,7 +6,6 @@
 #include "games/common/preferences.h"
 #include "games/common/screens/pilot_screen.h"
 #include "games/common/screens/star_map_dots.h"
-#include "games/common/supply/picture_words.h"
 #include "games/common/ui/colour_places.h"
 
 #include <algorithm>
@@ -630,7 +629,7 @@ ui::page_scheme campaign::menu_scheme() const {
     // from 240. Over a cockpit they are the cockpit's, and stay with it.)
     const auto backdrop = pages.over_cockpit() || pages.backdrop.empty()
                               ? nullptr
-                              : content_->picture(pages.backdrop);
+                              : laid_picture_of(pages.backdrop, pages.space).entries;
     const auto toolkit = ui::toolkit_colours();
     for (const auto& [name, entry] : asked.theme) {
         if (entry < 0) {
@@ -750,11 +749,13 @@ std::unique_ptr<ui::screen> campaign::make_chart() {
     if (const auto& look = content_->chart_layout().map;
         look && (mode == chart_mode::space ||
                  (fights_part().flight_math && (!mode || *mode == chart_mode::map)))) {
-        if (auto picture = content_->picture(look->picture)) {
+        // (A map in full colour is as large as the rest of the page, right and down of its place.)
+        const auto& page = content_->chart_layout().space;
+        const core::layout_space room{page.width - look->at.x, page.height - look->at.y,
+                                      page.shape};
+        if (auto laid = laid_picture_of(look->picture, room, {}, look->full_colour); laid.entries) {
             screens::starmap_screen::map_assets map;
-            map.picture = std::move(picture);
-            if (!look->full_colour.empty())
-                map.view = content_->picture(look->full_colour);
+            map.picture = std::move(laid.entries), map.view = std::move(laid.full);
             map.math = fights_part().flight_math;
             const auto& words = chart_part().chart_text;
             if (words.size() >= 2)
@@ -770,9 +771,8 @@ std::unique_ptr<ui::screen> campaign::make_chart() {
                         stderr);
             }
             if (look->dim) {
-                map.dim_picture = content_->picture(look->dim->picture);
-                if (!look->dim->full_colour.empty())
-                    map.dim_view = content_->picture(look->dim->full_colour);
+                auto dimmed = laid_picture_of(look->dim->picture, room, {}, look->dim->full_colour);
+                map.dim_picture = std::move(dimmed.entries), map.dim_view = std::move(dimmed.full);
                 if (!map.dim_picture && missing_pictures_.insert(look->dim->picture).second)
                     std::fputs(
                         core::tr("campaign_chart.chart_has_no_dim_picture", {look->dim->picture})
@@ -817,14 +817,6 @@ std::unique_ptr<ui::screen> campaign::make_chart() {
                     return legs_for(far).size() <= 1;
                 };
             }
-            // (A map is drawn only on a palette picture: with any other the list is drawn, which
-            // the chart does not say, so it is said here, once for each picture.)
-            if (map.picture->format != content::pixel_format::indexed8 &&
-                missing_pictures_.insert("palette:" + look->picture).second)
-                std::fputs(core::tr("campaign_chart.charts_map_pictures_png_map",
-                                    {look->picture, supply::not_palette_words(*map.picture)})
-                               .c_str(),
-                           stderr);
             chart->follow_turning(
                 [this] { return !preferences_ || preferences_->values().video.star_map_turns; });
             chart->set_map(std::move(map));
@@ -852,6 +844,7 @@ std::unique_ptr<ui::screen> campaign::make_chart() {
             a.cockpit.view = fights_part().cockpit_view;
             a.cockpit.layout = cockpit_layout_in_use();
             a.cockpit.dial_sheets = dial_sheets_in_use();
+            a.cockpit.glow_pictures = glow_pictures_of(a.cockpit.layout);
             a.cockpit.lights = fights_part().lights;
             for (std::size_t i = 0; i < a.cockpit.glow_shades.size(); ++i)
                 a.cockpit.glow_shades[i] = static_cast<std::uint16_t>(fights_part().glow_shades[i]);
@@ -1009,6 +1002,7 @@ std::optional<screens::status_screen::assets> campaign::status_assets() {
     a.cockpit.view = fights_part().cockpit_view;
     a.cockpit.layout = cockpit_layout_in_use();
     a.cockpit.dial_sheets = dial_sheets_in_use();
+    a.cockpit.glow_pictures = glow_pictures_of(a.cockpit.layout);
     a.cockpit.lights = fights_part().lights;
     for (std::size_t i = 0; i < a.cockpit.glow_shades.size(); ++i)
         a.cockpit.glow_shades[i] = static_cast<std::uint16_t>(fights_part().glow_shades[i]);
@@ -1021,7 +1015,11 @@ std::optional<screens::status_screen::assets> campaign::status_assets() {
     if (auto layout = content_->window_pages(); layout.over_cockpit())
         a.layout = std::move(layout);
     // The four resources' icons: pieces of a picture, 19 x 17, in the order of the page's counts.
-    if (const auto picture = content_->picture(ending_part().status_picture_name)) {
+    if (auto picture = content_->picture(ending_part().status_picture_name)) {
+        // (The icons are cut from it byte by byte.)
+        if (picture->format == content::pixel_format::rgba8)
+            picture = std::make_shared<const content::image>(
+                screens::entries_nearest(*picture, a.palette, {}));
         constexpr std::array<std::array<int, 2>, 4> at{
             {{1, 1}, {1, 0x13}, {0x15, 1}, {0x15, 0x13}}};
         for (std::size_t i = 0; i < 4; ++i) {
@@ -1332,14 +1330,10 @@ std::unique_ptr<ui::screen> campaign::make_system_screen(entt::entity system) {
             // file name; a missing picture is told by the last.)
             std::string name;
             auto picture = system_picture(area->folder, info.key(), &name);
-            // (The page draws only a palette picture and leaves out any other, which it does not
-            // say, so it is said here, once for each picture.)
-            if (picture && picture->format != content::pixel_format::indexed8 &&
-                missing_pictures_.insert("palette:" + name).second)
-                std::fputs(core::tr("campaign_chart.system_pages_picture_pictures_png",
-                                    {name, supply::not_palette_words(*picture)})
-                               .c_str(),
-                           stderr);
+            // (One in full colour brings no colours for the page's words: they are the game's.)
+            if (picture && picture->format == content::pixel_format::rgba8)
+                if (const auto colours = content_->game_colours(); colours && *colours)
+                    page->set_colours(**colours);
             if (picture)
                 page->set_picture(std::move(picture));
             else if (missing_pictures_.insert(name).second)

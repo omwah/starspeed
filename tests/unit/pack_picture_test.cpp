@@ -58,6 +58,43 @@ fs::path reference_in(const fs::path& dir) {
     return dir / "reference.png";
 }
 
+TEST(pack_picture, with_no_palette_a_picture_is_scaled_in_full_colour_with_its_alpha) {
+    const auto dir = fresh("pic_full");
+    // (its clear left half is of another colour, which must not run into the rest)
+    write_rgba_picture(dir / "in.png", 6, 4, [](int x, int) {
+        return x < 3 ? std::array<int, 4>{255, 0, 0, 0} : std::array<int, 4>{10, 200, 30, 255};
+    });
+    const auto make = [&](const char* pad) {
+        const auto r = run_tool({"picture", (dir / "in.png").string(), (dir / "out.png").string(),
+                                 "--size", "2x4", "--pad", pad});
+        EXPECT_EQ(r.status, 0) << r.err;
+        return read_back(dir / "out.png");
+    };
+    const auto out = make("clear");
+    ASSERT_EQ(out.format, content::pixel_format::rgba8);
+    ASSERT_EQ(out.width, 2);
+    ASSERT_EQ(out.height, 4);
+    const auto pixel = [](const content::image& p, int x, int y) {
+        const auto at = p.pixels.begin() + (y * p.width + x) * 4;
+        return std::array<int, 4>{at[0], at[1], at[2], at[3]};
+    };
+    EXPECT_EQ(pixel(out, 1, 1), (std::array<int, 4>{10, 200, 30, 255}));
+    EXPECT_EQ(pixel(out, 0, 1)[3], 0);
+    EXPECT_EQ(pixel(out, 0, 0)[3], 0) << "the padding";
+    EXPECT_EQ(pixel(make("black"), 0, 0), (std::array<int, 4>{0, 0, 0, 255}));
+    // (What chooses among a palette's entries needs one.)
+    for (const std::vector<std::string>& more :
+         {std::vector<std::string>{"--dither"}, std::vector<std::string>{"--entries", "1-9"}}) {
+        std::vector<std::string> args{"picture", (dir / "in.png").string(),
+                                      (dir / "none.png").string()};
+        args.insert(args.end(), more.begin(), more.end());
+        const auto r = run_tool(args);
+        EXPECT_EQ(r.status, 2);
+        EXPECT_NE(r.err.find("--palette"), std::string::npos) << r.err;
+        EXPECT_FALSE(fs::exists(dir / "none.png"));
+    }
+}
+
 TEST(pack_picture, a_full_colour_picture_is_written_on_the_palette_of_the_reference) {
     const auto dir = fresh("pic_palette");
     const auto reference = reference_in(dir);
@@ -239,7 +276,6 @@ TEST(pack_picture, a_bad_command_line_or_input_is_told) {
     write_rgba_picture(dir / "in.png", 4, 4,
                        [](int, int) { return std::array<int, 4>{1, 2, 3, 255}; });
     const auto in = (dir / "in.png").string(), out = (dir / "out.png").string();
-    EXPECT_EQ(run_tool({"picture", in, out}).status, 2); // (no palette)
     EXPECT_EQ(run_tool({"picture", in, out, "--palette", reference, "--size", "640"}).status, 2);
     EXPECT_EQ(run_tool({"picture", in, out, "--palette", reference, "--entries", "0-5"}).status, 2);
     EXPECT_EQ(run_tool({"picture", in, out, "--palette", reference, "--fit", "crop"}).status, 2);

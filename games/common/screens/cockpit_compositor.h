@@ -23,6 +23,9 @@
 
 namespace starspeed::games::screens {
 
+/// Puts the pack's own colours of `layout` in their entries.
+void show_own_colours(render::renderer& r, const cockpit_layout& layout);
+
 /// The cockpit's picture: palette indices over the whole of the layout's space (over the plain
 /// view only, for a fight without a cockpit picture), with what each part of the cockpit puts in
 /// it. Shown on any renderer by `show`, a block of pixels to a unit where the renderer has more.
@@ -70,8 +73,14 @@ public:
     /// The panel (`panel`, the cockpit picture with its lights painted) with the view cleared,
     /// the gun's meter, the crosses, the slider and fuel gauge (cut from `cockpit`), and the
     /// hull bar's row and the message bar cleared.
+    ///
+    /// Where `full` is a cockpit in full colour alone (`cockpit_view::alone`) nothing is found by
+    /// its colour number: the slider and the fuel gauge are pieces of that picture (laid on
+    /// `full`), the dark rows of the meter and the cells of the crosses, 3 by 4 units each, are
+    /// filled, and what is cleared in a palette picture shows the picture.
     void compose_panel(std::span<const std::uint8_t> panel, const content::image& cockpit,
-                       const panel_readings& readings, const light_colours& lights);
+                       const panel_readings& readings, const light_colours& lights,
+                       cockpit_view* full = nullptr);
     /// The plain view, all black.
     void clear();
 
@@ -112,9 +121,10 @@ public:
     /// is on the place. Its plate, where it has one, is lit when a place is chosen. A gauge lays
     /// its face and the needle frame that its reading is of its full one, from 0 to the last,
     /// then its lamp (`in_sight`) and its lit plate; one that names an item lays its seat and a
-    /// dark plate instead while the part is not fitted and working.
+    /// dark plate instead while the part is not fitted and working. A sheet in full colour has its
+    /// frames laid on `full` instead (null: it is left out).
     void draw_dials(std::span<const std::shared_ptr<const content::image>> sheets,
-                    std::span<const dial_state> states);
+                    std::span<const dial_state> states, cockpit_view* full = nullptr);
 
     /// The stars in `window`, each pushed one as the line of its push; `percent` of the line is
     /// drawn (all of it by default, as the original games do; at 0 each is a point where the push
@@ -139,11 +149,14 @@ public:
 
     /// The missile's panel (`panel`; the turret's view has none and is all black) with the
     /// view's rows and the radar's field cleared.
-    /// `place` is where the craft's own places are (null: the layout's `missile`).
+    /// `place` is where the craft's own places are (null: the layout's `missile`). `alone`: the
+    /// panel is in full colour alone, and is seen in the radar's field too.
     void start_missile_panel(std::span<const std::uint8_t> panel, bool turret,
-                             const cockpit_layout::missile_place* place = nullptr);
+                             const cockpit_layout::missile_place* place = nullptr,
+                             bool alone = false);
     /// What the craft flown reads on the missile's panel: the systems' bars gone dark, and its
-    /// hull, speed and charge as pieces of `picture` risen by each.
+    /// hull, speed and charge as pieces of `picture` risen by each. Over a panel in full colour
+    /// alone, `full`, the bars are darkened and the pieces are its own.
     struct craft_readings {
         int hull_rise = 0, speed_rise = 0, charge_rise = 0;
     };
@@ -152,7 +165,8 @@ public:
     };
     void missile_gauges(const content::image& picture, std::span<const dark_place> dark,
                         const craft_readings& craft,
-                        const cockpit_layout::missile_place* place = nullptr);
+                        const cockpit_layout::missile_place* place = nullptr,
+                        cockpit_view* full = nullptr);
 
     /// The bay's doors `tick` ticks after they appear.
     void doors(const content::image& doors, int tick);

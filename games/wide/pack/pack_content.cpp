@@ -45,6 +45,7 @@
 
 #include <algorithm>
 #include <array>
+#include <bitset>
 #include <cctype>
 #include <cstddef>
 #include <cstdint>
@@ -345,6 +346,96 @@ public:
         colour_names_ = std::move(*colours);
         return {};
     }
+    /// How the cockpit's files give a colour that is no entry.
+    ui::own_colours read_with() const {
+        return {&colour_names_, [this](int own) { return fight_entry(own); }};
+    }
+    /// The entries `value` draws in, of a file of the cockpit, the fights or the pages in the
+    /// cockpit's window: the numbers under keys of colours (`colour`), and what its pictures are
+    /// drawn in.
+    void note_entries(const json& value, bool colour, std::bitset<256>& used) const {
+        static constexpr std::string_view colours[] = {"glow_shades", "dark_bar", "ring", "back",
+                                                       "frame",       "off",      "on",   "edge",
+                                                       "lit",         "shadow",   "blink"};
+        static constexpr std::string_view pictures[] = {"picture", "panel",    "frame",
+                                                        "sheet",   "backdrop", "bracket_picture"};
+        if (value.is_number_integer()) {
+            if (const auto n = value.get<long long>(); colour && n >= 0 && n < 256)
+                used.set(static_cast<std::size_t>(n));
+        } else if (value.is_array()) {
+            for (const auto& one : value)
+                note_entries(one, colour, used);
+        } else if (value.is_object()) {
+            for (const auto& [key, one] : value.items()) {
+                if (one.is_string() && std::ranges::find(pictures, key) != std::end(pictures)) {
+                    if (const auto shown = picture(one.get<std::string>()))
+                        used |= ui::entries_used(*shown);
+                    continue;
+                }
+                note_entries(one,
+                             colour || key.find("colour") != std::string::npos ||
+                                 std::ranges::find(colours, key) != std::end(colours),
+                             used);
+            }
+        }
+    }
+    /// Finds which entries are free for the pack's own colours where the cockpit is shown: those
+    /// that no picture, number or model of the cockpit, the fights and the pages in its window is
+    /// drawn in, below the entries the ships of a fight bring their own colours for.
+    void find_fight_places() const {
+        std::bitset<256> used;
+        std::string cockpit;
+        for (const auto& path : files_.list()) {
+            if (!path.ends_with(".json") ||
+                !(path.starts_with("layouts/") || path.starts_with("content/") ||
+                  path == "rules/fight_effects.json"))
+                continue;
+            const auto text = text_at(path);
+            const auto parsed = text && *text ? json::parse(**text, nullptr, false) : json();
+            if (!parsed.is_object())
+                continue;
+            note_entries(parsed, false, used);
+            if (path == "content/cockpit.json")
+                for (const char* key : {"full_colour", "picture"})
+                    if (const auto at = parsed.find(key); at != parsed.end() && at->is_string())
+                        cockpit = at->get<std::string>();
+        }
+        const auto shown = colours_of(cockpit);
+        auto& places = fight_places_.emplace(shown ? shown->colors : supply::built_in_palette());
+        places.keep(used);
+        // (The numbers the instruments draw in where a record says nothing, the radar's among
+        // them, are the original layout's.)
+        for (int entry = 1; entry <= 16; ++entry)
+            places.keep(entry);
+        for (int entry = 192; entry < 256; ++entry)
+            places.leave(entry);
+        const auto keep_changing = [&](const screens::cockpit_layout& layout) {
+            const auto changing = screens::changing_entries(layout);
+            for (int entry = 1; entry < 256; ++entry)
+                if (changing.test(static_cast<std::size_t>(entry)))
+                    places.leave(entry);
+            for (const int entry :
+                 {int{layout.missile.name_colour}, int{layout.missile.name_shadow},
+                  int{layout.missile.filler_colour}, int{layout.fuel.line_colour}})
+                places.keep(entry);
+        };
+        keep_changing(screens::original_cockpit_layout());
+        // (Read over with no entries for the own colours: those it gives are what is wanted.)
+        const std::string path = "layouts/cockpit.json";
+        if (const auto text = text_at(path); text && *text)
+            if (const auto layout =
+                    screens::read_cockpit_layout(**text, path, {&colour_names_, {}}))
+                keep_changing(*layout);
+    }
+    /// Takes the entries of the own colours of the 3D scenes' cockpits, before anything is
+    /// coloured by the palette. (A record that is wrong is told of by its scene.)
+    core::result<void> read_scene_cockpits() {
+        for (const auto& path : files_.list())
+            if (path.starts_with("layouts/cockpits/") && path.ends_with(".json"))
+                if (const auto text = text_at(path); text && *text)
+                    (void)screens::read_cockpit_layout(**text, path, read_with());
+        return {};
+    }
     /// Reads what the pack gives of the ship tables: the boxes shots are tested against,
     /// `content/hit_boxes.json`, as lists.
     core::result<void> read_ship_tables() {
@@ -364,7 +455,7 @@ public:
         if (!cockpit)
             return std::unexpected(cockpit.error());
         if (*cockpit) {
-            auto read = supply::read_cockpit_content_json(**cockpit, cockpit_path);
+            auto read = supply::read_cockpit_content_json(**cockpit, cockpit_path, read_with());
             if (!read)
                 return std::unexpected(read.error());
             cockpit_ = std::move(*read);
@@ -463,7 +554,7 @@ public:
         auto text = text_at(path);
         if (!text || !*text)
             return text ? core::result<void>{} : std::unexpected(text.error());
-        auto read = screens::read_cockpit_layout(**text, path);
+        auto read = screens::read_cockpit_layout(**text, path, read_with());
         if (!read)
             return std::unexpected(read.error());
         // (A bar that reads an item the game does not have would read nothing for ever: with the
@@ -834,7 +925,27 @@ public:
     }
     /// The cockpit's layout record (none: the pack has no cockpit of its own).
     std::optional<screens::cockpit_layout> cockpit_layout() const override {
-        return cockpit_layout_;
+        auto out = cockpit_layout_;
+        if (out)
+            out->own = fight_colours();
+        return out;
+    }
+    std::vector<screens::cockpit_layout::own_entry> fight_colours() const override {
+        std::vector<screens::cockpit_layout::own_entry> out;
+        if (fight_places_)
+            for (const auto& [entry, c] : fight_places_->placed())
+                out.push_back({entry, {c.r, c.g, c.b}});
+        return out;
+    }
+    int fight_entry(int own) const override {
+        if (!ui::is_own_colour(own))
+            return own;
+        if (!fight_places_)
+            find_fight_places();
+        return fight_places_->entry(own);
+    }
+    std::vector<content::rgb> fight_colours_left_out() const override {
+        return fight_places_ ? fight_places_->left_out() : std::vector<content::rgb>{};
     }
     std::optional<screens::cinematic_layout> cinematic_layout() const override {
         return cinematic_;
@@ -990,12 +1101,32 @@ public:
     /// The colours of a pack's models: the palette its cockpit's picture carries (a pack's pictures
     /// share one palette, and its meshes are coloured by entries of it).
     std::optional<formats::palette_range> colours(std::string_view) const override {
-        if (cockpit_.picture.empty())
+        auto out = colours_of(cockpit_.picture);
+        // (What is coloured by the nearest entry must know which are other colours now.)
+        if (out && fight_places_)
+            for (const auto& [entry, colour] : fight_places_->placed())
+                out->colors.colors[static_cast<std::size_t>(entry)] = colour;
+        return out;
+    }
+    /// The colours of the cockpit whose picture is `name`.
+    std::optional<formats::palette_range> colours_of(const std::string& name) const {
+        if (name.empty())
             return std::nullopt;
-        const auto shown = picture(cockpit_.picture);
-        if (!shown || !shown->pal)
+        const auto shown = picture(name);
+        if (!shown)
             return std::nullopt;
         formats::palette_range range;
+        if (shown->format == content::pixel_format::rgba8) {
+            // (One in full colour has none: the numbers mean the game's own.)
+            const auto own = game_colours();
+            if (!own || !*own)
+                return std::nullopt;
+            range.first = 0, range.last = 255;
+            range.colors = **own;
+            return range;
+        }
+        if (!shown->pal)
+            return std::nullopt;
         range.first = shown->pal_first;
         range.last = shown->pal_last;
         range.colors = *shown->pal;
@@ -1378,6 +1509,7 @@ private:
     std::optional<screens::cockpit_layout> cockpit_layout_;
     std::optional<screens::system_view_layout> system_view_;
     ui::colour_names colour_names_;
+    mutable std::optional<ui::colour_places> fight_places_; ///< (none: no own colour yet)
     std::optional<ui::boxes_layout> boxes_;
     std::vector<supply::place_encounter> encounters_;
     std::vector<supply::system_body_layout> body_layouts_;
@@ -1404,6 +1536,7 @@ read_all(std::unique_ptr<pack_content> content) {
                             &pack_content::read_ship_tables,
                             &pack_content::read_chart_layout,
                             &pack_content::read_cockpit_layout,
+                            &pack_content::read_scene_cockpits,
                             &pack_content::read_engine_room_layout,
                             &pack_content::read_ending_layout,
                             &pack_content::read_system_view_layout,

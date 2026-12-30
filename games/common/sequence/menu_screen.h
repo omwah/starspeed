@@ -2,6 +2,7 @@
 // A page of a game's menus on display: its pictures and words, and its lines, chosen with the
 // keys, a pad or the pointer.
 
+#include "games/common/screens/page_draw.h"
 #include "games/common/sequence/menus.h"
 #include "games/common/sequence/sequence_screen.h"
 #include "games/common/ui/colour_places.h"
@@ -34,7 +35,8 @@ public:
     /// `lines` gives the page's lines; `pictures` its background; `scheme` the colours of its
     /// buttons, where it has them (`menu_page::buttons`).
     menu_screen(menu_page page, std::function<std::vector<live_line>()> lines,
-                const picture_source& pictures, ui::page_scheme scheme = {});
+                const picture_source& pictures, ui::page_scheme scheme = {},
+                std::optional<content::palette> colours = {});
 
     std::string_view name() const override { return page_.name; }
     core::layout_space layout() const override { return page_.space; }
@@ -65,8 +67,10 @@ private:
     std::vector<std::function<ui::screen_action()>> does_;
     std::shared_ptr<const content::image> background_;
     std::shared_ptr<const content::image> view_; ///< the page's picture in full colour, if any
+    screens::kept_pictures kept_;
     ui::menu_list menu_;
     ui::page_scheme scheme_;
+    std::optional<content::palette> colours_; ///< the game's, for a page with no other picture
     ui::control_set set_;
     ui::control_skin skin_;
     std::vector<std::pair<int, content::rgb>> put_; ///< the entries that hold the scheme's colours

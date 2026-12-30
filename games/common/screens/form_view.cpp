@@ -393,8 +393,13 @@ void form_view::draw(ui::screen_context& ctx) {
     r.clear(0, static_cast<render::color_index>(look_.look.clear));
     if (look_.look.backdrop)
         r.draw_sprite({}, 0, 0, *look_.look.backdrop);
-    draw_view_over(r, pictures_, look_.look.view.get(),
-                   {0, 0, look_.space.width, look_.space.height});
+    // (With nothing under it, a display of 256 colours shows it too, in the nearest.)
+    if (look_.look.view && !look_.look.backdrop)
+        pictures_.draw(r, *look_.look.view, {0, 0, look_.space.width, look_.space.height},
+                       {.how = picture_look::fit::stretch});
+    else
+        draw_view_over(r, pictures_, look_.look.view.get(),
+                       {0, 0, look_.space.width, look_.space.height});
     set_.draw(r, ctx.font, look_.look.looks);
 }
 

@@ -400,6 +400,9 @@ core::result<screens::window_pages_layout> read_window_pages_layout(std::string_
                           : core::tr("window_layout_json.full_colour_must_plain_name"));
         return std::unexpected(read.error());
     }
+    // (One in full colour with nothing under it is the backdrop itself.)
+    if (out.backdrop.empty())
+        out.backdrop = std::exchange(out.full_colour, {});
     if (out.over_cockpit() && (out.space.width != 320 || out.space.height != 200)) {
         read.fail("", core::tr("window_layout_json.cockpit_320_200_layout_over"));
         return std::unexpected(read.error());

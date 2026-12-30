@@ -1,5 +1,5 @@
-// `starspeed-pack picture` and `starspeed-pack palette`: bringing a picture of any kind onto the
-// palette of a pack, and telling which pictures of a pack are not on it.
+// `starspeed-pack picture` and `starspeed-pack palette`: bringing a picture of any kind to a size
+// and, if asked, onto the palette of a pack, and telling which pictures of a pack are not on it.
 #include "content/content.h"
 #include "core/words.h"
 #include "formats/modern/png.h"
@@ -298,9 +298,73 @@ std::optional<std::vector<std::pair<int, int>>> parse_entry_runs(const std::stri
     return runs;
 }
 
+namespace {
+
+/// Writes `result` as the PNG `out`.
+core::result<void> write_picture(const content::image& result, const fs::path& out) {
+    const auto bytes = formats::encode_png(result);
+    if (!bytes)
+        return core::fail(bytes.error().code, out.generic_string() + ": " + bytes.error().message);
+    std::error_code ec;
+    if (!out.parent_path().empty())
+        fs::create_directories(out.parent_path(), ec);
+    // (A link is followed, so that the picture it leads to is the one made and the link stays.)
+    fs::path target = out;
+    if (fs::is_symlink(fs::symlink_status(out, ec))) {
+        const auto resolved = fs::weakly_canonical(out, ec);
+        if (!ec)
+            target = resolved;
+    }
+    const auto write_to = [&](const fs::path& path, std::ios::openmode mode) {
+        std::ofstream file(path, std::ios::binary | mode);
+        if (!file)
+            return false;
+        file.write(reinterpret_cast<const char*>(bytes->data()),
+                   static_cast<std::streamsize>(bytes->size()));
+        file.close();
+        return static_cast<bool>(file);
+    };
+    // (Written beside the picture and moved over it, so that a write that fails leaves nothing new,
+    // and a picture made in place is never half of one; the old picture's permissions go to the new
+    // one where they can. Where the part file cannot be made, in a folder that cannot be written
+    // to, the picture is written directly if it can be: nothing else is left beside it.)
+    fs::path part = target;
+    part += ".part";
+    bool written = false;
+    {
+        std::ofstream probe(part, std::ios::binary | std::ios::trunc);
+        if (probe) {
+            probe.close();
+            if (write_to(part, std::ios::trunc)) {
+                std::error_code ignored;
+                if (fs::exists(target, ignored))
+                    fs::permissions(part, fs::status(target, ignored).permissions(),
+                                    fs::perm_options::replace, ignored);
+                std::error_code moved;
+                fs::rename(part, target, moved);
+                written = !moved;
+            }
+            if (!written) {
+                std::error_code ignored;
+                fs::remove(part, ignored);
+            }
+        } else if (fs::is_regular_file(target, ec)) {
+            written = write_to(target, std::ios::trunc);
+        }
+    }
+    if (!written)
+        return core::fail(core::errc::io,
+                          core::tr("picture.cannot_written", {out.generic_string()}));
+    return {};
+}
+
+} // namespace
+
 core::result<std::string> convert_picture(const fs::path& in, const fs::path& out,
                                           const picture_options& options) {
-    const auto pal = read_palette(options.palette);
+    const bool on_palette = !options.palette.empty();
+    const auto pal = on_palette ? read_palette(options.palette)
+                                : core::result<content::palette>(content::palette{});
     if (!pal)
         return std::unexpected(pal.error());
     const auto source = read_picture(in);
@@ -334,6 +398,33 @@ core::result<std::string> convert_picture(const fs::path& in, const fs::path& ou
     const planes inner = (inner_width == source->width && inner_height == source->height)
                              ? std::move(start)
                              : scaled(start, inner_width, inner_height);
+
+    if (!on_palette) {
+        content::image result;
+        result.width = width, result.height = height;
+        result.format = content::pixel_format::rgba8;
+        const std::uint8_t solid = options.pad == picture_pad::black ? 255 : 0;
+        for (int i = 0; i < width * height; ++i)
+            result.pixels.insert(result.pixels.end(), {0, 0, 0, solid});
+        for (int y = 0; y < inner_height; ++y)
+            for (int x = 0; x < inner_width; ++x) {
+                const float* p = inner.at(x, y);
+                auto* to = &result.pixels[(static_cast<std::size_t>(top + y) *
+                                               static_cast<std::size_t>(width) +
+                                           static_cast<std::size_t>(left + x)) *
+                                          4];
+                const auto byte = [](float v) {
+                    return static_cast<std::uint8_t>(std::clamp(std::lround(v), 0l, 255l));
+                };
+                for (int c = 0; c < 3; ++c)
+                    to[c] = p[3] > 0 ? byte(p[c] / p[3]) : std::uint8_t{0};
+                to[3] = byte(p[3] * 255.f);
+            }
+        if (auto ok = write_picture(result, out); !ok)
+            return std::unexpected(ok.error());
+        return core::tr("picture.wrote_in_full_colour",
+                        {out.generic_string(), width, height, kind_words(kind_of(result))});
+    }
 
     content::image result;
     result.width = width;
@@ -407,59 +498,8 @@ core::result<std::string> convert_picture(const fs::path& in, const fs::path& ou
                           static_cast<std::size_t>(left + x)] = index;
         }
 
-    const auto bytes = formats::encode_png(result);
-    if (!bytes)
-        return core::fail(bytes.error().code, out.generic_string() + ": " + bytes.error().message);
-    std::error_code ec;
-    if (!out.parent_path().empty())
-        fs::create_directories(out.parent_path(), ec);
-    // (A link is followed, so that the picture it leads to is the one made and the link stays.)
-    fs::path target = out;
-    if (fs::is_symlink(fs::symlink_status(out, ec))) {
-        const auto resolved = fs::weakly_canonical(out, ec);
-        if (!ec)
-            target = resolved;
-    }
-    const auto write_to = [&](const fs::path& path, std::ios::openmode mode) {
-        std::ofstream file(path, std::ios::binary | mode);
-        if (!file)
-            return false;
-        file.write(reinterpret_cast<const char*>(bytes->data()),
-                   static_cast<std::streamsize>(bytes->size()));
-        file.close();
-        return static_cast<bool>(file);
-    };
-    // (Written beside the picture and moved over it, so that a write that fails leaves nothing new,
-    // and a picture made in place is never half of one; the old picture's permissions go to the new
-    // one where they can. Where the part file cannot be made, in a folder that cannot be written
-    // to, the picture is written directly if it can be: nothing else is left beside it.)
-    fs::path part = target;
-    part += ".part";
-    bool written = false;
-    {
-        std::ofstream probe(part, std::ios::binary | std::ios::trunc);
-        if (probe) {
-            probe.close();
-            if (write_to(part, std::ios::trunc)) {
-                std::error_code ignored;
-                if (fs::exists(target, ignored))
-                    fs::permissions(part, fs::status(target, ignored).permissions(),
-                                    fs::perm_options::replace, ignored);
-                std::error_code moved;
-                fs::rename(part, target, moved);
-                written = !moved;
-            }
-            if (!written) {
-                std::error_code ignored;
-                fs::remove(part, ignored);
-            }
-        } else if (fs::is_regular_file(target, ec)) {
-            written = write_to(target, std::ios::trunc);
-        }
-    }
-    if (!written)
-        return core::fail(core::errc::io,
-                          core::tr("picture.cannot_written", {out.generic_string()}));
+    if (auto ok = write_picture(result, out); !ok)
+        return std::unexpected(ok.error());
 
     char error_text[32];
     std::snprintf(error_text, sizeof error_text, "%.1f",
@@ -584,7 +624,7 @@ core::result<std::string> palette_report(const fs::path& dir, const fs::path& re
     text += core::tr("picture.pictures_on_reference_palette_another",
                      {std::to_string(pictures.size()), std::to_string(same), std::to_string(differ),
                       std::to_string(other)});
-    if (other > 0 || differ > 0)
+    if (differ > 0)
         text += core::tr("picture.bring_picture_onto_palette_starspeed",
                          {(dir / shown_reference).generic_string()});
     return text;

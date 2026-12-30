@@ -128,21 +128,22 @@ enum class picture_fit {
     contain, ///< the whole picture, at its own proportions, centred; the rest is padding
     stretch, ///< the whole picture, made exactly the size asked for
 };
-/// What the padding of a `contain` is: entry 0 (clear, which the game does not draw), or black
-/// (the allowed entry nearest to black, which it does).
+/// What the padding of a `contain` is: clear, which the game does not draw (entry 0 on a palette),
+/// or black, which it does (on a palette, the allowed entry nearest to it).
 enum class picture_pad { clear, black };
 
 /// What `starspeed-pack picture` is asked.
 struct picture_options {
     /// The palette the picture is written on: a palette picture of the pack, or a `.json` list of
-    /// `[red, green, blue]` (entry 0 first).
+    /// `[red, green, blue]` (entry 0 first). Empty: the picture is written in full colour.
     std::filesystem::path palette;
     int width = 0, height = 0; ///< the size asked for; 0 keeps the picture's own
     picture_fit fit = picture_fit::contain;
     picture_pad pad = picture_pad::clear;
     /// The entries a pixel that is not clear may take, as runs `{first, last}` from 1 to 255.
     std::vector<std::pair<int, int>> entries{{1, 239}};
-    bool dither = false; ///< ordered dithering, off unless asked for
+    bool entries_given = false; ///< the command line names them
+    bool dither = false;        ///< ordered dithering, off unless asked for
 };
 
 /// The runs of entries a command line gives as `1-239` or `1-63,96-215`; none if the text is not
@@ -150,8 +151,9 @@ struct picture_options {
 std::optional<std::vector<std::pair<int, int>>> parse_entry_runs(const std::string& text);
 
 /// Reads the PNG `in` (palette, grey, full colour or with alpha), scales it by area averaging to
-/// the size asked for, maps each pixel that is not clear to the nearest allowed entry of the
-/// palette, and writes `out` as an 8-bit palette PNG carrying all 256 entries of that palette.
+/// the size asked for, and writes `out` in full colour with its alpha. With a palette, maps each
+/// pixel that is not clear to the nearest allowed entry of it, and writes `out` as an 8-bit palette
+/// PNG carrying all 256 entries of that palette.
 /// Returns the line that says what was written.
 core::result<std::string> convert_picture(const std::filesystem::path& in,
                                           const std::filesystem::path& out,

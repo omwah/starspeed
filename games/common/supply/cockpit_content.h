@@ -19,8 +19,8 @@ namespace starspeed::games::supply {
 
 /// Content a game does not have is empty: a name, a list, or a table without a value.
 struct cockpit_content {
-    std::string picture;         ///< the cockpit's picture file
-    std::string full_colour;     ///< the same in full colour, or empty
+    std::string picture;         ///< the cockpit's picture file, of either kind
+    std::string full_colour;     ///< the same in full colour beside a palette one, or empty
     std::string bracket_picture; ///< the picture the target bracket is cut from
     std::optional<flight::starfield::tables> stars;
     std::optional<flight::radar::tables> radar;

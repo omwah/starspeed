@@ -426,11 +426,14 @@ read_chart_layout(std::string_view text, const std::string& file, const ui::colo
                     {"picture", "full_colour", "x", "y", "names", "title_colour", "help_colour",
                      "pointer", "dots", "tide", "dim", "dial"},
                     w) ||
-            !r.words(*map, "picture", m.picture, w, true, true) ||
+            !r.words(*map, "picture", m.picture, w, !map->contains("full_colour"), true) ||
             !r.words(*map, "full_colour", m.full_colour, w, false, true) ||
             !r.number(*map, "x", 0, most - 1, m.at.x, w) ||
             !r.number(*map, "y", 0, most - 1, m.at.y, w))
             return failed();
+        // (One in full colour with nothing under it is the map's picture itself.)
+        if (m.picture.empty())
+            m.picture = std::exchange(m.full_colour, {});
         for (const auto& [key, into] :
              {std::pair{"title_colour", &m.title_colour}, std::pair{"help_colour", &m.help_colour}})
             if (map->contains(key)) {
@@ -495,10 +498,12 @@ read_chart_layout(std::string_view text, const std::string& file, const ui::colo
             m.dim = chart_layout::map_look::dim_look{};
             auto& d = *m.dim;
             if (!r.keys(*dim, {"picture", "full_colour", "reach"}, here) ||
-                !r.words(*dim, "picture", d.picture, here, true, true) ||
+                !r.words(*dim, "picture", d.picture, here, !dim->contains("full_colour"), true) ||
                 !r.words(*dim, "full_colour", d.full_colour, here, false, true) ||
                 !r.number(*dim, "reach", 1, most, d.reach, here))
                 return failed();
+            if (d.picture.empty())
+                d.picture = std::exchange(d.full_colour, {});
         }
         if (const auto dial = map->find("dial"); dial != map->end()) {
             const std::string here = w + ".dial";

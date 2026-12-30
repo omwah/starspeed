@@ -64,6 +64,7 @@ public:
     std::array<int, 6> glow_shades{163, 163, 164, 165, 165, 164}; ///< palette entries
     std::vector<screens::combat_screen::assets::light_rect> lights;
     std::shared_ptr<const content::image> missile_panel; ///< the picture a missile is flown from
+    std::shared_ptr<screens::cockpit_picture> missile_view; ///< the same in full colour, if any
     std::shared_ptr<const flight::starfield>
         carried_stars;                 ///< for the next cockpit made (see `begin_new_game_from`)
     std::string greeting;              ///< said by the next cockpit made

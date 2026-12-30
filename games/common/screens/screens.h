@@ -193,6 +193,8 @@ public:
         picture_ = std::move(picture);
     }
     const content::image* picture() const { return picture_.get(); }
+    /// The colours of the page's palette, for a picture that brings none.
+    void set_colours(const content::palette& colours) { colours_ = colours; }
     /// What the game says of this system, drawn where the layout's `description` puts it,
     /// word-wrapped (empty: nothing).
     void set_description(std::string text) { description_ = std::move(text); }
@@ -288,6 +290,8 @@ private:
     std::string status_;
     supply::system_page_words words_;
     std::shared_ptr<const content::image> picture_;
+    std::optional<content::palette> colours_;
+    kept_pictures kept_picture_;
     std::string description_;
     std::string fuel_words_;
     std::function<int()> fuel_aboard_;
@@ -1137,11 +1141,14 @@ public:
         /// The picture a missile is flown from: the same size as the cockpit's, with a wide view
         /// across the top and the missile's own instruments below.
         std::shared_ptr<const content::image> missile_panel;
+        /// The same in full colour (null: none).
+        std::shared_ptr<cockpit_picture> missile_view;
         /// The pictures of the kinds of craft the layout gives a place of their own
         /// (`cockpit_layout::crafts`, one entry for each, in order): the panel the craft is flown
         /// from and the frame laid over its view. An empty one is the missile's panel, or none.
         struct craft_pictures {
             std::shared_ptr<const content::image> panel, frame;
+            std::shared_ptr<cockpit_picture> view{}; ///< the panel in full colour (null: none)
         };
         std::vector<craft_pictures> craft_art;
         /// The bars on the missile panel that show how the ship's systems are doing: the position
@@ -1247,6 +1254,8 @@ public:
         std::function<std::unique_ptr<screen>()> probe_page;
         /// The sheet of each of the layout's dials (see `cockpit_dial`), in their order.
         std::vector<std::shared_ptr<const content::image>> dial_sheets;
+        /// The picture of each of the layout's glows (see `cockpit_glow`), in their order.
+        std::vector<std::shared_ptr<const content::image>> glow_pictures;
         /// The place the compass points at: asked every frame, null or empty when none is chosen.
         /// Its direction is in the world's axes (x across, y ahead, z up; only the direction
         /// counts) and is the one the system's world lies in; its name goes on the compass's
@@ -1396,6 +1405,7 @@ public:
         /// of a fight, until it is empty (none: only the greeting is said).
         std::function<std::string()> next_notice;
         std::shared_ptr<const content::image> doors;
+        std::shared_ptr<const content::image> doors_full; ///< the same in full colour, if they are
         /// The star chart over the fight (Navigate): the chart, and a number it sets to 1 when the
         /// spindrive is asked for from it (2 for the emergency one).
         struct navigation {
@@ -1952,7 +1962,8 @@ protected:
     /// Takes the frame's view and the target's picture once the frame has run, so that drawing
     /// changes nothing.
     void settle_view();
-    void draw_missile_gauges(const cockpit_layout::missile_place& place, int slot);
+    void draw_missile_gauges(const cockpit_layout::missile_place& place, int slot,
+                             cockpit_view* full);
     /// The slot in `layout.crafts` (and `assets.craft_art`) of the craft the view comes from, or
     /// -1 where the plain missile's panel is the place.
     int craft_slot() const;
@@ -2420,6 +2431,9 @@ protected:
     std::unique_ptr<present::model_painter> target_painter_;
     cockpit_compositor compositor_; ///< puts the cockpit's picture together
     cockpit_view cockpit_full_;     ///< the picture in full colour under it
+    cockpit_view missile_full_;     ///< and under the missile's panel
+    std::vector<cockpit_view> craft_full_; ///< and under each craft's own (as `craft_art`)
+    kept_pictures frames_kept_;            ///< the crafts' frames in full colour, as drawn
     clock_reading clock_now() const { return assets_.clock ? assets_.clock() : clock_reading{}; }
     std::vector<int> bar_values_; ///< what the panel's bars read this frame (kept to reuse)
     std::vector<int> bar_overs_;  ///< and what is laid over them

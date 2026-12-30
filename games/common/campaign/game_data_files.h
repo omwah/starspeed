@@ -4,6 +4,7 @@
 #include "games/common/combat/species_makers.h"
 #include "games/common/hooks/game_data.h"
 #include "games/common/hooks/species_handlers.h"
+#include "games/common/ui/colour_places.h"
 
 #include <array>
 #include <string>
@@ -90,7 +91,11 @@ inline constexpr std::array<std::string_view, 5> shipped_game_data_files{
 /// list of items (before any prices); `cues.json` is the whole list of the game's sounds. Fails,
 /// changing nothing, on a name that is no data file, text that is not of the file's form, or a
 /// field that is not read.
-core::result<void> add_game_data(hooks::game_data& data, std::string_view file, std::string_view json_text);
+/// `names` are the colours the pack names, for the files that give colours (null: any name is
+/// taken, unseen).
+core::result<void> add_game_data(hooks::game_data& data, std::string_view file,
+                                 std::string_view json_text,
+                                 const ui::colour_names* names = nullptr);
 
 /// The parts of a mod's data file whose form is not settled yet, as words for the mod's maker
 /// (none: a settled file, or text that cannot be read).

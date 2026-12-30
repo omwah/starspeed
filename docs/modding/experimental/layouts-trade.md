@@ -32,7 +32,7 @@ item count: it may hold any number of cuts from 1 to 256, and each entry of `ite
 | Key | What it is |
 |---|---|
 | `space`, `shape` | the page's size in units, and the shape of a unit |
-| `pictures` | `sheet` and `backdrop`, pictures of the pack (`pictures/<name>.png`). The page takes its colours from the backdrop (or the sheet, if the backdrop has none) |
+| `pictures` | `sheet` and `backdrop`, pictures of the pack (`pictures/<name>.png`). Either or both may be in full colour (both with `format = 12`). The page takes its colours from the backdrop, or the sheet, if the backdrop has none, or the game's palette, if neither has |
 | `fonts` | `labels` and `buttons`: a font of the pack by `name` (`fonts/<name>.json`) and `index` among those kept under it |
 | `colours` | the colours of the page, each a palette entry, `[red, green, blue]` or a name of `colours.json` ([how a colour is given](packs.md#how-a-colour-is-given)): `background`, `text`, `scroll_bar`, `shadow`, `button_text`, `mark`, `mark_alternate`, `panel`, `value_even`, `value_short`, `value_over`, and, for a page of one page only, `heading` (the colour of the family headings) |
 | `pieces` | rectangles of the sheet: `button`, `marked_button`, `marker`, `bar` (a list's scroll bar), `blink_area` and, if the pack wants it, `blinked_button` |

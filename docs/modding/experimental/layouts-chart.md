@@ -194,8 +194,8 @@ original games' is `[0, 0, 0]`. A system is `128 * lens / depth` units across fr
 cluster, and three quarters of that down.
 
 **The map.** With `map` the chart is not drawn in the cockpit (whether or not the game has one) but on a picture of the
-game: `picture` names `pictures/<name>.png`, a palette picture (8-bit indexed, not full colour) on [the game's palette](packs.md#the-games-palette), drawn with its top left at `x`, `y`
-(0, 0 unless given) over `clear_colour`. `full_colour` beside it may name [the same picture in full colour](packs.md#the-games-palette), which is drawn over it and as large as it; the chart's colours are still the palette picture's. Over it the chart draws the view's marks (the course, the way come and the
+game: `picture` names `pictures/<name>.png`, a PNG in full colour (with `format = 12`), drawn from `x`, `y` (0, 0 unless given) to the page's right and bottom edges, or a palette picture on [the game's palette](packs.md#the-games-palette), drawn with its top left at `x`, `y`
+over `clear_colour`. `full_colour` beside it may name [the same picture in full colour](packs.md#the-games-palette), which is drawn over it and as large as it; the chart's colours are still the palette picture's. Over it the chart draws the view's marks (the course, the way come and the
 three boxes, but not the systems as points unless `dots` says so: otherwise the picture shows them), the chosen system's name or a refusal centred in
 `bar`, the two fuel lines, and the `plain` chart's `title` and `help` words at their places, in `title_colour` and
 `help_colour` (the toolkit's colours where these are left out). With `names` each system's name is written by its place

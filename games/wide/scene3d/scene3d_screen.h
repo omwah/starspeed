@@ -146,8 +146,10 @@ public:
             /// layout's space; the colours 0 to 191 the cockpit is shown in (none: the ships');
             /// and the table of the ship's bars that go dark on a craft's panel.
             std::shared_ptr<const content::image> missile_panel;
+            std::shared_ptr<screens::cockpit_picture> missile_view; ///< the same in full colour
             struct craft_pictures {
                 std::shared_ptr<const content::image> panel, frame;
+                std::shared_ptr<screens::cockpit_picture> view; ///< the panel in full colour
             };
             std::vector<craft_pictures> crafts;
             std::optional<content::palette> colours;
@@ -416,6 +418,9 @@ private:
     /// The colours as the scene found them (put back as it ends).
     std::optional<content::palette> found_palette_;
     std::map<int, std::optional<cockpit_panel_of>> panels_;
+    /// What is in full colour of the panel of each craft looked out of, by its cockpit.
+    std::map<int, screens::cockpit_view> craft_views_;
+    screens::kept_pictures frames_kept_; ///< the crafts' frames in full colour, as drawn
     std::array<std::shared_ptr<const combat::ship_model>, 2> ships_;
     std::array<bool, 2> ships_asked_{};
     /// The words boxes by name, with the serial of the words they show.

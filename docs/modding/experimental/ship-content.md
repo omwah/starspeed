@@ -134,8 +134,8 @@ out is empty, and the screens that need it are withheld (the cockpit needs `pict
 
 | Key | Meaning |
 |---|---|
-| `picture`, `bracket_picture` | the plain names of the cockpit's picture and of the picture the target's bracket is cut from (`pictures/<name>.png`) |
-| `full_colour` | the plain name of [the cockpit in full colour](#a-cockpit-in-full-colour) |
+| `picture`, `bracket_picture` | the plain names of the cockpit's picture and of the picture the target's bracket is cut from (`pictures/<name>.png`), each [in full colour](#a-cockpit-in-full-colour) or a palette picture |
+| `full_colour` | the plain name of the cockpit in full colour, for a pack that keeps [a palette picture beside it](#beside-a-palette-picture) |
 | `stars` | `colours`: five palette entries, by how bright a star is; `speeds`: 25 numbers, how hard the ship's speed (in tens) pushes the stars out; `vga_ramp`: a star's colour is its brightness over the grey ramp instead |
 | `radar` | `range`: how far the radar sees at its three levels, nearest first (each further than the last); `box_width` and `box_height`: seven numbers each, the size of the box round the chosen mark by kind of thing; `mark_bodies`, 0 or 1 (0 if left out): 1 marks the bodies of a system on the radar of a wide fight too, each world, sun and body of the sky as a dot of two by two points in its own colour with no line below it (a body past the radar's range is put at the rim of the field, in its direction, in the same colour), and a second body (the ark) with the blip of a ship, in its `radar_colour` if it has one, while it is within the radar's range (past it a dot at the rim like the others, in the bright colour) |
 | `blink` | the colours the blinking lights step through, each three numbers from 0 to 63 (red, green, blue): `pulse` (4), `amber` (16) and `blue` (16) |
@@ -151,23 +151,36 @@ below). The file does not check that the picture exists.
 
 ### A cockpit in full colour
 
-`"picture": "cockpit", "full_colour": "cockpit_full"` shows `pictures/cockpit_full.png`, an RGB or RGBA picture, as the
-cockpit, in a game [drawn in full colour](packs.md#the-games-palette). It is as large as
-the palette picture, so one of twice its size shows every pixel in a window that large. It is seen in fights, on the
-pages and the chart that are drawn in the cockpit's window, and in a 3D scene seen from the ship's own cockpit.
+`picture` and `bracket_picture` may each be an RGB or RGBA picture, with no palette picture beside it. So may the
+pictures the [cockpit's layout](layouts-cockpit.md) names: a dial's, a craft's `panel` and `frame`, and the glows'. So
+may the `picture` of a 3D scene's own cockpit. A pack that has one says `format = 12`.
 
-The palette picture stays: the lamps, the gauges and the colours are read from it, and a display of 256 colours shows
-it. The game puts the cockpit together on it as ever, and shows the full-colour picture wherever nothing has changed on
-it. So a lamp that is lit, a needle or a bar is drawn over the full-colour picture in the palette's colours, and so is
-what the palette picture has in the entries of the glow and of the blinking lamps. Both must be the same picture: make
-the palette one from the full-colour one with `starspeed-pack picture`. What the pictures have in the view's window is
-not seen.
+Each picture that is as large as the screen is drawn over the layout's whole space, whatever its own size: make it the
+size of the space, or a whole number of times that for a sharper one. What is cut from it (the slider, the fuel gauge
+and a craft's pieces) is cut at the layout's units all the same. A dial's sheet and a glow are drawn a pixel to a unit.
 
-Where the full-colour picture is clear, the palette one is seen through it.
+The game draws the instruments over the picture, in the colours the layout names:
 
-These are palette pictures only: a missile's or another craft's panel (`bracket_picture`, and `crafts` of the cockpit's
-layout), the cockpits a 3D scene has from `layouts/cockpits/`, and the cockpit that the film of the ship docking at its
-home base ends in (the cockpit the ship then leaves the bay in is in full colour).
+- a lamp and a missile's cross are painted whole, as large as their places, so the picture needs no cells in the colour of
+  an unlit light (a cockpit that shows no missiles says `"crosses": {"shown": false}`);
+- the gun's meter is painted in the picture as it is when full: the rows it has not charged are covered with the colour
+  of an unlit light;
+- a dial's frames, the slider and the pieces of the gauges are laid as they are, soft edges and all;
+- the radar, the message line and the hull's bar lie on the picture itself: paint a dark ground where they stand;
+- the bar of a ship's system that no longer works is shaded;
+- a light that glows or blinks is a [glow](layouts-cockpit.md#glows), a small picture of its own.
+
+The numbers of the layout and of this file are entries of [the game's palette](packs.md#the-games-palette). A display of
+256 colours shows the pictures in the nearest of its colours.
+
+#### Beside a palette picture
+
+A pack that has a palette picture of the cockpit may keep it and name the full-colour one beside it:
+`"picture": "cockpit", "full_colour": "cockpit_full"`. The game then puts the cockpit together on the palette picture,
+and shows the full-colour one wherever nothing has changed on it. A lamp that is lit, a needle or a bar is drawn in the
+palette's colours, and so is what the palette picture has in the entries of the glow and of the blinking lamps. Both
+must be the same picture (`starspeed-pack picture` with `--palette` makes the palette one from the other). Where the
+full-colour picture is clear, the palette one is seen through it.
 
 ### The far-off bodies of a system: `scenery`
 

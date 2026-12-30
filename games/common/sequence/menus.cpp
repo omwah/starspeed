@@ -116,6 +116,9 @@ bool read_page(json_reader& in, const json& from, const std::string& where, bool
         !in.words(from, "background", out.background, where, false, true) ||
         !in.words(from, "full_colour", out.full_colour, where, false, true))
         return false;
+    // (One in full colour with nothing under it is the background itself.)
+    if (out.background.empty())
+        out.background = std::exchange(out.full_colour, {});
     if (const auto words = from.find("words"); words != from.end()) {
         if (!words->is_array() || words->size() > most_words)
             return in.fail(

@@ -425,12 +425,16 @@ bool read_controls_look(sequence::json_reader& in, const sequence::picture_sourc
         (at.contains("clear") &&
          !read_colour(in, at, "clear", theme, colours.places, out.clear, where)) ||
         !read_tint(in, at, theme, colours.places, tint, where) ||
-        !read_control_picture(in, from, at, "backdrop", out.backdrop, where) ||
+        !read_control_picture(in, from, at, "backdrop", out.backdrop, where, picture_wanted::any) ||
         !read_control_picture(in, from, at, "full_colour", out.view, where,
                               picture_wanted::full_colour))
         return false;
-    if (out.view && !out.backdrop)
-        return in.fail(where, core::tr("control_skin_json.full_colour_needs_backdrop"));
+    // (A backdrop in full colour is seen as `full_colour` is, with no palette picture under it.)
+    if (out.backdrop && out.backdrop->format == content::pixel_format::rgba8) {
+        auto full = std::exchange(out.backdrop, nullptr);
+        if (!out.view)
+            out.view = std::move(full);
+    }
     if (out.clear < 0)
         return in.fail(where, core::tr("control_skin_json.clear_cannot_1_page_always"));
     if (out.backdrop) {
