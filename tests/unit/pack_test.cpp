@@ -245,6 +245,30 @@ TEST(pack_manifest, a_games_own_keys_are_the_defaults_under_the_players) {
     }
 }
 
+TEST(pack_manifest, a_key_shared_on_purpose_is_no_clash_and_every_other_is) {
+    const std::string head = "id = \"x\"\nname = \"x\"\napi = 1\n";
+    const std::string keys = "[bindings]\n\"room.act\" = [\"key:tab\", \"key:up\"]\n";
+    const auto clashes = [&](const std::string& shared) {
+        const auto m = games::pack::read_pack_manifest(head + keys + shared);
+        EXPECT_TRUE(m) << m.error().message;
+        games::ui::action_registry actions;
+        if (m) {
+            EXPECT_EQ(m->options.find("shared_keys"), std::string::npos);
+            EXPECT_TRUE(games::pack::apply_pack_bindings(actions, *m).empty());
+        }
+        return games::ui::binding_conflicts(actions.defaults(), actions.table(), actions.shared());
+    };
+    EXPECT_EQ(clashes({}).size(), 2u);
+    const auto left = clashes("[shared_keys]\n\"key:tab\" = [\"room.next\", \"room.act\"]\n");
+    ASSERT_EQ(left.size(), 1u);
+    EXPECT_NE(left[0].find("ui.up"), std::string::npos) << left[0];
+    EXPECT_EQ(clashes("[shared_keys]\n\"key:tab\" = [\"room.act\", \"ui.up\"]\n").size(), 2u);
+    for (const char* bad : {"shared_keys = 3\n", "[shared_keys]\n\"key:tab\" = \"room.act\"\n",
+                            "[shared_keys]\n\"key:tab\" = [\"room.act\"]\n",
+                            "[shared_keys]\n\"key:tab\" = [\"room.act\", 3]\n"})
+        EXPECT_FALSE(games::pack::read_pack_manifest(head + bad)) << bad;
+}
+
 TEST(pack_manifest, a_game_may_name_a_module_from_the_list_it_is_given_and_no_other) {
     const std::string_view listed[] = {"starspeed.mine"};
     const auto m = games::pack::read_pack_manifest(

@@ -1499,7 +1499,8 @@ int launch(int argc, char** argv) {
                          [&](const auto& e) { return e.action == action; }))
             std::fputs(core::tr("main.warning_settings_bind_which_not", {action}).c_str(), stderr);
     }
-    for (const auto& clash : games::ui::binding_conflicts(bindings, actions->table()))
+    for (const auto& clash :
+         games::ui::binding_conflicts(bindings, actions->table(), actions->shared()))
         std::fprintf(stderr, "warning: %s\n", clash.c_str());
     const ext::service_ref<games::present::presentation> drawing((*host)->services());
     // The patterns and markings of the models and their glass, as the settings have them.

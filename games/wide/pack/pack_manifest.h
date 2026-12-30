@@ -73,6 +73,9 @@ struct pack_manifest {
     /// The keys and buttons the game gives the program's own actions by default (`[bindings]`, in
     /// the settings file's form); an action given none has no key until the player gives it one.
     input::bindings bindings;
+    /// The keys and buttons the game means several of its actions to have (`[shared_keys]`: a
+    /// code's list of actions): nothing warns of those.
+    std::map<input::input_code, std::vector<std::string>> shared_keys;
     /// The id a saved game of this pack says it is for.
     std::string build_id() const { return "pack:" + id; }
 };
@@ -172,6 +175,11 @@ inline constexpr int glass_format = 11;
 /// that has them needs it, as a starspeed from before takes the table for one of the game's options
 /// and refuses it.
 inline constexpr int bindings_format = 11;
+
+/// The pack format that brought the keys a game means its actions to share (`[shared_keys]` in
+/// `game.toml`): a pack that has them needs it, as a starspeed from before takes the table for one
+/// of the game's options and refuses it.
+inline constexpr int shared_keys_format = 11;
 
 /// The pack format that brought the set files of `rooms/` of format 6 (what the arrows do, and
 /// what else came with it): a pack with one needs it, as a starspeed from before refuses the set

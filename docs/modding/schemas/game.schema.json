@@ -94,6 +94,17 @@
                 ]
             }
         },
+        "shared_keys": {
+            "description":
+                "The keys and buttons the game means several of its actions to have (pack format 11): for each code the list of those actions, two or more. Neither the game nor starspeed-pack check warns of them.",
+            "type": "object",
+            "propertyNames": { "pattern": "^(key|pad|mouse):." },
+            "additionalProperties": {
+                "type": "array",
+                "minItems": 2,
+                "items": { "type": "string", "minLength": 1 }
+            }
+        },
         "own_rules": {
             "description":
                 "The game has its own rules (default false). It then gives every number of rules/numbers.json, and a rule of the original games that its modules do not replace stops the program, with an error naming it, when it is reached.",

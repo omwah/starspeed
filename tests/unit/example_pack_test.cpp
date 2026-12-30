@@ -550,6 +550,14 @@ ss.room("inside", { set = false }, function(r) print("inside") end)
     EXPECT_TRUE(has_problem(found, "scripts/wheel.lua", "register_action", "room.next"))
         << all_of(found);
     EXPECT_EQ(found.size(), 1u) << all_of(found);
+    // Said to be meant, it is not; and what is said to be shared must be.
+    const auto toml = text_of(pack / "game.toml");
+    const std::string meant =
+        "\n[shared_keys]\n\"key:tab\" = [\"mod.small-trade.look\", \"room.next\"]\n";
+    write(pack / "game.toml", toml + meant);
+    EXPECT_TRUE(check_pack(pack).empty()) << all_of(check_pack(pack));
+    write(pack / "game.toml", toml + meant + "\"key:f9\" = [\"room.act\", \"room.next\"]\n");
+    EXPECT_EQ(check_pack(pack).size(), 2u) << all_of(check_pack(pack));
 }
 
 // ---------------------------------------------------------------------------------------------------------------

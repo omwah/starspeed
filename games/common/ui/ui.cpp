@@ -367,10 +367,18 @@ std::vector<std::string> keys_page_actions(const std::vector<binding_entry>& tab
 }
 
 std::vector<std::string> binding_conflicts(const input::bindings& b,
-                                           const std::vector<binding_entry>& table) {
+                                           const std::vector<binding_entry>& table,
+                                           const meant_sharing& shared) {
     std::map<std::string, int> where;
     for (const auto& e : table)
         where[e.action] = e.unused ? 0 : e.where;
+    const auto meant = [&shared](const input::input_code& code, const std::string& one,
+                                 const std::string& other) {
+        const auto at = shared.find(code);
+        return at != shared.end() &&
+               std::ranges::find(at->second, one) != at->second.end() &&
+               std::ranges::find(at->second, other) != at->second.end();
+    };
     std::vector<std::string> out;
     const auto& all = b.all();
     for (auto a = all.begin(); a != all.end(); ++a)
@@ -381,7 +389,8 @@ std::vector<std::string> binding_conflicts(const input::bindings& b,
             if ((wa & wc) == 0 || meant_to_share(a->first, c->first, table))
                 continue;
             for (const auto& code : a->second)
-                if (std::find(c->second.begin(), c->second.end(), code) != c->second.end())
+                if (std::find(c->second.begin(), c->second.end(), code) != c->second.end() &&
+                    !meant(code, a->first, c->first))
                     out.push_back(core::tr("ui.bound_both", {code, a->first, c->first}));
         }
     return out;

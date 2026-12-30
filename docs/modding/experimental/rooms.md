@@ -730,7 +730,8 @@ end)
   it walks on and does not act.
 - The room's own keys go first. Where one of them shares a key with the script's, both are heard, unless what the
   room's key did started a handler or left the room. The key does nothing with Alt held.
-- The game warns as it starts of a key that two actions of a room share, and so does `starspeed-pack check`. Free in every
+- The game warns as it starts of a key that two actions of a room share, and so does `starspeed-pack check`, unless the pack
+  says it is [meant](packs.md#keys-that-are-shared-on-purpose-shared_keys). Free in every
   room are the letters and the digits; Tab, Return, Space, Escape, the arrows and F2 are taken.
 - The action is on the Settings' Keys page **Mods**, where the player may give it other keys.
 - An action opens a page over the chart and a cockpit, or is heard in rooms, not both. For one key that does both,

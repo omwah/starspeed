@@ -202,6 +202,7 @@ core::result<void> apply_pack_options(hooks::game_data& data, const pack_manifes
 std::vector<std::string> apply_pack_bindings(ui::action_registry& actions,
                                              const pack_manifest& manifest) {
     std::vector<std::string> faults;
+    actions.set_shared(manifest.shared_keys);
     const auto before = actions.defaults();
     for (const auto& [action, given] : manifest.bindings.all()) {
         auto codes = given;

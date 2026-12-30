@@ -404,13 +404,17 @@ private:
     /// two actions used on one screen have a key in common because of them, or because of a key the
     /// game's scripts register (warnings).
     void check_bindings() {
-        if (manifest_->bindings.all().empty() && manifest_->script.empty() &&
-            manifest_->bundled_mods.empty())
+        if (manifest_->bindings.all().empty() && manifest_->shared_keys.empty() &&
+            manifest_->script.empty() && manifest_->bundled_mods.empty())
             return;
         const std::string file(gp::manifest_file);
         if (!manifest_->bindings.all().empty() && manifest_->format < gp::bindings_format)
             add(file, "format",
                 core::tr("check.bindings_need_format", {std::to_string(gp::bindings_format)}));
+        if (!manifest_->shared_keys.empty() && manifest_->format < gp::shared_keys_format)
+            add(file, "format",
+                core::tr("check.shared_keys_need_format",
+                         {std::to_string(gp::shared_keys_format)}));
         // (A game that does not load has told why.)
         const auto* const game = loaded_game();
         if (!game)
@@ -423,6 +427,13 @@ private:
                     add_warning(file, "[bindings]",
                                 core::tr("check.bindings_code", {code, action}));
         const auto& table = game->actions()->table();
+        const auto keys = game->actions()->defaults();
+        // (A sharing that is not there: a name or a key written wrong, or one moved since.)
+        for (const auto& [code, actions] : manifest_->shared_keys)
+            for (const auto& action : actions)
+                if (std::ranges::find(keys.codes(action), code) == keys.codes(action).end())
+                    add_warning(file, "[shared_keys]",
+                                core::tr("check.shared_keys_not_there", {code, action}));
         // (What the module's own keys share is no fault of the pack's. The rest is told where it
         // comes from: a script's `register_action`, or the table.)
         auto modules_own = module_keys_;
@@ -431,7 +442,8 @@ private:
                 modules_own.erase(known.action);
         const auto before = games::ui::binding_conflicts(modules_own, table);
         const auto scripts = games::ui::binding_conflicts(module_keys_, table);
-        for (const auto& clash : games::ui::binding_conflicts(game->actions()->defaults(), table)) {
+        for (const auto& clash :
+             games::ui::binding_conflicts(keys, table, game->actions()->shared())) {
             if (std::ranges::find(before, clash) != before.end())
                 continue;
             const bool registered = std::ranges::find(scripts, clash) != scripts.end();
