@@ -34,6 +34,7 @@ it without starting the game.
 | `entries` | points | `entries` |
 | `walkable` | polygons and rectangles: each a walkable area's outline; those of the class `hole` its holes | `walkable` |
 | `walk_behinds` | polygons and rectangles, each with the property `baseline` | `walk_behinds` |
+| `lamps` | points (where the light comes from) | `lamps` |
 | `marks` | points that other objects' `walk_to` and `at` name (by Tiled's object reference) | nothing of their own |
 
 The objects of each layer are written in the layer's order (Tiled's order of them, bottom to top in its list).
@@ -112,27 +113,33 @@ saved by Tiled 1.12.2, and the picture is Tiled's own, pixel for pixel.
 
 ### Names and properties
 
-An object's **name** (Tiled's own field) is its `id` in the room (in `objects`, `actors` and `entries`; no two objects
-or actors share one). A **custom property** is the set file's key of the same name, its value written as it is:
+An object's **name** (Tiled's own field) is its `id` in the room (in `objects`, `actors`, `entries` and `lamps`; no two
+objects or actors share one, and no two lamps). A **custom property** is the set file's key of the same name, its value written as it is:
 
 | Layer | Properties | Of the kind |
 |---|---|---|
 | `objects` | `name`, `sprite`, `facing`, `exit`, `tag`, `state` | string |
-|  | `layer`, `baseline` | int |
+|  | `layer`, `baseline`, `shadow`, `light` | int |
 |  | `shown`, `scaled` | bool |
 |  | `walk_to`, `at` | a string `"x, y"`, or an object (a point of `marks`) |
 | `actors` | `name`, `costume`, `facing` | string |
-|  | `speed`, `layer` | int |
+|  | `speed`, `layer`, `shadow`, `light` | int |
 |  | `player`, `shown`, `scaled`, `scale_speed` | bool |
 | `entries` | `facing` | string |
 | `walk_behinds` | `baseline` (needed) | int |
+| `lamps` | `colour` (needed) | color |
+|  | `reach` (needed), `strength`, `flicker` | int |
 | the map | `shape`, `backdrop`, `scale_far`, `scale_near`, `arrows`, `font` | string |
-|  | `seed`, `colour` | int |
+|  | `seed`, `colour`, `people_shadow`, `people_light` | int |
 |  | `outline`, `paletted` | bool |
 
 - `exit` is `leave`, `<room>` or `<room>:<entry>`: `{"room": ..., "entry": ...}` in the set file.
 - `scale_far` and `scale_near` are each `"y, percent"`: the set file's `scale`, `{"far": [y, percent], "near": [y,
   percent]}`. Give both or neither.
+- A lamp's `colour` is Tiled's own kind `color`, picked in its dialog: `#ffff963c` (or `#ff963c`) is `[255, 150, 60]` in
+  the set file. One that is partly clear (its Alpha not 255), or not set, is refused: a weaker light has a darker colour
+  or a lower `strength`.
+- `people_shadow` and `people_light` are the set file's `people`: `{"shadow": 70, "light": 120}`.
 - An int may be given as a float with nothing after the point (`300.0`), and a string as Tiled's `file` (a path
   picked in its dialog). A property the layer has not is refused, naming it and the ones the layer has; one of
   another kind is refused, naming the kind it needs and the kind it is. A string is at most 16000 bytes of UTF-8.
@@ -151,7 +158,7 @@ actor's place:
   `walkable` and `walk_behinds` the polygon of its four corners, from its top left corner round to the right.
 - A **polygon**: Tiled gives its points from the object's place; each corner is the place plus the point, rounded. In
   `objects` it is `"area": {"poly": [...]}`.
-- A **point**: its place, rounded (an object's `at`, an actor's feet, an entry).
+- A **point**: its place, rounded (an object's `at`, an actor's feet, an entry, a lamp).
 - A **tile object** (one drawn with a tile of a tileset, to see the sprite in Tiled): Tiled's place of it is its
   bottom left corner; it stands for the sprite **standing on the middle of its bottom edge**, so `at` is (x + w / 2,
   y), rounded. Put a sprite's origin between its feet, as [costumes](rooms.md#costumes-and-facings) have it. The
@@ -171,22 +178,40 @@ actor's place:
   map's other fields are the editor's, and are not read (but for the layers [tiles](#tiles) are drawn from). A layer with properties (in either of Tiled's forms of
   them) is refused: put them on its objects, or on the map. A layer moved by an offset is refused (its objects would
   not be where they are drawn).
-- A map has no lamps, and says nothing of [the light on people](rooms.md#the-light-on-people): the import never writes a
-  set file's `lamps` or `people`, nor the `shadow` and `light` of an object or an actor, and those written into it by hand are lost as
-  a map is imported over it. `content/lighting.json` says it for all rooms, imported ones too.
 - A map has no windows: the import never writes a set file's [`windows`](rooms.md#windows), and a set file that a map is
   imported over loses those written into it by hand. A room with windows is one whose set file is written by hand, by a
   script or in the studio.
 
+### Lamps
+
+The light that falls on the people of a room ([the light of lamps](rooms.md#the-light-of-lamps)) is drawn as points of the
+object layer `lamps`, one on each lamp, fire or lit window of the picture. Name the point (`stove`), and give it the
+properties `colour` (Tiled's kind `color`: the colour of its light) and `reach` (an int: how far its light goes), and
+`strength` or `flicker` where wanted:
+
+    "lamps": [
+      {"id": "stove", "at": [1056, 455], "colour": [255, 150, 60], "reach": 380, "flicker": 35}
+    ]
+
+The import draws nothing for a lamp: its picture is in the tiles, or is an object's sprite. The `shadow` and `light` of an object
+or an actor are properties of it, and those of all the room's people are the map's `people_shadow` and `people_light`.
+The rooms of [`packs/examples/small-rooms`](../../../packs/examples/small-rooms/README.md) have such lamps. `starspeed-pack
+room preview` shows how far each one's light goes.
+
+A set file whose lamps were written by hand loses them as a map is imported over it, as all else the map does not say
+(but for the `states`, below): draw them in the map.
+
 ### The format, and what is written
 
 The set file is written with the lowest [format](rooms.md#the-set-file) that has what the room has: 6 where the map
-says what the `arrows` do or names a `font`, or an object is `scaled`; 3 where it has entries or an exit; 2 where it has
+says what the `arrows` do, names a `font`, has lamps, or says how people are lit (`people_shadow`, `people_light`), or an
+object is `scaled` or an object or an actor has a `shadow` or a `light`; 3 where it has entries or an exit; 2 where it has
 walking (walkable areas, walk-behinds, a scale line, actors, or an object's `walk_to`, `facing` or `baseline`); else 1.
 Its keys are written in one order (`format`, `space`, `shape`,
-`backdrop`, `colour`, `outline`, `arrows`, `font`, `seed`, `objects`, `entries`, `walkable`, `walk_behinds`, `scale`, `actors`; an object's `id`,
+`backdrop`, `colour`, `outline`, `arrows`, `font`, `seed`, `objects`, `entries`, `walkable`, `walk_behinds`, `scale`, `actors`, `people`, `lamps`; an object's `id`,
 `name`, `sprite`, `costume`, `at`, `area`, `walk_to`, `facing`, `exit`, `layer`, `baseline`, `shown`, `tag`,
-`states`, `state`, `speed`, `player`, `scaled`, `scale_speed`), one to a line, each object of a list on a line of
+`states`, `state`, `speed`, `player`, `scaled`, `scale_speed`, `shadow`, `light`; a lamp's `id`, `at`, `colour`, `reach`, `strength`,
+`flicker`), one to a line, each object of a list on a line of
 its own, broken onto further lines (five spaces in) where it would be wider than 100 characters.
 
 **What is kept on importing again.** A map cannot hold an object's `states` (a sprite's states by name, and the tag

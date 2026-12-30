@@ -315,6 +315,66 @@ TEST(room_import, entries_and_actors) {
         "scale_speed": false})"));
 }
 
+TEST(room_import, lamps_and_how_people_are_lit_are_carried) {
+    const auto set = set_of(map_of(
+        json::array(
+            {layer("lamps", json::array({point("stove", 620.5, 519.6,
+                                               json::array({prop("colour", "color", "#ffFF963c"),
+                                                            prop("reach", "int", 240),
+                                                            prop("strength", "int", 80),
+                                                            prop("flicker", "int", 40)})),
+                                         point("red", 30, 40,
+                                               json::array({prop("colour", "color", "#ff0000"),
+                                                            prop("reach", "float", 90.0)}))})),
+             layer("objects", json::array({point("drone", 5, 6,
+                                                 json::array({prop("sprite", "string", "drone"),
+                                                              prop("light", "int", 50)}))})),
+             layer("actors", json::array({point("ghost", 7, 8,
+                                                json::array({prop("costume", "string", "ghost"),
+                                                             prop("shadow", "int", 0),
+                                                             prop("light", "int", 150)}))}))}),
+        json::array({prop("people_shadow", "int", 70), prop("people_light", "int", 120)})));
+    EXPECT_EQ(set.at("format"), 6);
+    EXPECT_EQ(set.at("lamps"), json::parse(R"([
+        {"id": "stove", "at": [621, 520], "colour": [255, 150, 60], "reach": 240, "strength": 80,
+         "flicker": 40},
+        {"id": "red", "at": [30, 40], "colour": [255, 0, 0], "reach": 90}])"));
+    EXPECT_EQ(set.at("people"), json::parse(R"({"shadow": 70, "light": 120})"));
+    EXPECT_EQ(set.at("objects")[0].at("light"), 50);
+    EXPECT_EQ(set.at("actors")[0].at("shadow"), 0);
+    EXPECT_EQ(set.at("actors")[0].at("light"), 150);
+    // (Any one of them is enough to need the format that has them.)
+    EXPECT_EQ(
+        set_of(map_of(json::array(), json::array({prop("people_light", "int", 0)}))).at("format"),
+        6);
+    EXPECT_EQ(set_of(map_of(json::array({layer(
+                         "actors", json::array({point("ghost", 7, 8,
+                                                      json::array({prop("costume", "string", "g"),
+                                                                   prop("light", "int", 9)}))}))})))
+                  .at("format"),
+              6);
+}
+
+TEST(room_import, a_lamp_that_is_not_one_is_refused_naming_it) {
+    const auto lamps = [](json o) {
+        return map_of(json::array({layer("lamps", json::array({std::move(o)}))}));
+    };
+    const auto with = [](const json& colour, const std::string& type = "color") {
+        return json::array({prop("colour", type, colour), prop("reach", "int", 90)});
+    };
+    refused(lamps(rect("red", 0, 0, 5, 5, with("#ffff0000"))),
+            {"layer 'lamps', object", "'red': is a rectangle, and a lamp must be a point"});
+    refused(lamps(point("", 0, 0, with("#ffff0000"))), {"has no name"});
+    refused(lamps(point("red", 0, 0, with("255, 0, 0", "string"))),
+            {"its property 'colour' must be of the type color"});
+    // (Tiled writes an unset colour as no words, and a partly clear one with its alpha.)
+    for (const char* wrong : {"", "#80ff0000", "#ff00", "ffff0000", "#ffff00zz", "#fffff00000"})
+        refused(lamps(point("red", 0, 0, with(wrong))), {"'red'", "is not a colour"});
+    // (What the game's reader judges is told with where in the map it came from.)
+    refused(lamps(point("red", 0, 0, json::array({prop("colour", "color", "#ff0000")}))),
+            {"'reach' is needed", "(in the map: layer 'lamps', object", "'red')"});
+}
+
 TEST(room_import, the_maps_properties_give_its_backdrop_seed_colour_shape_and_scale_line) {
     const auto set = set_of(map_of(
         json::array(),
@@ -509,7 +569,7 @@ TEST(room_import, what_it_cannot_map_is_refused_naming_the_layer_and_the_object)
     // Layers.
     refused(map_of(json::array({layer("furniture", json::array())})),
             {"layer 'furniture': is no layer the import knows (an object layer is named one of: "
-             "objects, actors, entries, walkable, walk_behinds, marks)"});
+             "objects, actors, entries, walkable, walk_behinds, lamps, marks)"});
     refused(map_of(json::array({layer("objects", json::array()), layer("objects", json::array())})),
             {"layer 'objects': is a second layer of that name"});
     refused(map_of(json::array({{{"type", "group"}, {"name", "g"}, {"layers", json::array()}}})),
@@ -570,7 +630,7 @@ TEST(room_import, what_it_cannot_map_is_refused_naming_the_layer_and_the_object)
     refused(map_of(json::array(), json::array({prop("music", "string", "x")})),
             {"(map): has the property 'music', which a map has not (seed, colour, outline, shape, "
              "backdrop, paletted, "
-             "scale_far, scale_near, arrows, font)"});
+             "scale_far, scale_near, arrows, font, people_shadow, people_light)"});
     refused(map_of(json::array(), json::array({prop("scale_far", "string", "1, 2")})),
             {"give both (\"y, percent\" each) or neither"});
     bad = map_of(json::array());

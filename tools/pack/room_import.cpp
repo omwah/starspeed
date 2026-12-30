@@ -19,6 +19,7 @@
 #include "wide/formats/png_read.h"
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
@@ -163,8 +164,8 @@ struct tiled_object {
 };
 
 /// The layer names the import knows, in the order they are told.
-constexpr std::string_view known_layers[] = {"objects",  "actors",       "entries",
-                                             "walkable", "walk_behinds", "marks"};
+constexpr std::string_view known_layers[] = {"objects",      "actors", "entries", "walkable",
+                                             "walk_behinds", "lamps",  "marks"};
 
 /// The properties each layer's objects may have (the set file's keys of the same names), and
 /// those of the map.
@@ -172,24 +173,29 @@ const std::map<std::string, std::vector<std::string>, std::less<>>& allowed_prop
     static const std::map<std::string, std::vector<std::string>, std::less<>> allowed{
         {"objects",
          {"name", "sprite", "at", "layer", "shown", "baseline", "walk_to", "facing", "exit", "tag",
-          "state", "scaled"}},
+          "state", "scaled", "shadow", "light"}},
         {"actors",
-         {"name", "costume", "facing", "speed", "player", "layer", "shown", "scaled",
-          "scale_speed"}},
+         {"name", "costume", "facing", "speed", "player", "layer", "shown", "scaled", "scale_speed",
+          "shadow", "light"}},
         {"entries", {"facing"}},
         {"walkable", {}},
         {"walk_behinds", {"baseline"}},
+        {"lamps", {"colour", "reach", "strength", "flicker"}},
         {"marks", {}},
         {"(map)",
          {"seed", "colour", "outline", "shape", "backdrop", "paletted", "scale_far", "scale_near",
-          "arrows", "font"}},
+          "arrows", "font", "people_shadow", "people_light"}},
     };
     return allowed;
 }
 
-/// The kind of value each property is (Tiled's type of it): "string", "int", "bool", or
-/// "place" (a string "x, y", or an object reference to a point of `marks`).
-std::string_view kind_of_property(std::string_view name) {
+/// The kind of value each property of the layer `layer` is (Tiled's type of it): "string", "int",
+/// "bool", "color" (Tiled's own word), or "place" (a string "x, y", or an object reference to a
+/// point of `marks`).
+std::string_view kind_of_property(std::string_view layer, std::string_view name) {
+    // (A map's colour is an entry of the palette, a lamp's the colour of its light.)
+    if (layer == "lamps" && name == "colour")
+        return "color";
     static const std::map<std::string, std::string, std::less<>> kinds{
         {"name", "string"},      {"sprite", "string"},     {"costume", "string"},
         {"facing", "string"},    {"exit", "string"},       {"tag", "string"},
@@ -199,9 +205,37 @@ std::string_view kind_of_property(std::string_view name) {
         {"speed", "int"},        {"seed", "int"},          {"colour", "int"},
         {"outline", "bool"},     {"shown", "bool"},        {"player", "bool"},
         {"scaled", "bool"},      {"scale_speed", "bool"},  {"paletted", "bool"},
+        {"shadow", "int"},       {"light", "int"},         {"people_shadow", "int"},
+        {"reach", "int"},        {"strength", "int"},      {"flicker", "int"},
+        {"people_light", "int"},
     };
     const auto at = kinds.find(name);
     return at == kinds.end() ? std::string_view("string") : std::string_view(at->second);
+}
+
+/// The red, green and blue of a colour as Tiled writes one, "#rrggbb" or "#aarrggbb"; none where it
+/// is not one, or is partly clear.
+std::optional<std::array<int, 3>> rgb_of(std::string_view text) {
+    if ((text.size() != 7 && text.size() != 9) || text[0] != '#')
+        return std::nullopt;
+    text.remove_prefix(1);
+    if (text.size() == 8) {
+        if (text.substr(0, 2) != "ff" && text.substr(0, 2) != "FF")
+            return std::nullopt;
+        text.remove_prefix(2);
+    }
+    std::array<int, 3> out{};
+    for (std::size_t i = 0; i < 6; ++i) {
+        const char c = text[i];
+        const int digit = c >= '0' && c <= '9'   ? c - '0'
+                          : c >= 'a' && c <= 'f' ? c - 'a' + 10
+                          : c >= 'A' && c <= 'F' ? c - 'A' + 10
+                                                 : -1;
+        if (digit < 0)
+            return std::nullopt;
+        out[i / 2] = out[i / 2] * 16 + digit;
+    }
+    return out;
 }
 
 /// Where in the set file a part came from in the map: "objects[2]" from "layer 'objects', object
@@ -212,10 +246,11 @@ struct origin {
 };
 
 /// The order of an object's (and an actor's, an entry's) keys in the set file the import writes.
-constexpr std::string_view key_order[] = {"id",       "name",    "sprite", "costume",    "at",
-                                          "area",     "walk_to", "facing", "exit",       "layer",
-                                          "baseline", "shown",   "tag",    "states",     "state",
-                                          "speed",    "player",  "scaled", "scale_speed"};
+constexpr std::string_view key_order[] = {
+    "id",     "name",  "sprite",   "costume",  "at",          "area",   "walk_to",
+    "facing", "exit",  "layer",    "baseline", "shown",       "tag",    "states",
+    "state",  "speed", "player",   "scaled",   "scale_speed", "shadow", "light",
+    "colour", "reach", "strength", "flicker"};
 
 /// `in`'s keys in the order the import writes them.
 ordered in_order(const ordered& in) {
@@ -740,7 +775,7 @@ private:
                                                 : core::tr("room_import.object_layer", {layer})),
                               (list.empty() ? core::tr("room_import.has_none") : list)}));
             }
-            const auto kind = kind_of_property(name);
+            const auto kind = kind_of_property(layer, name);
             const auto is_whole = [](const json& v) { return whole_of(v).has_value(); };
             bool fits = false;
             if (kind == "string")
@@ -752,21 +787,27 @@ private:
             else if (kind == "place")
                 fits = (p.type == "string" && p.value.is_string()) ||
                        (p.type == "object" && is_whole(p.value));
+            else if (kind == "color")
+                fits = p.type == "color" && p.value.is_string();
             if (!fits)
                 return fail(
                     where,
                     core::tr("room_import.property_must_type_type",
                              {name,
-                              (kind == "string" ? core::tr("room_import.string")
-                               : kind == "int"  ? core::tr("room_import.int_whole_number")
-                               : kind == "bool" ? core::tr("room_import.bool")
-                                                : core::tr("room_import.string_x_y_object_point")),
+                              (kind == "string"  ? core::tr("room_import.string")
+                               : kind == "int"   ? core::tr("room_import.int_whole_number")
+                               : kind == "bool"  ? core::tr("room_import.bool")
+                               : kind == "color" ? core::tr("room_import.color")
+                                                 : core::tr("room_import.string_x_y_object_point")),
                               printable(p.type)}));
             if (p.value.is_string() && (p.value.get<std::string>().size() >
                                             static_cast<std::size_t>(rm::ceilings::text_bytes) ||
                                         !rm::utf8_text(p.value.get<std::string>())))
                 return fail(where, core::tr("room_import.property_not_words_most_utf",
                                             {name, rm::text_ceiling()}));
+            if (kind == "color" && !rgb_of(p.value.get<std::string>()))
+                return fail(where, core::tr("room_import.colour_not_whole",
+                                            {name, printable(p.value.get<std::string>())}));
         }
         return {};
     }
@@ -861,11 +902,13 @@ private:
     /// The properties of `o` that are the set file's keys as they are (all but places).
     static void copy_plain(const tiled_object& o, ordered& out) {
         for (const auto& [key, p] : o.properties) {
-            const auto kind = kind_of_property(key);
+            const auto kind = kind_of_property(o.layer, key);
             if (kind == "place")
                 continue;
             if (kind == "int")
                 out[key] = *whole_of(p.value);
+            else if (kind == "color")
+                out[key] = *rgb_of(p.value.get<std::string>());
             else if (key == "exit") {
                 const auto text = p.value.get<std::string>();
                 if (text == "leave") {
@@ -1213,6 +1256,33 @@ private:
         if (!actors.empty())
             doc["actors"] = actors;
 
+        // How the room's people are drawn, and its lamps.
+        ordered people = ordered::object();
+        for (const char* key : {"shadow", "light"})
+            if (const auto* p = find(map_properties_, "people_" + std::string(key)))
+                people[key] = *whole_of(p->value);
+        if (!people.empty())
+            doc["people"] = people;
+        ordered lamps = ordered::array();
+        for (const auto& o : of("lamps")) {
+            if (o.is != shape::point)
+                return fail(o.told,
+                            core::tr("room_import.lamp_point", {std::string(shape_words(o.is))}));
+            if (!o.kind.empty())
+                return fail(o.told,
+                            core::tr("room_import.has_class_which_lamp_has", {printable(o.kind)}));
+            if (o.name.empty())
+                return fail(o.told, core::tr("room_import.lamp_has_no_name"));
+            ordered one = ordered::object();
+            one["id"] = o.name;
+            one["at"] = ordered::array({whole(o.x), whole(o.y)});
+            copy_plain(o, one);
+            origins_.push_back({"lamps[" + std::to_string(lamps.size()) + "]", o.told});
+            lamps.push_back(in_order(one));
+        }
+        if (!lamps.empty())
+            doc["lamps"] = lamps;
+
         // The format: the lowest that has what the room has.
         int format = 1;
         for (const char* key : {"walkable", "walk_behinds", "scale", "actors"})
@@ -1225,8 +1295,13 @@ private:
         if (doc.contains("entries") ||
             std::ranges::any_of(objects, [](const ordered& o) { return o.contains("exit"); }))
             format = 3;
-        if (doc.contains("arrows") || doc.contains("font") ||
-            std::ranges::any_of(objects, [](const ordered& o) { return o.contains("scaled"); }))
+        const auto of_format_6 = [](const ordered& o) {
+            return o.contains("shadow") || o.contains("light");
+        };
+        if (doc.contains("arrows") || doc.contains("font") || doc.contains("people") ||
+            doc.contains("lamps") || std::ranges::any_of(actors, of_format_6) ||
+            std::ranges::any_of(
+                objects, [&](const ordered& o) { return o.contains("scaled") || of_format_6(o); }))
             format = 6;
         doc["format"] = format;
 
