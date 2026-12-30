@@ -217,6 +217,8 @@ core::result<content::image> read_terrain_scene(std::string_view text, const std
                     !whole(run.at("first"), 0, 255) || !whole(run.at("count"), 1, 256) ||
                     !(run.at("way") == 1 || run.at("way") == -1))
                     return must(core::tr("flipbook_scene.runs_first_0_255_count"));
+        } else if (key == "sprites") {
+            // (Read by `read_terrain_sprites`.)
         } else {
             return std::unexpected(bad(where, core::tr("flipbook_scene.not_key_terrain", {key})));
         }
@@ -231,10 +233,10 @@ core::result<content::image> read_terrain_scene(std::string_view text, const std
     if (!sheet)
         return std::unexpected(
             bad(where, core::tr("flipbook_scene.picture", {sheet.error().message})));
-    if (sheet->format != content::pixel_format::indexed8 || !sheet->valid() || !sheet->pal)
-        return std::unexpected(bad(
-            where, core::tr("flipbook_scene.picture_must_palette_picture_colours",
-                            {core::tr(make_palette_words), picture, not_palette_words(*sheet)})));
+    const bool full = sheet->format == content::pixel_format::rgba8;
+    if (!sheet->valid() || (!full && !sheet->pal))
+        return std::unexpected(bad(where, core::tr("flipbook_scene.terrain_picture_has_no_colours",
+                                                   {picture, not_palette_words(*sheet)})));
     return std::move(*sheet);
 }
 

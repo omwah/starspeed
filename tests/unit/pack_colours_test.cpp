@@ -134,6 +134,44 @@ TEST(pack_colours, with_no_menu_picture_every_colour_has_an_entry_over_the_built
               (std::vector<std::pair<int, int>>{{239, 239}}));
 }
 
+TEST(pack_colours,
+     a_talks_terrain_in_full_colour_has_them_and_its_sprites_where_the_file_says_none) {
+    const auto terrain_of = [](const std::string& name, const std::string& colours) {
+        const small_pack pack(name, colours, false);
+        fs::create_directories(pack.dir / "scenes/2d");
+        std::ofstream(pack.dir / "scenes/2d/hall.json")
+            << R"({"kind": "terrain", "picture": "hall.png", "sprites": [{"sprite": "fire", "at": [0, 0]}]})";
+        content::image hall;
+        hall.width = hall.height = 4, hall.format = content::pixel_format::rgba8;
+        hall.pixels.assign(64, 255);
+        test_files::write_png(pack.dir / "scenes/2d/hall.png", hall);
+        fs::create_directories(pack.dir / "sprites");
+        std::ofstream(pack.dir / "sprites/fire.json")
+            << R"({"format": 1, "sheet": "fire.png", "frames": [{"cut": [0, 0, 4, 4], "ticks": 3}],
+                   "tags": {"idle": {"from": 0, "to": 0}}})";
+        test_files::write_palette_picture(pack.dir / "sprites/fire.png", 4, 4,
+                                          test_files::spread_palette(),
+                                          [](int, int) { return 30; });
+        vfs::vfs files;
+        files.mount("pack", std::move(*vfs::directory_source::open(pack.dir)));
+        const auto content = games::pack::open_pack_content(files);
+        const auto terrain = content->terrain("hall");
+        EXPECT_TRUE(terrain && terrain->pal) << content->terrain_fault("hall");
+        return terrain && terrain->pal ? *terrain->pal : content::palette{};
+    };
+    const auto fire = test_files::spread_palette();
+    const auto& built_in = supply::built_in_palette();
+    const auto stated =
+        terrain_of("talk", R"({"named_colours": {"gold": {"rgb": [240, 200, 60], "entry": 20}}})");
+    EXPECT_EQ(stated.colors[20], (content::rgb{240, 200, 60}));
+    EXPECT_EQ(stated.colors[30], fire.colors[30]);
+    EXPECT_EQ(stated.colors[250], built_in.colors[250]);
+    // (A pack that says no colours at all.)
+    const auto none = terrain_of("talk_without", "");
+    EXPECT_EQ(none.colors[30], fire.colors[30]);
+    EXPECT_EQ(none.colors[250], built_in.colors[250]);
+}
+
 TEST(pack_colours, more_colours_than_the_palette_holds_are_read_and_the_last_have_no_entry) {
     std::string colours;
     for (int i = 0; i < 400; ++i)

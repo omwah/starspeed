@@ -65,6 +65,12 @@ A click takes the place under the pointer; the arrow keys move along `moves`; Re
 | `arrow_colour`, `arrow_flash` | in a lit scroll button's place likewise, while there are words that way |
 | `more_above`, `more_below` | the scroll arrows' lights while there are words above or below: `{"area": [...], "from": n, "to": n}` |
 
+The buttons' picture may be a palette picture or [in full colour](packs.md#the-games-palette) (an RGB or RGBA PNG). The
+colours that flash or light are entries of the palette all the same: in full colour, a pixel of the lit button (or, for
+`more_above` and `more_below`, of the scroll button) in just the colour of the first entry takes that of the second, and
+one near it changes as far as it is near, so that a smooth edge stays smooth. Draw what is to flash in that entry's colour:
+`starspeed-pack check` warns of a lit button that has nothing near it.
+
 The words are drawn in the species' font of the `talk` fonts, the labels in the font `label_font` names; the buttons'
 picture is `buttons_picture`.
 
@@ -151,8 +157,8 @@ A conversation's index (`dialog/<name>.json`, named by `[program] conversations`
 `pan`, the name of the species' scene (`scenes/2d/<name>.json`, kind `speaker`, or kind `sprite` for a
 [speaker that is a sprite](sprites.md), drawn over the terrain), and may give `terrain`, the name of a
 terrain scene (`scenes/2d/<name>.json`, kind `terrain`) with `terrain_number` (default 1), the number the layout's
-`terrains` turn colours under. A terrain scene is `{"kind": "terrain", "picture": "<file>.png", ...}`: an indexed
-picture with a palette, on [the game's palette](packs.md#the-games-palette) (not full colour), the size the scene is drawn at (the game draws it whole, at its own size, from the layout's `scene` corner, and cuts off what lies past the page's space; `starspeed-pack check` warns of a picture that is larger than the page's space there or is not the `size` note's); the other keys (`system`, `space`, `size`, `at`, `turns`) are
+`terrains` turn colours under. A terrain scene is `{"kind": "terrain", "picture": "<file>.png", ...}`: a
+picture [in full colour](#a-terrain-in-full-colour) or a palette picture on [the game's palette](packs.md#the-games-palette), the size the scene is drawn at (the game draws it whole, at its own size, from the layout's `scene` corner, and cuts off what lies past the page's space; `starspeed-pack check` warns of a picture that is larger than the page's space there or is not the `size` note's); `sprites` gives [what moves in it](#what-moves-in-a-terrain); the other keys (`system`, `space`, `size`, `at`, `turns`) are
 notes that are checked and not used. A game may show another in its place as it goes on ([stand-ins](ship-content.md#what-stands-in-for-a-picture-or-a-model-as-the-game-goes-on-contentstand_insjson)). A terrain an entry names that cannot be read stops the launcher.
 
 An entry may also give `ship_terrain`, the name of a second terrain scene (the same kind, the same size as the first)
@@ -164,3 +170,40 @@ without `ship_terrain`, is as before. A ship terrain an entry names that cannot 
 
 A game that keeps variables the words read (what the ship holds, where it is) may make them afresh as a talk opens and
 before each choice: `talk_actions::refresh` is told the variables and does so.
+
+### A terrain in full colour
+
+The picture may be an RGB or RGBA PNG: nothing more is said in the JSON, and each pixel is shown in its own colour
+(where it is clear, the layout's `clear_colour` shows). A pack with one says `format = 11` or later. The words and the
+buttons' labels keep the colours the layout names, which are then entries of [the game's palette](packs.md#the-games-palette),
+that of [the colours file](packs.md#the-colours-file-coloursjson) and of the picture behind the menus. Where the colours file is
+all there is, the entries it does not give are those of the first of the terrain's sprites that has a palette; a game with
+neither has a built-in set. The speaker's palette then sets the layout's first `scene_colours` entries, as over any terrain:
+give fewer than 256 where the words' colours are to stay the game's.
+A picture made of 256 colours alone shows the nearest colour of that palette for each pixel; it is worked out by the game.
+
+A speaker of either kind is drawn over it: a [sprite](sprites.md), which may be in full colour too, or a flip-book
+(`kind: "speaker"`), whose frames stay a palette picture. A speaker in full colour is a sprite.
+
+The colours of such a terrain do not turn (the layout's `terrains`): what moves in it is a sprite.
+
+### What moves in a terrain
+
+A fire, water or a light that blinks is a [sprite](sprites.md) that loops, played over the terrain and under the speaker:
+
+```json
+{"kind": "terrain", "picture": "camp.png",
+ "sprites": [{"sprite": "fire", "at": [412, 300]}, {"sprite": "stream", "at": [0, 96], "tag": "flow"}]}
+```
+
+| Key | What it is |
+|---|---|
+| `sprite` | the sprite, `sprites/<name>.json` (or `sprites/<name>.ase`); needed |
+| `at` | where its origin is put on the terrain's picture, from the top left corner (each from -4096 to 4096); needed |
+| `tag` | the tag it plays, from the moment the talk opens (default `"idle"`); the sprite must have it. One without a `repeat` plays for ever |
+
+They are drawn in the order given, a pixel of the sheet to a pixel of the terrain, and cut off at its edges. A sprite in full
+colour may have soft edges, so that a flame glows over what is behind it. Draw only the part that moves, and give each its
+own number of ticks to a frame, so that two of them do not keep step. The terrain may be of either kind. A pack with
+`sprites` in a terrain says `format = 11` or later. A terrain whose sprite cannot be read stops the launcher, as one whose
+picture cannot be read does. The schema is [terrain scene](../schemas/terrain_scene.schema.json).

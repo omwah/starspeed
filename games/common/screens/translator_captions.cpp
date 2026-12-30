@@ -210,7 +210,7 @@ void conversation_screen::draw_call_frame(render::renderer& r, const render::rec
     render::view inside;
     inside.origin_x = ground.x, inside.origin_y = ground.y;
     inside.max_x = ground.w - 1, inside.max_y = ground.h - 1;
-    r.draw_sprite_scaled(inside, s.x - ground.x, s.y - ground.y, s.w, s.h, scene);
+    draw_scene(r, inside, s.x - ground.x, s.y - ground.y, s.w, s.h, true);
     if (speaker_view_)
         speaker_view_->draw(r, inside, s.x - ground.x, s.y - ground.y,
                             sprite_scale{s.w, scene.width});
@@ -392,7 +392,7 @@ void conversation_screen::draw_captions(screen_context& ctx) {
     }
     ui::install_ui_palette(r); // (the captions' colours are the toolkit's, over the scene's)
     r.clear(0, static_cast<render::color_index>(l.clear_colour));
-    r.draw_sprite({}, look.scene.x, look.scene.y, scene);
+    draw_scene(r, {}, look.scene.x, look.scene.y, scene.width, scene.height, false);
     if (speaker_view_) {
         render::view inside;
         inside.origin_x = look.scene.x, inside.origin_y = look.scene.y;
