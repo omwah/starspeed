@@ -1162,6 +1162,8 @@
   "control_skin_json.theme_must_object_colours_their": "'theme' must be an object of colours by their names, for example {\"button\": 236, \"focus_edge\": 233}.",
   "control_skin_json.cannot_1_always_drawn_give": "'{0}' cannot be -1, as it is always drawn: give a palette entry from 0 to 255, for example \"{0}\": 224.",
   "control_skin_json.tint_must_object_gives_palette": "'tint' must be an object that gives, for a palette entry of the picture, the colour it is drawn in, for example {\"216\": \"panel\"}.",
+  "control_skin_json.tint_full_colour_one": "the picture is in full colour, so its 'tint' is one colour, which the picture's colours are multiplied by: a name of the theme, a palette entry from 0 to 255, or red, green and blue from 0 to 255 each, for example \"tint\": \"button\" or \"tint\": [80, 120, 200]. (Colours by palette entries, such as {\"216\": \"panel\"}, are for a picture with a palette.)",
+  "control_skin_json.tint_needs_palette": "the 'tint' of a picture in full colour is found in the page's palette by its name or entry, and the page has none. Give 'palette' the name of a picture of pictures/, for example \"frame\", or write the colour as red, green and blue, for example \"tint\": [80, 120, 200].",
   "control_skin_json.not_palette_entry_tint_whole": "'{0}' is not a palette entry: a 'tint' is by whole numbers from 1 to 255, for example {\"216\": \"panel\"}.",
   "control_skin_json.text_cannot_1_words_always": "'text' cannot be -1, as words are always drawn: give a palette entry from 0 to 255, or the name of a colour of the theme.",
   "control_skin_json.cut_does_not_fit_must": "the 'cut' does not fit: it must lie inside the picture, and be wider and higher than twice the 'border'.",

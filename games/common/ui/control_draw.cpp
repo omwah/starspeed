@@ -12,12 +12,12 @@ namespace starspeed::games::ui {
 
 std::shared_ptr<const stretched_picture> cut_stretched(const content::image& sheet,
                                                        const render::rect& cut, int border) {
-    if (sheet.format != content::pixel_format::indexed8 || border < 1 || cut.x < 0 || cut.y < 0 ||
-        cut.w < 2 * border + 1 || cut.h < 2 * border + 1 || cut.x > sheet.width - cut.w ||
-        cut.y > sheet.height - cut.h)
+    if (!sheet.valid() || border < 1 || cut.x < 0 || cut.y < 0 || cut.w < 2 * border + 1 ||
+        cut.h < 2 * border + 1 || cut.x > sheet.width - cut.w || cut.y > sheet.height - cut.h)
         return nullptr;
     auto out = std::make_shared<stretched_picture>();
     out->border = border;
+    const auto bytes = static_cast<std::size_t>(sheet.bytes_per_pixel());
     const int xs[4] = {cut.x, cut.x + border, cut.x + cut.w - border, cut.x + cut.w};
     const int ys[4] = {cut.y, cut.y + border, cut.y + cut.h - border, cut.y + cut.h};
     for (int row = 0; row < 3; ++row)
@@ -25,19 +25,43 @@ std::shared_ptr<const stretched_picture> cut_stretched(const content::image& she
             auto& part = out->parts[static_cast<std::size_t>(row * 3 + column)];
             part.width = xs[column + 1] - xs[column];
             part.height = ys[row + 1] - ys[row];
-            part.pixels.reserve(static_cast<std::size_t>(part.width) * part.height);
+            part.format = sheet.format;
+            const auto line = static_cast<std::size_t>(part.width) * bytes;
+            part.pixels.reserve(line * static_cast<std::size_t>(part.height));
             for (int y = ys[row]; y < ys[row + 1]; ++y) {
-                const auto* from =
-                    sheet.pixels.data() + static_cast<std::size_t>(y) * sheet.width + xs[column];
-                part.pixels.insert(part.pixels.end(), from, from + part.width);
+                const auto* from = sheet.pixels.data() +
+                                   (static_cast<std::size_t>(y) * sheet.width + xs[column]) * bytes;
+                part.pixels.insert(part.pixels.end(), from, from + line);
             }
         }
     return out;
 }
 
+namespace {
+
+/// The parts of `picture` as `r` can draw them: those in full colour in the nearest of its
+/// palette's entries where it draws 256 colours.
+const std::array<content::image, 9>& parts_for(const render::renderer& r,
+                                               const stretched_picture& picture) {
+    if (picture.parts.front().format != content::pixel_format::rgba8 || r.draws_full_colour())
+        return picture.parts;
+    if (!picture.entries || picture.entries->colours.colors != r.palette().colors) {
+        auto made = std::make_shared<stretched_picture::in_entries>();
+        made->colours = r.palette();
+        for (std::size_t i = 0; i < made->parts.size(); ++i)
+            made->parts[i] = render::in_nearest_entries(picture.parts[i], made->colours);
+        picture.entries = std::move(made);
+    }
+    return picture.entries->parts;
+}
+
+} // namespace
+
 void draw_stretched(render::renderer& r, const stretched_picture& picture, const render::rect& a) {
     if (a.w <= 0 || a.h <= 0)
         return;
+    const auto& parts = parts_for(r, picture);
+    const auto bytes = static_cast<std::size_t>(parts.front().bytes_per_pixel());
     // (The box is put together at its own size and drawn as it is: a part stretched by the
     // renderer may lose its last column or row where the picture has more pixels than units.)
     // (A box too small for the corners takes them narrower.)
@@ -46,11 +70,12 @@ void draw_stretched(render::renderer& r, const stretched_picture& picture, const
     const int ys[4] = {0, by, a.h - by, a.h};
     content::image box;
     box.width = a.w, box.height = a.h;
-    box.pixels.assign(static_cast<std::size_t>(a.w) * a.h, 0);
+    box.format = parts.front().format;
+    box.pixels.assign(static_cast<std::size_t>(a.w) * a.h * bytes, 0);
     for (int row = 0; row < 3; ++row)
         for (int column = 0; column < 3; ++column) {
             const int w = xs[column + 1] - xs[column], h = ys[row + 1] - ys[row];
-            const auto& part = picture.parts[static_cast<std::size_t>(row * 3 + column)];
+            const auto& part = parts[static_cast<std::size_t>(row * 3 + column)];
             // (The first and last keep their outer edge, the last where it was cut too; the
             // middle one is stretched.)
             const auto source = [](int part_no, int at, int size, int of) {
@@ -60,8 +85,13 @@ void draw_stretched(render::renderer& r, const stretched_picture& picture, const
                 const auto from =
                     static_cast<std::size_t>(source(row, y, h, part.height) * part.width);
                 const auto to = static_cast<std::size_t>(ys[row] + y) * a.w + xs[column];
-                for (int x = 0; x < w; ++x)
-                    box.pixels[to + x] = part.pixels[from + source(column, x, w, part.width)];
+                for (int x = 0; x < w; ++x) {
+                    const auto at = from + source(column, x, w, part.width);
+                    if (bytes == 1)
+                        box.pixels[to + x] = part.pixels[at];
+                    else
+                        std::copy_n(&part.pixels[at * bytes], bytes, &box.pixels[(to + x) * bytes]);
+                }
             }
         }
     r.draw_sprite({}, a.x, a.y, box);
