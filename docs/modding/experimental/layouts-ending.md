@@ -66,8 +66,9 @@ a palette picture, else [the game's palette](packs.md#the-games-palette), which 
 - **On a display of 256 colours** each pixel in full colour is shown in the nearest colour of the palette in use, and the
   words fade from black.
 
-Full colour here needs `format = 11`, and `truecolour = true` under `[display]` to be seen as it is; `check` says what
-is missing.
+Full colour here needs `format = 11`, and `truecolour = true` under `[display]` to be seen as it is (a game with a
+[room's backdrop](rooms.md#a-backdrop-in-full-colour) or a [sprite](sprites.md#a-sprite-in-full-colour) in full colour
+shows it so without); `check` says what is missing.
 
 ### The outcomes
 

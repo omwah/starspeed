@@ -1869,7 +1869,9 @@ private:
             add(std::string(gp::manifest_file), "format",
                 core::tr("check.ending_needs_format",
                          {full, std::to_string(gp::full_colour_views_format)}));
-        if (!(manifest_->display && manifest_->display->truecolour))
+        // (A room or a sprite in full colour has the whole game drawn with its own colours kept.)
+        if (!(manifest_->display && manifest_->display->truecolour) &&
+            !gp::has_full_colour_room(files_) && !gp::has_full_colour_sprite(files_))
             add_warning(file, "(file)", core::tr("check.ending_not_truecolour", {full}));
     }
 

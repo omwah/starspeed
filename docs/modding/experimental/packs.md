@@ -96,8 +96,9 @@ Window size), and the pack's screens are drawn a pixel to a unit as theirs are. 
   mean of four of the picture's, which is what keeps thin strokes whole; the original games keep their blocks.
 - Without `truecolour` the picture stays the original games' indexed one, shown in the window of this size: the game
   picks what it draws, and the window follows. Only a [room's backdrop in full
-  colour](rooms.md#a-backdrop-in-full-colour), [sprites in full colour](sprites.md#a-sprite-in-full-colour) and
-  [an ending in full colour](layouts-ending.md#an-ending-in-full-colour) are shown in colours of their own.
+  colour](rooms.md#a-backdrop-in-full-colour) and [sprites in full colour](sprites.md#a-sprite-in-full-colour) are shown in
+  colours of their own, and in a game that has one of those, [an ending in full
+  colour](layouts-ending.md#an-ending-in-full-colour) too.
 
 The original games take none of this: their pictures are the same at every window size.
 

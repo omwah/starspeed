@@ -160,8 +160,17 @@ TEST(pack_picture_check, an_ending_may_be_in_full_colour_and_is_checked) {
     in.close();
     manifest.replace(manifest.find("truecolour = true"), 17, "truecolour = false");
     std::ofstream(pack / "game.toml") << manifest;
-    EXPECT_TRUE(says(lines_of(pack), {"layouts/ending.json", "warning", "pictures/ending.png"}))
-        << joined(lines_of(pack));
+    const std::vector<std::string> nearest{"layouts/ending.json", "warning", "pictures/ending.png"};
+    EXPECT_FALSE(says(lines_of(pack), nearest))
+        << "its sprites are in full colour, so it is drawn so: " << joined(lines_of(pack));
+    const auto colours = *read_picture(pack / "pictures/title.png").pal;
+    for (const auto& sprite : fs::directory_iterator(pack / "sprites"))
+        if (sprite.path().extension() == ".png") {
+            const auto sheet = read_picture(sprite.path());
+            write_palette_picture(sprite.path(), sheet.width, sheet.height, colours,
+                                  [](int, int) { return 1; });
+        }
+    EXPECT_TRUE(says(lines_of(pack), nearest)) << joined(lines_of(pack));
     manifest.replace(manifest.find("\nformat = 11"), 12, "\nformat = 10");
     std::ofstream(pack / "game.toml") << manifest;
     EXPECT_TRUE(says(lines_of(pack), {"game.toml", "pictures/ending.png", "Say format = 11"}))
