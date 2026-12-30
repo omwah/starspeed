@@ -422,10 +422,11 @@ core::result<screens::chart_layout> read_chart_layout(std::string_view text,
         const std::string w = "map";
         auto& m = l.map.emplace();
         if (!r.keys(*map,
-                    {"picture", "x", "y", "names", "title_colour", "help_colour", "pointer", "dots",
-                     "tide", "dim", "dial"},
+                    {"picture", "full_colour", "x", "y", "names", "title_colour", "help_colour",
+                     "pointer", "dots", "tide", "dim", "dial"},
                     w) ||
             !r.words(*map, "picture", m.picture, w, true, true) ||
+            !r.words(*map, "full_colour", m.full_colour, w, false, true) ||
             !r.number(*map, "x", 0, most - 1, m.at.x, w) ||
             !r.number(*map, "y", 0, most - 1, m.at.y, w))
             return failed();
@@ -492,8 +493,9 @@ core::result<screens::chart_layout> read_chart_layout(std::string_view text,
             const std::string here = w + ".dim";
             m.dim = chart_layout::map_look::dim_look{};
             auto& d = *m.dim;
-            if (!r.keys(*dim, {"picture", "reach"}, here) ||
+            if (!r.keys(*dim, {"picture", "full_colour", "reach"}, here) ||
                 !r.words(*dim, "picture", d.picture, here, true, true) ||
+                !r.words(*dim, "full_colour", d.full_colour, here, false, true) ||
                 !r.number(*dim, "reach", 1, most, d.reach, here))
                 return failed();
         }

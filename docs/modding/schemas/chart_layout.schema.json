@@ -169,6 +169,7 @@
       "required": ["picture"],
       "properties": {
         "picture": {"description": "The picture's name: pictures/<name>.png, on the game's palette.", "type": "string", "pattern": "^[A-Za-z0-9_-][A-Za-z0-9._-]{0,63}$"},
+        "full_colour": {"description": "pictures/<full_colour>.png, an RGB or RGBA picture drawn over the map's own and as large as it, in a game drawn in full colour. Pack format 11 brought it.", "type": "string", "pattern": "^[A-Za-z0-9_-][A-Za-z0-9._-]{0,63}$"},
         "x": {"$ref": "#/$defs/place"},
         "y": {"$ref": "#/$defs/place"},
         "names": {
@@ -220,6 +221,7 @@
           "required": ["picture"],
           "properties": {
             "picture": {"description": "A picture's name: pictures/<name>.png, on the game's palette and the size of the map's picture.", "type": "string", "pattern": "^[A-Za-z0-9_-][A-Za-z0-9._-]{0,63}$"},
+            "full_colour": {"description": "The same picture in full colour, for a map that has a full_colour. Pack format 11 brought it.", "type": "string", "pattern": "^[A-Za-z0-9_-][A-Za-z0-9._-]{0,63}$"},
             "reach": {"type": "integer", "minimum": 1, "maximum": 4096}
           }
         },

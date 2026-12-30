@@ -928,8 +928,10 @@ void starmap_screen::draw_dim(screen_context& ctx, const flight::flight_math& ma
         square.max_y = std::min(l.view.height - 1, at.y + look->reach) - y0;
         if (square.max_x < 0 || square.max_y < 0)
             continue;
-        ctx.renderer.draw_sprite(square, l.map->at.x - square.origin_x,
-                                 l.map->at.y - square.origin_y, *map_->dim_picture);
+        const int x = l.map->at.x - square.origin_x, y = l.map->at.y - square.origin_y;
+        ctx.renderer.draw_sprite(square, x, y, *map_->dim_picture);
+        draw_view_over(ctx.renderer, kept_, map_->dim_view.get(),
+                       {x, y, map_->picture->width, map_->picture->height}, square);
     }
 }
 
@@ -1014,6 +1016,8 @@ void starmap_screen::draw_map(screen_context& ctx) {
     ui::install_image_palette(r, *m.picture);
     r.clear(0, static_cast<render::color_index>(l.clear_colour));
     r.draw_sprite({}, look.at.x, look.at.y, *m.picture);
+    draw_view_over(r, kept_, m.view.get(),
+                   {look.at.x, look.at.y, m.picture->width, m.picture->height});
     // What the game's rules put over the chart (asked once a frame): the dial, the tide, the marks.
     const chart_overlay overlay = overlay_ ? overlay_() : chart_overlay{};
     draw_dial(ctx, overlay.day);

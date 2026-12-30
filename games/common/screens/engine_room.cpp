@@ -326,8 +326,13 @@ void engine_room::draw_view(render::renderer& r, const ship_view& ship, animatio
                             int pointer_x, int pointer_y) const {
     const auto v = whole_screen();
     r.clear(0, static_cast<render::color_index>(assets_.clear));
-    if (assets_.backdrop)
+    if (assets_.backdrop) {
         r.draw_sprite(v, assets_.backdrop_at.x, assets_.backdrop_at.y, *assets_.backdrop);
+        draw_view_over(r, kept_, assets_.view.get(),
+                       {assets_.backdrop_at.x, assets_.backdrop_at.y, assets_.backdrop->width,
+                        assets_.backdrop->height},
+                       v);
+    }
     draw_fans(r, an);
     // The sockets' outlines, under whatever stands in them.
     for (const auto& s : assets_.board)

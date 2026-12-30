@@ -298,9 +298,10 @@ struct engine_room_layout {
         friend bool operator==(const font_ref&, const font_ref&) = default;
     };
     /// The pictures by name: the backdrop and the two sheets the others are cut from, and the
-    /// sheet of the fans' frames (empty: the record has no fans).
+    /// sheet of the fans' frames (empty: the record has no fans). `full_colour` is a picture in
+    /// full colour drawn over the backdrop, as large and in its place (empty: none).
     struct picture_names {
-        std::string backdrop, sheet_a, sheet_b, fans;
+        std::string backdrop, sheet_a, sheet_b, fans, full_colour{};
         friend bool operator==(const picture_names&, const picture_names&) = default;
     };
 

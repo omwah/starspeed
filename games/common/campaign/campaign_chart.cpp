@@ -739,6 +739,8 @@ std::unique_ptr<ui::screen> campaign::make_chart() {
         if (auto picture = content_->picture(look->picture)) {
             screens::starmap_screen::map_assets map;
             map.picture = std::move(picture);
+            if (!look->full_colour.empty())
+                map.view = content_->picture(look->full_colour);
             map.math = fights_part().flight_math;
             const auto& words = chart_part().chart_text;
             if (words.size() >= 2)
@@ -755,6 +757,8 @@ std::unique_ptr<ui::screen> campaign::make_chart() {
             }
             if (look->dim) {
                 map.dim_picture = content_->picture(look->dim->picture);
+                if (!look->dim->full_colour.empty())
+                    map.dim_view = content_->picture(look->dim->full_colour);
                 if (!map.dim_picture && missing_pictures_.insert(look->dim->picture).second)
                     std::fputs(
                         core::tr("campaign_chart.chart_has_no_dim_picture", {look->dim->picture})

@@ -194,7 +194,7 @@ cluster, and three quarters of that down.
 
 **The map.** With `map` the chart is not drawn in the cockpit (whether or not the game has one) but on a picture of the
 game: `picture` names `pictures/<name>.png`, a palette picture (8-bit indexed, not full colour) on [the game's palette](packs.md#the-games-palette), drawn with its top left at `x`, `y`
-(0, 0 unless given) over `clear_colour`. Over it the chart draws the view's marks (the course, the way come and the
+(0, 0 unless given) over `clear_colour`. `full_colour` beside it may name [the same picture in full colour](packs.md#the-games-palette), which is drawn over it and as large as it; the chart's colours are still the palette picture's. Over it the chart draws the view's marks (the course, the way come and the
 three boxes, but not the systems as points unless `dots` says so: otherwise the picture shows them), the chosen system's name or a refusal centred in
 `bar`, the two fuel lines, and the `plain` chart's `title` and `help` words at their places, in `title_colour` and
 `help_colour` (the toolkit's colours where these are left out). With `names` each system's name is written by its place
@@ -226,7 +226,8 @@ A mark's name colour is used for every system but the chosen one (which keeps `c
 round the chosen system stays), and, where the map has `"dim": {"picture": "<name>", "reach": 64}`, the square of
 `pictures/<name>.png` (the map's picture with its stars drawn dim, the same size and place as `picture`) from `reach`
 units left, right, above and below the system's place is drawn over the map's own, under the tide, the marks and the
-names. Without `dim` in the map the system's name alone is dimmed; without a mark that says `dim` nothing differs.
+names. A map with a `full_colour` gives its dimmed picture one too: `"dim": {"picture": "dim", "full_colour": "dim_full"}`.
+Without `dim` in the map the system's name alone is dimmed; without a mark that says `dim` nothing differs.
 With `"dial"` a map has a dial over its picture whose needle reads the game's clock (`day` of the
 [chart overlay](game-flow.md#refusing-a-journey-warning-at-a-system-marking-the-chart); 0 for a game with no clock):
 `{"x": 1556, "y": 744, "sheet": "chart_dial", "frame": [160, 160], "frames": 41, "columns": 8, "source": "ebb_days",
