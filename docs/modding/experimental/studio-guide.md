@@ -196,7 +196,36 @@ in the history as the agent's, so you can look with `history` and take it back w
 paths for the pictures it draws. One server works on one pack. If the window is open on the same pack, press F5 there to
 read what the agent changed.
 
-## 8. When something goes wrong
+## 8. Making videos
+
+Both kinds of video need the FFmpeg program; [how to get it](scenes-3d.md#making-a-video-of-a-scene).
+
+**A 3D scene**, the `fly_by` of section 3 for one. Choose **Scene**, open it and click **Make a video**, or give the
+command:
+
+```
+./starspeed-studio my-pack scene.video scene=fly_by out=fly_by.mp4
+```
+
+The video is as long as the scene, with its sound.
+
+**2D play** (rooms, talk and menus). The studio cannot make these videos: the game does, from a recording of you
+playing. Play the part you want, then close the window:
+
+```
+./starspeed --data my-pack --record run.txt
+```
+
+Then make the video of what you played. It has no window, and may take longer than the play did on a slow machine:
+
+```
+./starspeed --data my-pack --replay run.txt --video run.mp4
+```
+
+If the pack or your saved games change in between, the video is refused and you record again. See
+[a video of a recording](testing.md#a-video-of-a-recording).
+
+## 9. When something goes wrong
 
 - **A command is refused.** The answer says what was wrong and what is accepted. `describe` lists the arguments.
 - **"At beat 0 two cameras would be cut to at once".** A new timeline scene already has a camera at beat 0. Change that
