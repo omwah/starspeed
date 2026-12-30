@@ -2367,6 +2367,7 @@
   "lua_room.costume_sprite_sprites": "a costume (a sprite of sprites/)",
   "lua_room.costume_name_sprite_sprites_made": "{0}: a costume is the name of a sprite of sprites/, made of letters, digits, _ and - only, for example me:dress('porter').",
   "lua_room.how_far_across_how_far": "{0}: how far across and how far down must both be whole numbers from 0 to 4096, for example me:keep_ground(95, 32). 0, 0 keeps no ground.",
+  "lua_room.lamp_id_must_be_text": "{0}: the first value must be the 'id' of one of the 'lamps' of the room's set file, as text, for example r.lamp(\"red\", 50)",
   "lua_room.lamp_level_must_be": "{0}: the level must be a whole number from 0 (off) to 100, in per cent of the lamp's light, for example r.lamp(\"red\", 50)",
   "lua_room.room_has_no_lamp": "{0}: the room has no lamp \"{1}\". Give the 'id' of one of the 'lamps' of the room's set file, for example r.lamp(\"red\", 50)",
   "lua_room.how_far_up_drawn_must": "{0}: how far up it is drawn must be a whole number from -4096 to 4096, for example me:raise(120). 0 puts it back on the floor.",
