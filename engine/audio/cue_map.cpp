@@ -442,6 +442,15 @@ bool cue_map::has_mt32_music() const {
     return false;
 }
 
+bool cue_map::has_files() const {
+    for (const auto& [name, c] : cues_)
+        for (const auto& source : c.sources)
+            if (std::holds_alternative<recording_source>(source) ||
+                std::holds_alternative<midi_source>(source))
+                return true;
+    return false;
+}
+
 const cue* cue_map::find(std::string_view name) const {
     const auto at = cues_.find(name);
     return at == cues_.end() ? nullptr : &at->second;

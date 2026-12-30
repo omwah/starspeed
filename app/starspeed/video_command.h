@@ -6,6 +6,8 @@
 // program writes the file. The studio's commands and buttons make their videos by running the
 // game with it.
 
+#include "content/content.h"
+
 #include <cstdint>
 #include <filesystem>
 #include <optional>
@@ -51,6 +53,10 @@ struct video_size {
     int width = 0, height = 0;
 };
 
+/// `picture` (RGBA) as large as it fits into `to`, its shape kept, in the middle of black. Nothing
+/// where it is no picture: no size, or pixels that are not of it.
+std::optional<content::image> fitted_picture(const content::image& picture, video_size to);
+
 /// The size a name means (none: it names none).
 std::optional<video_size> video_size_named(std::string_view name);
 
@@ -86,6 +92,9 @@ struct video_stage {
     int tick_rate = 70;
     /// Why the scene ended in an error of its script's, filled in as it ends (empty: none).
     const std::string* failure = nullptr;
+    /// The size of the pictures the game draws (0: that of the first one drawn). A screen laid out
+    /// in a space of another shape or size gives another, which is fitted into this one.
+    video_size picture{};
     /// The recording the video is of (null: the 3D scene on top of the session's screens).
     video_story* replay = nullptr;
 };

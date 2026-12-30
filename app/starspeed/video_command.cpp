@@ -3,6 +3,8 @@
 
 #include <algorithm>
 #include <cctype>
+#include <cstdint>
+#include <vector>
 
 #ifdef STARSPEED_HAVE_SDL
 #include "audio/cue_map.h"
@@ -74,6 +76,59 @@ video_size video_drawing_size(const video_request& request, video_size own) {
     while (times < 16 && own.width * times < wanted.width && own.height * times < wanted.height)
         ++times;
     return {own.width * times, own.height * times};
+}
+
+std::optional<content::image> fitted_picture(const content::image& picture, video_size to) {
+    const auto bytes = [](int width, int height) {
+        return static_cast<std::size_t>(width) * static_cast<std::size_t>(height) * 4;
+    };
+    if (picture.width <= 0 || picture.height <= 0 || to.width <= 0 || to.height <= 0 ||
+        picture.format != content::pixel_format::rgba8 ||
+        picture.pixels.size() != bytes(picture.width, picture.height))
+        return std::nullopt;
+    content::image out;
+    out.width = to.width, out.height = to.height;
+    out.format = content::pixel_format::rgba8;
+    out.pixels.assign(bytes(to.width, to.height), 0);
+    for (std::size_t i = 3; i < out.pixels.size(); i += 4)
+        out.pixels[i] = 255;
+    // (The side that fills it first decides.)
+    const auto w = static_cast<std::int64_t>(picture.width), h = std::int64_t{picture.height};
+    const bool across = w * to.height >= h * to.width;
+    const auto wide = across ? std::int64_t{to.width} : std::max<std::int64_t>(1, w * to.height / h);
+    const auto high = across ? std::max<std::int64_t>(1, h * to.width / w) : std::int64_t{to.height};
+    const auto left = (to.width - wide) / 2, top = (to.height - high) / 2;
+    // Where the middle of the pixel `i` of `n` falls among `of` pixels: the two it lies between,
+    // and how far it is to the second, in 256ths.
+    struct place {
+        std::int64_t first, second, part;
+    };
+    const auto place_of = [](std::int64_t i, std::int64_t n, std::int64_t of) -> place {
+        const auto at =
+            std::clamp<std::int64_t>(((2 * i + 1) * of * 128) / n - 128, 0, (of - 1) * 256);
+        return {at / 256, std::min(at / 256 + 1, of - 1), at % 256};
+    };
+    std::vector<place> columns;
+    for (std::int64_t x = 0; x < wide; ++x)
+        columns.push_back(place_of(x, wide, w));
+    for (std::int64_t y = 0; y < high; ++y) {
+        const auto row = place_of(y, high, h);
+        const auto* const upper = picture.pixels.data() + row.first * w * 4;
+        const auto* const lower = picture.pixels.data() + row.second * w * 4;
+        auto* put = out.pixels.data() + ((top + y) * to.width + left) * 4;
+        for (const auto& column : columns) {
+            for (int c = 0; c < 3; ++c) {
+                const auto mixed = [&](const std::uint8_t* from) {
+                    return from[column.first * 4 + c] * (256 - column.part) +
+                           from[column.second * 4 + c] * column.part;
+                };
+                put[c] = static_cast<std::uint8_t>(
+                    (mixed(upper) * (256 - row.part) + mixed(lower) * row.part + 32768) / 65536);
+            }
+            put += 4;
+        }
+    }
+    return out;
 }
 
 std::string video_refusal(const video_request& request) {
@@ -556,8 +611,9 @@ int make_video(const video_stage& stage, const video_request& request) {
         if (stage.replay)
             stage.replay->after_picture();
         if (!encoder) {
-            width = picture.width;
-            height = picture.height;
+            const bool said = stage.picture.width > 0 && stage.picture.height > 0;
+            width = said ? stage.picture.width : picture.width;
+            height = said ? stage.picture.height : picture.height;
             const auto probed = platform::run_child(
                 {ffmpeg, "-hide_banner", "-loglevel", "quiet", "-f", "lavfi", "-i",
                  "color=size=64x64:duration=0.04", "-c:v", "libx264", "-f", "null", "-"},
@@ -597,8 +653,17 @@ int make_video(const video_stage& stage, const video_request& request) {
                     core::tr("video_command.ffmpeg_could_not_started", {started.error().message}));
             encoder = std::move(*started);
         }
-        if (picture.width != width || picture.height != height ||
-            !encoder->write(picture.pixels, abandoned))
+        // (FFmpeg takes pictures of one size: that of a screen laid out in another space is fitted.)
+        std::optional<content::image> brought;
+        if (picture.width != width || picture.height != height) {
+            brought = fitted_picture(picture, {width, height});
+            if (!brought)
+                return refuse(core::tr("video_command.picture_cannot_be_fitted",
+                                       {std::to_string(scene.ran()), std::to_string(picture.width),
+                                        std::to_string(picture.height), std::to_string(width),
+                                        std::to_string(height), utf8(request.out)}));
+        }
+        if (!encoder->write(brought ? brought->pixels : picture.pixels, abandoned))
             return refuse(abandoned() ? std::string(core::tr(given_up))
                                       : core::tr("video_command.ffmpeg_stopped_before_video_done",
                                                  {cannot_write(request.out)}));

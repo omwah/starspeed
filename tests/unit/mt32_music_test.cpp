@@ -323,6 +323,9 @@ TEST(cue_map, reads_an_mt32_source_with_the_keys_of_the_other_kinds) {
     EXPECT_EQ(m.length_ticks, 600u);
     EXPECT_TRUE(map.has_mt32_music());
     EXPECT_FALSE(map_of(R"({"cues": {"music.a": {"sources": [{"midi": "a.mid"}]}}})").has_mt32_music());
+    // (A MIDI file plays with no device of an original's; a tune for the MT-32 alone does not.)
+    EXPECT_TRUE(map_of(R"({"cues": {"music.a": {"sources": [{"midi": "a.mid"}]}}})").has_files());
+    EXPECT_FALSE(map_of(R"({"cues": {"music.a": {"sources": [{"mt32": "a.mid"}]}}})").has_files());
 }
 
 TEST(cue_map, refuses_an_mt32_source_that_is_not_of_that_form) {

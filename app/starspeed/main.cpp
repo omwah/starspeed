@@ -278,7 +278,8 @@ struct sound_devices {
     }
 
     /// Puts the device the settings ask for into `out`; AdLib stands in for an MT-32 that cannot be
-    /// had, and the answer is then false.
+    /// had, and the answer is then false. A game whose cues are files needs neither to be heard:
+    /// nothing is said to be missing then but the MT-32 the player asked for.
     bool choose(const settings::settings& s, int sample_rate, audio::sound_switch& out) const {
         std::string error;
         if (s.audio.device == "mt32") {
@@ -286,10 +287,17 @@ struct sound_devices {
                 out.use(std::move(device));
                 return true;
             }
-            std::fputs(core::tr("main.warning_no_mt_32_sound", {error}).c_str(), stderr);
+            std::string missing = std::exchange(error, {});
+            auto instead = adlib(error);
+            std::fputs(core::tr(!instead.driver && cues.has_files()
+                                    ? "main.warning_no_mt_32_sound_files"
+                                    : "main.warning_no_mt_32_sound",
+                                {missing})
+                           .c_str(),
+                       stderr);
         }
         auto device = adlib(error);
-        if (!device.driver)
+        if (!device.driver && !cues.has_files())
             std::fputs(core::tr("main.warning_no_sound", {error}).c_str(), stderr);
         out.use(std::move(device));
         return s.audio.device != "mt32";
@@ -1891,9 +1899,13 @@ int launch(int argc, char** argv) {
             if (const auto cue = game_sound->startup_cue(**host); cue && !o.no_sound)
                 player.play(*cue);
         }
+        // (A recording goes through screens of more than one size: the game's own is the video's.)
+        launcher::video_size picture;
+        if (const auto own = policy->picture(); own && story)
+            picture = {own->width, own->height};
         return launcher::make_video({session, *drawing, o.no_sound ? nullptr : &player,
                                      o.no_sound ? nullptr : &mixed, prefs.simulation.tick_rate,
-                                     video_failure.get(), story ? &*story : nullptr},
+                                     video_failure.get(), picture, story ? &*story : nullptr},
                                     video);
     }
     // (A game's own start-up tune is playing from the first moment.)

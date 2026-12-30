@@ -126,6 +126,9 @@ public:
     /// Whether any cue has a source that plays on the MT-32 (the device is then worth offering to
     /// the player, as the original games' drivers make it).
     bool has_mt32_music() const;
+    /// Whether any cue has a source that plays with no sound device of the original games': a
+    /// recording, or a MIDI file on the game's SoundFont.
+    bool has_files() const;
 
 private:
     std::map<std::string, cue, std::less<>> cues_;
