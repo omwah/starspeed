@@ -123,7 +123,7 @@ template <class Item, class Each> void for_items(Item& in, const Each& each) {
     }
 }
 
-/// The pictures in full colour on a page, in its order.
+/// The pictures in full colour among a page's items.
 std::vector<const content::image*> full_colour_of(const form_item& root) {
     std::vector<const content::image*> out;
     for_items(root, [&out](const form_item& c) {
@@ -186,9 +186,12 @@ core::result<void> form_view::show(const nlohmann::json& form) {
     auto items = read_form_items(form, (look ? *look : look_).space, from_.pictures);
     if (!items)
         return std::unexpected(items.error());
-    // (What is kept is known by its picture: none is kept of a picture that is let go.)
-    if (look || full_colour_of(*items) != full_colour_of(items_))
-        pictures_.clear();
+    // (What is kept is known by its picture: none is kept of a picture that is let go. The others'
+    // stay, as making them anew takes a while.)
+    auto shown = full_colour_of(*items);
+    if (const auto& view = (look ? *look : look_).look.view)
+        shown.push_back(view.get());
+    pictures_.keep_only(shown);
     if (look) {
         look_ = std::move(*look);
         look_of_ = std::move(written);

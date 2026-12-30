@@ -10,6 +10,7 @@
 #include <functional>
 #include <map>
 #include <optional>
+#include <span>
 #include <string>
 #include <string_view>
 #include <tuple>
@@ -51,6 +52,8 @@ public:
                   const content::rgb& dim, int tall);
     /// Forgets every one (the pictures they were of are going).
     void clear() { made_.clear(); }
+    /// Forgets every one that was not made of one of `pictures`, which are still there.
+    void keep_only(std::span<const content::image* const> pictures);
     std::size_t count() const { return made_.size(); }
 
 private:

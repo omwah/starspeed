@@ -174,6 +174,14 @@ kept_pictures::one& kept_pictures::at(const key& k, const std::function<content:
     return made_.emplace(k, one{make(), std::nullopt, {}}).first->second;
 }
 
+void kept_pictures::keep_only(std::span<const content::image* const> pictures) {
+    std::erase_if(made_, [&](const auto& made) {
+        return std::ranges::none_of(pictures, [&](const content::image* picture) {
+            return picture->pixels.data() == std::get<0>(made.first);
+        });
+    });
+}
+
 void kept_pictures::put(render::renderer& r, one& picture, const render::rect& area,
                         const render::view& v) {
     if (r.draws_full_colour()) {
