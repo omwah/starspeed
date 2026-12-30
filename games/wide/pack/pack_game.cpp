@@ -10,6 +10,7 @@
 #include "games/wide/pack/json_kinds.h"
 #include "games/wide/pack/pack_content.h"
 #include "games/wide/pack/pack_module.h"
+#include "games/wide/pack/palette_pictures.h"
 #include "games/wide/present/mesh_painter.h"
 #include "games/wide/present/surface_looks.h"
 #include "games/wide/supply/cinematic_layout_json.h"
@@ -1081,6 +1082,10 @@ core::result<loaded_pack> load_pack(const vfs::vfs& files, pack_manifest manifes
     if ((*content)->ports() && from.data.fight_world.world != combat::fight_world::kind::wide)
         return core::fail(core::errc::invalid, core::tr("pack_game.docking_ports_work_only_where",
                                                         {std::string(supply::ports_path)}));
+    // (A picture in full colour where its pixels are taken for colour numbers would be drawn as
+    // noise, or its page left out without a word.)
+    if (const auto faults = palette_picture_faults(files, **content); !faults.empty())
+        return std::unexpected(faults.front().error());
     from.content = std::move(*content);
     auto campaign =
         common::campaign::load_with(files, save_dir, std::move(from), std::move(chance));

@@ -1,8 +1,10 @@
 #pragma once
 /// The sprites of a blow: the strips and marks a pack cuts from one picture
 /// (`pictures/<sheet>.png`, with `pictures/<sheet>.cuts.json` saying where everything is), which
-/// the looks of `rules/fight_effects.json` name. Only whole numbers.
+/// the looks of `rules/fight_effects.json` name. The picture has a palette, colour 0 being clear,
+/// or is in full colour, clear and half clear where it is. Only whole numbers.
 #include "engine/content/content.h"
+#include "engine/render/renderer.h"
 
 #include <map>
 #include <memory>
@@ -34,6 +36,16 @@ struct blow_art {
     static std::string read(std::string_view cuts_json, const content::image& sheet, blow_art& out);
     /// What the effects name that this art lacks (empty: nothing), as words for the log.
     std::vector<std::string> lacks(const combat::fight_effects& effects) const;
+
+    /// `of`, a frame of this art, as `r` can draw it: one in full colour in the nearest entries of
+    /// the palette of a renderer of 256 colours, else the frame itself.
+    const content::image& shown(const frame& of, const render::renderer& r) const;
+    /// Makes the pixel (`x`, `y`) of a frame clear.
+    static void clear_pixel(content::image& picture, int x, int y);
+
+private:
+    /// Frames in full colour in the entries of a palette, by the frame: made as they are drawn.
+    mutable std::map<const content::image*, content::image> entries_;
 };
 
 } // namespace starspeed::games::screens

@@ -15,6 +15,7 @@
 #include "games/wide/supply/sprite_ase.h"
 #include "games/wide/supply/sprite_json.h"
 #include "pack/pack_tool.h"
+#include "pack/palettes.h"
 #include "pack/tiled_tiles.h"
 #include "vfs/vfs.h"
 #include "wide/formats/png_read.h"
@@ -429,10 +430,10 @@ core::result<std::string> preview_room(const fs::path& room, const room_preview_
             return std::unexpected(text.error());
         std::optional<games::supply::game_palette> palette;
         if (pack) {
-            vfs::vfs files;
-            if (auto source = vfs::directory_source::open(*pack))
-                files.mount("pack", std::move(*source));
-            palette = games::supply::game_palette_in(files);
+            auto own = palette_of_pack(*pack);
+            if (!own)
+                return std::unexpected(own.error());
+            palette = std::move(*own);
         }
         std::string set_text = *text;
         const std::string name = utf8_of_path(room.stem());
@@ -451,7 +452,7 @@ core::result<std::string> preview_room(const fs::path& room, const room_preview_
             context.judge_backdrop = false;
             context.draw_tiles = false;
             context.paletted = options.paletted;
-            if (palette) {
+            if (palette && palette->stated.all()) {
                 context.palette = palette->colours;
                 context.palette_from = palette->from;
             }

@@ -87,6 +87,16 @@ TEST(room_full_colour, without_the_games_palette_the_first_sprites_is_taken) {
     EXPECT_EQ(shown(r.screen_image(), 60, 30), room_colour_at(60, 30));
 }
 
+TEST(room_full_colour, the_entries_the_game_states_nothing_of_are_the_first_sprites) {
+    // (A pack whose colours file names some entries, with no palette picture behind its menus.)
+    full_colour_room room(1, false, false, true, full_backdrop(), {}, std::bitset<256>().set(5));
+    render::two_plane_renderer r(1, room_space);
+    room.draw(r);
+    EXPECT_EQ(shown(r.screen_image(), 45, 30), (std::array<std::uint8_t, 3>{200, 0, 200}));
+    EXPECT_EQ(shown(r.screen_image(), 60, room_h - 2), room_colour_at(60, room_h - 2))
+        << "the room's colour is the game's";
+}
+
 TEST(room_full_colour, particles_are_blended_over_it) {
     for (const bool card : {false, true}) {
         SCOPED_TRACE(card);

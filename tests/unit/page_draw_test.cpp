@@ -1,13 +1,19 @@
 // What the default pages are drawn with (games/common/screens/page_draw.h) and the pictures built
 // into the program for them (games/common/art).
 #include "games/common/art/builtin_art.h"
+#include "games/common/screens/control_skin_json.h"
 #include "games/common/screens/page_draw.h"
+#include "games/common/sequence/front_json.h"
 #include "render/indexed_renderer.h"
 #include "render/two_plane_renderer.h"
 
+#include <array>
 #include <cstdint>
 #include <gtest/gtest.h>
+#include <memory>
+#include <nlohmann/json.hpp>
 #include <string>
+#include <string_view>
 #include <utility>
 
 using namespace starspeed;
@@ -157,4 +163,96 @@ TEST(page_draw, entry_0_of_a_palette_picture_is_clear_where_it_is_asked_for) {
     EXPECT_NE(r.get_pixel(0, 8, 8), 200);
     kept.draw(r, picture, {20, 0, 16, 16});
     EXPECT_NE(r.get_pixel(0, 21, 1), 200) << "a picture that fills its place keeps its entry 0";
+}
+
+namespace {
+
+/// A skin whose buttons are cut from `sheet`, with `tint` (JSON) for them, read over `colours`.
+bool read_buttons(const content::image& sheet, const std::string& tint,
+                  const content::palette& colours, screens::controls_look& out) {
+    const auto skin = nlohmann::json::parse(
+        R"({"looks": {"button": {"normal": {"picture": "sheet", "cut": [0, 0, 6, 6], "border": 2)" +
+        (tint.empty() ? tint : R"(, "tint": )" + tint) + "}}}}");
+    const auto kept = std::make_shared<const content::image>(sheet);
+    sequence::json_reader in("skin.json");
+    screens::look_colours from;
+    from.palette = &colours;
+    return screens::read_controls_look(
+        in, [&](std::string_view) { return kept; }, skin, from, out, "skin", false);
+}
+
+} // namespace
+
+TEST(control_picture, one_in_full_colour_is_stretched_tinted_and_clear_where_it_is) {
+    // A white square with a clear corner pixel and a half clear middle.
+    content::image sheet;
+    sheet.width = sheet.height = 6;
+    sheet.format = content::pixel_format::rgba8;
+    sheet.pixels.assign(6 * 6 * 4, 255);
+    sheet.pixels[3] = 0;
+    for (int y = 2; y < 4; ++y)
+        for (int x = 2; x < 4; ++x)
+            sheet.pixels[static_cast<std::size_t>((y * 6 + x) * 4 + 3)] = 128;
+    content::palette colours{};
+    colours.colors[1] = {0, 0, 200};
+    colours.colors[7] = {200, 100, 0};
+    screens::controls_look look;
+    ASSERT_TRUE(read_buttons(sheet, "7", colours, look));
+    const auto button = look.looks.look("button", {}, ui::control_state::normal);
+    ASSERT_TRUE(button.picture);
+
+    render::two_plane_renderer full;
+    full.set_palette(0, colours.colors);
+    full.clear(0, 1);
+    ui::draw_stretched(full, *button.picture, {10, 10, 20, 12});
+    const auto planes = full.planes(0);
+    const auto at = [&](int x, int y) { return static_cast<std::size_t>(y * planes.width + x); };
+    EXPECT_EQ(planes.indexed[at(10, 10)], 1) << "the page is seen through what is clear";
+    EXPECT_EQ(planes.index[at(10, 10)], 1);
+    for (const auto& [x, y] : {std::pair{11, 10}, std::pair{29, 21}, std::pair{20, 10}}) {
+        ASSERT_EQ(planes.indexed[at(x, y)], 0) << x << ", " << y;
+        const auto* const c = &planes.rgba[at(x, y) * 4];
+        EXPECT_EQ((std::array<int, 3>{c[0], c[1], c[2]}), (std::array<int, 3>{200, 100, 0}));
+    }
+    const auto* const middle = &planes.rgba[at(20, 16) * 4];
+    EXPECT_NEAR(middle[0], 100, 2) << "half of it, half of the page";
+    EXPECT_NEAR(middle[2], 100, 2);
+
+    // With 256 colours it is in the nearest entries, of the palette as it is at the time.
+    render::indexed_renderer few;
+    few.set_palette(0, colours.colors);
+    few.clear(0, 1);
+    ui::draw_stretched(few, *button.picture, {10, 10, 20, 12});
+    EXPECT_EQ(few.get_pixel(0, 10, 10), 1);
+    EXPECT_EQ(few.get_pixel(0, 29, 21), 7);
+    EXPECT_EQ(few.get_pixel(0, 20, 16), 7);
+    std::swap(colours.colors[7], colours.colors[9]);
+    few.set_palette(0, colours.colors);
+    ui::draw_stretched(few, *button.picture, {10, 10, 20, 12});
+    EXPECT_EQ(few.get_pixel(0, 29, 21), 9);
+}
+
+TEST(control_picture, the_tint_of_one_in_full_colour_is_one_colour) {
+    content::image sheet;
+    sheet.width = sheet.height = 6;
+    sheet.format = content::pixel_format::rgba8;
+    sheet.pixels.assign(6 * 6 * 4, 255);
+    const content::palette colours{};
+    screens::controls_look look;
+    for (const char* good : {"", "\"button\"", "12", "[1, 2, 3]", "-1"})
+        EXPECT_TRUE(read_buttons(sheet, good, colours, look)) << good;
+    // (-1 is not drawn, as an entry of a palette picture that is given it is not.)
+    const auto button = look.looks.look("button", {}, ui::control_state::normal);
+    EXPECT_EQ(button.picture->parts[4].pixels[3], 0);
+    for (const char* bad :
+         {R"({"216": "panel"})", "[1, 2]", "[1, 2, 256]", "256", "\"mauve\"", "true"})
+        EXPECT_FALSE(read_buttons(sheet, bad, colours, look)) << bad;
+    // One with a palette has a table by entries still, and no other.
+    sheet.format = content::pixel_format::indexed8;
+    sheet.pixels.assign(6 * 6, 216);
+    sheet.pal = colours;
+    ASSERT_TRUE(read_buttons(sheet, R"({"216": 5})", colours, look));
+    const auto drawn = look.looks.look("button", {}, ui::control_state::normal);
+    EXPECT_EQ(drawn.picture->parts[4].pixels[0], 5);
+    EXPECT_FALSE(read_buttons(sheet, "5", colours, look));
 }

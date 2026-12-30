@@ -26,7 +26,7 @@ target_link_libraries(starspeed_game_wide_view PUBLIC starspeed::game_screens st
 add_library(starspeed_game_wide_layouts STATIC
     supply/dialogue_json.cpp supply/hit_boxes_json.cpp supply/viewer_json.cpp supply/stand_ins_json.cpp supply/cockpit_content_json.cpp
     supply/mesh_content.cpp supply/flipbook_scene.cpp supply/sprite_json.cpp supply/sprite_ase.cpp
-    supply/pack_palette.cpp supply/starting_goods_json.cpp supply/trade_refusals_json.cpp supply/system_view_layout_json.cpp
+    supply/pack_palette.cpp supply/pack_colours.cpp supply/starting_goods_json.cpp supply/trade_refusals_json.cpp supply/system_view_layout_json.cpp
     supply/boxes_layout_json.cpp supply/body_layout_json.cpp supply/place_encounter_json.cpp supply/encounter_base.cpp supply/encounter_numbers_json.cpp supply/cinematic_layout_json.cpp supply/talk_layout_json.cpp
     supply/ports_json.cpp
     supply/lighting_json.cpp
@@ -53,7 +53,7 @@ target_link_libraries(starspeed_game_wide_scenes PUBLIC starspeed::game_screens 
 target_link_libraries(starspeed_game_wide_scenes PRIVATE nlohmann_json::nlohmann_json)
 
 # A pack's game: its content and rules read from its files, and the screens it withholds.
-add_library(starspeed_game_wide_pack STATIC pack/pack_content.cpp pack/pack_game.cpp pack/withheld_screens.cpp)
+add_library(starspeed_game_wide_pack STATIC pack/pack_content.cpp pack/pack_game.cpp pack/withheld_screens.cpp pack/palette_pictures.cpp)
 add_library(starspeed::game_wide_pack ALIAS starspeed_game_wide_pack)
 target_include_directories(starspeed_game_wide_pack PUBLIC ${PROJECT_SOURCE_DIR})
 target_link_libraries(starspeed_game_wide_pack PUBLIC starspeed::game_campaign starspeed::game_campaign_text starspeed::game_wide_layouts starspeed::game_wide_present starspeed::wide_formats)

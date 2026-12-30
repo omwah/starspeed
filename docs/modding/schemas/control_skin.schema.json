@@ -160,6 +160,24 @@
       },
       "additionalProperties": false
     },
+    "shade": {
+      "description": "Of a picture in full colour: the one colour its colours are multiplied by, a colour's name of the theme, an entry of the page's palette, or [red, green, blue].",
+      "oneOf": [
+        {
+          "$ref": "#/$defs/colour_or_name"
+        },
+        {
+          "type": "array",
+          "items": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 255
+          },
+          "minItems": 3,
+          "maxItems": 3
+        }
+      ]
+    },
     "state": {
       "type": "object",
       "additionalProperties": false,
@@ -177,7 +195,8 @@
           "$ref": "#/$defs/colour_or_name"
         },
         "picture": {
-          "type": "string"
+          "type": "string",
+          "description": "pictures/<picture>.png, with a palette or in full colour (RGB or RGBA, which needs pack format 11). One in full colour is drawn in the nearest colours of the page's palette on a display of 256 colours."
         },
         "cut": {
           "type": "array",
@@ -194,7 +213,14 @@
           "maximum": 64
         },
         "tint": {
-          "$ref": "#/$defs/tint"
+          "oneOf": [
+            {
+              "$ref": "#/$defs/tint"
+            },
+            {
+              "$ref": "#/$defs/shade"
+            }
+          ]
         }
       }
     }

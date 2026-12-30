@@ -93,14 +93,27 @@ core::result<content::image> read_picture(const fs::path& path) {
 
 } // namespace
 
-/// The 256 colours the file `path` gives: those of a palette picture, or the list of
-/// `[red, green, blue]` a `.json` file holds (entry 0 first; entries it does not list are black).
+core::result<std::optional<games::supply::game_palette>> palette_of_pack(const fs::path& dir) {
+    vfs::vfs files;
+    if (auto source = vfs::directory_source::open(dir))
+        files.mount("pack", std::move(*source));
+    return games::supply::game_palette_in(files);
+}
+
 core::result<content::palette> read_palette(const fs::path& path) {
     if (path.extension() == ".json") {
         const auto bytes = read_file(path);
         if (!bytes)
             return std::unexpected(bytes.error());
         const auto list = json::parse(bytes->begin(), bytes->end(), nullptr, false);
+        if (!list.is_array() && path.filename() == games::supply::colours_file) {
+            const auto pal =
+                palette_of_pack(path.has_parent_path() ? path.parent_path() : fs::path("."));
+            if (!pal)
+                return std::unexpected(pal.error());
+            if (*pal)
+                return (*pal)->colours;
+        }
         if (list.is_discarded() || !list.is_array() || list.empty() || list.size() > 256)
             return core::fail(core::errc::bad_format,
                               core::tr("picture.palette_file_list_1_256", {path.generic_string()}));
@@ -491,14 +504,20 @@ core::result<std::string> palette_report(const fs::path& dir, const fs::path& re
                           core::tr("picture.not_directory", {dir.generic_string()}));
     const auto files = picture_files(dir);
 
-    // The picture whose palette is the pack's: the one named, else the menu's background, else
-    // the first palette picture there is.
+    // The palette that is the pack's: that of the picture named, else the one the pack's colours
+    // file states, else that of the menu's background, else that of the first palette picture.
     std::string reference_path, said_by;
+    std::optional<games::supply::game_palette> stated; // (that of the pack's colours file)
     if (!reference.empty()) {
         reference_path = reference.is_absolute() || fs::exists(reference, error)
                              ? reference.generic_string()
                              : (dir / reference).generic_string();
         said_by = "--reference";
+    } else if (fs::exists(dir / games::supply::colours_file, error)) {
+        auto pal = palette_of_pack(dir);
+        if (!pal)
+            return std::unexpected(pal.error());
+        stated = std::move(*pal);
     } else if (const auto background = menu_background_of(dir)) {
         reference_path = (dir / background->path).generic_string();
         said_by = background->said_by;
@@ -508,7 +527,11 @@ core::result<std::string> palette_report(const fs::path& dir, const fs::path& re
         pictures.emplace_back(file, read_picture(dir / file));
     std::optional<content::palette> wanted;
     std::string shown_reference;
-    if (!reference_path.empty()) {
+    if (stated) {
+        wanted = stated->colours;
+        shown_reference = games::supply::colours_file;
+        said_by = core::tr("picture.packs_colours_file");
+    } else if (!reference_path.empty()) {
         const auto given = read_picture(reference_path);
         if (!given)
             return core::fail(given.error().code,
@@ -548,7 +571,8 @@ core::result<std::string> palette_report(const fs::path& dir, const fs::path& re
             ++other;
             continue;
         }
-        const auto runs = differing_entries(*picture->pal, *wanted);
+        const auto runs = stated ? games::supply::differing_entries(*picture->pal, *stated)
+                                 : differing_entries(*picture->pal, *wanted);
         if (runs.empty()) {
             ++same;
             continue;

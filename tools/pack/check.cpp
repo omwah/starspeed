@@ -43,6 +43,7 @@
 #include "games/wide/pack/pack_front_end.h"
 #include "games/wide/pack/pack_game.h"
 #include "games/wide/pack/pack_module.h"
+#include "games/wide/pack/palette_pictures.h"
 #include "games/wide/pack/window_layout_json.h"
 #include "games/wide/pack/withheld_screens.h"
 #include "games/wide/present/mesh_painter.h"
@@ -57,6 +58,7 @@
 #include "games/wide/scene3d/scene3d_screen.h"
 #include "games/wide/scene3d/scene3d_script.h"
 #include "games/wide/scene3d/scene3d_set.h"
+#include "games/wide/screens/cockpit_layout_json.h"
 #include "games/wide/screens/wide_fight_parts_maker.h"
 #include "games/wide/supply/body_layout_json.h"
 #include "games/wide/supply/boxes_layout_json.h"
@@ -174,6 +176,7 @@ public:
             check_own_light();
             check_model_looks();
             check_fight_particles();
+            check_blow_sheet();
             check_textures();
             check_even_light_format();
             check_glass_format();
@@ -198,9 +201,11 @@ public:
             check_forms();
             check_benchmarks();
             check_dialogs();
+            check_colours();
             check_palettes();
             check_sizes();
             check_full_colour_screens();
+            check_palette_only_pictures();
             check_trade_cuts();
             check_talk_cuts();
             check_talk_text();
@@ -268,7 +273,8 @@ private:
     /// How the conversations use each variable, by the file of each use (judged once all are read).
     std::vector<std::pair<std::string, games::dialog::variable_use>> variable_uses_;
     bool reference_read_ = false;
-    std::optional<std::pair<std::string, content::palette>> reference_; ///< the pack's palette
+    /// The pack's palette, and the file it is taken from.
+    std::optional<std::pair<std::string, games::supply::game_palette>> reference_;
     /// The pack's palette, as the sprites of Aseprite files are held to it.
     std::optional<games::supply::game_palette> sprite_palette_;
     /// The game as the launcher loads it, its scripts and bundled mods with it (`loaded_game`),
@@ -298,6 +304,12 @@ private:
     /// Notes something the game runs with but the author would want to know.
     void add_warning(std::string file, std::string place, std::string what) {
         found_.push_back({std::move(file), std::move(place), std::move(what), true});
+    }
+
+    /// Notes the pictures that are in full colour where the game can draw only a palette picture.
+    void add_faults(const std::vector<gp::picture_fault>& faults) {
+        for (const auto& fault : faults)
+            add(fault.file, fault.place, fault.what);
     }
 
     /// Notes what a reader said is wrong. A reader names its file and the place in it, often as
@@ -1775,6 +1787,40 @@ private:
                                  {std::string(games::supply::lighting_path)}));
     }
 
+    /// The picture the sprites of a blow are cut from (`sheet` of `rules/fight_effects.json`) and
+    /// its cuts are there and hold what the looks name: a fight goes on without them, so each is a
+    /// warning. One in full colour needs the pack format that brought it.
+    void check_blow_sheet() {
+        const std::string file(games::common::fight_effects_file);
+        const auto* const game = loaded_game();
+        if (!game || game->data().fight_effects.sheet.empty())
+            return;
+        const auto& effects = game->data().fight_effects;
+        const auto path = "pictures/" + effects.sheet + ".png";
+        if (lfs_.contains(vfs::normalise_path(path)))
+            return;
+        const auto tell = [&](const std::string& what) { add_warning(file, "'sheet'", what); };
+        const auto picture = content().picture(effects.sheet);
+        if (!picture)
+            return tell(core::tr("check.blow_sheet_no_picture", {effects.sheet}));
+        if (picture->format == content::pixel_format::rgba8 && manifest_ &&
+            manifest_->format < gp::full_colour_views_format)
+            add(std::string(gp::manifest_file), "format",
+                core::tr("check.blow_sheet_needs_format",
+                         {file, path, std::to_string(gp::full_colour_views_format)}));
+        const auto cuts = content().picture_cuts(effects.sheet);
+        if (!cuts)
+            return tell(core::tr("check.blow_sheet_no_cuts", {effects.sheet}));
+        std::string wrong;
+        std::vector<std::string> lacks;
+        if (!games::screens::make_wide_fight_parts()->read_blow_art(*cuts, *picture, effects, wrong,
+                                                                    lacks))
+            return tell(core::tr("check.blow_sheet_cuts_wrong", {effects.sheet, wrong}));
+        const std::set<std::string> each(lacks.begin(), lacks.end());
+        for (const auto& what : each)
+            tell(core::tr("check.blow_sheet_lacks", {effects.sheet, what}));
+    }
+
     /// Each part of `parts` is a material of the model `name` in one of the sets `found` (each with
     /// the mesh's name) at least, and not a lamp in all of those that have it.
     void check_shine(const std::string& file, const std::string& name,
@@ -2373,14 +2419,19 @@ private:
         return std::move(*image);
     }
 
-    /// The picture the pack's palette is taken from: the one behind the menus, if it is a palette
-    /// picture. Its path in the pack, and what its palette is.
-    const std::pair<std::string, content::palette>* reference() {
+    /// The file the pack's palette is taken from, as a path in the pack, and the palette: the
+    /// pack's colours file, or else the picture behind the menus, if it is a palette picture.
+    const std::pair<std::string, games::supply::game_palette>* reference() {
         if (!reference_read_) {
             reference_read_ = true;
-            if (const auto background = menu_background_of(dir_))
-                if (const auto f = facts_of(background->path); f && f->pal)
-                    reference_ = std::make_pair(background->path, *f->pal);
+            if (auto pal = games::supply::game_palette_in(files_); pal && *pal) {
+                const auto background = menu_background_of(dir_);
+                reference_ =
+                    std::make_pair(has(games::supply::colours_file) ? games::supply::colours_file
+                                   : background                     ? background->path
+                                                                    : std::string(),
+                                   std::move(**pal));
+            }
         }
         return reference_ ? &*reference_ : nullptr;
     }
@@ -3183,12 +3234,21 @@ private:
             const auto f = facts_of(path);
             if (!f || f->kind != picture_kind::palette || !f->pal)
                 continue;
-            const auto runs = differing_entries(*f->pal, ref->second);
+            const auto runs = games::supply::differing_entries(*f->pal, ref->second);
             if (!runs.empty())
                 add_warning(path, "(file)",
                             core::tr("check.palette_differs_from_packs_behind",
-                                     {ref->first, runs_text(runs), convert_words(path)}));
+                                     {ref->second.from, runs_text(runs), convert_words(path)}));
         }
+    }
+
+    /// The pack's colours file (its reader's faults are told as the content is read): the pack says
+    /// it needs the format that brought it.
+    void check_colours() {
+        if (has(games::supply::colours_file) && manifest_->format < gp::colours_format)
+            add(std::string(gp::manifest_file), "format",
+                core::tr("check.colours_file_needs_format",
+                         {games::supply::colours_file, std::to_string(gp::colours_format)}));
     }
 
     /// The pictures in full colour of the chart's map, the engine room and the cockpit, each drawn
@@ -3221,6 +3281,13 @@ private:
                  room->layout.pictures.full_colour, room->layout.pictures.backdrop, "backdrop");
         over("content/cockpit.json", "'full_colour'", content().cockpit().full_colour,
              content().cockpit().picture, "picture");
+    }
+
+    /// The pictures of the cockpit and of the trading page that are in full colour where the game
+    /// can draw only a palette picture (it refuses the pack, in the same words).
+    void check_palette_only_pictures() {
+        if (whole_ && numbers_read_)
+            add_faults(gp::palette_picture_faults(files_, content()));
     }
 
     /// A layout's pictures and cuts are drawn at their own size in the layout's units: one more
@@ -3816,7 +3883,9 @@ private:
         // Aseprite file to hold to it.)
         if (!in_folder("sprites", ".ase").empty()) {
             const auto* const game = manifest_ ? loaded_game() : nullptr;
-            sprite_palette_ = games::supply::game_palette_in(game ? game_files() : files_);
+            // (A colours file that cannot be read has been told of.)
+            if (auto pal = games::supply::game_palette_in(game ? game_files() : files_))
+                sprite_palette_ = std::move(*pal);
         }
         std::set<std::string> named;
         std::string first_sprite; // (the first file that needs the format of sprites)
@@ -4269,6 +4338,15 @@ private:
                 if (!cockpit.picture.empty() && !c.picture(cockpit.picture))
                     add(file, at + " 'picture'",
                         core::tr("check.there_no_picture_pictures_png", {cockpit.picture}));
+                add_faults(
+                    gp::cockpit_picture_faults(files, cockpit.picture, file, at + " 'picture'"));
+                if (const auto bytes = files.read(named))
+                    if (const auto own = games::screens::read_cockpit_layout(
+                            std::string_view(reinterpret_cast<const char*>(bytes->data()),
+                                             bytes->size()),
+                            named);
+                        own && told_.insert("dials|" + named).second)
+                        add_faults(gp::dial_picture_faults(files, *own, named));
             }
         }
         if (set.system) {
@@ -4774,9 +4852,10 @@ private:
         // (Tiles are drawn as the import draws them, to be held to the picture there: not where the
         // pack's pictures are not all fetched from Git LFS.)
         context.draw_tiles = lfs_.empty();
-        if (auto pal = games::supply::game_palette_in(files_)) {
-            context.palette = pal->colours;
-            context.palette_from = pal->from;
+        if (const auto pal = games::supply::game_palette_in(files_);
+            pal && *pal && (*pal)->stated.all()) {
+            context.palette = (*pal)->colours;
+            context.palette_from = (*pal)->from;
         }
         // (A backdrop on the palette that the map does not ask for was asked for as the map was
         // imported, with --paletted, or was drawn before full colour was the way.)
@@ -4881,6 +4960,29 @@ private:
         if (const auto under = facts_of("pictures/" + backdrop + ".png"))
             check_full_colour_size(file, "'full_colour'", path,
                                    core::layout_space{under->width, under->height});
+    }
+
+    /// The pictures the parts of a skin are cut from: one in full colour needs the pack format that
+    /// brought it. (Its reader tells of one that is not there or cannot be shown.)
+    void check_skin_parts(const std::string& file, const json& skin) {
+        const auto looks = skin.is_object() ? skin.find("looks") : skin.end();
+        if (!manifest_ || manifest_->format >= gp::full_colour_views_format ||
+            looks == skin.end() || !looks->is_object())
+            return;
+        for (const auto& look : *looks)
+            for (const auto& state : look.is_object() ? look : json::object()) {
+                const auto at = state.is_object() ? state.find("picture") : state.end();
+                if (at == state.end() || !at->is_string())
+                    continue;
+                const auto path = "pictures/" + at->get<std::string>() + ".png";
+                const auto facts = facts_of(path);
+                if (!facts || is_8_bit(facts->kind) || facts->kind == picture_kind::grey)
+                    continue;
+                add(std::string(gp::manifest_file), "format",
+                    core::tr("check.form_picture_needs_format",
+                             {file, path, std::to_string(gp::full_colour_views_format)}));
+                return; // (once for a skin)
+            }
     }
 
     /// The text of a Lua file with its comments blanked, line for line.
@@ -5041,8 +5143,10 @@ private:
                 continue; // (told as every file that is not JSON is)
             if (const auto read = sc::read_form_look(asked, sources); !read)
                 add(path, "(file)", read.error().message);
-            else if (asked.keys.contains("skin") && asked.keys.at("skin").is_object())
+            else if (asked.keys.contains("skin") && asked.keys.at("skin").is_object()) {
                 check_skin_view(path, asked.keys.at("skin"));
+                check_skin_parts(path, asked.keys.at("skin"));
+            }
             if (!named(scripts, path))
                 add_warning(path, "(file)",
                             core::tr("check.no_script_names_look_layout", {stem_of(path)}).c_str());
@@ -5054,6 +5158,7 @@ private:
             const auto text = read_text(dir_ / path);
             const auto keys = json::parse(text.value_or(std::string()), nullptr, false);
             check_skin_view(path, keys);
+            check_skin_parts(path, keys);
             // (A skin a look's file names was read with it; any other is read here, named by a
             // script or by none.)
             if (!keys.is_discarded() && std::ranges::none_of(files, asked)) {

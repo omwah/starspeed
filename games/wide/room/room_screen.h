@@ -48,6 +48,7 @@
 #include "settings/settings.h"
 
 #include <array>
+#include <bitset>
 #include <cstdint>
 #include <functional>
 #include <map>
@@ -72,6 +73,9 @@ public:
         /// The game's palette, for a backdrop in full colour, which has none: the sprites, the
         /// words and the entry under everything are in it (none: the first sprite's that has one).
         std::optional<content::palette> colours;
+        /// The entries of `colours` the pack states: the others are those of the first sprite that
+        /// has a palette, where one has.
+        std::bitset<256> stated = std::bitset<256>().set();
         /// The room's windows, each with the mask of its glass (null: the whole pane is glass),
         /// and the picture of what is outside one, of that many pixels: none where it cannot be
         /// told, and the backdrop then shows what is painted there. It is asked for once for each

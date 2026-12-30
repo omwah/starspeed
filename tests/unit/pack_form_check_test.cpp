@@ -155,3 +155,28 @@ TEST(pack_form_check, a_skins_picture_in_full_colour_needs_a_game_that_draws_it)
     EXPECT_NE(told(found, "names a picture in full colour ('full_colour')"), nullptr)
         << all_of(found);
 }
+
+TEST(pack_form_check, a_skins_part_in_full_colour_is_read_and_needs_the_pack_format) {
+    const auto pack = copy_of("part");
+    write_full_colour(pack / "pictures/buttons_full.png", 64, 24);
+    const auto skin = [&pack](const std::string& tint) {
+        std::ofstream(pack / "layouts/control_skins/full.json")
+            << R"({"looks": {"button": {"normal": {"picture": "buttons_full",
+                   "cut": [0, 0, 64, 24], "border": 4, "tint": )" +
+                   tint + "}}}}";
+    };
+    std::ofstream(pack / "scripts/wheel.lua", std::ios::app) << "\n-- skin = 'full'\n";
+    skin(R"("button")");
+    auto found = check_pack(pack);
+    for (const auto& one : found)
+        EXPECT_NE(one.file, "layouts/control_skins/full.json") << format(one);
+    skin(R"({"216": "panel"})");
+    found = check_pack(pack);
+    EXPECT_NE(told(found, "'tint' is one colour"), nullptr) << all_of(found);
+    skin("[10, 20, 30]");
+    change(pack / "game.toml", "format = 11", "format = 10");
+    found = check_pack(pack);
+    EXPECT_NE(told(found, "layouts/control_skins/full.json names pictures/buttons_full.png"),
+              nullptr)
+        << all_of(found);
+}

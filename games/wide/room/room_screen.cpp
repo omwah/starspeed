@@ -1455,21 +1455,30 @@ void screen::draw(ui::screen_context& ctx) {
         found_palette_ = r.palette();
     r.clear(0, static_cast<render::color_index>(assets_.colour & 0xFF));
     // The colours: the backdrop's (of one in full colour, which has none, the game's), or else
-    // those of the first sprite that has them; the toolkit's over 240 to 255 (the names and the
-    // frame are drawn in them).
+    // those of the first sprite that has them, as are the entries the game states nothing of; the
+    // toolkit's over 240 to 255 (the names and the frame are drawn in them).
+    const auto sprites_colours = [&d]() -> std::optional<content::image> {
+        for (int i = 0; i < d.count(); ++i)
+            if (const auto& sheet = d.at(i).sheet; sheet && sheet->palette) {
+                content::image of;
+                of.pal = sheet->palette;
+                of.pal_first = sheet->pal_first, of.pal_last = sheet->pal_last;
+                return of;
+            }
+        return std::nullopt;
+    };
     if (assets_.backdrop && assets_.backdrop->format == content::pixel_format::indexed8) {
         ui::install_image_palette(r, *assets_.backdrop);
     } else if (assets_.backdrop && assets_.colours) {
-        r.set_palette(0, assets_.colours->colors);
-    } else {
-        for (int i = 0; i < d.count(); ++i)
-            if (const auto& sheet = d.at(i).sheet; sheet && sheet->palette) {
-                content::image colours_of;
-                colours_of.pal = sheet->palette;
-                colours_of.pal_first = sheet->pal_first, colours_of.pal_last = sheet->pal_last;
-                ui::install_image_palette(r, colours_of);
-                break;
-            }
+        auto colours = assets_.colours->colors;
+        if (!assets_.stated.all())
+            if (const auto own = sprites_colours())
+                for (int i = std::max(0, own->pal_first); i <= std::min(255, own->pal_last); ++i)
+                    if (const auto at = static_cast<std::size_t>(i); !assets_.stated.test(at))
+                        colours[at] = own->pal->colors[at];
+        r.set_palette(0, colours);
+    } else if (const auto own = sprites_colours()) {
+        ui::install_image_palette(r, *own);
     }
     ui::install_ui_palette(r);
     // (The windows first: they are cut out of the walk-behinds.)

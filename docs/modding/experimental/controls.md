@@ -139,6 +139,25 @@ pixel in a window that large. The page's colours are still those of its palette,
 palette picture only, and a display of 256 colours shows that picture. It needs `truecolour = true` under `[display]`,
 and both need `format = 11`.
 
+The pictures a skin's parts are cut from (`picture` in its `looks`: a button's, a panel's, a field's) may be in full
+colour too, soft edges and all: what is behind the control is seen through what is clear.
+
+```json
+"button": {
+  "normal": {"picture": "buttons_full", "cut": [0, 0, 64, 24], "border": 4, "tint": "button"},
+  "focused": {"picture": "buttons_full", "cut": [0, 24, 64, 24], "border": 4, "tint": [250, 200, 70]}
+}
+```
+
+- `cut` and `border` count the picture's pixels, one to a unit of the page, as with a palette picture.
+- `tint` is one colour here, not a table of palette entries: a name of the theme (so that the part follows a scheme),
+  an entry of the page's palette, or `[red, green, blue]` from 0 to 255 each. The picture's colours are multiplied by
+  it, so paint what is to be tinted in greys, white where the colour is to be seen whole. Without `tint` the picture is
+  drawn in its own colours. The skin's own `tint`, beside `backdrop`, is still a table: the backdrop has a palette.
+- A display of 256 colours shows the same picture in the nearest colours of the page's palette, made by the game: what
+  is less than half opaque is clear there, and the rest is opaque. No palette picture is needed beside it.
+- It needs `format = 11`.
+
 ## On and off
 
 Something that is on or off can be drawn in three styles:
@@ -193,13 +212,13 @@ files of `layouts/control_skins/`.
 
 `layouts/control_skins/<name>.json` ([schema](../schemas/control_skin.schema.json)) is a look several pages may share:
 `row`, `pad` and `gap` (measures), `theme`, `scheme`, `toggles` ([how on and off are drawn](#on-and-off)), `backdrop` (a picture behind the page), `full_colour` ([one in full colour over it](#pictures-in-full-colour)), `looks` (what each part is
-drawn with, pictures among it; a part there is not is refused) and `tint` (which recolours pictures by the theme, so that they follow a scheme). See
+drawn with, pictures among it; a part there is not is refused) and `tint` (which recolours pictures by the theme, so that they follow a scheme; [a part's picture in full colour](#pictures-in-full-colour) takes one colour). See
 [changing the colours](../../../packs/examples/small-trade/README.md#changing-the-colours).
 
 ## Checking
 
 `starspeed-pack check` reads the files of `layouts/controls/` and `layouts/control_skins/`, and reports one no script
-names and a `format` that is too low. It warns of a picture that a script writes out by name for a form
+names and a `format` that is too low, for a skin's parts in full colour too. It warns of a picture that a script writes out by name for a form
 (`picture = "frame"`, `palette`, or a skin's `backdrop` and `full_colour`) and that is not there or cannot be shown; a
 name the script puts together (`"face_" .. who`) it cannot see. What is on a form only its function says: `starspeed --walk` opens each page a key
 or a menu's line opens, in a new game, and reports one that fails and whatever does not fit on it.

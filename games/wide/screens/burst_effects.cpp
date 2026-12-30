@@ -353,7 +353,8 @@ void burst_effects::paint(brush& draw, const std::array<std::int32_t, 3>& eye_at
                     continue;
                 }
                 const int frames = static_cast<int>(strip->frames.size());
-                const auto& frame = *strip->frames[static_cast<std::size_t>(frame_of(h, frames))];
+                const auto& frame = art_->shown(
+                    strip->frames[static_cast<std::size_t>(frame_of(h, frames))], draw.r);
                 const int w = size, tall = std::max(1, frame.height * w / frame.width);
                 const int x = s.x - strip->centre_x * w / frame.width,
                           y = s.y - strip->centre_y * tall / frame.height;
@@ -367,7 +368,7 @@ void burst_effects::paint(brush& draw, const std::array<std::int32_t, 3>& eye_at
                     for (int col = 0; col < frame.width; ++col)
                         if (static_cast<int>(scatter(static_cast<unsigned>(col * 4099 + row), h) &
                                              3u) >= left)
-                            going.pixels[static_cast<std::size_t>(row * frame.width + col)] = 0;
+                            blow_art::clear_pixel(going, col, row);
                 draw.sprite(x, y, w, tall, going);
             }
         };
