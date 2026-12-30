@@ -8,6 +8,7 @@
 #include "games/common/space3d/real_matrix.h"
 #include "games/wide/present/ball_picture.h"
 #include "games/wide/present/particles.h"
+#include "render/light_seen.h"
 #include "render/panes.h"
 #include "render/two_plane_renderer.h"
 #include "wide/formats/png_read.h"
@@ -2102,11 +2103,16 @@ private:
     }
 
     /// The view's lamps that light it, the strongest `render::most_lamps` of them: each with how
-    /// much of it is left (the weakest kept fades out before it is dropped).
+    /// much of it is left (the weakest kept fades out before it is dropped), in the colour and the
+    /// strength it acts with (`render::light_seen`).
     std::vector<render::lamp> strongest_lamps() const {
         std::vector<std::pair<double, std::size_t>> ranked;
-        for (std::size_t i = 0; i < view_.lamps.size(); ++i) {
-            const auto& l = view_.lamps[i];
+        auto acting = view_.lamps;
+        for (std::size_t i = 0; i < acting.size(); ++i) {
+            auto& l = acting[i];
+            const auto seen = render::light_seen(l.colour);
+            l.colour = seen.colour;
+            l.strength *= seen.strength;
             const double away = std::hypot(l.at[0], l.at[1], l.at[2]);
             if (l.reach > 0 && l.strength > 0 && !out_of_sight(l))
                 ranked.emplace_back(l.strength * l.reach / (away + l.reach), i);
@@ -2116,7 +2122,7 @@ private:
         const double next =
             ranked.size() > render::most_lamps ? ranked[render::most_lamps].first : 0;
         for (std::size_t k = 0; k < ranked.size() && k < render::most_lamps; ++k) {
-            auto l = view_.lamps[ranked[k].second];
+            auto l = acting[ranked[k].second];
             l.strength *= left_of(ranked[k].first, next);
             out.push_back(l);
         }

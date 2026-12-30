@@ -1002,6 +1002,9 @@ A room says where its lamps are and what colour they shine (format 6), and the a
   lights whoever walks under it.
 - **It is a tint.** A person keeps some of each of their own colours however many lamps shine, what is dark on them stays darker
   than what is light, and out of every lamp's reach they are as they were drawn. A white lamp makes them a little lighter.
+- **A colour acts by how bright it looks.** At the same `strength` a green lamp does more than a red one and a red one more
+  than a blue one, and a strong colour tints a person without making them red or green all over: see
+  [the colour of a light](lighting.md#the-colour-of-a-light).
 - **How strongly** it falls on them, 0 (not at all) to 200 percent, is said by the first of these that says anything: the
   actor's own `light`, the room's `"people": {"light": 80}`, and `people_light` in [`content/lighting.json`](lighting.md).
   Else it is 100. An object is lit only where it has a `light` of its own.

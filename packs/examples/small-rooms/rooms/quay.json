@@ -1,5 +1,5 @@
 {
-  "format": 3,
+  "format": 6,
   "space": [1280, 720],
   "backdrop": "quay",
   "seed": 3,
@@ -106,5 +106,14 @@
   "actors": [
     {"id": "captain", "costume": "captain", "at": [960, 504], "facing": "s", "speed": 210,
      "player": true}
+  ],
+  "lamps": [
+    {"id": "window_left", "at": [320, 300], "colour": [255, 196, 116], "reach": 280,
+     "strength": 70},
+    {"id": "window_right", "at": [448, 300], "colour": [255, 196, 116], "reach": 280,
+     "strength": 70},
+    {"id": "door_lamp", "at": [510, 297], "colour": [255, 176, 84], "reach": 290, "strength": 80},
+    {"id": "door_pane", "at": [577, 308], "colour": [255, 196, 116], "reach": 230, "strength": 50},
+    {"id": "street_lamp", "at": [1018, 283], "colour": [255, 214, 150], "reach": 330}
   ]
 }

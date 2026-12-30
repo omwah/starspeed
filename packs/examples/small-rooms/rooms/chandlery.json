@@ -1,5 +1,5 @@
 {
-  "format": 3,
+  "format": 6,
   "space": [1280, 720],
   "backdrop": "chandlery",
   "seed": 5,
@@ -23,7 +23,7 @@
     {"id": "maren", "name": "Maren, the chandler", "sprite": "maren", "at": [1088, 500],
      "walk_to": [1010, 533], "facing": "n",
      "states": {"back": {"next": "idle", "tag": "back"}, "back_nod": {"next": "nod", "tag": "back"}, "idle": {"tag": "idle"}, "nod": {"next": "idle", "tag": "nod"}, "reach": {"tag": "shelf"}, "shelf": {"next": "reach", "tag": "turn"}},
-     "state": "idle"}
+     "state": "idle", "light": 100}
   ],
   "entries": [
     {"id": "street", "at": [192, 503], "facing": "s"},
@@ -112,5 +112,10 @@
   "actors": [
     {"id": "captain", "costume": "captain", "at": [192, 503], "facing": "s", "speed": 210,
      "player": true}
+  ],
+  "lamps": [
+    {"id": "wall_lamp", "at": [704, 300], "colour": [255, 176, 84], "reach": 520},
+    {"id": "door_pane", "at": [832, 308], "colour": [255, 196, 116], "reach": 270, "strength": 70},
+    {"id": "table_lamp", "at": [662, 606], "colour": [255, 176, 84], "reach": 250, "strength": 90}
   ]
 }

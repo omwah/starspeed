@@ -502,6 +502,50 @@ TEST_F(gpu, a_lamp_lights_the_side_turned_to_it_up_to_its_reach_without_a_sun) {
     EXPECT_EQ(behind.at(132, 100), unlit.at(132, 100));
 }
 
+TEST_F(gpu, a_coloured_lamp_tints_a_hull_and_one_that_is_dark_takes_no_others_place) {
+    auto view = test::straight_view(320, 200);
+    view.shaded = true;
+    view.light = {0, 0, 1000};
+    auto plate = test::square(90, {0.4f, 0.4f, 0.4f, 1});
+    plate.box = {{-90, -90, -1}, {90, 90, 1}};
+    for (auto& point : plate.parts[0].points)
+        point.nz = 1;
+    const present::mesh_model* shown = &plate;
+    // What the middle of the plate gains by `lamps`, each channel.
+    const auto gained = [&](const std::vector<render::lamp>& lamps) {
+        std::array<int, 3> out{};
+        for (const bool lit : {false, true}) {
+            view.lamps = lit ? lamps : std::vector<render::lamp>{};
+            rgba_canvas canvas(320, 200, 1);
+            auto painter = present::make_gpu_painter(always(shown), device);
+            painter->begin(view, canvas.target());
+            auto object = test::object_at(0, 260, 0, test::identity_q15());
+            object.sunlit = true;
+            painter->draw(object);
+            painter->end();
+            for (std::size_t c = 0; c < 3; ++c)
+                out[c] += (lit ? 1 : -1) * int{canvas.at(160, 100)[c]};
+        }
+        return out;
+    };
+    const auto lamp = [](const std::array<float, 3>& colour) {
+        render::lamp out;
+        out.at = {0, 0, -160};
+        out.reach = 300;
+        out.colour = colour;
+        return out;
+    };
+    const auto white = gained({lamp({1, 1, 1})}), red = gained({lamp({1, 0, 0})});
+    EXPECT_GT(red[1], 0) << "not in its one colour alone";
+    EXPECT_GT(red[0], 2 * red[1]);
+    EXPECT_LT(red[0], white[0]) << "less than a white one";
+    // As many dark ones as light a picture, before the one that shines.
+    std::vector<render::lamp> many(render::most_lamps, lamp({0, 0, 0}));
+    many.push_back(lamp({1, 0, 0}));
+    EXPECT_EQ(gained(many), red);
+    EXPECT_FALSE(device->lost());
+}
+
 TEST_F(gpu, a_part_that_shines_glints_where_it_mirrors_the_light_to_the_eye) {
     auto view = test::straight_view(320, 200);
     view.shaded = true;
@@ -550,7 +594,10 @@ TEST_F(gpu, a_part_that_shines_glints_where_it_mirrors_the_light_to_the_eye) {
     view.lamps = {lamp};
     const auto by_lamp = draw(bright), by_lamp_dull = draw(dull);
     EXPECT_GT(by_lamp.at(160, 100)[0], by_lamp_dull.at(160, 100)[0] + 30);
-    EXPECT_EQ(by_lamp.at(160, 100)[1], by_lamp_dull.at(160, 100)[1]) << "in the lamp's colour";
+    const auto brought = [&](std::size_t c) {
+        return by_lamp.at(160, 100)[c] - by_lamp_dull.at(160, 100)[c];
+    };
+    EXPECT_GT(brought(0), 2 * brought(1)) << "in the lamp's colour";
     // On a colour run the glint is the run's last colour.
     view.lamps.clear();
     view.sun = sun;

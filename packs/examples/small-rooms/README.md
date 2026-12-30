@@ -31,6 +31,7 @@ the rooms.
 | Hotspots | the quay's door, window, sign, tower, boat, ship, cart and casks; the chandlery's front door, the window, the curtain, the barrels, the bell and the ship in a bottle; the workshop's doorway, pegboard, stove, workbench and high window |
 | An object pointed at by its pixels | the brass key (`sprites/key.json`, `"hit": "pixels"`): the pegboard behind its ring is the pegboard |
 | Words said over an object, words in the background, captions | `r.say` (the captain, Maren), `r.say_background` (Maren's greeting), `r.caption` (the high window) |
+| The light of lamps on the people near them | the layer `lamps` of each map: the oil lamps, the lit windows, the street lamp, the stove; Maren, an object, asks for it by her `light`; the signal lantern's follows its shutter and the stove's its fire (`r.lamp` in `scripts/rooms.lua`) |
 | A choice in the strip | the barrels (`r.choice`, named `tar`), the lantern's shutters (`shutter`, its default "Close it.") |
 | A talk of the game's shown in a room | Maren's conversation (`dialog/maren.json`, `words/maren.json`), registered with the chandlery (`talks`) and shown by `r.talk("maren")` |
 | A talk that changes the room (`room_state:`) | `dialog/maren.json`: `room_state:face:captain:e`, `room_state:trade=1`, `room_state:asked=1`, `room_state:walk:captain:curtain`, `room_state:thanked=1`, `room_state:state:maren:nod`, `room_state:state:clock:chime`; its start reads `room.chandlery.thanked` |
@@ -116,7 +117,8 @@ only the ledger's is needed (step 6).
 2. Change what you like. The layers `floor`, `walls`, `fittings`, `furniture` and `goods` are the picture. Each thing
    is whole in the tile sheet: drag a box over it there to pick it up as a stamp, and click to put it down. The
    layers of objects are what the game knows of the room: where a click works (`objects`), where the captain may walk
-   (`walkable`, whose holes are the feet of the furniture), and what he goes behind (`walk_behinds`). If you move a
+   (`walkable`, whose holes are the feet of the furniture), what he goes behind (`walk_behinds`), and where light falls
+   on him from (`lamps`: a point on each lamp, its colour and its reach; move it with the lamp's picture). If you move a
    barrel, move its hole and its walk-behinds too (a thing one sees through has several).
 3. Save (Ctrl+S), as it is: the game's tools read Tiled's own JSON maps.
 4. Import it, from the pack's folder. This draws the backdrop, `pictures/chandlery.png`, and writes
