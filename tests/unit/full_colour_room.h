@@ -15,6 +15,7 @@
 #include "render/renderer.h"
 
 #include <array>
+#include <bitset>
 #include <cstddef>
 #include <cstdint>
 #include <gtest/gtest.h>
@@ -131,7 +132,8 @@ struct full_colour_room {
     explicit full_colour_room(int per_unit, bool card = false, bool particles = false,
                               bool palette_known = true,
                               std::shared_ptr<const content::image> backdrop = full_backdrop(),
-                              const std::string& more_behinds = {})
+                              const std::string& more_behinds = {},
+                              std::bitset<256> stated = std::bitset<256>().set())
         : presentation(per_unit, card) {
         namespace rm = games::room;
         const auto set = rm::read_set(
@@ -156,7 +158,7 @@ struct full_colour_room {
         a.colour = set->colour;
         a.backdrop = std::move(backdrop);
         if (palette_known)
-            a.colours = room_palette();
+            a.colours = room_palette(), a.stated = stated;
         a.emitters = set->emitters;
         games::supply::pack_lighting lighting;
         lighting.particles = 100;

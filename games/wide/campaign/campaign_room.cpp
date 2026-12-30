@@ -260,7 +260,7 @@ std::unique_ptr<ui::screen> wide_campaign_scenes::room_screen_of(campaign& game,
                 return nullptr;
             }
             if (*pal)
-                a.colours = (*pal)->colours;
+                a.colours = (*pal)->colours, a.stated = (*pal)->stated;
         }
     }
     // The windows, each with the mask of its glass.
