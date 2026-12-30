@@ -60,6 +60,10 @@ struct gpu_draw {
     /// Above 0: a ball painted from a picture (`ball.frag`), the pixels of each side of its cube;
     /// `texture` is that picture and `light` the way to the light (w above 0: not lit).
     int ball = 0;
+    /// The ball's picture is of colours, of which the night side shows the part `ball_night` (0 to
+    /// 1); else it is of grounds and their tones.
+    bool ball_in_colour = false;
+    float ball_night = 0;
     /// Towards the light in model space, times the light's strength (x, y, z), and the light
     /// every face has (w). (0, 0, 0, 1): unlit, the colour as it is.
     std::array<float, 4> light{0, 0, 0, 1};

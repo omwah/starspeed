@@ -116,7 +116,7 @@ core::result<mesh_list> read_mesh_list_json(std::string_view text, const std::st
         for (const auto& [key, value] : entry.items())
             if (key != "name" && key != "file" && key != "scale" && key != "radius" &&
                 key != "decal_gap" && key != "closed" && key != "smooth" && key != "ball" &&
-                key != "levels")
+                key != "ball_night" && key != "levels")
                 return std::unexpected(
                     bad(where, core::tr("mesh_content.not_key_mesh", {here, key})));
         mesh_entry made;
@@ -171,6 +171,14 @@ core::result<mesh_list> read_mesh_list_json(std::string_view text, const std::st
                 return std::unexpected(
                     bad(where, core::tr("mesh_content.ball_must_plain_name_png", {here})));
             made.ball = entry.at("ball").get<std::string>();
+        }
+        if (entry.contains("ball_night")) {
+            const auto& n = entry.at("ball_night");
+            if (made.ball.empty() || !n.is_number_integer() || n.get<long long>() < 0 ||
+                n.get<long long>() > 100)
+                return std::unexpected(
+                    bad(where, core::tr("mesh_content.ball_night_must_per_cent", {here})));
+            made.ball_night = n.get<int>();
         }
         if (entry.contains("levels"))
             if (auto read = read_levels(entry.at("levels"), made.levels, where, here); !read)

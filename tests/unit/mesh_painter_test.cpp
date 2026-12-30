@@ -2182,8 +2182,72 @@ TEST(mesh_painter, a_ball_picture_of_another_form_is_refused_and_small_copies_ar
         EXPECT_FALSE(present::make_ball_model(picture, 10));
         ++*wrong;
     }
-    picture.pal.reset();
-    EXPECT_FALSE(present::make_ball_model(picture, 10));
+}
+
+TEST(mesh_painter,
+     a_balls_picture_in_full_colour_keeps_its_colours_and_its_smaller_copies_mix_them) {
+    auto picture = test::full_face_picture(64);
+    // (Of the first four pixels one is another colour, and clear, which a ball is nowhere.)
+    picture.pixels[0] = 80, picture.pixels[1] = 10, picture.pixels[2] = 0, picture.pixels[3] = 0;
+    const auto levels = present::ball_levels(picture);
+    ASSERT_TRUE(levels) << levels.error().message;
+    ASSERT_EQ(levels->size(), 2u);
+    for (const std::size_t n : {0u, 1u}) {
+        EXPECT_TRUE(present::ball_in_colour((*levels)[n]));
+        EXPECT_EQ(present::ball_side_of((*levels)[n]), n == 0 ? 64 : 32);
+        EXPECT_EQ(present::ball_full_colour((*levels)[n], 0, -1, 0),
+                  (std::array<std::uint8_t, 3>{120, 210, 200}));
+    }
+    const auto& mixed = (*levels)[1].pixels;
+    EXPECT_EQ(std::vector<int>(mixed.begin(), mixed.begin() + 4),
+              (std::vector<int>{20, 160, 150, 255}));
+    // A grey picture has no palette either, and is of its greys.
+    auto grey = test::face_picture(32);
+    grey.pal.reset();
+    const auto greys = present::ball_levels(grey);
+    ASSERT_TRUE(greys) << greys.error().message;
+    EXPECT_EQ(present::ball_full_colour(greys->front(), 0, -1, 0),
+              (std::array<std::uint8_t, 3>{31, 31, 31}));
+    EXPECT_FALSE(present::ball_in_colour(present::ball_levels(test::face_picture(16))->front()));
+}
+
+TEST(mesh_painter, a_ball_in_full_colour_is_lit_from_its_night_to_its_own_colours) {
+    // (Green runs from 0 to 210 over the tones, red and blue do not change: a picture of the
+    // brightest alone, black at night, has the same green everywhere.)
+    const auto tones = present::make_ball_model(test::face_picture(64), 60);
+    const auto black = present::make_ball_model(test::full_face_picture(64), 60, 0);
+    const auto pale = present::make_ball_model(test::full_face_picture(64), 60, 0.5f);
+    ASSERT_TRUE(tones && black && pale);
+    auto view = test::straight_view(64, 40);
+    const auto painted = [&](const present::mesh_model& ball) {
+        const present::mesh_model* shown = &ball;
+        auto painter = present::make_software_painter(always(shown));
+        rgba_canvas canvas(64, 40, 4);
+        painter->begin(view, canvas.target());
+        painter->draw(test::object_at(0, 300, 0, test::identity_q15()));
+        painter->end();
+        return canvas;
+    };
+    for (const bool lit : {false, true}) {
+        view.shaded = lit;
+        view.light = {1000, 0, 300};
+        const auto a = painted(*tones), b = painted(*black), c = painted(*pale);
+        int drawn = 0, darkest = 255, brightest = 0;
+        for (int y = 0; y < a.height; ++y)
+            for (int x = 0; x < a.width; ++x) {
+                ASSERT_EQ(a.drawn(x, y), b.drawn(x, y));
+                if (!a.drawn(x, y))
+                    continue;
+                ++drawn;
+                EXPECT_NEAR(a.at(x, y)[1], b.at(x, y)[1], 1);
+                EXPECT_NEAR(c.at(x, y)[1], 105 + b.at(x, y)[1] / 2, 1);
+                darkest = std::min<int>(darkest, b.at(x, y)[1]);
+                brightest = std::max<int>(brightest, b.at(x, y)[1]);
+            }
+        EXPECT_GT(drawn, 1000);
+        EXPECT_EQ(brightest, 210);
+        EXPECT_EQ(darkest, lit ? 0 : 210);
+    }
 }
 
 TEST(mesh_painter, a_ball_is_a_disc_showing_the_face_of_its_cube_turned_to_the_eye) {

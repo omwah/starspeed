@@ -6,6 +6,7 @@
 #include "games/common/screens/pilot.h"
 #include "games/common/screens/sprite_colour.h"
 #include "games/common/screens/sprite_draw.h"
+#include "games/wide/pack/pilot_json.h"
 #include "games/wide/supply/sprite_json.h"
 #include "render/indexed_renderer.h"
 #include "render/two_plane_renderer.h"
@@ -15,6 +16,7 @@
 #include <atomic>
 #include <cstdint>
 #include <gtest/gtest.h>
+#include <map>
 #include <memory>
 #include <string>
 #include <vector>
@@ -222,6 +224,112 @@ TEST(sprite_full_colour, cloth_is_dyed_by_the_mask_and_what_has_none_keeps_its_c
     EXPECT_EQ(kept->frames[0].picture.pixels, f.picture.pixels);
 }
 
+/// A mask in plain colours: the cloth red, but for its last pixel, which is a green one; the red
+/// block has the mask clear, and the shadow black.
+content::image plain_mask() {
+    auto out = picture(12, 10);
+    for (int y = 2; y < 7; ++y)
+        put(out, 4, y, y == 6 ? rgba{10, 240, 20, 255} : rgba{250, 5, 0, 255});
+    for (int x = 3; x < 9; ++x)
+        put(out, x, 7, {0, 0, 0, 255});
+    return out;
+}
+
+/// The same in greys, without a palette.
+content::image grey_mask() {
+    const auto from = plain_mask();
+    content::image out;
+    out.width = 12, out.height = 10;
+    for (std::size_t i = 0; i < from.pixels.size(); i += 4)
+        out.pixels.push_back(from.pixels[i] > 200 ? 200 : from.pixels[i + 1] > 200 ? 90 : 0);
+    return out;
+}
+
+TEST(sprite_full_colour, cloths_are_dyed_by_a_mask_in_plain_colours_or_greys_with_no_palette) {
+    for (const bool grey : {false, true}) {
+        SCOPED_TRACE(grey ? "greys" : "colours");
+        const auto s = read(R"(, "dye_mask": "m.png")", grey ? grey_mask() : plain_mask());
+        ASSERT_TRUE(s) << s.error().message;
+        EXPECT_FALSE(s->palette);
+        EXPECT_TRUE(s->masked);
+        const auto& f = s->frames[0];
+        const content::rgb first = grey ? content::rgb{200, 200, 200} : content::rgb{255, 0, 0};
+        const content::rgb second = grey ? content::rgb{90, 90, 90} : content::rgb{0, 255, 0};
+        screens::pilot_suit suit;
+        suit.sheet = std::make_shared<const anim::sprite_sheet>(*s);
+        suit.ramps = {{"jacket", 0, 0, first, {{50, 50, 50}, {150, 150, 150}}},
+                      {"belt", 0, 0, second, {{90, 90, 90}}}};
+        suit.schemes = {{"own", "Own", {}, {}},
+                        {"blue", "Blue", {}, {{"jacket", {{0, 0, 100}, {0, 0, 200}}}}},
+                        {"both",
+                         "Both",
+                         {},
+                         {{"jacket", {{0, 0, 100}, {0, 0, 200}}}, {"belt", {{190, 40, 0}}}}}};
+        EXPECT_EQ(screens::pilot_picture(suit, 0).pixels, f.picture.pixels);
+        const auto blue = screens::pilot_picture(suit, 1), both = screens::pilot_picture(suit, 2);
+        // (Halfway along the cloth's colours: halfway along what they become.)
+        EXPECT_EQ(at(blue, 1, 0), (rgba{0, 0, 150, 255}));
+        EXPECT_EQ(at(blue, 2, 0), (rgba{200, 30, 20, 255})) << "not cloth";
+        EXPECT_EQ(at(blue, 1, 5), at(f.picture, 1, 5)) << "the shadow";
+        EXPECT_EQ(at(blue, 1, 4), (rgba{100, 100, 100, 255})) << "a cloth the scheme leaves out";
+        // (Ten off the one colour it is drawn in: ten off what that becomes.)
+        EXPECT_EQ(at(both, 1, 4), (rgba{200, 50, 10, 255}));
+        // A room's figure is drawn so too, in full colour and in the nearest of 256.
+        const auto dye = screens::pilot_dye(suit, 1);
+        const auto drawn = shown(1, {100, 200, 60}, [&](render::renderer& r) {
+            screens::draw_sprite_frame(r, {}, 20, 20, *s, 0, false, &dye);
+        });
+        EXPECT_EQ(at(drawn, 18, 16), (rgba{0, 0, 150, 255}));
+        render::indexed_renderer r;
+        r.begin_frame({40, 30});
+        const std::array<content::rgb, 2> colours{{{101, 99, 100}, {4, 2, 140}}};
+        r.set_palette(7, colours);
+        r.clear(0, 0);
+        screens::draw_sprite_frame(r, {}, 20, 20, *s, 0, false, &dye);
+        EXPECT_EQ(r.get_pixel(0, 18, 16), 8);
+    }
+}
+
+TEST(sprite_full_colour, a_suits_cloths_are_read_with_their_colours_or_refused) {
+    const auto page = [](const std::string& ramps, const std::string& to, bool plain = true) {
+        const std::string words = R"({"words": {"title": "T", "suit": "S", "colours": "C",
+            "name": "N", "another": "A", "begin": "B", "back": "K"}, "names": ["Ada"], "suits":
+            [{"id": "s", "name": "S", "costume": "c", "ramps": )";
+        const std::map<std::string, content::rgb, std::less<>> names{{"rust", {200, 90, 60}}};
+        return games::pack::read_pilot_page(
+            words + ramps + R"(, "schemes": [{"id": "a", "name": "A", "colours": )" + to + "}]}]}",
+            "pilot.json", vfs::vfs{},
+            [&](const std::string&) -> core::result<std::shared_ptr<const anim::sprite_sheet>> {
+                auto s = read(R"(, "dye_mask": "m.png")", plain ? plain_mask() : mask());
+                if (!s)
+                    return std::unexpected(s.error());
+                return std::make_shared<const anim::sprite_sheet>(std::move(*s));
+            },
+            &names);
+    };
+    const std::string red = R"({"jacket": {"mask": [255, 0, 0], "colours": [[1, 2, 3], "rust"]}})";
+    const auto good = page(red, R"({"jacket": ["rust", [4, 5, 6]]})");
+    ASSERT_TRUE(good) << good.error().message;
+    const auto dye = screens::pilot_dye(good->suits[0], 0);
+    ASSERT_EQ(dye.cloths.size(), 1u);
+    EXPECT_EQ(
+        dye.cloths[0],
+        (screens::dyed_cloth{{255, 0, 0}, {{1, 2, 3}, {200, 90, 60}}, {{200, 90, 60}, {4, 5, 6}}}));
+    EXPECT_TRUE(page(R"({"jacket": [16, 3]})", R"({"jacket": [40, 41, 42]})", false));
+    EXPECT_FALSE(page(R"({"jacket": [16, 3]})", R"({"jacket": [40, 41, 42]})"))
+        << "a run of entries, and the mask has none";
+    EXPECT_FALSE(page(red, R"({"jacket": ["rust"]})")) << "too few";
+    EXPECT_FALSE(page(red, R"({"jacket": ["rust", 7]})")) << "an entry";
+    EXPECT_FALSE(page(red, R"({"jacket": ["rust", "moss"]})")) << "no such name";
+    EXPECT_FALSE(page(R"({"a": {"mask": [0, 0, 0], "colours": [[1, 2, 3]]}})", "{}"));
+    EXPECT_FALSE(page(R"({"a": {"mask": [9, 0, 0], "colours": []}})", "{}"));
+    EXPECT_FALSE(page(R"({"a": {"mask": [9, 0, 0], "colours": [[1, 2, 3]]},
+                          "b": {"mask": [9, 0, 0], "colours": [[1, 2, 3]]}})",
+                      "{}"));
+    EXPECT_FALSE(
+        page(R"({"a": {"mask": [9, 0, 0], "colours": [[1, 2, 3]]}, "b": [16, 3]})", "{}", false));
+}
+
 TEST(sprite_full_colour, a_figure_standing_is_read_from_as_much_of_its_sheet_as_it_needs) {
     // (Two frames, one under the other: the tag's is the upper, and the lower is not looked at.)
     const std::string text = R"({"format": 1, "sheet": "s.png", "dye_mask": "m.png", "frames": [
@@ -254,49 +362,52 @@ TEST(sprite_full_colour, a_sheet_unpacked_as_it_is_drawn_gives_the_frames_of_one
         {"cut": [0, 5, 12, 5], "ticks": 1}, {"cut": [0, 0, 12, 8], "origin": [6, 7], "ticks": 1}],
         "hit": "pixels",
         "tags": {"walk_s": {"from": 0, "to": 0}, "stand_s": {"from": 1, "to": 1}}})";
-    int unpacked = 0;
-    bool spoilt = false;
-    const auto open = [&](const std::string& file, int) -> core::result<supply::opened_sheet> {
-        auto about = file == "s.png" ? sheet() : mask();
-        about.pixels.clear();
-        return supply::opened_sheet{about, [&, file]() -> core::result<content::image> {
-                                        ++unpacked;
-                                        if (spoilt)
-                                            return core::fail(core::errc::bad_format, "spoilt");
-                                        return file == "s.png" ? sheet() : mask();
-                                    }};
-    };
-    const auto whole =
-        supply::read_sprite(text, "sprites/test.json",
-                            [](const std::string& file) -> core::result<content::image> {
-                                return file == "s.png" ? sheet() : mask();
-                            },
-                            {});
-    ASSERT_TRUE(whole) << whole.error().message;
-    for (const bool beside : {false, true}) {
-        unpacked = 0;
-        const auto late = supply::read_sprite_late(text, "sprites/test.json", {}, open, {});
-        ASSERT_TRUE(late) << late.error().message;
-        EXPECT_EQ(unpacked, 0) << "nothing is unpacked until it is drawn";
-        if (beside)
-            late->begin_pictures();
-        for (int i = 0; i < 2; ++i) {
-            EXPECT_EQ(late->drawn(i).picture.pixels, whole->drawn(i).picture.pixels);
-            EXPECT_EQ(late->drawn(i).dye_mask.pixels, whole->drawn(i).dye_mask.pixels);
-            EXPECT_EQ(late->drawn(i).part_y, whole->drawn(i).part_y);
+    for (const auto& dyes : {mask(), plain_mask()}) {
+        SCOPED_TRACE(dyes.pal ? "a palette mask" : "a mask in plain colours");
+        int unpacked = 0;
+        bool spoilt = false;
+        const auto open = [&](const std::string& file, int) -> core::result<supply::opened_sheet> {
+            auto about = file == "s.png" ? sheet() : dyes;
+            about.pixels.clear();
+            return supply::opened_sheet{about, [&, file]() -> core::result<content::image> {
+                                            ++unpacked;
+                                            if (spoilt)
+                                                return core::fail(core::errc::bad_format, "spoilt");
+                                            return file == "s.png" ? sheet() : dyes;
+                                        }};
+        };
+        const auto whole =
+            supply::read_sprite(text, "sprites/test.json",
+                                [&](const std::string& file) -> core::result<content::image> {
+                                    return file == "s.png" ? sheet() : dyes;
+                                },
+                                {});
+        ASSERT_TRUE(whole) << whole.error().message;
+        for (const bool beside : {false, true}) {
+            unpacked = 0;
+            const auto late = supply::read_sprite_late(text, "sprites/test.json", {}, open, {});
+            ASSERT_TRUE(late) << late.error().message;
+            EXPECT_EQ(unpacked, 0) << "nothing is unpacked until it is drawn";
+            if (beside)
+                late->begin_pictures();
+            for (int i = 0; i < 2; ++i) {
+                EXPECT_EQ(late->drawn(i).picture.pixels, whole->drawn(i).picture.pixels);
+                EXPECT_EQ(late->drawn(i).dye_mask.pixels, whole->drawn(i).dye_mask.pixels);
+                EXPECT_EQ(late->drawn(i).part_y, whole->drawn(i).part_y);
+            }
+            EXPECT_EQ(unpacked, 2) << "the sheet and its mask, once each";
+            EXPECT_EQ(anim::sprite_hits(*late, 1, false, 0, -2),
+                      anim::sprite_hits(*whole, 1, false, 0, -2));
         }
-        EXPECT_EQ(unpacked, 2) << "the sheet and its mask, once each";
-        EXPECT_EQ(anim::sprite_hits(*late, 1, false, 0, -2),
-                  anim::sprite_hits(*whole, 1, false, 0, -2));
+        // (Pixels that turn out bad only then: nothing is drawn or hit, and the game goes on.)
+        spoilt = true;
+        const auto bad = supply::read_sprite_late(text, "sprites/test.json", {}, open, {});
+        ASSERT_TRUE(bad) << bad.error().message;
+        render::two_plane_renderer r(1, core::layout_space{40, 30});
+        r.begin_frame({40, 30});
+        EXPECT_FALSE(screens::draw_sprite_frame(r, {}, 20, 20, *bad, 1, false));
+        EXPECT_FALSE(anim::sprite_hits(*bad, 1, false, 0, -2));
     }
-    // (Pixels that turn out bad only then: nothing is drawn or hit, and the game goes on.)
-    spoilt = true;
-    const auto bad = supply::read_sprite_late(text, "sprites/test.json", {}, open, {});
-    ASSERT_TRUE(bad) << bad.error().message;
-    render::two_plane_renderer r(1, core::layout_space{40, 30});
-    r.begin_frame({40, 30});
-    EXPECT_FALSE(screens::draw_sprite_frame(r, {}, 20, 20, *bad, 1, false));
-    EXPECT_FALSE(anim::sprite_hits(*bad, 1, false, 0, -2));
 }
 
 TEST(sprite_full_colour, a_picture_packed_and_unpacked_is_the_same_to_the_bit) {
@@ -461,8 +572,7 @@ TEST(sprite_full_colour, a_mask_that_cannot_be_used_is_refused_saying_why) {
         ASSERT_FALSE(s);
         EXPECT_NE(s.error().message.find(why), std::string::npos) << s.error().message;
     };
-    refused(read(R"(, "dye_mask": 3)"), "'dye_mask' must be the plain name of a palette picture");
-    refused(read(R"(, "dye_mask": "m.png")", sheet()), "'dye_mask' must be a palette picture");
+    refused(read(R"(, "dye_mask": 3)"), "'dye_mask' must be the plain name of a picture");
     auto small = mask();
     small.height = 5;
     small.pixels.resize(60);

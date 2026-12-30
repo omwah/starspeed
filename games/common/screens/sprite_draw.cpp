@@ -29,8 +29,9 @@ std::optional<render::rect> draw_full(render::renderer& r, const render::view& v
     const auto* picture = &f.picture;
     if (picture->width <= 0 || picture->height <= 0)
         return std::nullopt;
-    if (dye && sheet.palette)
-        picture = &kept.dyed_of(f, *dye, *sheet.palette);
+    // (Entries say nothing of a mask that has none.)
+    if (dye && (sheet.palette || !dye->cloths.empty()))
+        picture = &kept.dyed_of(f, *dye, mask_colours(sheet));
     // (The light last: it changes as a figure walks, and what it is laid on need not be made
     // again.)
     const auto as_drawn = [&](const content::image& plain) -> const content::image& {

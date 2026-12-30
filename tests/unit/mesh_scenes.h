@@ -34,6 +34,20 @@ inline content::image face_picture(int side) {
     return picture;
 }
 
+/// The same in full colour: face f is of the colour (40 f, 210, 200), which is `face_picture`'s
+/// brightest tone.
+inline content::image full_face_picture(int side) {
+    const auto tones = face_picture(side);
+    content::image picture;
+    picture.width = tones.width, picture.height = tones.height;
+    picture.format = content::pixel_format::rgba8;
+    for (const auto entry : tones.pixels) {
+        const auto& c = tones.pal->colors[entry];
+        picture.pixels.insert(picture.pixels.end(), {c.r, c.g, c.b, 255});
+    }
+    return picture;
+}
+
 /// The angle tables worked out in code (meshes need none; original models do).
 inline const games::space3d::trig& computed_trig() {
     static const auto tables = games::space3d::computed_trig_tables();

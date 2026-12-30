@@ -3,7 +3,8 @@
 // The fragment shader of a ball painted from a picture: the side of a cube the pixel's place lies
 // towards, the ground the picture has there, and the place on that ground's run of eight tones for how
 // far the ball faces the light there (the brightest where the view is not lit), evenly from tone to tone. The picture
-// is as present::ball_levels makes it: four grounds to a texel, then the colours.
+// is as present::ball_levels makes it: four grounds to a texel, then the colours; or, `in_colour`, a colour to a
+// texel, of which that place says how much shows (present::ball_light).
 
 layout(location = 0) in vec3 at;
 
@@ -13,6 +14,8 @@ layout(set = 2, binding = 0) uniform sampler2D picture;
 layout(set = 3, binding = 0) uniform ball {
     vec4 light; // xyz: towards the light in model space (length 1); w above 0: not lit
     int side;   // pixels of each side of the cube
+    int in_colour;
+    float night; // the part of its colours that the night side of one in colour shows
 };
 #include "run_place.glsl"
 #ifdef PATTERNED
@@ -45,7 +48,6 @@ void main() {
         on = vec2(d.z > 0.0 ? d.x : -d.x, -d.y);
     }
     ivec2 place = clamp(ivec2((on + along) * (0.5 * float(side) / along)), ivec2(0), ivec2(side - 1));
-    int ground = int(texelFetch(picture, ivec2(place.x >> 2, face * side + place.y), 0)[place.x & 3] * 255.0 + 0.5);
     // (The light moves evenly from tone to tone: a world has no bands.)
     float reached = 7.0;
     float facing = 1.0;
@@ -57,6 +59,12 @@ void main() {
     if (reached > 0.0)
         reached = clamp(reached + pattern_detail(found, facing), min(1.0, reached), 7.0);
 #endif
+    if (in_colour != 0) {
+        vec3 full = texelFetch(picture, ivec2(place.x, face * side + place.y), 0).rgb;
+        colour_out = vec4(full * (night + (1.0 - night) * reached / 7.0), 1.0);
+        return;
+    }
+    int ground = int(texelFetch(picture, ivec2(place.x >> 2, face * side + place.y), 0)[place.x & 3] * 255.0 + 0.5);
     int tone = int(reached);
     int entry = (ground + tone) % 256, next = (ground + min(tone + 1, 7)) % 256;
     int wide = side / 4;

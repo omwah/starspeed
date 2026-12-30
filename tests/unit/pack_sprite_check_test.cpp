@@ -114,6 +114,38 @@ TEST(pack_sprite_check, a_sprite_in_full_colour_passes_and_needs_the_format_that
         nullptr);
 }
 
+TEST(pack_sprite_check, a_suits_cloth_that_its_costumes_mask_shows_nowhere_is_a_warning) {
+    const auto pack = copy_of("cloths");
+    // (A costume of four pixels in full colour, two of them cloth.)
+    starspeed::content::image sheet;
+    sheet.width = 4, sheet.height = 1;
+    sheet.format = starspeed::content::pixel_format::rgba8;
+    sheet.pixels = {9, 9, 9, 255, 40, 40, 40, 255, 90, 90, 90, 255, 8, 8, 8, 255};
+    auto mask = sheet;
+    mask.pixels = {0, 0, 0, 255, 255, 0, 0, 255, 255, 0, 0, 255, 0, 0, 0, 0};
+    write_png(pack / "sprites/suit.png", sheet);
+    write_png(pack / "sprites/suit_dyes.png", mask);
+    std::ofstream(pack / "sprites/suit.json")
+        << R"({"format": 1, "sheet": "suit.png", "dye_mask": "suit_dyes.png",
+               "frames": [{"cut": [0, 0, 4, 1], "ticks": 1}],
+               "tags": {"stand_s": {"from": 0, "to": 0}}})";
+    std::ofstream(pack / "pilot.json")
+        << R"({"words": {"title": "T", "suit": "S", "colours": "C", "name": "N", "another": "A",
+                         "begin": "B", "back": "K"}, "names": ["Ada"],
+               "suits": [{"id": "s", "name": "S", "costume": "suit", "ramps":
+                 {"jacket": {"mask": [255, 0, 0], "colours": [[40, 40, 40], [90, 90, 90]]}},
+                 "schemes": [{"id": "a", "name": "A",
+                              "colours": {"jacket": [[80, 0, 0], [200, 0, 0]]}}]}]})";
+    auto found = check_pack(pack);
+    EXPECT_FALSE(has_errors(found)) << all_of(found);
+    EXPECT_EQ(told(found, "pilot.json", "that no pixel of the costume"), nullptr) << all_of(found);
+    change(pack / "pilot.json", "[255, 0, 0]", "[0, 0, 255]");
+    found = check_pack(pack);
+    const auto* p = told(found, "pilot.json", "a cloth 'jacket' that no pixel of the costume");
+    ASSERT_NE(p, nullptr) << all_of(found);
+    EXPECT_TRUE(p->warning);
+}
+
 TEST(pack_sprite_check, a_frame_cut_outside_its_sheet_is_an_error_naming_the_sprite_and_the_frame) {
     const auto pack = copy_of("outside");
     change(pack / "sprites/warden.json", "[2240, 0, 320, 384]", "[2250, 0, 320, 384]");

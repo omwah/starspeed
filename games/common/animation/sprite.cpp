@@ -84,6 +84,7 @@ const sprite_frame& late_frames::get(int frame) const {
         if (!from)
             return;
         to.pixels = from->pixels();
+        to.format = from->format();
         to.width = from->width(), to.height = from->height();
     };
     unpack(out.picture, packed.picture.get());
@@ -257,7 +258,8 @@ void sprite_player::advance() {
     enter(next);
 }
 
-void take_full_colour(sprite_frame& f, const row_of_pixels& sheet, const row_of_pixels& mask) {
+void take_full_colour(sprite_frame& f, const row_of_pixels& sheet, const row_of_pixels& mask,
+                      content::pixel_format mask_format) {
     const auto across = static_cast<std::size_t>(f.x) * 4;
     int left = f.w, right = -1, top = f.h, bottom = -1;
     for (int y = 0; y < f.h; ++y) {
@@ -290,10 +292,12 @@ void take_full_colour(sprite_frame& f, const row_of_pixels& sheet, const row_of_
     if (!mask)
         return;
     f.dye_mask.width = f.picture.width, f.dye_mask.height = f.picture.height;
-    f.dye_mask.pixels.reserve(f.picture.pixels.size() / 4);
+    f.dye_mask.format = mask_format;
+    const auto bytes = static_cast<std::size_t>(f.dye_mask.bytes_per_pixel());
+    f.dye_mask.pixels.reserve(f.picture.pixels.size() / 4 * bytes);
     for (int y = top; y <= bottom; ++y) {
-        const std::uint8_t* const row = mask(f.y + y) + part;
-        f.dye_mask.pixels.insert(f.dye_mask.pixels.end(), row, row + f.picture.width);
+        const std::uint8_t* const row = mask(f.y + y) + part * bytes;
+        f.dye_mask.pixels.insert(f.dye_mask.pixels.end(), row, row + wide / 4 * bytes);
     }
 }
 
@@ -302,7 +306,8 @@ void take_full_colour(sprite_frame& f, const content::image& sheet, const conten
         const auto line = static_cast<std::size_t>(of.width * of.bytes_per_pixel());
         return [&of, line](int y) { return of.pixels.data() + static_cast<std::size_t>(y) * line; };
     };
-    take_full_colour(f, rows(sheet), mask ? row_of_pixels(rows(*mask)) : row_of_pixels());
+    take_full_colour(f, rows(sheet), mask ? row_of_pixels(rows(*mask)) : row_of_pixels(),
+                     mask ? mask->format : content::pixel_format::indexed8);
 }
 
 content::image whole_cut(const sprite_frame& f) {

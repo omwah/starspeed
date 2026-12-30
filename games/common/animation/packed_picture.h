@@ -21,6 +21,9 @@ public:
 
     /// The picture's pixels again.
     std::vector<std::uint8_t> pixels() const;
+    content::pixel_format format() const {
+        return full_ ? content::pixel_format::rgba8 : content::pixel_format::indexed8;
+    }
     int width() const { return width_; }
     int height() const { return height_; }
     std::size_t bytes() const { return packed_.size(); }

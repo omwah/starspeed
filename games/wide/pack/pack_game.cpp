@@ -388,7 +388,7 @@ private:
         const auto* const parts = supply::look_of(looks().parts, whole);
         auto made = finished(*model, entry, list.lamp_glow, parts);
         if (!entry.ball.empty())
-            make_ball(made, entry.ball, path);
+            make_ball(made, entry, path);
         for (const auto& level : entry.levels) {
             const auto coarse = files_->read("models/" + level.file);
             auto read = coarse ? supply::read_mesh_file(*coarse, entry.scale)
@@ -485,10 +485,11 @@ private:
         return made;
     }
 
-    /// Puts the ball painted from the picture `file` in the place of `made`, which the list `list`
-    /// names it for; where the picture cannot be had, says why and leaves the mesh as it is.
-    void make_ball(present::mesh_model& made, const std::string& file,
+    /// Puts the ball painted from the picture of `entry` in the place of `made`, which the list
+    /// `list` names it for; where the picture cannot be had, says why and leaves the mesh as it is.
+    void make_ball(present::mesh_model& made, const supply::mesh_entry& entry,
                    const std::string& list) const {
+        const std::string& file = entry.ball;
         const float radius = present::reach_of(made);
         const auto refused = [&](const std::string& why) {
             std::fputs(core::tr("pack_game.warning_balls_picture_models_cannot", {list, file, why})
@@ -501,7 +502,9 @@ private:
         const auto picture = formats::decode_png(*bytes);
         if (!picture)
             return refused(picture.error().message);
-        auto ball = present::make_ball_model(*picture, radius);
+        auto ball = present::make_ball_model(
+            *picture, radius,
+            entry.ball_night ? static_cast<float>(*entry.ball_night) / 100 : render::ambient_light);
         if (!ball)
             return refused(ball.error().message);
         ball->glows = made.glows;

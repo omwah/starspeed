@@ -133,7 +133,8 @@ public:
             if (!read_row(planes_[0]) || (masked_ && !read_row(planes_[1])))
                 return false; // (told of: the frames left have no pictures)
         anim::take_full_colour(cut.about, row_of(planes_[0]),
-                               masked_ ? row_of(planes_[1]) : anim::row_of_pixels());
+                               masked_ ? row_of(planes_[1]) : anim::row_of_pixels(),
+                               planes_[1].opened.about.format);
         take(cut.frames, cut.about);
         cut.about = {};
         return ++next_ < order_.size();
@@ -591,17 +592,16 @@ core::result<anim::sprite_sheet> read_frames_of(std::string_view text, const std
             return std::unexpected(
                 bad(where, core::tr("sprite_json.dye_mask", {found.error().message})));
         auto* const read = &found->about;
-        if (read->format != content::pixel_format::indexed8 || (!found->unpack && !read->valid()) ||
-            !read->pal)
-            return std::unexpected(bad(
-                where, core::tr("sprite_json.dye_mask_must_palette_picture",
-                                {core::tr(make_palette_words), name, not_palette_words(*read)})));
+        if (!found->unpack && !read->valid())
+            return std::unexpected(bad(where, core::tr("sprite_json.dye_mask_cut_short", {name})));
         if (read->width != sheet->width || read->height != sheet->height)
             return std::unexpected(bad(
                 where,
                 core::tr("sprite_json.dye_mask_must_sheets_size",
                          {name, std::to_string(read->width), std::to_string(read->height), picture,
                           std::to_string(sheet->width), std::to_string(sheet->height)})));
+        // (Of a palette picture its entries count, of another its colours.)
+        out.masked = true;
         out.palette = read->pal;
         out.pal_first = read->pal_first, out.pal_last = read->pal_last;
         if (unpack) {

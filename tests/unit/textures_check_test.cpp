@@ -195,3 +195,29 @@ TEST(textures_check,
                                 "pack format 10"));
     EXPECT_FALSE(told(format(10), "needs pack format 10"));
 }
+
+TEST(balls_check, a_ball_in_full_colour_needs_a_cubes_six_sides_and_the_format_that_brought_it) {
+    const pack_copy pack("balls");
+    const auto told_by = [&](int side, int rows, int format, const std::string& more,
+                             std::string_view what, bool warning = false) {
+        pack.write("game.toml",
+                   "id = \"p\"\nname = \"P\"\napi = 1\nformat = " + std::to_string(format) + "\n");
+        pack.draw("world", side, rows, [](int x, int) { return grey(x); });
+        fs::rename(pack.dir / "textures/world.png", pack.dir / "models/world.png");
+        pack.write("models/globes.json", R"({"meshes": [{"name": "moon", "file": "moon.glb",
+                                             "radius": 100, "ball": "world.png")" +
+                                             more + "}]}");
+        return told(check_pack(pack.dir), what, warning);
+    };
+    const std::string_view late = "in full colour for the ball of the mesh 'moon', which needs";
+    EXPECT_TRUE(told_by(32, 192, 10, "", late));
+    EXPECT_FALSE(told_by(32, 192, 11, "", late));
+    EXPECT_FALSE(told_by(32, 192, 11, "", "models/world.png cannot be used"));
+    EXPECT_TRUE(told_by(32, 190, 11, "", "models/world.png cannot be used"));
+    EXPECT_FALSE(told_by(32, 192, 11, R"(, "ball_night": 8)", "'ball_night'"));
+    EXPECT_TRUE(told_by(32, 192, 11, R"(, "ball_night": 101)", "'ball_night' cannot be used"));
+    EXPECT_TRUE(told_by(32, 192, 10, R"(, "ball_night": 8)", "'ball_night' on the mesh 'moon'"));
+    EXPECT_FALSE(told_by(32, 192, 11, "", "models/world.png"));
+    fs::remove(pack.dir / "models/world.png");
+    EXPECT_TRUE(told(check_pack(pack.dir), "models/world.png cannot be used"));
+}
