@@ -5,6 +5,7 @@
 #include "games/common/combat/fight_pace.h"
 #include "games/common/hooks/scene3d_scripts.h"
 #include "games/wide/campaign/wide_campaign.h"
+#include "games/wide/pack/palette_pictures.h"
 #include "games/wide/scene3d/scene3d_screen.h"
 #include "games/wide/scene3d/scene3d_set.h"
 #include "games/wide/screens/cockpit_layout_json.h"
@@ -215,7 +216,8 @@ std::unique_ptr<ui::screen> wide_campaign_scenes::scene3d_screen_of(
     };
     // The cockpits: the game's own, or one of layouts/cockpits/ with its picture.
     const auto panel_of =
-        [self](const scene3d::cockpit_record& c) -> core::result<screens::cockpit_panel::assets> {
+        [self, cockpits_of = scene3d::set_path(script->options().set.value_or(name))](
+            const scene3d::cockpit_record& c) -> core::result<screens::cockpit_panel::assets> {
         screens::cockpit_panel::assets a;
         const auto game_layout = self->cockpit_layout_in_use();
         if (c.layout == scene3d::cockpit_record::layout_kind::ship) {
@@ -251,6 +253,12 @@ std::unique_ptr<ui::screen> wide_campaign_scenes::scene3d_screen_of(
                                         std::to_string(layout->space.height),
                                         std::to_string(game_layout.space.width),
                                         std::to_string(game_layout.space.height)}));
+        auto faults = pack::dial_picture_faults(self->files(), *layout, path);
+        if (faults.empty())
+            faults = pack::cockpit_picture_faults(self->files(), c.picture, cockpits_of,
+                                                  "cockpits." + c.id + " 'picture'");
+        if (!faults.empty())
+            return std::unexpected(faults.front().error());
         if (!c.picture.empty()) {
             auto picture = self->content_->picture(c.picture);
             if (!picture)

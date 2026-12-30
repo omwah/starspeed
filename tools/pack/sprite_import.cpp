@@ -130,10 +130,10 @@ core::result<std::string> import_sprite(const fs::path& ase, const sprite_import
     } else if (pack) {
         // (Found as the game finds it, in the pack's files; a full-colour picture behind the menus
         // gives none, and the file keeps its own palette, as in the game.)
-        vfs::vfs files;
-        if (auto source = vfs::directory_source::open(*pack))
-            files.mount("pack", std::move(*source));
-        palette = supply::game_palette_in(files);
+        auto own = palette_of_pack(*pack);
+        if (!own)
+            return std::unexpected(own.error());
+        palette = std::move(*own);
     }
 
     const auto bytes = read_bytes(ase, 64u * 1024 * 1024);

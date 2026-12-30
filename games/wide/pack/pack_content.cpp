@@ -25,6 +25,7 @@
 #include "games/wide/supply/hit_boxes_json.h"
 #include "games/wide/supply/lighting_json.h"
 #include "games/wide/supply/mesh_content.h"
+#include "games/wide/supply/pack_colours.h"
 #include "games/wide/supply/pack_palette.h"
 #include "games/wide/supply/place_encounter_json.h"
 #include "games/wide/supply/ports_json.h"
@@ -334,6 +335,12 @@ public:
         for (std::size_t i = 0; i < screens_.species_names.size(); ++i)
             strings_.set("species.name." + std::to_string(i), screens_.species_names[i]);
         return {};
+    }
+    /// Reads the colours the pack names, so that a bad file stops it. (What needs them reads them
+    /// with the game's palette, `game_palette_in`.)
+    core::result<void> read_colours() {
+        const auto colours = supply::pack_colours_in(files_);
+        return colours ? core::result<void>{} : std::unexpected(colours.error());
     }
     /// Reads what the pack gives of the ship tables: the boxes shots are tested against,
     /// `content/hit_boxes.json`, as lists.
@@ -1150,11 +1157,6 @@ private:
                 return formats::decode_png(*bytes);
             });
     }
-    /// The palette the pack's pictures share: that of the picture behind its menus, where it is a
-    /// palette picture (none otherwise).
-    std::optional<supply::game_palette> game_palette() const {
-        return supply::game_palette_in(files_);
-    }
     /// The sprite `sprites/<name>.json` with its sheet beside it, or else `sprites/<name>.ase`;
     /// with `layers`, the sprites its layers name (which may have none of their own); with
     /// `standing`, the picture of that tag's first frame alone.
@@ -1175,9 +1177,11 @@ private:
             const auto bytes = files_.read(drawn);
             if (!bytes)
                 return core::fail(bytes.error().code, drawn + ": " + bytes.error().message);
-            const auto palette = game_palette();
+            const auto palette = supply::game_palette_in(files_);
+            if (!palette)
+                return std::unexpected(palette.error());
             auto sprite =
-                supply::read_aseprite_sprite(*bytes, drawn, palette ? &*palette : nullptr);
+                supply::read_aseprite_sprite(*bytes, drawn, *palette ? &**palette : nullptr);
             if (!sprite)
                 return std::unexpected(sprite.error());
             return std::make_shared<const animation::sprite_sheet>(std::move(*sprite));
@@ -1317,6 +1321,7 @@ private:
 core::result<std::unique_ptr<supply::content_source>>
 read_all(std::unique_ptr<pack_content> content) {
     for (const auto read : {&pack_content::read_words,
+                            &pack_content::read_colours,
                             &pack_content::read_ship_tables,
                             &pack_content::read_chart_layout,
                             &pack_content::read_cockpit_layout,

@@ -56,6 +56,8 @@ const written_kind written[] = {
      "layout effects callbacks", "layout:object effects callbacks"},
     {"mt32 driver data", "json_kinds.what_mt32_driver_data", "", "mt32.json", false, "",
      "layout effects callbacks", "layout:object effects callbacks"},
+    {"colours", "json_kinds.what_colours", "colours.schema.json", "colours.json", false,
+     "named_colours", "", "named_colours:object"},
     {"menus", "json_kinds.what_menus", "menus.schema.json", "menus.json", false, "pages", "",
      "first pages"},
     {"cluster", "json_kinds.what_cluster", "cluster.schema.json", "clusters/#.json", false,

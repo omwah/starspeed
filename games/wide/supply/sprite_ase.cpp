@@ -149,11 +149,11 @@ core::result<anim::sprite_sheet> read_aseprite_sprite(std::span<const std::uint8
         content::palette own = palette->colours;
         for (int e = 1; e < file->colours; ++e)
             own.colors[static_cast<std::size_t>(e)] = file->pal.colors[static_cast<std::size_t>(e)];
-        if (const auto runs = differing_entries(own, palette->colours); !runs.empty())
+        if (const auto runs = differing_entries(own, *palette); !runs.empty())
             return std::unexpected(
                 bad(where, core::tr("sprite_ase.palette_differs_from_games_entries",
                                     {palette->from, runs_text(runs)})));
-        out.palette = palette->colours;
+        out.palette = own;
     } else {
         out.palette = file->pal;
     }

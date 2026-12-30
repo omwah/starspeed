@@ -1,0 +1,39 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "colours",
+  "description": "The colours of a pack by name, in colours.json, so that it needs no picture to say what a colour is. Needs format 11. Experimental.",
+  "type": "object",
+  "required": ["named_colours"],
+  "properties": {
+    "named_colours": {
+      "description": "Each colour by its name: letters, digits, '_' and '-', beginning with a letter.",
+      "type": "object",
+      "propertyNames": {"pattern": "^[A-Za-z][A-Za-z0-9_-]*$"},
+      "additionalProperties": {"$ref": "#/$defs/colour"}
+    }
+  },
+  "additionalProperties": false,
+  "$defs": {
+    "rgb": {
+      "description": "Red, green and blue.",
+      "type": "array",
+      "minItems": 3,
+      "maxItems": 3,
+      "items": {"type": "integer", "minimum": 0, "maximum": 255}
+    },
+    "colour": {
+      "oneOf": [
+        {"$ref": "#/$defs/rgb"},
+        {
+          "type": "object",
+          "required": ["rgb"],
+          "properties": {
+            "rgb": {"$ref": "#/$defs/rgb"},
+            "entry": {"description": "The entry of the game's palette the colour takes. Two names may share one only as names of the same colour (default: an entry that is the colour already, or a free one).", "type": "integer", "minimum": 1, "maximum": 255}
+          },
+          "additionalProperties": false
+        }
+      ]
+    }
+  }
+}

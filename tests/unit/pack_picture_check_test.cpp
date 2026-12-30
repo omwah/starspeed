@@ -3,6 +3,7 @@
 // much larger than the space they are drawn in. Each is made by changing one picture of an example
 // pack.
 #include "pack/pack_tool.h"
+#include "pack/palettes.h"
 #include "pack_picture_files.h"
 #include "run_program.h"
 #include "temp_root.h"
@@ -14,6 +15,7 @@
 #include <cstdlib>
 #include <filesystem>
 #include <fstream>
+#include <functional>
 #include <gtest/gtest.h>
 #include <iterator>
 #include <nlohmann/json.hpp>
@@ -418,6 +420,118 @@ TEST(pack_picture_check,
     write_rgba_picture(pack / "pictures/view.png", 1280, 720,
                        [](int x, int y) { return std::array<int, 4>{x % 256, y % 256, 90, 255}; });
     EXPECT_TRUE(lines_of(pack).empty()) << joined(lines_of(pack));
+}
+
+/// Changes a JSON file of a pack.
+void change_json(const fs::path& file, const std::function<void(nlohmann::json&)>& change) {
+    auto in = nlohmann::json::parse(std::ifstream(file));
+    change(in);
+    std::ofstream(file) << in.dump(1);
+}
+
+/// A copy of `small-flight` whose cockpit has a dial, a craft's panel and a missile's.
+fs::path pack_with_dials(const std::string& name) {
+    const auto pack = copy_of("small-flight", name);
+    for (const char* picture : {"dial", "craft", "missile"})
+        fs::copy_file(pack / "pictures/cockpit.png",
+                      pack / "pictures" / (std::string(picture) + ".png"));
+    change_json(pack / "content/cockpit.json",
+                [](nlohmann::json& in) { in["bracket_picture"] = "missile"; });
+    change_json(pack / "layouts/cockpit.json", [](nlohmann::json& in) {
+        in["dials"] = nlohmann::json::parse(R"([{"kind": "gauge", "at": [300, 280],
+            "picture": "dial", "frame": [16, 16], "face": [0, 0], "source": "power", "full": 100,
+            "needles": {"count": 4, "columns": 4, "cut": [0, 16]}}])");
+        in["crafts"] = nlohmann::json::parse(R"([{"craft": 0, "panel": "craft"}])");
+    });
+    return pack;
+}
+
+TEST(pack_picture_check, a_cockpits_part_in_full_colour_is_refused_by_the_check_and_the_game) {
+    EXPECT_TRUE(lines_of(pack_with_dials("pcheck_dials")).empty())
+        << joined(lines_of(pack_with_dials("pcheck_dials")));
+    const std::vector<std::array<std::string, 3>> parts{
+        {"cockpit", "content/cockpit.json", "'picture'"},
+        {"missile", "content/cockpit.json", "'bracket_picture'"},
+        {"dial", "layouts/cockpit.json", "dials[0]"},
+        {"craft", "layouts/cockpit.json", "crafts[0]"}};
+    for (const auto& [picture, file, place] : parts) {
+        const auto pack = pack_with_dials("pcheck_dials_" + picture);
+        make_full_colour(pack / "pictures" / (picture + ".png"));
+        const std::string path = "pictures/" + picture + ".png";
+        const auto lines = lines_of(pack);
+        EXPECT_TRUE(says(lines, {file, place, path + " is a full-colour picture"}))
+            << joined(lines);
+        const auto said = walk_output(pack);
+        EXPECT_NE(said.find(path + " is a full-colour picture"), std::string::npos) << said;
+        EXPECT_EQ(said.find("walk: "), std::string::npos) << said;
+    }
+}
+
+TEST(pack_picture_check, a_3d_scenes_own_cockpit_in_full_colour_is_told) {
+    const auto pack = pack_with_dials("pcheck_scene_cockpit");
+    for (const char* own : {"seat", "seat_dial"})
+        fs::copy_file(pack / "pictures/dial.png", pack / "pictures" / (std::string(own) + ".png"));
+    fs::create_directories(pack / "layouts/cockpits");
+    fs::copy_file(pack / "layouts/cockpit.json", pack / "layouts/cockpits/seat.json");
+    change_json(pack / "layouts/cockpits/seat.json",
+                [](nlohmann::json& in) { in["dials"][0]["picture"] = "seat_dial"; });
+    change_json(pack / "scenes/3d/ashgate_hail.json", [](nlohmann::json& in) {
+        in["cockpits"]["seat"]["layout"] = "seat";
+        in["cockpits"]["seat"]["picture"] = "seat";
+    });
+    EXPECT_FALSE(says(lines_of(pack), {"is a full-colour picture"})) << joined(lines_of(pack));
+    make_full_colour(pack / "pictures/seat.png");
+    make_full_colour(pack / "pictures/seat_dial.png");
+    const auto lines = lines_of(pack);
+    EXPECT_TRUE(says(lines, {"scenes/3d/ashgate_hail.json", "cockpits.seat 'picture'",
+                             "pictures/seat.png is a full-colour picture"}))
+        << joined(lines);
+    EXPECT_TRUE(says(lines, {"layouts/cockpits/seat.json", "dials[0]",
+                             "pictures/seat_dial.png is a full-colour picture"}))
+        << joined(lines);
+}
+
+TEST(pack_picture_check, a_trading_page_with_no_palette_is_refused_and_one_with_a_palette_is_not) {
+    const auto pack = copy_of("small-trade", "pcheck_trade_colours");
+    make_full_colour(pack / "pictures/trade_back.png");
+    EXPECT_TRUE(lines_of(pack).empty()) << joined(lines_of(pack));
+    make_full_colour(pack / "pictures/trade_sheet.png");
+    const auto lines = lines_of(pack);
+    EXPECT_TRUE(
+        says(lines, {"layouts/trade.json", "pictures/trade_back.png", "pictures/trade_sheet.png"}))
+        << joined(lines);
+    const auto said = walk_output(pack);
+    EXPECT_NE(said.find("pictures/trade_sheet.png"), std::string::npos) << said;
+    EXPECT_EQ(said.find("walk: "), std::string::npos) << said;
+}
+
+TEST(pack_picture_check, a_packs_colours_file_is_checked_and_its_pictures_are_held_to_it) {
+    const auto pack = copy_of("small-flight", "pcheck_colours");
+    const auto title = read_picture(pack / "pictures/title.png");
+    const auto now = title.pal->colors[20];
+    const auto write_colours = [&pack](const std::string& gold) {
+        std::ofstream(pack / "colours.json") << "{\"named_colours\": {\"gold\": " << gold << "}}";
+    };
+    const auto with_entry = [](int r, int g, int b) {
+        return nlohmann::json({{"rgb", {r, g, b}}, {"entry", 20}}).dump();
+    };
+    // The colour the pictures have there already, and one with no entry, change nothing.
+    write_colours(with_entry(now.r, now.g, now.b));
+    EXPECT_TRUE(lines_of(pack).empty()) << joined(lines_of(pack));
+    write_colours("[1, 2, 3]");
+    EXPECT_TRUE(lines_of(pack).empty()) << joined(lines_of(pack));
+    // Another is told of each picture that has the old one, and the pack tool brings one onto it.
+    write_colours(with_entry(now.r ^ 255, now.g, now.b));
+    EXPECT_TRUE(says(lines_of(pack), {"warning: pictures/title.png", "colours.json", "entries 20"}))
+        << joined(lines_of(pack));
+    const auto pal = read_palette(pack / "colours.json");
+    ASSERT_TRUE(pal) << pal.error().message;
+    EXPECT_EQ(pal->colors[20].r, now.r ^ 255);
+    EXPECT_EQ(pal->colors[21], title.pal->colors[21]);
+    // A bad file stops the check's reading and the game.
+    write_colours("[1, 2]");
+    EXPECT_TRUE(says(lines_of(pack), {"colours.json", "'gold'"})) << joined(lines_of(pack));
+    EXPECT_EQ(walk_output(pack).find("walk: "), std::string::npos);
 }
 
 TEST(pack_picture_notes,

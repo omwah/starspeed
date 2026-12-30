@@ -53,7 +53,7 @@ new` writes the key.
 | 8 | lighting (`content/lighting.json`, see [the lighting schema](../schemas/lighting.schema.json)): a pack with the file must say `format = 8`, or `starspeed-pack check` reports it: a starspeed from before leaves the file unread. The file asks for [lighting](lighting.md) (`{}` is the usual look) and may give the strengths `sun`, `shade`, `lamps`, `shine`, `particles` and `shadow_edge`, each a whole number from 0 to 200 in per cent, the way to the sun where a system shows none (`sun_from`) and the models that keep their own light (`own_light`). Also lamps on models (`content/model_looks.json`, see [lighting](lighting.md#lamps)) and particles (`content/particles.json`, see [lighting](lighting.md#particles)), in 3D scenes and [in rooms](rooms.md#particles) (a set file of `rooms/` of format 5) |
 | 9 | [textures](textures.md) (`textures/textures.json`, and `texture`, `marks`, `areas` and `same_as` in `content/model_looks.json`): a pack that has them must say `format = 9`, or `starspeed-pack check` reports it: a starspeed from before refuses such looks |
 | 10 | the [star map in three dimensions](layouts-chart.md) (`"mode": "space"` in `layouts/chart.json`): a pack that has it must say `format = 10`, or `starspeed-pack check` reports it: a starspeed from before refuses the mode; also with format 10 came [how that map looks](layouts-chart.md#how-the-star-map-looks) (`content/star_map.json`), a mesh's [`smooth`](ship-content.md) and a texture's [`strength`](textures.md) above 100, which `starspeed-pack check` reports in the same way: a starspeed from before refuses the list of meshes, or the looks |
-| 11 | sprites [in full colour](sprites.md#a-sprite-in-full-colour) (a sheet of `sprites/` that is an RGB or RGBA PNG, its `dye_mask`, or an Aseprite file in full colour): a pack that has one must say `format = 11`, or `starspeed-pack check` reports it: a starspeed from before refuses the sprite as its room is entered; also with format 11 came [where a new game starts](#where-a-new-game-starts-rulesnew_gamejson) (`rules/new_game.json`) and `room` among the `checkpoints` of [`rules/saving.json`](saves.md#where-a-game-may-be-saved-rulessavingjson), and [a picture in full colour behind the menus](#the-games-palette) (`full_colour` of `menus.json` and `layouts/window_pages.json`), and [on the chart, in the engine room, in the cockpit and on a form](#the-games-palette), and a form's `picture` item [in full colour](controls.md#pictures-in-full-colour), reported in the same way, and the lines of a menu as [buttons](#the-front-end-a-title-menus-and-sequences) (`buttons` of `menus.json`, and `align` of its `lines`), and parts of [see-through glass](lighting.md#glass) (`glass` in `content/model_looks.json`), which a starspeed from before refuses, and [the game's own keys](#the-games-own-keys-bindings) (`[bindings]` of `game.toml`) and [those it shares on purpose](#keys-that-are-shared-on-purpose-shared_keys) (`[shared_keys]`), and [a limit on the scripts](#a-limit-on-the-scripts-script_instructions) (`script_instructions` of `game.toml`), and set files of `rooms/` of format 6 ([the arrow keys that walk](rooms.md#walking-with-the-arrow-keys), the `font` of a room's words, an object that is `scaled`), a caption's `font`, [a room over a room](rooms.md#a-room-over-a-room) (`r.visit`) and [the weapons a game leaves out](#weapons-the-game-leaves-out) (`without` of `rules/fight_shape.json`), reported in the same way |
+| 11 | sprites [in full colour](sprites.md#a-sprite-in-full-colour) (a sheet of `sprites/` that is an RGB or RGBA PNG, its `dye_mask`, or an Aseprite file in full colour): a pack that has one must say `format = 11`, or `starspeed-pack check` reports it: a starspeed from before refuses the sprite as its room is entered; also with format 11 came [where a new game starts](#where-a-new-game-starts-rulesnew_gamejson) (`rules/new_game.json`) and `room` among the `checkpoints` of [`rules/saving.json`](saves.md#where-a-game-may-be-saved-rulessavingjson), and [a picture in full colour behind the menus](#the-games-palette) (`full_colour` of `menus.json` and `layouts/window_pages.json`), and [on the chart, in the engine room, in the cockpit and on a form](#the-games-palette), and a form's `picture` item [in full colour](controls.md#pictures-in-full-colour), reported in the same way, and the lines of a menu as [buttons](#the-front-end-a-title-menus-and-sequences) (`buttons` of `menus.json`, and `align` of its `lines`), and parts of [see-through glass](lighting.md#glass) (`glass` in `content/model_looks.json`), which a starspeed from before refuses, and [the game's own keys](#the-games-own-keys-bindings) (`[bindings]` of `game.toml`) and [those it shares on purpose](#keys-that-are-shared-on-purpose-shared_keys) (`[shared_keys]`), and [a limit on the scripts](#a-limit-on-the-scripts-script_instructions) (`script_instructions` of `game.toml`), and set files of `rooms/` of format 6 ([the arrow keys that walk](rooms.md#walking-with-the-arrow-keys), the `font` of a room's words, an object that is `scaled`), a caption's `font`, [a room over a room](rooms.md#a-room-over-a-room) (`r.visit`) and [the weapons a game leaves out](#weapons-the-game-leaves-out) (`without` of `rules/fight_shape.json`), reported in the same way; also with format 11 came [the colours file](#the-colours-file-coloursjson) (`colours.json`), which a starspeed from before leaves unread |
 
 A starspeed from before formats existed says `game.toml: there is nothing called 'format'` to a pack that gives the key.
 That message means the starspeed is too old for the pack: use a newer one.
@@ -1026,6 +1026,7 @@ two to a cell, with no cell for the plating.
 | `rules/ship.json` | the player's ship: bays, sockets and what they take, a new ship's fitting and stores, the table of hits: see [the ship](#the-ship) | [ship](../schemas/ship.schema.json) |
 | `cues.json` | the game's sounds by name: which recording, MIDI file (on a SoundFont, or on the MT-32) or SoundFont each plays, looping, priority and volume | [sounds by name](sound.md) |
 | any path `cues.json` names | the recordings (WAV, OGG, FLAC, MP3), MIDI files (`.mid`; named by `midi` for the SoundFont or by `mt32` for the emulated MT-32, which plays it note for note, system-exclusive messages included) and SoundFont it plays (`audio/` and `music/` are good places) | |
+| `colours.json` | the pack's colours by name, and which entries of the palette they take; see [the colours file](#the-colours-file-coloursjson) (format 11) | [colours](../schemas/colours.schema.json) |
 | `menus.json` | the menus: their pages, what is on them, and what each line does | [menus](../schemas/menus.schema.json) |
 | `sequences/<name>.json` | a sequence: timed steps of pictures, words, sounds, waits and keys (`title` is played as the game starts) | [sequence](../schemas/sequence.schema.json) |
 | `sprites/<name>.json` | a sprite: frames cut from a palette picture beside it, each shown for its own ticks, in named tags, with points and layers; a talk's speaker and a room's object may be one ([sprites](sprites.md)) | [sprite](../schemas/sprite.schema.json) |
@@ -1374,6 +1375,10 @@ that a colour number means the same colour on every screen. "The game's palette"
 that palette, the 256 entries of the pack's palette pictures (the example's is made by
 `tools/palette.py` in `packs/examples/small-trade`, which says what each range is for).
 
+A pack can say what its colours are in [a file](#the-colours-file-coloursjson). What the file does not say is taken
+from the picture behind the menus (the `background` of the page `menus.json` starts at, or else of the first page that
+has one), where that is a palette picture.
+
 - **What a palette picture is.** A PNG of colour type 3 (an indexed picture) with 8 bits to a pixel,
   which carries its table of 256 colours (`file picture.png` says `8-bit colormap`). Its pixels are
   entry numbers. A PNG that is RGB or RGBA is **full colour**: the game reads it, but it has no
@@ -1418,10 +1423,48 @@ that palette, the 256 entries of the pack's palette pictures (the example's is m
   (a page's `space`), never fitted to it. Make each at the size of its place. `check` warns of one
   that is more than twice as wide or as high as the space it is drawn in.
 
+- **A picture that is refused.** Some pictures are put together from colour numbers, and one in full colour there stops
+  the game as it loads, with a message that names the file and the place: the `picture` and `bracket_picture` of
+  `content/cockpit.json`, the `picture` of a dial and the `panel` of a craft in `layouts/cockpit.json` (a 3D scene's own
+  cockpit in `layouts/cockpits/` stops only the scene), and `layouts/trade.json` where neither the backdrop nor the
+  sheet is a palette picture. `check` says the same.
+
 An image generator gives full-colour pictures, much larger than the screen. `starspeed-pack picture`
 scales one to the size asked for and writes it on the palette of a picture of the pack
 ([the pack tool](pack-tool.md#picture)); the example's `tools/pictures.py` does the same for its
 eight painted pictures.
+
+### The colours file (`colours.json`)
+
+`colours.json`, beside `game.toml`, gives the pack's colours names, so that a pack needs no palette picture to say what
+a colour is:
+
+    {
+      "named_colours": {
+        "gold": [240, 200, 60],
+        "rust": [150, 70, 40],
+        "panel": {"rgb": [20, 24, 40], "entry": 17}
+      }
+    }
+
+- **A name** has letters, digits, `_` and `-`, and begins with a letter. There may be any number of names.
+- **A colour** is its red, green and blue, each 0 to 255. Where a colour number already in use must mean it, give it
+  as `{"rgb": [...], "entry": N}`: entry `N` (1 to 255) of the game's palette is then that colour. Entry 0 is what is
+  clear in a picture, and cannot be given. The interface puts its own colours in 240 to 255 on most screens, so keep to
+  1 to 239. Two names may share an entry only if they are the same colour.
+- **The game's palette** is made in this order: the entries the file gives; then the palette picture behind the menus,
+  if the pack has one; then a built-in set (1 to 15 plain colours, 16 to 231 a cube of six steps each of red, green and
+  blue, 232 to 239 greys, 240 to 255 the interface's own).
+- **A colour with no `entry`** takes one that is that colour already. With no palette picture behind the menus it is else
+  given a free one, from 239 down to 16. Do not count on its number: give an `entry` to a colour that is used by number.
+- The palette is used where a screen has none of its own: a [room](rooms.md#a-backdrop-in-full-colour) whose backdrop
+  is in full colour, a sprite [drawn in Aseprite](sprites.md#a-sprite-drawn-in-aseprite-spritesnamease) in indexed
+  colour, and the pack tool. A screen that shows a palette picture still puts up that picture's palette, so
+  `check` warns of a picture whose entries differ from those the file gives. `--palette mygame/colours.json` brings a
+  picture onto it.
+- The colour keys of `menus.json` and the layouts take numbers; they do not take names yet.
+- A pack with the file must say `format = 11`. A mod's `colours.json` takes the place of the pack's. A pack without the
+  file is as it was.
 
 ## Formats the game reads
 

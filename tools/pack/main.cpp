@@ -5,7 +5,8 @@
 //
 //   starspeed-pack check <dir> [--provenance <ledger.toml>] [--unused <trace>...]
 //   starspeed-pack new <dir>
-//   starspeed-pack picture <in.png> <out.png> --palette <picture.png | palette.json> [--size WxH]
+//   starspeed-pack picture <in.png> <out.png> --palette <picture.png | palette.json | colours.json>
+//   [--size WxH]
 //                          [--fit contain|stretch] [--entries 1-239] [--pad clear|black] [--dither]
 //   starspeed-pack palette <dir> [--reference <picture.png>]
 //   starspeed-pack cuts <dir> <out dir>

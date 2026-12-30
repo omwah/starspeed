@@ -37,6 +37,7 @@ core::result<system_layout> read_pack_system_layout(const vfs::vfs& files);
 ///  - `content/fight_words.json`, `content/world_names.json` and `content/screen_words.json`: the
 ///  words of the game,
 ///    in the forms the schemas in `docs/modding/schemas` describe (as a mod changes them);
+///  - `colours.json`: the colours the pack names (see `read_pack_colours`);
 ///  - `clusters/<n>.json`: the systems of cluster `n`, as `{"systems": [{"name", "position": [x, y,
 ///  z], "species",
 ///    "kind": "home" | "colony" | "empty", "surveyed", "visited", "taken", "deposits": [11 items,
