@@ -1,8 +1,29 @@
 #include "games/common/screens/animated_scene.h"
 
 #include <algorithm>
+#include <cstddef>
+#include <cstdint>
 
 namespace starspeed::games::screens {
+
+namespace {
+
+/// Lays the pixel `over` (red, green, blue, alpha) on `under`, which may be partly clear itself.
+void lay_pixel(std::uint8_t* under, const std::uint8_t* over) {
+    if (over[3] == 0)
+        return;
+    if (over[3] == 255 || under[3] == 0) {
+        std::copy_n(over, 4, under);
+        return;
+    }
+    // (in 255ths of 255ths: what the pixel over it leaves of the one under it)
+    const int own = over[3] * 255, left = under[3] * (255 - over[3]), all = own + left;
+    for (std::size_t c = 0; c < 3; ++c)
+        under[c] = static_cast<std::uint8_t>((over[c] * own + under[c] * left + all / 2) / all);
+    under[3] = static_cast<std::uint8_t>((all + 127) / 255);
+}
+
+} // namespace
 
 animated_scene::animated_scene(content::image picture, std::shared_ptr<const formats::pan_file> pan)
     : animated_scene(std::move(picture), std::move(pan), 0) {}
@@ -66,9 +87,18 @@ void animated_scene::draw_cel(content::image& target, const animation::placed_ce
     if (sprite >= pan_->sprites.size())
         return;
     const auto& s = pan_->sprites[sprite];
+    if (s.format != target.format)
+        return;
+    const bool full = s.format == content::pixel_format::rgba8;
     for (int y = 0; y < s.height; ++y)
         for (int x = 0; x < s.width; ++x) {
             const int px = origin_x_ + cel.x + x, py = origin_y_ + cel.y + y;
+            if (full) {
+                if (px >= 0 && py >= 0 && px < target.width && py < target.height)
+                    lay_pixel(&target.pixels[static_cast<std::size_t>(py * target.width + px) * 4],
+                              &s.pixels[static_cast<std::size_t>(y * s.width + x) * 4]);
+                continue;
+            }
             const auto v = s.pixels[static_cast<std::size_t>(y * s.width + x)];
             if (px < 0 || py < 0 || px >= target.width || py >= target.height || v == 0)
                 continue;

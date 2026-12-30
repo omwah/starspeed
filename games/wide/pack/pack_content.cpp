@@ -558,6 +558,8 @@ public:
             return std::unexpected(layout.error());
         ending_.layout = std::move(*layout);
         ending_.picture = "ending"; // (the planet is cut from `pictures/ending.png`)
+        if (files_.exists("pictures/ending_glow.png"))
+            ending_.glow = "ending_glow";
         return {};
     }
     /// Reads the encounters met on arriving at a place, `encounters/<name>.json`, by name.
@@ -884,6 +886,21 @@ public:
         return scene || scene.error().code == core::errc::not_found ? std::string()
                                                                     : scene.error().message;
     }
+    std::shared_ptr<const formats::pan_file> ending_scene(std::string_view name) const override {
+        auto scene = read_animation(name, true);
+        return scene ? std::make_shared<const formats::pan_file>(std::move(*scene)) : nullptr;
+    }
+    std::string ending_scene_fault(std::string_view name) const override {
+        const auto scene = read_animation(name, true);
+        return scene || scene.error().code == core::errc::not_found ? std::string()
+                                                                    : scene.error().message;
+    }
+    core::result<std::optional<content::palette>> game_colours() const override {
+        const auto pal = supply::game_palette_in(files_);
+        if (!pal)
+            return std::unexpected(pal.error());
+        return *pal ? (*pal)->colours : supply::built_in_palette();
+    }
     /// A talk's speaker that is a sprite: `scenes/2d/<name>.json` of kind "sprite", with the
     /// sprite of `sprites/` it names (see `read_sprite_speaker`); null if there is none or it is
     /// bad.
@@ -1149,8 +1166,10 @@ private:
         return std::optional<std::string>(text_of(*file));
     }
     /// The flip-book scene `scenes/2d/<name>.json` with the picture it names: not_found if the pack
-    /// has none, the reader's failure (it names the file) if it is bad.
-    core::result<formats::pan_file> read_animation(std::string_view name) const {
+    /// has none, the reader's failure (it names the file) if it is bad. The picture may be in full
+    /// colour only where `full_colour`.
+    core::result<formats::pan_file> read_animation(std::string_view name,
+                                                   bool full_colour = false) const {
         if (!safe(name))
             return core::fail(core::errc::not_found, core::tr("pack_content.not_plain_name"));
         const std::string path = std::string(scenes_2d) + std::string(name) + ".json";
@@ -1161,12 +1180,14 @@ private:
             return core::fail(core::errc::not_found,
                               core::tr("pack_content.there_no_such_file", {path}));
         return supply::read_flipbook_scene(
-            **text, path, [this](const std::string& file) -> core::result<content::image> {
+            **text, path,
+            [this](const std::string& file) -> core::result<content::image> {
                 const auto bytes = files_.read(std::string(scenes_2d) + file);
                 if (!bytes)
                     return std::unexpected(bytes.error());
                 return formats::decode_png(*bytes);
-            });
+            },
+            full_colour);
     }
     /// The sprite `sprites/<name>.json` with its sheet beside it, or else `sprites/<name>.ase`;
     /// with `layers`, the sprites its layers name (which may have none of their own); with

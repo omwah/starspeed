@@ -315,5 +315,6 @@ given as the text of `content/ship_stats.json`; a bad one stops the launcher, na
 
 A scene of frames shown in turn, with the palette picture that holds them in `scenes/2d/`; see
 `schemas/flipbook_scene.schema.json`. A conversation or the ending shows it as it shows an
-original's scene. The picture's colour 0 is clear; `loop` names the frames in order and
+original's scene. The picture's colour 0 is clear; in a scene the ending plays the picture may be
+[in full colour](layouts-ending.md#an-ending-in-full-colour), and its alpha says what is clear; `loop` names the frames in order and
 `ticks_a_frame` how long each stays.

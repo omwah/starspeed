@@ -181,6 +181,7 @@ public:
             check_model_looks();
             check_fight_particles();
             check_blow_sheet();
+            check_ending();
             check_textures();
             check_even_light_format();
             check_glass_format();
@@ -1826,6 +1827,59 @@ private:
         const std::set<std::string> each(lacks.begin(), lacks.end());
         for (const auto& what : each)
             tell(core::tr("check.blow_sheet_lacks", {effects.sheet, what}));
+    }
+
+    /// The scenes the ending's outcomes name read as the game reads them (the ending's own scene
+    /// and its pictures are told of with the screens the game cannot make), and an ending with a
+    /// picture in full colour is of a game that says the pack format that brought it.
+    void check_ending() {
+        const std::string file = "layouts/ending.json";
+        const auto& ending = content().ending();
+        const auto& listed = manifest_ ? manifest_->subsystems : std::nullopt;
+        if (!ending.layout || (listed && std::ranges::find(*listed, "ending") == listed->end()))
+            return;
+        std::string full; // (the first of its pictures in full colour)
+        const auto judge = [&](const std::string& path) {
+            const auto f = facts_of(path);
+            if (full.empty() && f && !is_8_bit(f->kind))
+                full = path;
+        };
+        judge("pictures/" + ending.picture + ".png");
+        if (!ending.glow.empty())
+            judge("pictures/" + ending.glow + ".png");
+        const auto judge_scene = [&](const std::string& name) {
+            const auto text = read_text(dir_ / (std::string(gp::scenes_2d) + name + ".json"));
+            const auto in = text ? json::parse(*text, nullptr, false) : json();
+            if (in.is_object() && in.contains("picture") && in.at("picture").is_string())
+                judge(std::string(gp::scenes_2d) + in.at("picture").get<std::string>());
+        };
+        judge_scene("ending");
+        for (std::size_t i = 0; i < ending.layout->outcomes.size(); ++i) {
+            const auto& name = ending.layout->outcomes[i].scene;
+            const std::string scene = std::string(gp::scenes_2d) + name + ".json";
+            if (name.empty() || lfs_.contains(vfs::normalise_path(scene)))
+                continue;
+            judge_scene(name);
+            if (!has(scene))
+                add(file, "outcome " + std::to_string(i),
+                    core::tr("campaign_chart.ending_scene_not_there", {name}));
+            else if (const auto fault = content().ending_scene_fault(name);
+                     !fault.empty() && lfs_.empty() && told_.insert(scene).second)
+                add_error(scene, core::error{core::errc::invalid, fault});
+        }
+        const std::string planet = "pictures/" + ending.picture + ".png";
+        if (const auto f = facts_of(planet); f && !is_8_bit(f->kind) && !reference())
+            add_warning(file, "(file)", core::tr("check.ending_no_palette", {planet}));
+        if (full.empty() || !manifest_)
+            return;
+        if (manifest_->format < gp::full_colour_views_format)
+            add(std::string(gp::manifest_file), "format",
+                core::tr("check.ending_needs_format",
+                         {full, std::to_string(gp::full_colour_views_format)}));
+        // (A room or a sprite in full colour has the whole game drawn with its own colours kept.)
+        if (!(manifest_->display && manifest_->display->truecolour) &&
+            !gp::has_full_colour_room(files_) && !gp::has_full_colour_sprite(files_))
+            add_warning(file, "(file)", core::tr("check.ending_not_truecolour", {full}));
     }
 
     /// Each part of `parts` is a material of the model `name` in one of the sets `found` (each with

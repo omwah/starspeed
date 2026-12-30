@@ -10,6 +10,7 @@
 #include "games/common/supply/content_source.h"
 
 #include <memory>
+#include <optional>
 #include <vector>
 
 namespace starspeed::games::common {
@@ -24,6 +25,10 @@ struct ending_parts {
     std::shared_ptr<const formats::pan_file> scene;
     std::shared_ptr<const content::image> picture;
     std::vector<content::font> fonts;
+    /// The planet's glow, in full colour and of the picture's size (null: it has none).
+    std::shared_ptr<const content::image> glow;
+    /// The colours of the numbers, where the picture is in full colour and so has none.
+    std::optional<content::palette> colours;
 };
 /// The ending's parts, if the content has a layout record, a picture, the program's words, a scene
 /// and fonts that fit the record. A failure says what is missing or wrong.

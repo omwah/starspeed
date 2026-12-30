@@ -97,7 +97,8 @@ Window size), and the pack's screens are drawn a pixel to a unit as theirs are. 
 - Without `truecolour` the picture stays the original games' indexed one, shown in the window of this size: the game
   picks what it draws, and the window follows. Only a [room's backdrop in full
   colour](rooms.md#a-backdrop-in-full-colour) and [sprites in full colour](sprites.md#a-sprite-in-full-colour) are shown in
-  colours of their own.
+  colours of their own, and in a game that has one of those, [an ending in full
+  colour](layouts-ending.md#an-ending-in-full-colour) too.
 
 The original games take none of this: their pictures are the same at every window size.
 
@@ -1397,8 +1398,8 @@ has one), where that is a palette picture.
   | `picture` of `layouts/system_view.json` (`pictures/<folder>/<system>.png`) | a system page of the pack's own layout shows no picture; the default page looks for `pictures/systems/<system>.png` and shows it in full colour as well |
   | `map.picture` of `layouts/chart.json` | the chart is drawn as the list |
   | `pictures.backdrop` of `layouts/engine_room.json` | the engine room cannot be made |
-  | `pictures/ending.png` and `scenes/2d/ending.json`'s `picture` | the ending cannot be made |
-  | the `picture` of a `scenes/2d/*.json` (a speaker's frames) | the conversation cannot be shown (a speaker in full colour is a [sprite](sprites.md#a-speaker-that-is-a-sprite-scenes2dnamejson)); a terrain may be [in full colour](layouts-talk.md#a-terrain-in-full-colour), and one that cannot be read stops the launcher |
+  | `pictures/ending.png` and the `picture` of a scene the ending plays | one [in full colour](layouts-ending.md#an-ending-in-full-colour) is drawn in its own colours |
+  | the `picture` of any other `scenes/2d/*.json` (a speaker's frames) | the conversation cannot be shown (a speaker in full colour is a [sprite](sprites.md#a-speaker-that-is-a-sprite-scenes2dnamejson)); a terrain may be [in full colour](layouts-talk.md#a-terrain-in-full-colour), and one that cannot be read stops the launcher |
   | the `sheet` of a `sprites/*.json` (a [sprite](sprites.md)), and a `sprites/*.ase` | one [in full colour](sprites.md#a-sprite-in-full-colour) is drawn in its own colours; a grey one cannot be read: a talk whose speaker it is shows no speaker (where the pack has a talk layout, the talk is shown on the plain page), and a [room](rooms.md) with an object of it is not entered. The game says nothing of a speaker's sprite on stderr: only `starspeed-pack check` tells |
   | the `backdrop` of a `rooms/*.json` (a [room](rooms.md)) | one in full colour is drawn [in its own colours](rooms.md#a-backdrop-in-full-colour), and the sprites and words in the game's palette; one on a palette of its own gives the room's sprites that palette's colours, which are not theirs |
 
@@ -1419,8 +1420,8 @@ has one), where that is a palette picture.
   [a form's skin](controls.md#pictures-in-full-colour). It is drawn as large as the palette picture; what moves or
   lights up is drawn over it in the palette's colours. It needs `truecolour = true` and `format = 11` there too.
 - **In full colour with no palette picture beside it.** The pictures [a skin's parts](controls.md#pictures-in-full-colour)
-  are cut from and the `sheet` of [the sprites of a blow](fight-world.md#sprites-of-a-blow-in-full-colour) may be RGB or
-  RGBA themselves. A display of 256 colours shows them in the nearest colours of the palette in use. They need
+  are cut from, the `sheet` of [the sprites of a blow](fight-world.md#sprites-of-a-blow-in-full-colour) and the pictures
+  of [the ending](layouts-ending.md#an-ending-in-full-colour) may be RGB or RGBA themselves. A display of 256 colours shows them in the nearest colours of the palette in use. They need
   `format = 11`.
 - **All on the same 256 entries.** A palette picture whose table differs draws the entries the
   layouts name in other colours on its own screen; `check` warns, and `starspeed-pack palette <dir>`
