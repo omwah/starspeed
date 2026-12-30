@@ -87,7 +87,7 @@
   "audio_read.bad_mp3_file": "bad MP3 file",
   "audio_read.not_wav_ogg_flac_mp3": "not a WAV, Ogg, FLAC or MP3 file",
 
-  "ball_picture.balls_picture_must_png_palette": "a ball's picture must be a PNG with a palette, each ground's eight tones one after another in it",
+  "ball_picture.balls_picture_cut_short": "The ball's picture holds fewer pixels than its size says. Save it again as a PNG, for example 1024 x 6144 in RGB.",
   "ball_picture.balls_picture_must_six_sides": "a ball's picture must be the six sides of a cube one under another, its width a power of two from 16 to 2048 and its height six times that, for example 1024 x 6144; this one is {0} x {1}",
 
   "blow_art.cut_must_x_y_width": "cut {0} must be [x, y, width, height]",
@@ -470,6 +470,10 @@
   "check.textures": "{0} with textures",
   "check.no_model_wears_texture_name": "No model wears this texture. Name it in {0}, or leave it out of the pack.",
   "check.pack_has_which_needs_pack": "This pack has {0}, which needs pack format {1}, but game.toml asks for an earlier format or for none. Set format = {1}, so that an earlier starspeed says that it needs a newer one.",
+  "check.ball_in_full_colour": "{0} with a picture in full colour for the ball of the mesh '{1}'",
+  "check.ball_night_on_mesh": "{0} with 'ball_night' on the mesh '{1}'",
+  "check.ball_night_with_palette": "'ball_night' is not used, because {0} has a palette, whose runs of eight tones say how dark the night is. Leave 'ball_night' out, or save the picture in full colour (RGB).",
+  "check.balls_picture_cannot_used": "The ball's picture {0} cannot be used, so the mesh is drawn in its place: {1}. Give a PNG in full colour of the six sides of a cube one under another, for example 1024 x 6144.",
   "check.smooth_on_mesh": "{0} with 'smooth' on the mesh '{1}'",
   "check.textures_strength_above_100_on": "{0} with a texture's 'strength' above 100 on '{1}'",
   "check.pack_has_glass_on_which": "This pack has {0} with 'glass' on '{1}', which needs pack format {2}, but game.toml asks for an earlier format or for none. Set format = {2}, so that an earlier starspeed says that it needs a newer one.",
@@ -2819,6 +2823,7 @@
   "mesh_content.decal_gap_must_number_from": "{0}: 'decal_gap' must be a number from 0 to 1",
   "mesh_content.closed_must_true_false_closed": "{0}: 'closed' must be true or false, for example \"closed\": true for a mesh whose surface closes on itself everywhere",
   "mesh_content.smooth_must_true_false_smooth": "{0}: 'smooth' must be true or false, for example \"smooth\": true for a world, over which the light moves evenly and not in steps",
+  "mesh_content.ball_night_must_per_cent": "{0}: 'ball_night' cannot be used. It goes with 'ball' and is how much of the picture's colours the night side shows, a whole number from 0 (black) to 100 (as bright as in the sun), for example \"ball\": \"world.png\", \"ball_night\": 8.",
   "mesh_content.ball_must_plain_name_png": "{0}: 'ball' must be the plain name of a .png file, the picture the ball is painted from, for example \"ball\": \"world.png\"",
   "mesh_content.mesh_has_point_too_far": "the mesh '{0}' has a point too far from the model's middle: times the list's 'scale' no coordinate may pass a million million (1000000000000). Make the model or its 'scale' smaller, for example \"scale\": 100",
 

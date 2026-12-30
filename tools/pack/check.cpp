@@ -48,6 +48,7 @@
 #include "games/wide/pack/palette_pictures.h"
 #include "games/wide/pack/window_layout_json.h"
 #include "games/wide/pack/withheld_screens.h"
+#include "games/wide/present/ball_picture.h"
 #include "games/wide/present/mesh_painter.h"
 #include "games/wide/present/surface_looks.h"
 #include "games/wide/room/room_base.h"
@@ -183,6 +184,7 @@ public:
             check_blow_sheet();
             check_textures();
             check_even_light_format();
+            check_mesh_lists();
             check_glass_format();
             check_cues();
             check_front_end();
@@ -1374,6 +1376,60 @@ private:
                                  {file, name, std::to_string(gp::glass_format)}));
                     return;
                 }
+    }
+
+    /// The lists of meshes in `models/`: one the game cannot read, where nothing has told of it yet
+    /// (it then shows none of its meshes, saying nothing); and the pictures the meshes are painted
+    /// from as balls: each is there and of a form a ball can have, and a pack with one in full
+    /// colour says the format that brought it.
+    void check_mesh_lists() {
+        std::string newer; // (the first thing that needs the format)
+        for (const auto& path : in_folder("models", ".json")) {
+            const auto bytes = files_.read(path);
+            const auto list = bytes ? games::supply::read_mesh_list_json(
+                                          std::string(bytes->begin(), bytes->end()), path)
+                                    : std::unexpected(bytes.error());
+            if (!list) {
+                if (std::ranges::none_of(
+                        found_, [&](const problem& p) { return !p.warning && p.file == path; }))
+                    add_error(path, list.error());
+                continue;
+            }
+            for (const auto& entry : list->entries) {
+                if (entry.ball.empty())
+                    continue;
+                if (entry.ball_night && newer.empty())
+                    newer = core::tr("check.ball_night_on_mesh", {path, entry.name});
+                const std::string picture = "models/" + entry.ball;
+                if (lfs_.contains(vfs::normalise_path(picture)))
+                    continue;
+                const auto refused = [&](const std::string& why) {
+                    add(path, "'" + entry.name + "'",
+                        core::tr("check.balls_picture_cannot_used", {picture, why}));
+                };
+                const auto file = files_.read(picture);
+                if (!file) {
+                    refused(file.error().message);
+                    continue;
+                }
+                const auto about = formats::describe_png(*file);
+                if (!about) {
+                    refused(about.error().message);
+                    continue;
+                }
+                if (const auto fits = games::present::ball_picture_fits(*about); !fits)
+                    refused(fits.error().message);
+                else if (!about->pal && newer.empty())
+                    newer = core::tr("check.ball_in_full_colour", {path, entry.name});
+                else if (about->pal && entry.ball_night)
+                    add_warning(path, "'" + entry.name + "'",
+                                core::tr("check.ball_night_with_palette", {picture}));
+            }
+        }
+        if (manifest_ && !newer.empty() && manifest_->format < gp::full_colour_balls_format)
+            add(std::string(gp::manifest_file), "format",
+                core::tr("check.pack_has_which_needs_pack",
+                         {newer, std::to_string(gp::full_colour_balls_format)}));
     }
 
     /// A pack that has textures says the format that brought them.

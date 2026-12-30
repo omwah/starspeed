@@ -272,6 +272,9 @@ TEST(mesh_list, refuses_what_is_not_the_form_and_names_the_place) {
     fails(R"({"meshes": [{"name": "a", "file": "a.glb", "radius": 5},
                          {"name": "a", "file": "b.glb", "radius": 5}]})",
           "the name 'a' is used twice");
+    fails(one(R"("name": "a", "file": "a.glb", "radius": 5, "ball_night": 8)"), "'ball_night'");
+    fails(one(R"("name": "a", "file": "a.glb", "radius": 5, "ball": "a.png", "ball_night": -1)"),
+          "'ball_night' cannot be used");
     std::string many = R"({"meshes": [)";
     for (int i = 0; i < 129; ++i)
         many += std::string(i ? "," : "") + R"({"name": "m)" + std::to_string(i) +
