@@ -3650,6 +3650,7 @@ private:
         const auto& t = *layout;
         const std::string path = "pictures/" + t.buttons_picture + ".png";
         const auto sheet = facts_of(path);
+        check_talk_flash(t, path);
         const auto place_size = [&](int number) -> std::optional<std::array<int, 2>> {
             if (number < 1 || static_cast<std::size_t>(number) > t.places.size())
                 return std::nullopt;
@@ -3716,6 +3717,36 @@ private:
                 add_warning(file, place,
                             core::tr("check.cut_from_buttons_picture_drawn",
                                      {by(s.cut.w, s.cut.h), s.drawn, unlike}));
+        }
+    }
+
+    /// The lit pictures of a talk's buttons in full colour each have something near the colour that
+    /// flashes, as only that is seen to flash.
+    void check_talk_flash(const games::screens::talk_layout& t, const std::string& path) {
+        const auto facts = facts_of(path);
+        const auto* const colours = reference();
+        if (!facts || is_8_bit(facts->kind) || facts->kind == picture_kind::grey || !colours)
+            return;
+        const auto sheet = decode_picture(path);
+        if (!sheet)
+            return;
+        const std::pair<const char*, render::rect> lit[] = {
+            {"button_lit", t.button_lit_cut},
+            {"right_button_lit", t.right_button_lit_cut.value_or(t.button_lit_cut)}};
+        const auto& flashing = colours->second.colors[static_cast<std::uint8_t>(t.choice_colour)];
+        for (const auto& [name, cut] : lit) {
+            if (std::string_view(name) == "right_button_lit" && !t.right_button_lit_cut)
+                continue;
+            const auto part = games::screens::recoloured_part(*sheet, cut, flashing, flashing);
+            bool any = false;
+            for (std::size_t i = 3; i < part.pixels.size() && !any; i += 4)
+                any = part.pixels[i] != 0;
+            if (!any)
+                add_warning("layouts/talk.json", "choice_colour",
+                            core::tr("check.lit_button_does_not_flash",
+                                     {name, path, std::to_string(t.choice_colour),
+                                      std::to_string(flashing.r), std::to_string(flashing.g),
+                                      std::to_string(flashing.b)}));
         }
     }
 
@@ -4096,7 +4127,8 @@ private:
                 core::tr("check.full_colour_terrain_needs_format",
                          {file, picture, std::to_string(gp::full_colour_views_format)}));
         if (!reference())
-            add_warning(file, "picture", core::tr("check.full_colour_terrain_no_palette", {picture}));
+            add_warning(file, "picture",
+                        core::tr("check.full_colour_terrain_no_palette", {picture}));
         if (in.contains("turns") && !in.at("turns").empty())
             add_warning(file, "turns", core::tr("check.full_colour_terrain_turns", {picture}));
     }

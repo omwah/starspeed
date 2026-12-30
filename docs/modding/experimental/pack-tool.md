@@ -149,7 +149,7 @@ is clean has none. It reads and judges:
     `button` where they are not given, against both the choices' and the buttons' places, the unlit scroll cuts against the
     `scroll_up_at` and `scroll_down_at` places they are drawn at, the lit ones against the scroll places). A choice's label is
     also measured to the right edge of its button's picture when that is nearer than the place's edge (the talk-text
-    check below).
+    check below). A lit button in full colour with nothing near the colour that flashes (`choice_colour`) is a warning.
   - **A speaker scene** (`scenes/2d/<name>.json` with `frames`). *Error*: a frame not wholly inside the picture (the check's
     message, which replaces the scene reader's, and the fix; the game stops on it, and another fault of the same scene
     is still told). *Warnings*: frames that cover less than half of the

@@ -65,6 +65,12 @@ A click takes the place under the pointer; the arrow keys move along `moves`; Re
 | `arrow_colour`, `arrow_flash` | in a lit scroll button's place likewise, while there are words that way |
 | `more_above`, `more_below` | the scroll arrows' lights while there are words above or below: `{"area": [...], "from": n, "to": n}` |
 
+The buttons' picture may be a palette picture or [in full colour](packs.md#the-games-palette) (an RGB or RGBA PNG). The
+colours that flash or light are entries of the palette all the same: in full colour, a pixel of the lit button (or, for
+`more_above` and `more_below`, of the scroll button) in just the colour of the first entry takes that of the second, and
+one near it changes as far as it is near, so that a smooth edge stays smooth. Draw what is to flash in that entry's colour:
+`starspeed-pack check` warns of a lit button that has nothing near it.
+
 The words are drawn in the species' font of the `talk` fonts, the labels in the font `label_font` names; the buttons'
 picture is `buttons_picture`.
 

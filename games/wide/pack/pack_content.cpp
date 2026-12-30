@@ -899,9 +899,9 @@ public:
         return speaker || speaker.error().code == core::errc::not_found ? std::string()
                                                                         : speaker.error().message;
     }
-    /// A conversation's terrain: `scenes/2d/<name>.json` of kind "terrain" with the picture it names
-    /// beside it (see `read_terrain_scene`); null if there is none or it is bad. One in full colour
-    /// carries the game's palette, which the talk's words and buttons are drawn in.
+    /// A conversation's terrain: `scenes/2d/<name>.json` of kind "terrain" with the picture it
+    /// names beside it (see `read_terrain_scene`); null if there is none or it is bad. One in full
+    /// colour carries the game's palette, which the talk's words and buttons are drawn in.
     std::shared_ptr<const content::image> terrain(std::string_view name) const override {
         auto scene = read_terrain(name);
         return scene ? std::make_shared<const content::image>(std::move(*scene)) : nullptr;

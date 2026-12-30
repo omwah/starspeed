@@ -25,8 +25,8 @@ content::image crop(const content::image& from, const render::rect& c) {
 content::image clear_over(const content::image& of) {
     content::image out;
     out.width = of.width, out.height = of.height;
-    out.pixels.assign(
-        static_cast<std::size_t>(out.width) * static_cast<std::size_t>(out.height), 0);
+    out.pixels.assign(static_cast<std::size_t>(out.width) * static_cast<std::size_t>(out.height),
+                      0);
     out.pal = of.pal, out.pal_first = of.pal_first, out.pal_last = of.pal_last;
     return out;
 }
@@ -44,8 +44,7 @@ void conversation_screen::set_translator(translator t, int terrain) {
     terrain_apart_ = full_colour_terrain();
     scene_ = std::make_unique<animated_scene>(terrain_apart_ ? clear_over(*tr_->backdrop)
                                                              : *tr_->backdrop,
-                                              tr_->pan,
-                                              static_cast<std::int16_t>(runner_.music()));
+                                              tr_->pan, static_cast<std::int16_t>(runner_.music()));
     if (tr_->sprite)
         speaker_view_ = std::make_unique<sprite_speaker_view>(tr_->sprite);
     const auto& l = tr_->layout;
@@ -272,8 +271,22 @@ void conversation_screen::draw_translator(screen_context& ctx) {
     };
     r.fill_rect({}, pen(l.bar.colour), l.bar.area);
     r.fill_rect({}, pen(l.button_area.colour), l.button_area.area);
-    r.draw_sprite({}, l.scroll_up_at.x, l.scroll_up_at.y, sprites_.scroll_up);
-    r.draw_sprite({}, l.scroll_down_at.x, l.scroll_down_at.y, sprites_.scroll_down);
+    const auto draw_button = [&](const talk_layout::point& at, const content::image& picture) {
+        r.draw_sprite({}, at.x, at.y, as_drawn(r, picture));
+    };
+    // (What `replace_color` does to entries, for the picture of a button in full colour at `at`.)
+    const auto recolour_button = [&](const talk_layout::point& at, const content::image& picture,
+                                     const render::rect& area, int from, int to) {
+        if (picture.format != content::pixel_format::rgba8 || !r.draws_full_colour())
+            return;
+        const auto& entries = r.palette().colors;
+        r.draw_sprite({}, at.x, at.y,
+                      recoloured_part(picture, {area.x - at.x, area.y - at.y, area.w, area.h},
+                                      entries[static_cast<std::uint8_t>(from)],
+                                      entries[static_cast<std::uint8_t>(to)]));
+    };
+    draw_button(l.scroll_up_at, sprites_.scroll_up);
+    draw_button(l.scroll_down_at, sprites_.scroll_down);
 
     const int node = runner_.node();
     if (node < 0 || static_cast<std::size_t>(node) >= bin_->nodes.size())
@@ -342,13 +355,13 @@ void conversation_screen::draw_translator(screen_context& ctx) {
     };
     for (int e = 0; e < n.left_count && e < l.choice_count; ++e) {
         const auto& at = place_numbered(l.first_choice() + e);
-        r.draw_sprite({}, at.corner.x, at.corner.y, sprites_.button);
+        draw_button(at.corner, sprites_.button);
         label(at.corner.x + l.left_label.x, at.corner.y + l.left_label.y,
               inserted(bin_->text_at(n.left[static_cast<std::size_t>(e)])));
     }
     for (int e = 0; e < right_count_of(n) && e < l.button_count; ++e) {
         const auto& at = place_numbered(l.first_button() + e);
-        r.draw_sprite({}, at.corner.x, at.corner.y, sprites_.right_button);
+        draw_button(at.corner, sprites_.right_button);
         label(l.right_label_dx ? at.corner.x + *l.right_label_dx : l.right_label_x,
               at.corner.y + l.right_label_dy,
               inserted(bin_->text_at(n.right[static_cast<std::size_t>(e)])));
@@ -360,11 +373,20 @@ void conversation_screen::draw_translator(screen_context& ctx) {
     if (place_ >= 1 && place_ <= l.total_places() && (rel >= first_toggle_ || lit_) &&
         !(taken_ >= 0 && elapsed >= dark_from()) && scroll_dir_ == 0) {
         const auto& at = place_numbered(place_);
-        r.draw_sprite({}, at.corner.x, at.corner.y,
-                      place_ == 1                  ? sprites_.scroll_up_lit
-                      : place_ == 2                ? sprites_.scroll_down_lit
-                      : place_ >= l.first_button() ? sprites_.right_button_lit
-                                                   : sprites_.button_lit);
+        const auto& lit = place_ == 1                  ? sprites_.scroll_up_lit
+                          : place_ == 2                ? sprites_.scroll_down_lit
+                          : place_ >= l.first_button() ? sprites_.right_button_lit
+                                                       : sprites_.button_lit;
+        const bool flashes =
+            place_ > 2 || (place_ == 1 && more_above) || (place_ == 2 && more_below);
+        const render::rect flash{at.left + l.lit_inset.x, at.top + l.lit_inset.y,
+                                 at.right - at.left - l.lit_inset.x,
+                                 at.bottom - at.top - l.lit_inset.y};
+        const int from = place_ > 2 ? l.choice_colour : l.arrow_colour,
+                  to = place_ > 2 ? l.choice_flash : l.arrow_flash;
+        draw_button(at.corner, lit);
+        if (flashes && red)
+            recolour_button(at.corner, lit, flash, from, to);
         // (A lit picture that covers its button would blank the label: it is written again.)
         if (l.label_over_lit && place_ > l.scroll_count) {
             if (place_ >= l.first_button()) {
@@ -377,25 +399,21 @@ void conversation_screen::draw_translator(screen_context& ctx) {
                 label(at.corner.x + l.left_label.x, at.corner.y + l.left_label.y,
                       inserted(bin_->text_at(n.left[static_cast<std::size_t>(e)])));
         }
-        const bool flashes =
-            place_ > 2 || (place_ == 1 && more_above) || (place_ == 2 && more_below);
         if (flashes && red)
-            r.replace_color(
-                {},
-                {at.left + l.lit_inset.x, at.top + l.lit_inset.y,
-                 at.right - at.left - l.lit_inset.x, at.bottom - at.top - l.lit_inset.y},
-                static_cast<render::color_index>(place_ > 2 ? l.choice_colour : l.arrow_colour),
-                static_cast<render::color_index>(place_ > 2 ? l.choice_flash : l.arrow_flash));
+            r.replace_color({}, flash, static_cast<render::color_index>(from),
+                            static_cast<render::color_index>(to));
     }
     // Scrolling arrows light when there are more words that way.
-    const auto light = [&](const talk_layout::swap& s) {
+    const auto light = [&](const talk_layout::swap& s, const talk_layout::point& at,
+                           const content::image& button) {
         r.replace_color({}, s.area, static_cast<render::color_index>(s.from),
                         static_cast<render::color_index>(s.to));
+        recolour_button(at, button, s.area, s.from, s.to);
     };
     if (more_above && place_ != 1 && red)
-        light(l.more_above);
+        light(l.more_above, l.scroll_up_at, sprites_.scroll_up);
     if (more_below && place_ != 2 && red)
-        light(l.more_below);
+        light(l.more_below, l.scroll_down_at, sprites_.scroll_down);
 }
 
 } // namespace starspeed::games::screens
