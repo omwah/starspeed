@@ -117,9 +117,15 @@
    {"height": 0, "id": 75, "name": "landing", "polygon": [{"x": 0, "y": 0}, {"x": 1, "y": 4}, {"x": 4, "y": 7}, {"x": 10, "y": 9}, {"x": 10, "y": 10}, {"x": 49, "y": 10}, {"x": 49, "y": 9}, {"x": 53, "y": 8}, {"x": 58, "y": 5}, {"x": 60, "y": 0}], "properties": [{"name": "baseline", "type": "int", "value": 716}], "rotation": 0, "type": "", "visible": true, "width": 0, "x": 1150, "y": 705},
    {"height": 0, "id": 76, "name": "landing", "polygon": [{"x": 0, "y": 0}, {"x": 0, "y": 1}, {"x": 28, "y": 1}, {"x": 28, "y": 0}], "properties": [{"name": "baseline", "type": "int", "value": 716}], "rotation": 0, "type": "", "visible": true, "width": 0, "x": 1167, "y": 715}], "opacity": 1, "type": "objectgroup", "visible": true, "x": 0, "y": 0},
   {"draworder": "topdown", "id": 8, "name": "actors", "objects": [
-   {"height": 0, "id": 77, "name": "captain", "point": true, "properties": [{"name": "costume", "type": "string", "value": "captain"}, {"name": "facing", "type": "string", "value": "s"}, {"name": "speed", "type": "int", "value": 210}, {"name": "player", "type": "bool", "value": true}], "rotation": 0, "type": "", "visible": true, "width": 0, "x": 960, "y": 504}], "opacity": 1, "type": "objectgroup", "visible": true, "x": 0, "y": 0}],
- "nextlayerid": 9,
- "nextobjectid": 78,
+   {"height": 0, "id": 77, "name": "captain", "point": true, "properties": [{"name": "costume", "type": "string", "value": "captain"}, {"name": "facing", "type": "string", "value": "s"}, {"name": "speed", "type": "int", "value": 210}, {"name": "player", "type": "bool", "value": true}], "rotation": 0, "type": "", "visible": true, "width": 0, "x": 960, "y": 504}], "opacity": 1, "type": "objectgroup", "visible": true, "x": 0, "y": 0},
+  {"draworder": "topdown", "id": 9, "name": "lamps", "objects": [
+   {"height": 0, "id": 78, "name": "window_left", "point": true, "properties": [{"name": "colour", "type": "color", "value": "#ffffc474"}, {"name": "reach", "type": "int", "value": 280}, {"name": "strength", "type": "int", "value": 70}], "rotation": 0, "type": "", "visible": true, "width": 0, "x": 320, "y": 300},
+   {"height": 0, "id": 79, "name": "window_right", "point": true, "properties": [{"name": "colour", "type": "color", "value": "#ffffc474"}, {"name": "reach", "type": "int", "value": 280}, {"name": "strength", "type": "int", "value": 70}], "rotation": 0, "type": "", "visible": true, "width": 0, "x": 448, "y": 300},
+   {"height": 0, "id": 80, "name": "door_lamp", "point": true, "properties": [{"name": "colour", "type": "color", "value": "#ffffb054"}, {"name": "reach", "type": "int", "value": 290}, {"name": "strength", "type": "int", "value": 80}], "rotation": 0, "type": "", "visible": true, "width": 0, "x": 510, "y": 297},
+   {"height": 0, "id": 81, "name": "door_pane", "point": true, "properties": [{"name": "colour", "type": "color", "value": "#ffffc474"}, {"name": "reach", "type": "int", "value": 230}, {"name": "strength", "type": "int", "value": 50}], "rotation": 0, "type": "", "visible": true, "width": 0, "x": 577, "y": 308},
+   {"height": 0, "id": 82, "name": "street_lamp", "point": true, "properties": [{"name": "colour", "type": "color", "value": "#ffffd696"}, {"name": "reach", "type": "int", "value": 330}], "rotation": 0, "type": "", "visible": true, "width": 0, "x": 1018, "y": 283}], "opacity": 1, "type": "objectgroup", "visible": true, "x": 0, "y": 0}],
+ "nextlayerid": 10,
+ "nextobjectid": 83,
  "orientation": "orthogonal",
  "properties": [
   {

@@ -21,6 +21,8 @@ The pieces' places in the sheets and their shapes are tools/pieces.json's, which
     walkable       the floor (a polygon), and holes of the class "hole", the feet of what stands on it
     walk_behinds   the counter, and each thing on the floor by its shape, in as many parts as it takes
     actors         the captain, the player's, where the room puts its feet with no entry
+    lamps          the light on the people near them: a point on each lamp, fire and lit window of the picture, with its
+                   colour, its reach and its strength
 
 The map's property seed is the room's. A map cannot hold
 an object's states: they are written once by hand in the set file, and each import keeps them. The same bytes come out
@@ -44,6 +46,7 @@ DEEP = SHEETS["floor"]                       # a unit of floor depth, in pixels
 WALL = SHEETS["wall"]                        # the wall's height, in rows
 FOOT = WALL * TH                             # where the wall meets the floor
 MIDDLE = SHEETS["front_row"]                 # the row under the furniture in the middle of the floor
+OIL, PANE = (255, 176, 84), (255, 196, 116)  # the light of an oil lamp, and of a lit window
 STAND = 1.3                                  # how far from the wall one stands to look at what is on it
 
 
@@ -148,6 +151,15 @@ class Map:
         self.layer("actors", [self.point("captain", x, y, [text("costume", "captain"), text("facing", facing),
                                                             prop("speed", "int", 210), prop("player", "bool", True)])])
 
+    def lamp(self, name, x, y, colour, reach, strength=100, flicker=0):
+        """A point of lamps: the light of `colour` that falls on the people within `reach` of it."""
+        props = [prop("colour", "color", "#ff%02x%02x%02x" % colour), prop("reach", "int", reach)]
+        if strength != 100:
+            props.append(prop("strength", "int", strength))
+        if flicker:
+            props.append(prop("flicker", "int", flicker))
+        return self.point(name, x, y, props)
+
     def json(self, seed):
         return {"compressionlevel": -1, "height": H, "infinite": False, "layers": self.layers,
                 "nextlayerid": len(self.layers) + 1, "nextobjectid": self.next_object, "orientation": "orthogonal",
@@ -195,7 +207,7 @@ def chandlery():
         m.rect("bottle", (1172, at(.5) - 204, 92, 56),
                [text("name", "A ship in a bottle")] + m.stand("bottle", 1190, before)),
         m.point("maren", 1088, at((.85 + back) / 2 + .1),
-                [text("name", "Maren, the chandler"), text("sprite", "maren")] + m.stand("maren", 1010, before)),
+                [text("name", "Maren, the chandler"), text("sprite", "maren"), prop("light", "int", 100)] + m.stand("maren", 1010, before)),
     ])
     m.layer("marks", m.marks)
     m.layer("entries", [m.point("street", 192, at(1.7), [text("facing", "s")]),
@@ -207,6 +219,9 @@ def chandlery():
     m.layer("walk_behinds", [m.rect("counter", counter, baseline(at(front) + 4))] +
             [b for p in ("table", "chair", "barrels", "crates", "stool", "rope_coil", "bucket") for b in m.behind(p)])
     m.captain(192, at(1.7), "s")
+    # (The lamp on the wall reaches Maren behind her counter. The lantern on the counter is out, and what is left of the day in the window lights nobody.)
+    m.layer("lamps", [m.lamp("wall_lamp", 704, 300, OIL, 520), m.lamp("door_pane", 832, 308, PANE, 270, 70),
+                      m.lamp("table_lamp", 662, 606, OIL, 250, 90)])
     return m.json(5)
 
 
@@ -245,6 +260,12 @@ def workshop():
                          m.hole("barrel", 1.3), m.hole("crates", 1.3)])
     m.layer("walk_behinds", [b for p in ("bench", "anvil", "grindstone", "barrel", "crates", "stool") for b in m.behind(p)])
     m.captain(64, at(1.7), "e")
+    # (One lamp of each colour stands in the signal lantern: the script lights the one whose shutter is chosen.)
+    signal = (704, at(.5) - 118)
+    m.layer("lamps", [m.lamp("door_pane", 64, 308, PANE, 250, 70), m.lamp("wall_lamp", 192, 298, OIL, 300),
+                      m.lamp("stove", 1056, at(1.65) - 47, (255, 154, 72), 380, 100, 35),
+                      m.lamp("signal_red", *signal, (255, 72, 56), 340), m.lamp("signal_green", *signal, (56, 235, 110), 340),
+                      m.lamp("signal_white", *signal, (236, 240, 255), 340)])
     return m.json(9)
 
 
@@ -273,6 +294,9 @@ def quay():
                          m.hole("cart", 2.2), m.hole("landing", 2.0)])
     m.layer("walk_behinds", [b for p in ("cart", "landing") for b in m.behind(p)])
     m.captain(960, at(1.8), "s")
+    m.layer("lamps", [m.lamp("window_left", 320, 300, PANE, 280, 70), m.lamp("window_right", 448, 300, PANE, 280, 70),
+                      m.lamp("door_lamp", 510, 297, OIL, 290, 80), m.lamp("door_pane", 577, 308, PANE, 230, 50),
+                      m.lamp("street_lamp", 1018, 283, (255, 214, 150), 330)])
     return m.json(3)
 
 

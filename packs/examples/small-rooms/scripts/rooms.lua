@@ -136,7 +136,8 @@ ss.room("chandlery", { talks = { maren = { by = "maren", species = 3 } } }, func
 end)
 
 -- The workshop. The key hangs on the pegboard until it is taken; the signal lantern's shutter is chosen in a strip
--- and kept in the room's variable shutter; the stove's fire flickers by a thread that blocks nothing.
+-- and kept in the room's variable shutter; the stove's fire flickers by a thread that blocks nothing. The light of
+-- both falls on whoever stands near (the set file's lamps), and follows what the pictures of them show.
 ss.room("workshop", function(r, args)
   local key, lantern, fire = r.object("key"), r.object("lantern"), r.object("fire")
   local pegboard, stove, bench, high_window = r.object("pegboard"), r.object("stove"), r.object("bench"),
@@ -144,13 +145,29 @@ ss.room("workshop", function(r, args)
   local captain = r.player()
   local SHUTTERS = { "red", "green", "white", "dark" }
 
+  -- The lamps signal_red, signal_green and signal_white: the one of the open shutter burns, and none when it is closed.
+  local function light_signal()
+    for i, colour in ipairs(SHUTTERS) do
+      if colour ~= "dark" then r.lamp("signal_" .. colour, r.var("shutter") == i and 100 or 0) end
+    end
+  end
+
+  -- The fire lights less while it is low.
+  local function light_stove()
+    r.lamp("stove", fire:state() == "low" and 60 or 100)
+  end
+
   if get(KEY) >= 1 then key:hide() end
   if not r.loaded() then lantern:set_state(SHUTTERS[r.var("shutter")] or "dark") end
+  -- (How the lamps burn is not saved: it is set each time the room is entered, and as a game is loaded.)
+  light_signal()
+  light_stove()
 
   r.thread(function()
     while true do
       r.wait(50 + r.random(120))
       fire:set_state(fire:state() == "low" and "high" or "low")
+      light_stove()
     end
   end)
 
@@ -172,6 +189,7 @@ ss.room("workshop", function(r, args)
     r.set_var("shutter", shutter)
     r.sound("effect.room.shutter")
     lantern:set_state(SHUTTERS[shutter])
+    light_signal()
   end
 
   function stove:on_click()

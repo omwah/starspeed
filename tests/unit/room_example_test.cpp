@@ -73,6 +73,14 @@ struct example_run {
         const auto at = vars ? vars->find(name) : decltype(vars->end()){};
         return vars && at != vars->end() ? at->second : 0;
     }
+    /// How brightly the lamp `id` of the room is turned up, in percent (-1: no such lamp).
+    int lamp(const std::string& id) const {
+        if (auto* const r = room())
+            for (const auto& one : r->room().lamps())
+                if (one.record.id == id)
+                    return one.level;
+        return -1;
+    }
     std::string state_of(const std::string& id) const {
         auto* const r = room();
         return r ? r->room().at(r->room().find(id)).state : std::string();
@@ -164,6 +172,10 @@ TEST(room_example, the_key_from_the_workshop_winds_the_clock_and_marens_talk_mov
         EXPECT_FALSE(shop->room().at(shop->room().find("key")).record.shown);
         EXPECT_EQ(w.state_of("lantern"), "green");
         EXPECT_EQ(w.variable("room.workshop.shutter"), 2);
+        // The light on the people follows the shutter: the green lamp alone burns.
+        EXPECT_EQ(w.lamp("signal_green"), 100);
+        EXPECT_EQ(w.lamp("signal_red"), 0);
+        EXPECT_EQ(w.lamp("signal_white"), 0);
     }
     example_run w("clock", "clock.input");
     ASSERT_TRUE(w.walk);
@@ -199,6 +211,10 @@ TEST(room_example, the_game_is_saved_in_the_workshop_and_loads_back_into_it_as_i
     EXPECT_TRUE(room->room().restored());
     EXPECT_FALSE(room->room().at(room->room().find("key")).record.shown);
     EXPECT_EQ(w.variable("mod.small-rooms.key"), 1);
+    // (How lamps burn is not saved: the function put the signal lantern's out again, its shutter
+    // being closed.)
+    for (const char* id : {"signal_red", "signal_green", "signal_white"})
+        EXPECT_EQ(w.lamp(id), 0) << id;
     // Its handlers were given again: the lantern's choice is up.
     ASSERT_TRUE(room->room().choice());
     EXPECT_EQ(room->room().choice()->answers,
