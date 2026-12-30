@@ -3448,6 +3448,7 @@
   "room_import.lamp_point": "is {0}, and a lamp must be a point: draw it with Insert Point in Tiled, where the light comes from, and say how far the light goes by its property 'reach'",
   "room_import.has_class_which_lamp_has": "has the class '{0}', which a lamp does not have. Leave its Class empty",
   "room_import.lamp_has_no_name": "has no name. Give it one in Tiled, for example \"stove\": it is the lamp's 'id' in the room, by which a script turns it up and down",
+  "room_import.maps_people_properties": "the map's own properties people_shadow and people_light",
   "room_import.map_2": " (in the map: {0})",
   "room_import.what_kept_from_set_file": " (with what was kept from the set file there before)",
   "room_import.room_makes_refused": "{0}: the room it makes is refused: {1}",
