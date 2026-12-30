@@ -8,6 +8,7 @@
 #include "script/lua_fail.h"
 
 #include <algorithm>
+#include <cmath>
 #include <cstdint>
 #include <initializer_list>
 #include <lauxlib.h>
@@ -107,13 +108,25 @@ inline std::optional<int> colour_field(lua_State* l, int index, const char* name
     {
         std::string why;
         const int type = lua_type(l, -1);
-        const auto given = type == LUA_TSTRING    ? nlohmann::json(lua_tostring(l, -1))
-                           : lua_isinteger(l, -1) ? nlohmann::json(lua_tointeger(l, -1))
-                           : type == LUA_TTABLE   ? json_at(l, -1, call)
-                                                  : nlohmann::json();
+        int whole = 0;
+        const lua_Integer entry = type == LUA_TNUMBER ? lua_tointegerx(l, -1, &whole) : 0;
+        auto given = type == LUA_TSTRING  ? nlohmann::json(lua_tostring(l, -1))
+                     : whole              ? nlohmann::json(entry)
+                     : type == LUA_TTABLE ? json_at(l, -1, call)
+                                          : nlohmann::json();
+        // (A whole number a script worked out, as 480 / 2, is one however Lua holds it.)
+        if (given.is_array())
+            for (auto& part : given)
+                if (part.is_number_float() && part.get<double>() >= 0 &&
+                    part.get<double>() <= 255 &&
+                    std::floor(part.get<double>()) == part.get<double>())
+                    part = static_cast<int>(part.get<double>());
         read = sequence::colour_of(given, name, 0, names, why);
-        if (!read)
+        if (!read) {
+            luaL_where(l, 1);
             lua_pushfstring(l, "%s: %s", call, why.c_str());
+            lua_concat(l, 2);
+        }
     }
     if (!read)
         lua_error(l);
