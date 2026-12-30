@@ -208,3 +208,25 @@ TEST(pack_own_colours, check_tells_of_one_that_gets_no_entry_and_of_an_older_for
         << R"({"steps": [{"text": "A", "colour": "tin"}, {"input": 0}]})";
     EXPECT_TRUE(told("sequences/tinted.json", "tin"));
 }
+
+TEST(pack_own_colours, check_tells_of_an_older_format_for_a_forms_look_too) {
+    const auto pack = copy_of("own_look");
+    const auto look = pack / "layouts/controls/order_book.json";
+    change(look, R"("skin")", R"("theme": {"button": [240, 201, 61]}, "skin")");
+    std::string manifest;
+    {
+        std::ifstream in(pack / "game.toml", std::ios::binary);
+        manifest.assign(std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>());
+    }
+    const auto at = manifest.find("\nformat = ");
+    ASSERT_NE(at, std::string::npos);
+    const auto with = [&](const char* format) {
+        auto text = manifest;
+        text.replace(at + 1, text.find('\n', at + 1) - at - 1, std::string("format = ") + format);
+        std::ofstream(pack / "game.toml", std::ios::binary) << text;
+        const auto found = check_pack(pack);
+        return told(found, "gives a colour as red, green and blue") != nullptr;
+    };
+    EXPECT_TRUE(with("10"));
+    EXPECT_FALSE(with("11"));
+}

@@ -982,6 +982,25 @@ TEST(room_preview, a_room_without_a_backdrop_is_drawn_on_grey) {
     EXPECT_NE(err.find("needs an 'area'"), std::string::npos) << err;
 }
 
+TEST(room_preview, a_rooms_colour_that_is_no_entry_is_drawn_under_it) {
+    const fs::path pack = temp_root() / "tiled_preview_colour";
+    fs::create_directories(pack / "rooms");
+    write_text(pack / "colours.json", R"({"named_colours": {"gold": [240, 201, 61]}})");
+    std::string out, err;
+    const auto preview = [&](const std::string& colour) {
+        write_text(pack / "rooms/tinted.json",
+                   R"({"format": 1, "space": [100, 50], "colour": )" + colour + "}");
+        return run_tool({"room", "preview", (pack / "rooms/tinted.json").string(), "--out",
+                         (pack / "tinted.png").string(), "--scale", "1"},
+                        &out, &err);
+    };
+    ASSERT_EQ(preview("[151, 71, 41]"), 0) << err;
+    EXPECT_EQ(pixel(decoded(pack / "tinted.png"), 90, 45), (std::array{151, 71, 41}));
+    ASSERT_EQ(preview("\"gold\""), 0) << err;
+    EXPECT_EQ(pixel(decoded(pack / "tinted.png"), 90, 45), (std::array{240, 201, 61}));
+    EXPECT_EQ(preview("\"tin\""), 1);
+}
+
 TEST(room_import_check, the_check_warns_of_a_set_file_its_map_no_longer_imports_to) {
     const fs::path pack = temp_root() / "tiled_check";
     fs::remove_all(pack);

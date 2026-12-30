@@ -2587,6 +2587,23 @@ private:
             add_warning(file, place, core::tr("check.colour_gets_no_entry", {colour_words(c)}));
     }
 
+    /// Notes, once, that `file` gives a colour as no entry where the pack is of a format before.
+    void need_colours_format(const std::string& file) {
+        if (!manifest_ || manifest_->format >= gp::colours_format || colours_format_told_)
+            return;
+        colours_format_told_ = true;
+        add(std::string(gp::manifest_file), "format",
+            core::tr("check.drawn_colours_need_format",
+                     {file, std::to_string(gp::colours_format)}));
+    }
+
+    /// The same of a form's look, with the colours that got no entry.
+    void check_look_colours(const std::string& file, const games::screens::form_look& look) {
+        if (look.placed.any() || !look.left_out.empty())
+            need_colours_format(file);
+        warn_left_out(file, "(file)", look.left_out);
+    }
+
     /// The `colours` a file gives (as a layout holds them), of which some may be no entries: they
     /// need the pack format that brought them, and are put in entries that `pictures`, which they
     /// are drawn over, leave free. (The first of those with a palette gives the page's.)
@@ -2594,12 +2611,7 @@ private:
                              std::vector<int> colours, const std::vector<std::string>& pictures) {
         if (std::ranges::none_of(colours, games::ui::is_own_colour))
             return;
-        if (manifest_ && manifest_->format < gp::colours_format && !colours_format_told_) {
-            colours_format_told_ = true;
-            add(std::string(gp::manifest_file), "format",
-                core::tr("check.drawn_colours_need_format",
-                         {file, std::to_string(gp::colours_format)}));
-        }
+        need_colours_format(file);
         std::bitset<256> used;
         std::optional<content::palette> palette;
         for (const auto& name : pictures) {
@@ -2763,11 +2775,11 @@ private:
                 pictures.clear(), colours.clear();
             if (step.what == kind::picture)
                 pictures.push_back(step.name);
-            if (step.what == kind::clear || step.what == kind::text) {
+            if (step.what == kind::clear || step.what == kind::text)
                 colours.push_back(step.number);
-                if (games::ui::is_own_colour(step.number))
-                    check_drawn_colours(file, at, colours, pictures);
-            }
+            // (A picture that comes after the words may leave them no entry.)
+            if (step.what == kind::picture || games::ui::is_own_colour(step.number))
+                check_drawn_colours(file, at, colours, pictures);
             if (step.what == kind::picture) {
                 need_picture(file, at, step.name);
                 check_toolkit_entries(file, at, "pictures/" + step.name + ".png");
@@ -5341,7 +5353,7 @@ private:
                 continue; // (told as every file that is not JSON is)
             if (const auto read = sc::read_form_look(asked, sources); !read)
                 add(path, "(file)", read.error().message);
-            else if (warn_left_out(path, "(file)", read->left_out);
+            else if (check_look_colours(path, *read);
                      asked.keys.contains("skin") && asked.keys.at("skin").is_object()) {
                 check_skin_view(path, asked.keys.at("skin"));
                 check_skin_parts(path, asked.keys.at("skin"));
@@ -5367,7 +5379,7 @@ private:
                 if (const auto read = sc::read_form_look(look, sources); !read)
                     add(path, "(file)", read.error().message);
                 else
-                    warn_left_out(path, "(file)", read->left_out);
+                    check_look_colours(path, *read);
             }
             if (!named(scripts, path) && std::ranges::none_of(files, asked) &&
                 !(has("layouts/controls_test.json") && asked("layouts/controls_test.json")))
