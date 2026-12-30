@@ -251,6 +251,47 @@ bool read_crafts(reader& in, const json& at, cockpit_layout& l) {
     return true;
 }
 
+/// The names a glow's `light` may take, in the order of `cockpit_glow::kind`.
+constexpr std::array<std::string_view, 5> glow_light_names{"run", "flash", "pulse", "amber",
+                                                           "blue"};
+
+/// Reads `glows`: the lights in full colour that glow and blink.
+bool read_glows(reader& in, const json& at, cockpit_layout& l) {
+    if (!at.is_array())
+        return in.fail("glows", core::tr("cockpit_layout_json.glows_must_list"));
+    for (std::size_t i = 0; i < at.size(); ++i) {
+        const std::string w = "glows[" + std::to_string(i) + "]";
+        const auto& one = at[i];
+        if (!in.keys(one, {"picture", "at", "size", "light", "step"}, w))
+            return false;
+        cockpit_glow made;
+        const auto name = one.find("picture");
+        if (name == one.end() || !name->is_string() ||
+            !plain_picture_name(name->get<std::string>()))
+            return in.fail(w, core::tr("cockpit_layout_json.must_plain_name_picture", {"picture"}));
+        made.picture = name->get<std::string>();
+        if (!one.contains("at"))
+            return in.fail(w, core::tr("cockpit_layout_json.glow_needs_at"));
+        if (!in.pair(one, "at", 0, most_units, made.at.x, made.at.y, w) ||
+            !in.pair(one, "size", 1, most_units, made.at.w, made.at.h, w))
+            return false;
+        if (const auto light = one.find("light"); light != one.end()) {
+            const auto found =
+                light->is_string()
+                    ? std::ranges::find(glow_light_names,
+                                        std::string_view(light->get_ref<const std::string&>()))
+                    : glow_light_names.end();
+            if (found == glow_light_names.end())
+                return in.fail(w, core::tr("cockpit_layout_json.glow_light"));
+            made.light = static_cast<cockpit_glow::kind>(found - glow_light_names.begin());
+        }
+        if (!in.number(one, "step", 0, 4, made.step, w))
+            return false;
+        l.glows.push_back(std::move(made));
+    }
+    return true;
+}
+
 /// The names a bar's `source` may take, in the order of `bar_source`.
 constexpr std::array<std::string_view, 14> bar_source_names{
     "gauge", "power", "shield_front", "shield_back", "drive",     "plating", "fuel",
@@ -753,48 +794,20 @@ bool read_throttle_tick(reader& in, const json& at,
 }
 
 bool read_all(reader& in, const json& at, cockpit_layout& l) {
-    if (!in.keys(at,
-                 {"space",
-                  "shape",
-                  "window",
-                  "star_field",
-                  "radar",
-                  "display",
-                  "hull_bar",
-                  "message",
-                  "view_label",
-                  "dock_readout",
-                  "hoist",
-                  "meter",
-                  "crosses",
-                  "slider",
-                  "fuel",
-                  "glow_first",
-                  "sight_colour",
-                  "glare_colour",
-                  "doors",
-                  "missile",
-                  "crafts",
-                  "plain",
-                  "stars",
-                  "radar_ranges",
-                  "blink_entries",
-                  "missiles_per_row",
-                  "star_spread",
-                  "focal",
-                  "field_of_view_setting",
-                  "square_models",
-                  "lights",
-                  "bars",
-                  "dials",
-                  "streak",
-                  "sky",
-                  "dust",
-                  "eye",
-                  "windows",
-                  "indicators",
-                  "target_mark",
-                  "flight_path"},
+    if (!in.keys(at, {"space",         "shape",         "window",
+                      "star_field",    "radar",         "display",
+                      "hull_bar",      "message",       "view_label",
+                      "dock_readout",  "hoist",         "meter",
+                      "crosses",       "slider",        "fuel",
+                      "glow_first",    "glows",         "sight_colour",
+                      "glare_colour",  "doors",         "missile",
+                      "crafts",        "plain",         "stars",
+                      "radar_ranges",  "blink_entries", "missiles_per_row",
+                      "star_spread",   "focal",         "field_of_view_setting",
+                      "square_models", "lights",        "bars",
+                      "dials",         "streak",        "sky",
+                      "dust",          "eye",           "windows",
+                      "indicators",    "target_mark",   "flight_path"},
                  ""))
         return false;
     if (!in.pair(at, "space", 16, most_units, l.space.width, l.space.height, ""))
@@ -1044,6 +1057,8 @@ bool read_all(reader& in, const json& at, cockpit_layout& l) {
         return false;
     if (const auto v = at.find("windows"); v != at.end() && !read_windows(in, *v, l))
         return false;
+    if (const auto v = at.find("glows"); v != at.end() && !read_glows(in, *v, l))
+        return false;
     if (const auto v = at.find("indicators"); v != at.end() && !read_indicators(in, *v, l))
         return false;
     if (const auto p = at.find("plain"); p != at.end()) {
@@ -1190,6 +1205,11 @@ std::string cockpit_layout_problem(const cockpit_layout& l) {
         if (lamp.index >= l.window_count)
             return core::tr("cockpit_layout_json.names_window_layout_does_not", {here});
     }
+    for (std::size_t i = 0; i < l.glows.size(); ++i)
+        if (const auto& at = l.glows[i].at;
+            !inside({at.x, at.y, std::max(at.w, 1), std::max(at.h, 1)}, w, h))
+            return core::tr("cockpit_layout_json.does_not_lie_inside_space",
+                            {"'glows' " + std::to_string(i)});
     if (l.dial_count < 0 || l.dial_count > static_cast<int>(cockpit_dial::most))
         return core::tr("cockpit_layout_json.dials_must_hold_most_dials",
                         {std::to_string(cockpit_dial::most)});
@@ -1542,6 +1562,20 @@ std::string write_cockpit_layout(const cockpit_layout& l) {
         out["dials"] = dials;
     }
     out["glow_first"] = l.glow_first;
+    if (!l.glows.empty()) {
+        json glows = json::array();
+        for (const auto& g : l.glows) {
+            json one = {{"picture", g.picture},
+                        {"at", {g.at.x, g.at.y}},
+                        {"light", glow_light_names[static_cast<std::size_t>(g.light)]}};
+            if (g.at.w > 0)
+                one["size"] = {g.at.w, g.at.h};
+            if (g.step > 0)
+                one["step"] = g.step;
+            glows.push_back(one);
+        }
+        out["glows"] = glows;
+    }
     out["sight_colour"] = l.sight_colour;
     out["glare_colour"] = l.glare_colour;
     out["doors"] = {l.doors_x, l.doors_y};

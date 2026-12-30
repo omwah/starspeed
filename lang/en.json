@@ -567,6 +567,9 @@
   "check.full_colour_names_game_not": "'full_colour' names {0}, and the game is not drawn in full colour, so the picture is never shown. Say truecolour = true under [display] in game.toml, or leave 'full_colour' out.",
   "check.dim_map_full_colour_both": "the map's picture and its dimmed one are not both in full colour, so a dimmed star has a square of the other kind about it. Name 'full_colour' beside both 'map.picture' and 'map.dim.picture', or beside neither.",
   "check.names_picture_full_colour_full": "{0} names a picture in full colour ('full_colour'), which pack format {1} brought. Say format = {1}, so that a starspeed from before says it is too old for the game.",
+  "check.full_colour_in_nearest": "{0} is in full colour, and the game is drawn in 256 colours, so the picture is seen in the nearest of them. Say truecolour = true under [display] in game.toml to have it as it is.",
+  "check.full_colour_alone_format": "{0} names {1}, a picture in full colour with no palette picture beside it, which pack format {2} brought. Say format = {2}, so that a starspeed from before says it is too old for the game.",
+  "check.glow_must_be_full_colour": "'picture' names {0}, which is {1}. A glow is laid over the cockpit by how much of each pixel covers it, so it must be an RGB or RGBA PNG, for example a soft white spot on a clear ground.",
   "check.full_colour_names_which_must": "'full_colour' names {0}, which is {1}. It must be an RGB or RGBA PNG: name such a picture, or name this one as the '{2}' alone.",
   "check.drawn_large_page_stretched_coarse": "{0} is {1} by {2}, and is drawn as large as the page ({3} by {4}), so it is stretched or coarse. Make it the page's size or a whole number of times that, for example {5} by {6}.",
   "check.without_needs_format": "\"without\" leaves weapons out of the game, which pack format {0} brought. Set format = {0} in game.toml: an earlier starspeed refuses the file.",
@@ -1137,6 +1140,9 @@
   "cockpit_layout_json.s_plate_does_not_lie": "{0}'s plate does not lie inside the space",
   "cockpit_layout_json.s_plate_has_words_outside": "{0}'s plate has its words outside it",
   "cockpit_layout_json.has_more_columns_needles_than": "{0} has more columns of needles than needles",
+  "cockpit_layout_json.glows_must_list": "must be a list of glows, each a picture and its place, for example [{\"picture\": \"glow_left\", \"at\": [24, 300], \"light\": \"pulse\"}]",
+  "cockpit_layout_json.glow_needs_at": "'at' is needed: give the place of the picture's top left corner in the cockpit, for example \"at\": [24, 300]",
+  "cockpit_layout_json.glow_light": "'light' must be \"run\", \"flash\", \"pulse\", \"amber\" or \"blue\", for example \"light\": \"pulse\"",
   "cockpit_layout_json.not_json": "{0}: is not JSON{1}",
 
   "cockpit_menu.press_key_button": "Press a key or button",
@@ -3138,11 +3144,6 @@
 
   "pattern.picture_x_pixels_each_side": "the picture is {0} x {1} pixels. Each side must be 16, 32, 64, 128, 256, 512 or 1024 pixels, for example 256 x 256; a detail texture for a round body is six such squares one under another, for example 256 x 1536",
 
-  "palette_pictures.dial": "{0} is a full-colour picture, and the cockpit cannot cut a dial from one: its pixels would be taken for colour numbers and drawn as noise. A dial's picture must be a palette picture (an 8-bit PNG with a palette). Bring it onto the palette of a picture of the pack, for example with: starspeed-pack picture <in.png> {0} --palette pictures/title.png",
-  "palette_pictures.craft_panel": "{0} is a full-colour picture, and a craft's panel cannot be drawn from one: its pixels would be taken for colour numbers and drawn as noise. A panel must be a palette picture (an 8-bit PNG with a palette). Bring it onto the palette of a picture of the pack, for example with: starspeed-pack picture <in.png> {0} --palette pictures/title.png",
-  "palette_pictures.bracket": "{0} is a full-colour picture, and the missile's panel and the bracket around the target cannot be drawn from one: its pixels would be taken for colour numbers and drawn as noise. It must be a palette picture (an 8-bit PNG with a palette). Bring it onto the palette of a picture of the pack, for example with: starspeed-pack picture <in.png> {0} --palette pictures/title.png",
-  "palette_pictures.cockpit": "{0} is a full-colour picture, and the cockpit's instruments cannot be drawn on one: its pixels would be taken for colour numbers and drawn as noise. 'picture' must be a palette picture (an 8-bit PNG with a palette), and one in full colour is named beside it, for example \"picture\": \"cockpit\", \"full_colour\": \"cockpit_full\".",
-  "palette_pictures.scene_cockpit": "{0} is a full-colour picture, and the instruments of a 3D scene's cockpit cannot be drawn on one: its pixels would be taken for colour numbers and drawn as noise. It must be a palette picture (an 8-bit PNG with a palette). Bring it onto the palette of a picture of the pack, for example with: starspeed-pack picture <in.png> {0} --palette pictures/title.png",
   "palette_pictures.trade": "neither the backdrop {0} nor the sheet {1} is a palette picture, so the trading page has no colours for its words and boxes and cannot be shown. One of the two must be a palette picture (an 8-bit PNG with a palette); the other may be in full colour. Bring one onto the palette of a picture of the pack, for example with: starspeed-pack picture <in.png> {1} --palette pictures/title.png",
 
   "pause_menu.leave_practice": "Leave practice",

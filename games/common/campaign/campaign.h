@@ -1509,6 +1509,15 @@ private:
     supply::body_places body_layout_of(const std::string& name) const;
     void load_chart_palette();
     std::shared_ptr<const content::image> load_bracket();
+    /// Loads the picture a missile is flown from, once, into the fights' part.
+    void load_missile_panel();
+    /// The game's picture `name` as a page of `space` takes it, in full colour or not
+    /// (`screens::lay_picture`); no entry of `changing` is taken for it.
+    screens::laid_picture laid_picture_of(const std::string& name, const core::layout_space& space,
+                                          const std::bitset<256>& changing = {}) const;
+    /// The pictures of the glows of `layout`, in their order.
+    std::vector<std::shared_ptr<const content::image>>
+    glow_pictures_of(const screens::cockpit_layout& layout) const;
     /// A dial's sheet, read once: the picture's name and what it holds (null if there is none).
     struct dial_sheet {
         std::string name;

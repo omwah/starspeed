@@ -19,6 +19,7 @@
 #include <gtest/gtest.h>
 #include <iterator>
 #include <nlohmann/json.hpp>
+#include <regex>
 #include <string>
 #include <vector>
 
@@ -531,28 +532,38 @@ fs::path pack_with_dials(const std::string& name) {
     return pack;
 }
 
-TEST(pack_picture_check, a_cockpits_part_in_full_colour_is_refused_by_the_check_and_the_game) {
+/// The pack at `pack` says `format = 12`, and draws in full colour.
+void say_full_colour(const fs::path& pack) {
+    std::stringstream text;
+    text << std::ifstream(pack / "game.toml").rdbuf();
+    auto toml = std::regex_replace(text.str(), std::regex("(^|\n)format = \\d+"), "$1format = 12");
+    if (!toml.contains("truecolour = true"))
+        toml = std::regex_replace(toml, std::regex("\\[display\\]\n"),
+                                  "[display]\ntruecolour = true\n");
+    std::ofstream(pack / "game.toml") << toml;
+}
+
+TEST(pack_picture_check, a_cockpits_part_in_full_colour_needs_its_format_and_the_game_is_played) {
     EXPECT_TRUE(lines_of(pack_with_dials("pcheck_dials")).empty())
         << joined(lines_of(pack_with_dials("pcheck_dials")));
-    const std::vector<std::array<std::string, 3>> parts{
-        {"cockpit", "content/cockpit.json", "'picture'"},
-        {"missile", "content/cockpit.json", "'bracket_picture'"},
-        {"dial", "layouts/cockpit.json", "dials[0]"},
-        {"craft", "layouts/cockpit.json", "crafts[0]"}};
-    for (const auto& [picture, file, place] : parts) {
+    const std::vector<std::array<std::string, 2>> parts{{"cockpit", "content/cockpit.json"},
+                                                        {"missile", "content/cockpit.json"},
+                                                        {"dial", "layouts/cockpit.json"},
+                                                        {"craft", "layouts/cockpit.json"}};
+    for (const auto& [picture, file] : parts) {
         const auto pack = pack_with_dials("pcheck_dials_" + picture);
         make_full_colour(pack / "pictures" / (picture + ".png"));
-        const std::string path = "pictures/" + picture + ".png";
         const auto lines = lines_of(pack);
-        EXPECT_TRUE(says(lines, {file, place, path + " is a full-colour picture"}))
+        EXPECT_TRUE(says(lines, {"game.toml", "format = 12", file, "pictures/" + picture + ".png"}))
             << joined(lines);
+        say_full_colour(pack);
+        EXPECT_TRUE(lines_of(pack).empty()) << joined(lines_of(pack));
         const auto said = walk_output(pack);
-        EXPECT_NE(said.find(path + " is a full-colour picture"), std::string::npos) << said;
-        EXPECT_EQ(said.find("walk: "), std::string::npos) << said;
+        EXPECT_NE(said.find("walk: "), std::string::npos) << said;
     }
 }
 
-TEST(pack_picture_check, a_3d_scenes_own_cockpit_in_full_colour_is_told) {
+TEST(pack_picture_check, a_3d_scenes_own_cockpit_in_full_colour_is_taken) {
     const auto pack = pack_with_dials("pcheck_scene_cockpit");
     for (const char* own : {"seat", "seat_dial"})
         fs::copy_file(pack / "pictures/dial.png", pack / "pictures" / (std::string(own) + ".png"));
@@ -564,16 +575,13 @@ TEST(pack_picture_check, a_3d_scenes_own_cockpit_in_full_colour_is_told) {
         in["cockpits"]["seat"]["layout"] = "seat";
         in["cockpits"]["seat"]["picture"] = "seat";
     });
-    EXPECT_FALSE(says(lines_of(pack), {"is a full-colour picture"})) << joined(lines_of(pack));
     make_full_colour(pack / "pictures/seat.png");
     make_full_colour(pack / "pictures/seat_dial.png");
+    EXPECT_TRUE(says(lines_of(pack), {"format = 12"})) << joined(lines_of(pack));
+    say_full_colour(pack);
     const auto lines = lines_of(pack);
-    EXPECT_TRUE(says(lines, {"scenes/3d/ashgate_hail.json", "cockpits.seat 'picture'",
-                             "pictures/seat.png is a full-colour picture"}))
-        << joined(lines);
-    EXPECT_TRUE(says(lines, {"layouts/cockpits/seat.json", "dials[0]",
-                             "pictures/seat_dial.png is a full-colour picture"}))
-        << joined(lines);
+    EXPECT_FALSE(says(lines, {"seat_dial.png"})) << joined(lines);
+    EXPECT_FALSE(says(lines, {"error"})) << joined(lines);
 }
 
 TEST(pack_picture_check, a_trading_page_with_no_palette_is_refused_and_one_with_a_palette_is_not) {

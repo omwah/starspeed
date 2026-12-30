@@ -854,6 +854,9 @@ core::result<cockpit_content> read_cockpit_content_json(std::string_view text,
     if (const auto* v = list_at(in, "full_colour");
         v && !r.plain_name(*v, out.full_colour, "'full_colour'"))
         return done();
+    // (A cockpit in full colour alone may be named by either key.)
+    if (out.picture.empty())
+        out.picture = std::exchange(out.full_colour, {});
     if (const auto* v = list_at(in, "bracket_picture");
         v && !r.plain_name(*v, out.bracket_picture, "'bracket_picture'"))
         return done();

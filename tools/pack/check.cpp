@@ -3636,12 +3636,58 @@ private:
         if (const auto& room = content().engine_room())
             over("layouts/engine_room.json", "pictures.full_colour",
                  room->layout.pictures.full_colour, room->layout.pictures.backdrop, "backdrop");
-        over("content/cockpit.json", "'full_colour'", content().cockpit().full_colour,
-             content().cockpit().picture, "picture");
+        const auto& cockpit = content().cockpit();
+        over("content/cockpit.json", "'full_colour'", cockpit.full_colour, cockpit.picture,
+             "picture");
+        const auto layout = content().cockpit_layout();
+        const auto space = layout ? layout->space : core::layout_space{};
+        if (cockpit.full_colour.empty())
+            check_full_colour_alone("content/cockpit.json", "'picture'", cockpit.picture, &space);
+        check_full_colour_alone("content/cockpit.json", "'bracket_picture'",
+                                cockpit.bracket_picture, &space);
+        if (layout)
+            check_cockpit_pictures(*layout, "layouts/cockpit.json");
     }
 
-    /// The pictures of the cockpit and of the trading page that are in full colour where the game
-    /// can draw only a palette picture (it refuses the pack, in the same words).
+    /// The pictures the cockpit layout `layout`, read from `file`, names.
+    void check_cockpit_pictures(const games::screens::cockpit_layout& layout,
+                                const std::string& file) {
+        using part = gp::named_picture::part;
+        for (const auto& one : gp::cockpit_pictures(layout, file)) {
+            check_full_colour_alone(one.file, one.place, one.name,
+                                    one.what == part::whole ? &layout.space : nullptr);
+            if (one.what != part::glow)
+                continue;
+            const std::string path = "pictures/" + one.name + ".png";
+            need_picture(one.file, one.place, one.name);
+            if (const auto f = facts_of(path);
+                f && (f->kind == picture_kind::palette || f->kind == picture_kind::grey))
+                add(one.file, one.place,
+                    core::tr("check.glow_must_be_full_colour", {path, kind_words(f->kind)}));
+        }
+    }
+
+    /// The picture `name`, which may be in full colour with no palette picture beside it: if it
+    /// is, the game draws full colour and says the pack format that brought it. One drawn as large
+    /// as `space` (null: a part of a screen) has its shape.
+    void check_full_colour_alone(const std::string& file, const std::string& place,
+                                 const std::string& name, const core::layout_space* space) {
+        const std::string path = "pictures/" + name + ".png";
+        const auto f = name.empty() ? std::nullopt : facts_of(path);
+        if (!f || f->kind == picture_kind::palette || f->kind == picture_kind::grey)
+            return;
+        if (manifest_ && !(manifest_->display && manifest_->display->truecolour))
+            add_warning(file, place, core::tr("check.full_colour_in_nearest", {path}));
+        if (manifest_ && manifest_->format < gp::full_colour_alone_format)
+            add(std::string(gp::manifest_file), "format",
+                core::tr("check.full_colour_alone_format",
+                         {file, path, std::to_string(gp::full_colour_alone_format)}));
+        if (space)
+            check_full_colour_size(file, place, path, *space);
+    }
+
+    /// The pictures of the trading page that are in full colour where the game can draw only a
+    /// palette picture (it refuses the pack, in the same words).
     void check_palette_only_pictures() {
         if (whole_ && numbers_read_)
             add_faults(gp::palette_picture_faults(files_, content()));
@@ -4789,8 +4835,9 @@ private:
                     if (!layout || name.empty())
                         return false;
                     const auto picture = c.picture(name);
-                    return picture && picture->width == layout->space.width &&
-                           picture->height == layout->space.height;
+                    return picture && (picture->format == content::pixel_format::rgba8 ||
+                                       (picture->width == layout->space.width &&
+                                        picture->height == layout->space.height));
                 };
                 const auto* own =
                     layout && cockpit.craft >= 0 ? layout->craft_of(cockpit.craft) : nullptr;
@@ -4819,15 +4866,14 @@ private:
                 if (!cockpit.picture.empty() && !c.picture(cockpit.picture))
                     add(file, at + " 'picture'",
                         core::tr("check.there_no_picture_pictures_png", {cockpit.picture}));
-                add_faults(
-                    gp::cockpit_picture_faults(files, cockpit.picture, file, at + " 'picture'"));
+                check_full_colour_alone(file, at + " 'picture'", cockpit.picture, nullptr);
                 if (const auto bytes = files.read(named))
                     if (const auto own = games::screens::read_cockpit_layout(
                             std::string_view(reinterpret_cast<const char*>(bytes->data()),
                                              bytes->size()),
                             named);
                         own && told_.insert("dials|" + named).second)
-                        add_faults(gp::dial_picture_faults(files, *own, named));
+                        check_cockpit_pictures(*own, named);
             }
         }
         if (set.system) {

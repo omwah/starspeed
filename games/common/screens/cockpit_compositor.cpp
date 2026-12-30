@@ -60,16 +60,33 @@ void cockpit_compositor::fill(int x, int y, int w, int h, std::uint8_t colour) {
 
 void cockpit_compositor::compose_panel(std::span<const std::uint8_t> panel,
                                        const content::image& cockpit,
-                                       const panel_readings& readings,
-                                       const light_colours& lights) {
+                                       const panel_readings& readings, const light_colours& lights,
+                                       cockpit_view* full) {
     const auto& l = layout_;
+    // (Of a cockpit in full colour alone the bytes hold only what is live.)
+    const bool alone = full && full->alone();
     // (A panel of another size than the picture is copied only as far as the picture goes.)
     std::copy_n(panel.begin(), std::min(panel.size(), picture_.size()), picture_.begin());
     // The picture has the gauge parts in the place of the view: the view is cleared.
     fill(l.window.x, l.window.y, l.window.w, l.window.h, 0);
+    if (alone) {
+        // The dark rows of the meter, and a cell for each missile there is room for.
+        if (l.meter_shown) {
+            const int span = readings.gun_delay > 0 ? readings.gun_delay : l.meter_full;
+            const long long wait = std::max(readings.gun_wait, 0);
+            const long long rows =
+                l.meter_full <= 0 ? (wait + 0x1F) >> 5 : (wait * l.meter.h + span - 1) / span;
+            fill(l.meter.x, l.meter.y, l.meter.w,
+                 static_cast<int>(std::min<long long>(rows, l.meter.h)), lights[0]);
+        }
+        for (int i = 0; l.crosses_shown && i < 2 * l.missiles_per_row; ++i)
+            fill(l.crosses.x + l.crosses.w - 4 * (i % l.missiles_per_row + 1),
+                 l.crosses.y + (i < l.missiles_per_row ? 6 : 0), 3, 4,
+                 i < readings.missiles ? lights[2] : lights[0]);
+    }
     // The gun's meter: the block goes bright, then dark from the top by what is still to wait.
     // (A meter, crosses or fuel gauge the layout leaves out leaves the picture as it is there.)
-    if (l.meter_shown && l.meter_full > 0) {
+    if (!alone && l.meter_shown && l.meter_full > 0) {
         // (In proportion: all of it is dark at the shot's delay, or at the layout's wait where the
         // game does not say; any wait darkens a row, and more than there is darkens all of them.
         // The rows still lit keep the picture, its dark-light colour turned bright; the dark ones
@@ -88,7 +105,7 @@ void cockpit_compositor::compose_panel(std::span<const std::uint8_t> panel,
                 else if (pixel == lights[0])
                     pixel = lights[2];
             }
-    } else if (l.meter_shown) {
+    } else if (!alone && l.meter_shown) {
         const int dark_rows = static_cast<int>(std::min<long long>(
             (static_cast<long long>(readings.gun_wait) + 0x1F) >> 5, l.meter.h));
         for (int y = 0; y < l.meter.h; ++y)
@@ -106,9 +123,10 @@ void cockpit_compositor::compose_panel(std::span<const std::uint8_t> panel,
     // five to a row, the rows four high and six apart; nothing lit outside the picture).
     const auto lit = lights[2], dark = lights[0];
     const int crosses_end = l.crosses.x + l.crosses.w;
-    if (l.crosses_shown)
+    const bool crosses = l.crosses_shown && !alone;
+    if (crosses)
         swap(l.crosses.x, l.crosses.y, l.crosses.w, l.crosses.h, lit, dark);
-    if (const int carried = readings.missiles; l.crosses_shown && carried > 0) {
+    if (const int carried = readings.missiles; crosses && carried > 0) {
         // (A row is as wide as its missiles, which the box of the crosses may exceed.)
         const int row = 4 * l.missiles_per_row;
         int w = std::min(carried, 2 * l.missiles_per_row) * 4;
@@ -131,8 +149,13 @@ void cockpit_compositor::compose_panel(std::span<const std::uint8_t> panel,
     const auto* const motion =
         s.true_speed.shown && readings.true_speed ? &*readings.true_speed : nullptr;
     const int down = down_at(motion ? motion->speed : readings.speed);
-    fill(s.x, s.top, s.w, s.h, 0);
-    put(cockpit, s.cut_x, s.cut_y, s.w, s.h, s.x, down + s.top, s.max_y);
+    if (alone) {
+        full->lay_own_piece({s.cut_x, s.cut_y, s.w, s.h}, s.x, down + s.top,
+                            {0, 0, width(), s.max_y + 1});
+    } else {
+        fill(s.x, s.top, s.w, s.h, 0);
+        put(cockpit, s.cut_x, s.cut_y, s.w, s.h, s.x, down + s.top, s.max_y);
+    }
     if (motion) {
         const auto& mark = s.true_speed;
         const int x = s.x - mark.overhang, across = s.w + 2 * mark.overhang;
@@ -164,13 +187,20 @@ void cockpit_compositor::compose_panel(std::span<const std::uint8_t> panel,
     // The fuel: the gauge sinks as the tank empties; a line runs down the side of it.
     if (const auto& f = l.fuel; l.fuel_shown) {
         const int fuel = std::clamp(readings.fuel, 0, full_tank);
-        fill(f.x, s.top, f.w, f.h, 0);
+        if (!alone)
+            fill(f.x, s.top, f.w, f.h, 0);
         for (int y = s.top; y <= f.max_y; ++y)
             if (holds(f.line_x, y))
                 at(f.line_x, y) = f.line_colour;
-        put(cockpit, f.cut_x, s.cut_y, f.cut_w, f.h, f.x,
-            (full_tank - fuel) * f.travel / full_tank + s.top, f.max_y);
+        const int y = (full_tank - fuel) * f.travel / full_tank + s.top;
+        if (alone)
+            full->lay_own_piece({f.cut_x, s.cut_y, f.cut_w, f.h}, f.x, y,
+                                {0, 0, width(), f.max_y + 1});
+        else
+            put(cockpit, f.cut_x, s.cut_y, f.cut_w, f.h, f.x, y, f.max_y);
     }
+    if (alone)
+        return;
     // The line the target's hull bar goes on, and the message bar under the view, are clear.
     fill(l.hull_bar.clear_from, l.hull_bar.y, l.hull_bar.clear_to - l.hull_bar.clear_from + 1, 1,
          0);
@@ -261,7 +291,7 @@ int floor_divide(int a, int b) {
 } // namespace
 
 void cockpit_compositor::draw_dials(std::span<const std::shared_ptr<const content::image>> sheets,
-                                    std::span<const dial_state> states) {
+                                    std::span<const dial_state> states, cockpit_view* full) {
     for (int i = 0; i < layout_.dial_count && i < static_cast<int>(cockpit_dial::most); ++i) {
         const auto k = static_cast<std::size_t>(i);
         if (k >= sheets.size() || k >= states.size() || !sheets[k])
@@ -269,9 +299,21 @@ void cockpit_compositor::draw_dials(std::span<const std::shared_ptr<const conten
         const auto& d = layout_.dials[k];
         const auto& sheet = *sheets[k];
         const auto& s = states[k];
+        const auto lay = [&](int cut_x, int cut_y, int w, int h, const cockpit_point& at) {
+            if (sheet.format != content::pixel_format::rgba8) {
+                put(sheet, cut_x, cut_y, w, h, at.x, at.y, height_ - 1);
+                return;
+            }
+            // (A frame that is not wholly in the sheet is not there to be drawn.)
+            if (full && cut_x >= 0 && cut_y >= 0 && cut_x + w <= sheet.width &&
+                cut_y + h <= sheet.height)
+                full->lay_piece({.from = sheets[k],
+                                 .cut = {cut_x, cut_y, w, h},
+                                 .at = {at.x, at.y, w, h},
+                                 .over = true});
+        };
         const auto frame = [&](const cockpit_point& cut, int step_x = 0, int step_y = 0) {
-            put(sheet, cut.x + step_x, cut.y + step_y, d.frame_w, d.frame_h, d.at.x, d.at.y,
-                height_ - 1);
+            lay(cut.x + step_x, cut.y + step_y, d.frame_w, d.frame_h, d.at);
         };
         const auto needle = [&](int number) {
             const int n = std::clamp(number, 0, d.needles - 1);
@@ -280,9 +322,8 @@ void cockpit_compositor::draw_dials(std::span<const std::shared_ptr<const conten
         };
         const auto plate = [&](bool lit) {
             if (d.plate.has && d.plate.laid)
-                put(sheet, lit ? d.plate.cut.x : d.plate.cut_dim.x,
-                    lit ? d.plate.cut.y : d.plate.cut_dim.y, d.plate.w, d.plate.h, d.plate.at.x,
-                    d.plate.at.y, height_ - 1);
+                lay(lit ? d.plate.cut.x : d.plate.cut_dim.x,
+                    lit ? d.plate.cut.y : d.plate.cut_dim.y, d.plate.w, d.plate.h, d.plate.at);
         };
         if (d.what == cockpit_dial::kind::plate) {
             plate(s.fitted);
@@ -495,7 +536,8 @@ void cockpit_compositor::points(const flight::starfield& stars, int view_h) {
 }
 
 void cockpit_compositor::start_missile_panel(std::span<const std::uint8_t> panel, bool turret,
-                                             const cockpit_layout::missile_place* place) {
+                                             const cockpit_layout::missile_place* place,
+                                             bool alone) {
     const auto& m = place ? *place : layout_.missile;
     const int view_h = turret ? height() : m.view_h;
     if (turret)
@@ -504,7 +546,7 @@ void cockpit_compositor::start_missile_panel(std::span<const std::uint8_t> panel
         std::copy_n(panel.begin(), std::min(panel.size(), picture_.size()), picture_.begin());
     fill(0, 0, width(), view_h, 0);
     // The radar's field is clear for the marks (a panel that shows none keeps its picture).
-    if (m.show_radar)
+    if (m.show_radar && !alone)
         fill(m.radar_x, m.radar_y, m.radar_w > 0 ? m.radar_w : radar_drawing_w(layout_),
              m.radar_h > 0 ? m.radar_h : radar_drawing_h(layout_), 0);
 }
@@ -512,8 +554,24 @@ void cockpit_compositor::start_missile_panel(std::span<const std::uint8_t> panel
 void cockpit_compositor::missile_gauges(const content::image& picture,
                                         std::span<const dark_place> dark,
                                         const craft_readings& craft,
-                                        const cockpit_layout::missile_place* place) {
+                                        const cockpit_layout::missile_place* place,
+                                        cockpit_view* full) {
     const auto& m = place ? *place : layout_.missile;
+    if (full && full->alone()) {
+        if (m.show_bars)
+            for (const auto& bar : dark)
+                if (bar.w > 0 && bar.h > 0)
+                    full->shade({bar.x, bar.y, bar.w, bar.h});
+        const auto rise = [&](bool shown, const cockpit_cut& piece, int by) {
+            if (shown)
+                full->lay_own_piece({piece.cut_x, piece.cut_y, m.piece_w, m.piece_h}, piece.x,
+                                    m.piece_base - by, {0, 0, width(), m.gauges_max_y + 1});
+        };
+        rise(m.show_hull, m.hull, craft.hull_rise);
+        rise(m.show_speed, m.speed, craft.speed_rise);
+        rise(m.show_charge, m.charge, craft.charge_rise);
+        return;
+    }
     const int down = height();
     for (const auto& bar : m.show_bars ? dark : std::span<const dark_place>{})
         for (const auto& colours : m.dark_bar)
@@ -604,6 +662,8 @@ void cockpit_compositor::show(render::renderer& r, cockpit_view* under) {
     if (world_ != world_state::drawn) {
         world_ = world_state::none;
         r.draw_sprite({}, 0, 0, shown_);
+        if (under)
+            under->lay_over(r);
         return;
     }
     world_ = world_state::none;
@@ -631,6 +691,8 @@ void cockpit_compositor::show(render::renderer& r, cockpit_view* under) {
     r.draw_sprite({}, 0, 0, shown_);
     r.keep_world(w);
     w.clear();
+    if (under)
+        under->lay_over(r);
 }
 
 void cockpit_compositor::shake(render::renderer& r, const core::layout_space& space, int pixels) {

@@ -993,9 +993,20 @@ public:
         if (cockpit_.picture.empty())
             return std::nullopt;
         const auto shown = picture(cockpit_.picture);
-        if (!shown || !shown->pal)
+        if (!shown)
             return std::nullopt;
         formats::palette_range range;
+        if (shown->format == content::pixel_format::rgba8) {
+            // (One in full colour has none: the numbers mean the game's own.)
+            const auto own = game_colours();
+            if (!own || !*own)
+                return std::nullopt;
+            range.first = 0, range.last = 255;
+            range.colors = **own;
+            return range;
+        }
+        if (!shown->pal)
+            return std::nullopt;
         range.first = shown->pal_first;
         range.last = shown->pal_last;
         range.colors = *shown->pal;

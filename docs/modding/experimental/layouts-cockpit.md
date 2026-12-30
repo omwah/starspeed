@@ -24,8 +24,9 @@ in the original games.
 
 ## What the cockpit is drawn from
 
-The cockpit's picture, the missile's panel and the bay's doors are pictures of the space's size: a picture of another
-size is not drawn (a cockpit picture of another size gives the plain view instead). The panel's instruments are cut
+The cockpit's picture and the missile's panel may be [in full colour](ship-content.md#a-cockpit-in-full-colour) or
+palette pictures. A palette picture, and the picture of the bay's doors, is of the space's size: one of another size is
+not drawn (a cockpit picture of another size gives the plain view instead). The panel's instruments are cut
 from places of the cockpit picture (`slider.cut`, `fuel.cut_x`), and those of the missile's panel from places of its
 picture (`missile.hull`, `missile.speed`, `missile.charge`).
 
@@ -172,13 +173,35 @@ more room.
   plane is from its eye, 64 to 4096, in the display's units (default 256). The target is drawn from the same slant;
   a longer focal draws it larger, so a display 1.6 times the size wants 1.6 times 256.
 
+## Glows
+
+`glows` are small pictures laid over the cockpit that brighten and fade, for a lamp, a strip or a button that glows. They
+work over a cockpit of either kind.
+
+```json
+"glows": [
+  {"picture": "glow_strip", "at": [24, 300], "light": "run", "step": 0},
+  {"picture": "glow_strip", "at": [24, 312], "light": "run", "step": 1},
+  {"picture": "lamp_halo", "at": [600, 410], "size": [24, 24], "light": "pulse"}
+]
+```
+
+- `picture` is an RGB or RGBA picture of the pack: paint the light as it is at its brightest, on a clear ground. How
+  solid a pixel is says how much of it covers the cockpit.
+- `at` is where its top left corner goes, and `size` how large it is drawn (left out: a pixel to a unit). Both lie inside
+  the space.
+- `light` is what it follows: `run` (left out, this) is the red glow that runs along five lamps, and `step`, 0 to 4, which of the
+  five it is; `flash`, `pulse`, `amber` and `blue` are the four blinking lights.
+
+There may be any number of them. A pack with `glows` says `format = 12`.
+
 ## Dials
 
 `dials` (at most 4) are instruments that show one reading with a needle, drawn from frames of a picture of the pack.
-Every dial has a `picture` (the plain name of one of the pack's pictures), a `frame` size (default 64 x 64), its
+Every dial has a `picture` (the plain name of one of the pack's pictures, in full colour or a palette picture), a `frame` size (default 64 x 64), its
 `at` (where the first frame's top left corner is laid), the `needles` (`count` of them, `columns` to a row, from
 `cut`, in the order of their numbers) and its `face` (where the lit dial is cut from). A dial's frames are laid one
-over another, so the pictures use colour 0 for what lets the one below show.
+over another, so what lets the one below show is colour 0 of a palette picture, and clear in one with alpha.
 
 - A `gauge` (`"kind": "gauge"`) lays its face and the needle frame its reading gives: `source` is what it reads
   (as a bar's: gauge, power, shield_front, shield_back, drive, plating, fuel, hull, and also `speed`, the ship's speed
@@ -255,9 +278,9 @@ each kind its own, with `crafts` (at most 8):
   empty at a full reading). `speed_full` is the speed at which the speed's piece is whole, and no speed takes it
   higher; left out, the piece is whole at 200 and a faster craft's rises past it, as in the original games.
 - `panel` is the plain name of a picture of the game, the size of the space, that the craft is flown from and its pieces
-  are cut from (left out: the missile's panel). `frame` is the plain name of one laid over the view, over the ships and
-  their meshes and under the sight and the radar: colour 0 lets the view show, so it can hold a canopy's struts or an
-  armoured shell's plates. A picture of another size is not used; a name the game has no picture of is none.
+  are cut from, in full colour or a palette picture (left out: the missile's panel). `frame` is the plain name of one laid over the view, over the ships and
+  their meshes and under the sight and the radar: colour 0, or a clear pixel in full colour, lets the view show, so it can hold a canopy's struts or an
+  armoured shell's plates. A palette picture of another size is not used; a name the game has no picture of is none.
 - Everything else of the flown craft's view (the sky, the dust, the sight, the beams, the white-out of a hit) is the
   layout's.
 

@@ -231,6 +231,7 @@ std::unique_ptr<ui::screen> wide_campaign_scenes::scene3d_screen_of(
             a.view = self->fights_part().cockpit_view;
             a.layout = game_layout;
             a.dial_sheets = self->dial_sheets_in_use();
+            a.glow_pictures = self->glow_pictures_of(a.layout);
             a.lights = self->fights_part().lights;
             for (std::size_t i = 0; i < a.glow_shades.size(); ++i)
                 a.glow_shades[i] = static_cast<std::uint16_t>(self->fights_part().glow_shades[i]);
@@ -254,14 +255,9 @@ std::unique_ptr<ui::screen> wide_campaign_scenes::scene3d_screen_of(
                                         std::to_string(layout->space.height),
                                         std::to_string(game_layout.space.width),
                                         std::to_string(game_layout.space.height)}));
-        auto faults = pack::dial_picture_faults(self->files(), *layout, path);
-        if (faults.empty())
-            faults = pack::cockpit_picture_faults(self->files(), c.picture, cockpits_of,
-                                                  "cockpits." + c.id + " 'picture'");
-        if (!faults.empty())
-            return std::unexpected(faults.front().error());
         if (!c.picture.empty()) {
-            auto picture = self->content_->picture(c.picture);
+            auto [picture, full] =
+                self->laid_picture_of(c.picture, layout->space, screens::changing_entries(*layout));
             if (!picture)
                 return core::fail(
                     core::errc::not_found,
@@ -271,10 +267,13 @@ std::unique_ptr<ui::screen> wide_campaign_scenes::scene3d_screen_of(
                     core::errc::invalid,
                     core::tr("campaign_scene3d.pictures_png_not_size_space", {c.picture, path}));
             a.picture = std::move(picture);
+            if (full)
+                a.view = std::make_shared<screens::cockpit_picture>(std::move(full), true);
         }
         for (int i = 0; i < layout->dial_count; ++i)
             a.dial_sheets.push_back(self->content_->picture(
                 std::string(layout->dials[static_cast<std::size_t>(i)].sheet_name())));
+        a.glow_pictures = self->glow_pictures_of(*layout);
         a.blink_tables = self->fights_part().blink_tables;
         a.layout = std::move(*layout);
         return a;
@@ -286,17 +285,15 @@ std::unique_ptr<ui::screen> wide_campaign_scenes::scene3d_screen_of(
             // (A craft is looked out of from its middle, over its own panel or the missile's.)
             const auto layout = self->cockpit_layout_in_use();
             const auto whole = [&](const std::shared_ptr<const content::image>& picture) {
-                return picture && picture->width == layout.space.width &&
-                       picture->height == layout.space.height;
+                return picture && (picture->format == content::pixel_format::rgba8 ||
+                                   (picture->width == layout.space.width &&
+                                    picture->height == layout.space.height));
             };
             if (const auto* own = layout.craft_of(c.craft);
                 c.craft >= 0 && own && !own->panel.empty() &&
                 whole(self->content_->picture(own->panel)))
                 return look;
-            if (!self->fights_part().missile_panel &&
-                !self->fights_part().bracket_picture_name.empty())
-                self->fights_part().missile_panel =
-                    self->content_->picture(self->fights_part().bracket_picture_name);
+            self->load_missile_panel();
             if (!whole(self->fights_part().missile_panel))
                 return core::fail(
                     core::errc::not_found,
@@ -466,19 +463,29 @@ std::unique_ptr<ui::screen> wide_campaign_scenes::scene3d_screen_of(
     {
         const auto layout = self->cockpit_layout_in_use();
         const auto fits = [&](std::shared_ptr<const content::image> picture) {
-            return picture && picture->width == layout.space.width &&
-                           picture->height == layout.space.height
+            return picture && (picture->format == content::pixel_format::rgba8 ||
+                               (picture->width == layout.space.width &&
+                                picture->height == layout.space.height))
                        ? picture
                        : nullptr;
         };
-        if (!self->fights_part().missile_panel && !self->fights_part().bracket_picture_name.empty())
-            self->fights_part().missile_panel =
-                self->content_->picture(self->fights_part().bracket_picture_name);
+        self->load_missile_panel();
         a.cockpit.missile_panel = fits(self->fights_part().missile_panel);
-        for (const auto& craft : layout.crafts)
-            a.cockpit.crafts.push_back(
-                {craft.panel.empty() ? nullptr : fits(self->content_->picture(craft.panel)),
-                 craft.frame.empty() ? nullptr : fits(self->content_->picture(craft.frame))});
+        a.cockpit.missile_view = self->fights_part().missile_view;
+        for (const auto& craft : layout.crafts) {
+            scene3d::screen::assets::cockpit_art::craft_pictures art;
+            if (!craft.panel.empty()) {
+                auto laid = self->laid_picture_of(craft.panel, layout.space,
+                                                  screens::changing_entries(layout));
+                art.panel = fits(std::move(laid.entries));
+                if (laid.full)
+                    art.view =
+                        std::make_shared<screens::cockpit_picture>(std::move(laid.full), true);
+            }
+            if (!craft.frame.empty())
+                art.frame = fits(self->content_->picture(craft.frame));
+            a.cockpit.crafts.push_back(std::move(art));
+        }
         if (!self->fights_part().cockpit)
             self->fights_part().cockpit = self->load_cockpit();
         if (self->fights_part().cockpit && self->fights_part().cockpit->pal)

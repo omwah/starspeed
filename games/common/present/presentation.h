@@ -238,6 +238,9 @@ public:
     /// Whether its painters draw meshes onto an RGBA layer (`paint_target::rgba`) that a screen
     /// puts over its picture. (The original games' presentation does not.)
     virtual bool draws_meshes() const { return false; }
+    /// Whether what it draws with shows pictures in full colour as they are (the original games'
+    /// draws palette entries alone).
+    virtual bool draws_full_colour() const { return false; }
     /// Whether a graphics card draws its meshes.
     virtual bool meshes_on_gpu() const { return false; }
     /// Whether its models are drawn with the patterns and markings a pack gives them (none: with a

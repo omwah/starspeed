@@ -109,12 +109,11 @@ is clean has none. It reads and judges:
   pack that says `format = 11` or later; a *warning* is given where such a pack has no palette for the talk's words, or
   the terrain gives `turns`, as its colours do not turn. A scene that cannot be read is told in its reader's words,
   naming its file.
-  So is a picture in full colour that would stop the game: the cockpit's `picture` and `bracket_picture`, a dial's
-  `picture`, a craft's `panel`, and the trading page's backdrop and sheet where neither is a palette picture.
+  So is a picture in full colour that would stop the game: the trading page's backdrop and sheet where neither is a palette picture.
   A `full_colour` beside one of these, in the cockpit or in a form's skin, that is not there or is not an RGB or RGBA
   picture is a problem too, and one of another shape than the palette picture or coarser than it is a warning.
   A part of a form's skin, or the `sheet` of `rules/fight_effects.json`, that is in full colour in a pack that does not
-  say `format = 11` or later is a problem, and so is a picture of [the ending](layouts-ending.md#an-ending-in-full-colour).
+  say `format = 11` or later is a problem (one of the cockpit's needs `format = 12`), and so is a picture of [the ending](layouts-ending.md#an-ending-in-full-colour).
   In a game without `truecolour = true`, and with no room or sprite in full colour, such an ending is a warning: it is
   shown in the nearest colours. So is a
   `pictures/ending.png` in full colour in a pack that has no palette for the colour numbers of its layout. A
