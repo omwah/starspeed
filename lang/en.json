@@ -3096,6 +3096,13 @@
 
   "pattern.picture_x_pixels_each_side": "the picture is {0} x {1} pixels. Each side must be 16, 32, 64, 128, 256, 512 or 1024 pixels, for example 256 x 256; a detail texture for a round body is six such squares one under another, for example 256 x 1536",
 
+  "palette_pictures.dial": "{0} is a full-colour picture, and the cockpit cannot cut a dial from one: its pixels would be taken for colour numbers and drawn as noise. A dial's picture must be a palette picture (an 8-bit PNG with a palette). Bring it onto the palette of a picture of the pack, for example with: starspeed-pack picture <in.png> {0} --palette pictures/title.png",
+  "palette_pictures.craft_panel": "{0} is a full-colour picture, and a craft's panel cannot be drawn from one: its pixels would be taken for colour numbers and drawn as noise. A panel must be a palette picture (an 8-bit PNG with a palette). Bring it onto the palette of a picture of the pack, for example with: starspeed-pack picture <in.png> {0} --palette pictures/title.png",
+  "palette_pictures.bracket": "{0} is a full-colour picture, and the missile's panel and the bracket around the target cannot be drawn from one: its pixels would be taken for colour numbers and drawn as noise. It must be a palette picture (an 8-bit PNG with a palette). Bring it onto the palette of a picture of the pack, for example with: starspeed-pack picture <in.png> {0} --palette pictures/title.png",
+  "palette_pictures.cockpit": "{0} is a full-colour picture, and the cockpit's instruments cannot be drawn on one: its pixels would be taken for colour numbers and drawn as noise. 'picture' must be a palette picture (an 8-bit PNG with a palette), and one in full colour is named beside it, for example \"picture\": \"cockpit\", \"full_colour\": \"cockpit_full\".",
+  "palette_pictures.scene_cockpit": "{0} is a full-colour picture, and the instruments of a 3D scene's cockpit cannot be drawn on one: its pixels would be taken for colour numbers and drawn as noise. It must be a palette picture (an 8-bit PNG with a palette). Bring it onto the palette of a picture of the pack, for example with: starspeed-pack picture <in.png> {0} --palette pictures/title.png",
+  "palette_pictures.trade": "neither the backdrop {0} nor the sheet {1} is a palette picture, so the trading page has no colours for its words and boxes and cannot be shown. One of the two must be a palette picture (an 8-bit PNG with a palette); the other may be in full colour. Bring one onto the palette of a picture of the pack, for example with: starspeed-pack picture <in.png> {1} --palette pictures/title.png",
+
   "pause_menu.leave_practice": "Leave practice",
   "pause_menu.save_game": "Save game",
   "pause_menu.load_game": "Load game",

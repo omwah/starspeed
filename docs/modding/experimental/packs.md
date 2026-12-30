@@ -1418,6 +1418,12 @@ that palette, the 256 entries of the pack's palette pictures (the example's is m
   (a page's `space`), never fitted to it. Make each at the size of its place. `check` warns of one
   that is more than twice as wide or as high as the space it is drawn in.
 
+- **A picture that is refused.** Some pictures are put together from colour numbers, and one in full colour there stops
+  the game as it loads, with a message that names the file and the place: the `picture` and `bracket_picture` of
+  `content/cockpit.json`, the `picture` of a dial and the `panel` of a craft in `layouts/cockpit.json` (a 3D scene's own
+  cockpit in `layouts/cockpits/` stops only the scene), and `layouts/trade.json` where neither the backdrop nor the
+  sheet is a palette picture. `check` says the same.
+
 An image generator gives full-colour pictures, much larger than the screen. `starspeed-pack picture`
 scales one to the size asked for and writes it on the palette of a picture of the pack
 ([the pack tool](pack-tool.md#picture)); the example's `tools/pictures.py` does the same for its

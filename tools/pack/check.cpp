@@ -43,6 +43,7 @@
 #include "games/wide/pack/pack_front_end.h"
 #include "games/wide/pack/pack_game.h"
 #include "games/wide/pack/pack_module.h"
+#include "games/wide/pack/palette_pictures.h"
 #include "games/wide/pack/window_layout_json.h"
 #include "games/wide/pack/withheld_screens.h"
 #include "games/wide/present/mesh_painter.h"
@@ -57,6 +58,7 @@
 #include "games/wide/scene3d/scene3d_screen.h"
 #include "games/wide/scene3d/scene3d_script.h"
 #include "games/wide/scene3d/scene3d_set.h"
+#include "games/wide/screens/cockpit_layout_json.h"
 #include "games/wide/screens/wide_fight_parts_maker.h"
 #include "games/wide/supply/body_layout_json.h"
 #include "games/wide/supply/boxes_layout_json.h"
@@ -201,6 +203,7 @@ public:
             check_palettes();
             check_sizes();
             check_full_colour_screens();
+            check_palette_only_pictures();
             check_trade_cuts();
             check_talk_cuts();
             check_talk_text();
@@ -298,6 +301,12 @@ private:
     /// Notes something the game runs with but the author would want to know.
     void add_warning(std::string file, std::string place, std::string what) {
         found_.push_back({std::move(file), std::move(place), std::move(what), true});
+    }
+
+    /// Notes the pictures that are in full colour where the game can draw only a palette picture.
+    void add_faults(const std::vector<gp::picture_fault>& faults) {
+        for (const auto& fault : faults)
+            add(fault.file, fault.place, fault.what);
     }
 
     /// Notes what a reader said is wrong. A reader names its file and the place in it, often as
@@ -3223,6 +3232,13 @@ private:
              content().cockpit().picture, "picture");
     }
 
+    /// The pictures of the cockpit and of the trading page that are in full colour where the game
+    /// can draw only a palette picture (it refuses the pack, in the same words).
+    void check_palette_only_pictures() {
+        if (whole_ && numbers_read_)
+            add_faults(gp::palette_picture_faults(files_, content()));
+    }
+
     /// A layout's pictures and cuts are drawn at their own size in the layout's units: one more
     /// than twice as wide or as high as the space it is drawn in is a warning (a picture made by an
     /// image generator at its own size, not scaled to the space).
@@ -4269,6 +4285,15 @@ private:
                 if (!cockpit.picture.empty() && !c.picture(cockpit.picture))
                     add(file, at + " 'picture'",
                         core::tr("check.there_no_picture_pictures_png", {cockpit.picture}));
+                add_faults(
+                    gp::cockpit_picture_faults(files, cockpit.picture, file, at + " 'picture'"));
+                if (const auto bytes = files.read(named))
+                    if (const auto own = games::screens::read_cockpit_layout(
+                            std::string_view(reinterpret_cast<const char*>(bytes->data()),
+                                             bytes->size()),
+                            named);
+                        own && told_.insert("dials|" + named).second)
+                        add_faults(gp::dial_picture_faults(files, *own, named));
             }
         }
         if (set.system) {

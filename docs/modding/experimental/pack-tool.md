@@ -106,6 +106,8 @@ is clean has none. It reads and judges:
   `backdrop`, `pictures/ending.png` and the `picture` of `scenes/2d/ending.json`, and of
   every `scenes/2d/*.json` a conversation of `dialog/` names (`pan`, `terrain`, `ship_terrain`; one that names a scene
   that is not there is a problem too). A scene that cannot be read is told in its reader's words, naming its file.
+  So is a picture in full colour that would stop the game: the cockpit's `picture` and `bracket_picture`, a dial's
+  `picture`, a craft's `panel`, and the trading page's backdrop and sheet where neither is a palette picture.
   A `full_colour` beside one of these, in the cockpit or in a form's skin, that is not there or is not an RGB or RGBA
   picture is a problem too, and one of another shape than the palette picture or coarser than it is a warning.
   A **warning** is given for a palette picture of `pictures/` or `scenes/` whose palette differs from the pack's (that of
