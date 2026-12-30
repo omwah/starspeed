@@ -103,7 +103,7 @@ is clean has none. It reads and judges:
   only as a palette picture that is not one is a problem that says what the picture is and what to do
   (`starspeed-pack picture`): a page's `background` in `menus.json` (full colour, alpha or grey), a system's picture and
   the chart's `map` (full colour or alpha; a grey 8-bit picture is drawn there and is not reported), the engine room's
-  `backdrop`, `pictures/ending.png` and the `picture` of `scenes/2d/ending.json`, and of
+  `backdrop`, and the `picture` of
   every `scenes/2d/*.json` a conversation of `dialog/` names (`pan`, `terrain`, `ship_terrain`; one that names a scene
   that is not there is a problem too). A scene that cannot be read is told in its reader's words, naming its file.
   So is a picture in full colour that would stop the game: the cockpit's `picture` and `bracket_picture`, a dial's
@@ -111,7 +111,10 @@ is clean has none. It reads and judges:
   A `full_colour` beside one of these, in the cockpit or in a form's skin, that is not there or is not an RGB or RGBA
   picture is a problem too, and one of another shape than the palette picture or coarser than it is a warning.
   A part of a form's skin, or the `sheet` of `rules/fight_effects.json`, that is in full colour in a pack that does not
-  say `format = 11` or later is a problem. A `sheet` or its `.cuts.json` that is not there or cannot be read, or that
+  say `format = 11` or later is a problem, and so is a picture of [the ending](layouts-ending.md#an-ending-in-full-colour).
+  In a game without `truecolour = true` such an ending is a warning: it is shown in the nearest colours. A
+  `pictures/ending_glow.png` that is not in full colour or not as large as `pictures/ending.png`, and a scene an outcome
+  names that is not there or cannot be read, are problems. A `sheet` or its `.cuts.json` that is not there or cannot be read, or that
   lacks a strip a look names, is a warning: the fight is drawn without those sprites.
   A **warning** is given for a palette picture of `pictures/` or `scenes/` whose palette differs from the pack's (the entries
   its [colours file](packs.md#the-colours-file-coloursjson) gives, and those of the picture behind the menus) in some entries, naming them, and for a picture drawn whole (a page's `background`,

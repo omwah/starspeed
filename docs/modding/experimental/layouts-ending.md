@@ -33,16 +33,41 @@ their program, and one made-up fade, run by every outcome, stands for them here:
 | `text_colour` | the palette entry the words are drawn in; it fades from black to `text_shade` and back |
 | `fonts`, `text_font`, `title_font` | the fonts the words are in (`fonts/<fonts>.json`), and which of them, from 0, the words and the closing title take |
 | `stars` | `centre`, where the middle of the stars is drawn; `field`, the size they wrap in (16 to 512 each way: they are kept in 64ths of a unit in 16 bits); `spread` (1 to 8, default 1), how many times as far from the middle each is drawn, for a space larger than the field |
-| `scene` | where the corner of the scenes' pictures goes (`scenes/2d/ending.json`'s `picture` must be a palette picture too) |
+| `scene` | where the corner of the scenes' pictures goes (`scenes/2d/ending.json`'s `picture` may be a palette picture or [in full colour](#an-ending-in-full-colour)) |
 | `page` | the page of the outcome: the top left of its first line (`at`), and the `width` its lines are broken to fit |
 | `narration` | the same for the words set over the scene (a game whose page has none ignores it) |
 | `closing_title`, `closing_line` | the top left of the closing words, where a game has them |
 | `page_heading` | optional: the top left of the page's heading, which is the outcome's closing title in the title's font; without it, or for a page with no title, there is no heading |
 | `page_panel` | optional: a ground under the page for its words to be read on. `rect` (x, y, width, height) is filled with the palette entry `colour`, and a frame `edge` units wide (0 to 16, default 0: none) is drawn inside it in the words' colour, so it fades in and out with them. With `foot` (0 to 4096) it ends that many units under the page's last line, where that is above the bottom of `rect`, so a short page has a short ground. It is there only while the page is |
-| `planet` | the planet's part of the ending's picture (`cut`: x, y, width, height; it must lie in the picture, which is `pictures/ending.png` and must be a palette picture on [the game's palette](packs.md#the-games-palette), not a full-colour one), its `x`, and its top as it comes in (`start`), where it stops (`stop`, above `start`) and where it is gone (`gone`, above `stop`) |
-| `glow` | the first and last palette entries that start black as the planet comes in, for its glow to grow from |
+| `planet` | the planet's part of the ending's picture (`cut`: x, y, width, height; it must lie in the picture, which is `pictures/ending.png`: a palette picture on [the game's palette](packs.md#the-games-palette), or one [in full colour](#an-ending-in-full-colour)), its `x`, and its top as it comes in (`start`), where it stops (`stop`, above `start`) and where it is gone (`gone`, above `stop`) |
+| `glow` | the first and last palette entries that start black as the planet comes in, for its glow to grow from (a planet in full colour has [a glow of its own](#an-ending-in-full-colour)) |
 | `fades` | the colour fades (1 to 64): while one runs, the last entry of its `colours` goes from `from` to `to` in 64 steps, and the entries between its first and last are a gradient |
 | `outcomes` | the outcomes the game can end in, 1 to 16 (see below); each runs the fades of its first pass together, then its second, by their place in `fades` (at most 16 a pass) |
+
+### An ending in full colour
+
+The pictures of the ending may be RGB or RGBA PNGs: the planet's (`pictures/ending.png`) and those of the scenes it
+plays (the `picture` of `scenes/2d/ending.json` and of each scene an outcome names). Each may be of either kind, whatever
+the others are. What is clear in one is what its alpha says, and what is partly clear lets the stars through. Nothing
+is added to the record, whose colour numbers are still entries of a palette: that of `pictures/ending.png` where it is
+a palette picture, else [the game's palette](packs.md#the-games-palette), which the pack's
+[`colours.json`](packs.md#the-colours-file-coloursjson) can give.
+
+- **The planet's glow.** A planet in full colour has no colour numbers for `glow` and `fades` to change. Its lights are
+  a picture of their own, `pictures/ending_glow.png`: an RGB or RGBA PNG as large as `pictures/ending.png`, clear but for
+  what changes. The `cut` of the planet, or of the outcome, is taken from the same place of both. The planet comes in
+  without it, and it is laid over the planet more and more for as long as the outcome's fades run, until it is all there.
+  A glow with nothing clear turns the planet into another picture altogether. The colours of the fades (`from`, `to`,
+  `colours`) are then not used, only how many there are: each fade of a pass makes the pass longer. An outcome whose
+  glow is to look different has a `cut` of its own. Without the file the planet stays as it is drawn. The glow may also
+  lie over a palette planet, whose colours change under it.
+- **The words** fade in and out over what is behind them, and so does the ground of the page (`page_panel`). In an
+  ending of palette pictures alone their colour comes from black instead, and the ground is there at once.
+- **On a display of 256 colours** each pixel in full colour is shown in the nearest colour of the palette in use, and the
+  words fade from black.
+
+Full colour here needs `format = 11`, and `truecolour = true` under `[display]` to be seen as it is; `check` says what
+is missing.
 
 ### The outcomes
 
@@ -83,7 +108,7 @@ The ending needs no pointer: a key moves it on (from its page on, and over a sce
 (how long the scene's steps, the fades and the hold take) are not part of the record.
 
 A pack's catalogue of screens offers the ending only when the pack gives its record (`layouts/ending.json`), its
-picture (`pictures/ending.png`, which the planet is cut from) and its scene (`scenes/2d/ending.json`, a
+picture (`pictures/ending.png`, which the planet is cut from, with `pictures/ending_glow.png` if it has one) and its scene (`scenes/2d/ending.json`, a
 [flip-book](packs.md); one that goes on for ever is ended by a key once the words under it are set, so a scene like that
 needs `narration`). The words of the page are the outcomes' `paragraphs`, or what the rules of a module of the
 program write, see below.
