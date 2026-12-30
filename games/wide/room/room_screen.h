@@ -439,8 +439,8 @@ private:
     int entry_of(int colour) const { return places_now_ ? places_now_->entry(colour) : colour; }
     ui::kept_places places_;
     ui::colour_places* places_now_ = nullptr;
-    std::map<const animation::sprite_sheet*, std::bitset<256>> sheet_entries_;
-    std::optional<std::bitset<256>> backdrop_entries_;
+    std::map<std::shared_ptr<const animation::sprite_sheet>, std::bitset<256>> sheet_entries_;
+    std::optional<std::bitset<256>> backdrop_entries_; ///< and those of the windows' views
     /// Where in the room's width the menu of the choice `strip_stood_` stands: clear of who speaks.
     mutable ui::box_align strip_stands_ = ui::box_align::centre;
     mutable int strip_widest_ = 0; ///< and how wide it may grow there

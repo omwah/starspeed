@@ -1338,17 +1338,18 @@ void screen::place_colours(render::renderer& r) {
     }
     if (std::ranges::none_of(colours, ui::is_own_colour))
         return;
-    if (!backdrop_entries_)
+    if (!backdrop_entries_) {
         backdrop_entries_ =
             assets_.backdrop ? ui::entries_used(*assets_.backdrop) : std::bitset<256>();
+        for (const auto& pane : *panes_) // (made once, as the backdrop is)
+            *backdrop_entries_ |= ui::entries_used(pane.picture);
+    }
     auto used = *backdrop_entries_;
-    for (const auto& pane : *panes_)
-        used |= ui::entries_used(pane.picture);
     for (int i = 0; i < d.count(); ++i) {
         const auto& o = d.at(i);
         if (!o.sheet)
             continue;
-        const auto [at, fresh] = sheet_entries_.try_emplace(o.sheet.get());
+        const auto [at, fresh] = sheet_entries_.try_emplace(o.sheet);
         if (fresh)
             at->second = entries_drawn(*o.sheet);
         used |= at->second;

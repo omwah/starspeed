@@ -425,7 +425,7 @@ private:
     ui::scheme_finder scheme_;
     /// Puts the colours that are no entries, of what is drawn over the picture, in some that
     /// nothing in the picture as it stands is drawn in (`places_now_`: null where there is none).
-    void place_colours(render::renderer& r, const cockpit_panel_of* panel);
+    void place_colours(render::renderer& r);
     /// The entry `colour` is drawn in.
     int entry_of(int colour) const { return places_now_ ? places_now_->entry(colour) : colour; }
     ui::kept_places places_;

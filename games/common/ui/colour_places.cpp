@@ -1,6 +1,7 @@
 #include "games/common/ui/colour_places.h"
 
 #include <algorithm>
+#include <array>
 #include <cstddef>
 #include <limits>
 
@@ -11,10 +12,13 @@ constexpr std::size_t toolkit_first = 240; ///< the first entry of the toolkit's
 }
 
 std::bitset<256> entries_used(const content::image& picture) {
-    std::bitset<256> used;
+    std::array<bool, 256> found{};
     if (picture.format == content::pixel_format::indexed8)
         for (const auto pixel : picture.pixels)
-            used.set(pixel);
+            found[pixel] = true;
+    std::bitset<256> used;
+    for (std::size_t i = 0; i < found.size(); ++i)
+        used.set(i, found[i]);
     return used;
 }
 
@@ -66,6 +70,18 @@ int colour_places::entry(int colour) {
     return found_[colour] = static_cast<int>(best);
 }
 
+std::optional<int> colour_places::entry_alone(int colour) {
+    for (std::size_t i = toolkit_first; i-- > 1;)
+        if (!kept_.test(i)) {
+            const auto wanted = rgb_of_own(colour);
+            palette_.colors[i] = wanted;
+            leave(static_cast<int>(i));
+            placed_.emplace_back(static_cast<int>(i), wanted);
+            return static_cast<int>(i);
+        }
+    return std::nullopt;
+}
+
 void colour_places::place(std::span<int* const> colours) {
     for (const int* const colour : colours)
         keep(*colour);
@@ -82,6 +98,12 @@ void colour_places::place(std::span<int* const> colours) {
 void colour_places::show(render::renderer& r) const {
     for (const auto& [entry, colour] : placed_)
         r.set_palette(entry, std::span<const content::rgb>(&colour, 1));
+}
+
+void colour_places::show_over(render::renderer& r) const {
+    for (const auto& [entry, colour] : placed_)
+        if (r.palette().colors[static_cast<std::size_t>(entry)] != colour)
+            r.set_free_entry(entry, colour);
 }
 
 colour_places& kept_places::in(const content::palette& shown, const std::bitset<256>& used,

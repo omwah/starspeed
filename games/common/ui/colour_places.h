@@ -12,6 +12,7 @@
 #include <bitset>
 #include <initializer_list>
 #include <map>
+#include <optional>
 #include <span>
 #include <string>
 #include <utility>
@@ -58,6 +59,9 @@ public:
 
     /// The entry `colour` is drawn in: a number is its own.
     int entry(int colour);
+    /// The entry `colour` (one that is none) is put in by itself, though the palette has it
+    /// already, for what changes the entry as the screen is shown; none where no entry is left.
+    std::optional<int> entry_alone(int colour);
     /// Puts an entry in place of each of `colours` that is none, all their numbers kept first.
     void place(std::span<int* const> colours);
 
@@ -71,6 +75,8 @@ public:
     const std::vector<content::rgb>& left_out() const { return left_out_; }
     /// Puts the colours in the palette of `r`.
     void show(render::renderer& r) const;
+    /// The same over a picture that is drawn already, where the entries kept are all it shows.
+    void show_over(render::renderer& r) const;
 
 private:
     content::palette palette_;

@@ -101,6 +101,8 @@ public:
 
     void set_palette(int first, std::span<const content::rgb> colors) override;
     const content::palette& palette() const override { return palette_; }
+    std::bitset<256> entries_shown() const override;
+    void set_free_entry(int entry, const content::rgb& colour) override;
 
     color_index get_pixel(page_id page, int x, int y) const override;
     void plot(const view& v, const pen& p, int x, int y) override;

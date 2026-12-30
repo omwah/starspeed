@@ -373,7 +373,7 @@ screen::box_base screen::base_of(const content::font& font, const ui::theme&) co
     return b;
 }
 
-void screen::place_colours(render::renderer& r, const cockpit_panel_of* panel) {
+void screen::place_colours(render::renderer& r) {
     places_now_ = nullptr;
     const auto& scene = *assets_.scene;
     std::vector<int> colours;
@@ -394,19 +394,16 @@ void screen::place_colours(render::renderer& r, const cockpit_panel_of* panel) {
         take(scene.choice()->look);
     if (std::ranges::none_of(colours, ui::is_own_colour))
         return;
-    const auto& space = assets_.layout.space;
-    for (int y = 0; y < space.height; ++y)
-        for (int x = 0; x < space.width; ++x)
-            used.set(r.get_pixel(0, x, y));
-    // (The stars' and the panel's by name: a pixel of theirs may be smaller than a unit.)
+    // (Asked of the renderer, which has the meshes still to draw: a pixel read would have them
+    // drawn here and now. The stars' by name, so that the colours stay where they are as stars come
+    // and go.)
+    used |= r.entries_shown();
     for (int i = 0; i < sky_entry_count_; ++i)
         used.set(sky_entries_[static_cast<std::size_t>(i)]);
     for (int i = 0; i < dust_entry_count_; ++i)
         used.set(dust_entries_[static_cast<std::size_t>(i)]);
-    if (panel)
-        used |= panel->panel->entries_drawn();
     places_now_ = &places_.in(r.palette(), used, std::move(colours));
-    places_now_->show(r);
+    places_now_->show_over(r);
 }
 
 ui::box_record screen::in_picture(ui::box_record r) const {
@@ -1930,7 +1927,7 @@ void screen::draw(ui::screen_context& ctx) {
             screens::draw_name(ctx, photo_banner_, assets_.views->banner, ctx.colors.text);
         return;
     }
-    place_colours(r, panel);
+    place_colours(r);
     for (const auto* o : scene.overlays(scene.shown_tick())) {
         switch (o->what) {
         case overlay::kind::caption: {
