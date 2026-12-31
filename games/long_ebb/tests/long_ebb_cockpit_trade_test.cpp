@@ -10,7 +10,7 @@ namespace {
 
 using games::screens::combat_screen;
 
-constexpr int vellid = 2, warden = 5;
+constexpr int vellid = 2;
 
 /// A game in a cockpit of its own, whose rooms may be given a line of script more.
 struct over_a_cockpit {
