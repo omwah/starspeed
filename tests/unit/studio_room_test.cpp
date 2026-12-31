@@ -30,8 +30,7 @@ using json = nlohmann::ordered_json;
 const fs::path source = STARSPEED_SOURCE_DIR;
 
 std::string slurp(const fs::path& path) {
-    std::ifstream in(path, std::ios::binary);
-    return {std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>()};
+    return starspeed::test_files::read_whole(path);
 }
 
 std::map<std::string, std::string> everything_in(const fs::path& dir) {

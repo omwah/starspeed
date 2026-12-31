@@ -38,8 +38,7 @@ using json = nlohmann::ordered_json;
 const fs::path source = STARSPEED_SOURCE_DIR;
 
 std::string slurp(const fs::path& path) {
-    std::ifstream in(path, std::ios::binary);
-    return {std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>()};
+    return starspeed::test_files::read_whole(path);
 }
 
 void put(const fs::path& path, const std::string& text) {
@@ -357,6 +356,22 @@ TEST(StudioFiles, ALinkIsNeitherReadNorWrittenNorCopied) {
     EXPECT_TRUE(fs::is_regular_file(work / "copy/scripts/raiders.lua"));
     run(on, "save");
     EXPECT_EQ(slurp(work / "outside/kept.txt"), "a person's file");
+}
+
+TEST(StudioFiles, ACheckOfAChangeHeldLeavesThePacksOwnFilesAsTheyWere) {
+    // (The copy that is checked has its files linked to the pack's own, but for those changed.)
+    const fs::path work = fresh("checked_held");
+    auto on = opened(work);
+    const auto before = everything_in(work / "pack");
+    run(on, "set.set", {{"file", "scenes/3d/ashgate_hail.json"}, {"at", "seed"}, {"value", 9}});
+    const auto read = studio::project::copied::to_be_read;
+    ASSERT_TRUE(on.pack.copy_to(work / "copy", read));
+    EXPECT_NE(slurp(work / "copy/scenes/3d/ashgate_hail.json"),
+              before.at("scenes/3d/ashgate_hail.json"));
+    run(on, "check");
+    EXPECT_EQ(everything_in(work / "pack"), before);
+    fs::remove_all(work / "copy");
+    EXPECT_EQ(everything_in(work / "pack"), before);
 }
 
 TEST(StudioFiles, AnUndoOrARedoThatCannotWriteEveryFileWritesNone) {

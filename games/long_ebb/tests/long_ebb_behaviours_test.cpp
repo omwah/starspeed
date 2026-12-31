@@ -47,6 +47,27 @@ std::string old_script(const char* name) {
     return text_of(std::string(STARSPEED_SOURCE_DIR) + "/tests/fixtures/fleet_scripts/" + name);
 }
 
+constexpr const char* ships_file = "rules/fleet_ships.json";
+
+/// The files of a pack's folder, but for its fleets' ships, which are the text given. (Most of
+/// these tests start a game for every value tried: a copy of the folder each time, of two hundred
+/// megabytes, took them longer than the fights.)
+class with_ships_file final : public vfs::file_source {
+public:
+    with_ships_file(std::unique_ptr<vfs::file_source> pack, const std::string& ships)
+        : pack_(std::move(pack)), ships_(ships.begin(), ships.end()) {}
+
+    bool exists(const std::string& path) const override { return pack_->exists(path); }
+    core::result<vfs::bytes> read(const std::string& path) const override {
+        return path == ships_file ? core::result<vfs::bytes>(ships_) : pack_->read(path);
+    }
+    std::vector<std::string> list() const override { return pack_->list(); }
+
+private:
+    std::unique_ptr<vfs::file_source> pack_;
+    vfs::bytes ships_;
+};
+
 /// A pack whose fights are flown one after another, with nothing of the game before them.
 struct flown_pack {
     explicit flown_pack(const char* saves, const std::string& dir = game_dir)
@@ -58,15 +79,13 @@ struct flown_pack {
     }
     /// The same of the whole file.
     void with_file(const std::function<void(fleet_file&)>& change) {
-        const auto dir = fresh_dir((name + "_pack").c_str());
-        std::filesystem::copy(dir_of, dir, std::filesystem::copy_options::recursive);
-        auto ships = fleet_file::parse(std::ifstream(dir_of + "/rules/fleet_ships.json"));
+        auto ships = fleet_file::parse(std::ifstream(dir_of + "/" + ships_file));
         change(ships);
-        std::ofstream(dir / "rules/fleet_ships.json", std::ios::trunc) << ships.dump();
-        auto source = vfs::directory_source::open(dir.string());
+        auto source = vfs::directory_source::open(dir_of);
         ASSERT_TRUE(source);
         run.files = vfs::vfs{};
-        run.files.mount("pack", std::move(*source));
+        run.files.mount("pack",
+                        std::make_unique<with_ships_file>(std::move(*source), ships.dump()));
     }
     /// Starts the game. What it said on the way is in `said`.
     bool begin() {

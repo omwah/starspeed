@@ -34,8 +34,7 @@ constexpr const char* look_file = "content/star_map.json";
 constexpr const char* cluster_file = "clusters/1.json";
 
 std::string slurp(const fs::path& path) {
-    std::ifstream in(path, std::ios::binary);
-    return {std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>()};
+    return starspeed::test_files::read_whole(path);
 }
 
 studio::studio_session opened(const std::string& name,

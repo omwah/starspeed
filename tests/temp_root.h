@@ -3,7 +3,11 @@
 // removed when the process ends. Tests that ran at the same time (several suites at once, or the
 // same test in two checkouts) would otherwise write to the same fixed folder and break one another.
 
+#include <algorithm>
+#include <cstddef>
 #include <filesystem>
+#include <fstream>
+#include <ios>
 #include <string>
 #include <system_error>
 
@@ -39,6 +43,19 @@ inline const std::filesystem::path& temp_root() {
     };
     static const root once;
     return once.dir;
+}
+
+/// All the file at `path` holds (nothing, where it cannot be read), read in one piece: tests read
+/// whole packs, of hundreds of megabytes, and a byte at a time that is most of what they do.
+inline std::string read_whole(const std::filesystem::path& path) {
+    std::ifstream in(path, std::ios::binary | std::ios::ate);
+    if (!in)
+        return {};
+    std::string text(static_cast<std::size_t>(std::max<std::streamoff>(in.tellg(), 0)), '\0');
+    in.seekg(0);
+    in.read(text.data(), static_cast<std::streamsize>(text.size()));
+    text.resize(static_cast<std::size_t>(in.gcount()));
+    return text;
 }
 
 } // namespace starspeed::test_files

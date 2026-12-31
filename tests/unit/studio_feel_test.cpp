@@ -37,8 +37,7 @@ constexpr const char* numbers = "rules/fight.json";
 constexpr const char* world = "rules/fight_world.json";
 
 std::string slurp(const fs::path& path) {
-    std::ifstream in(path, std::ios::binary);
-    return {std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>()};
+    return starspeed::test_files::read_whole(path);
 }
 
 void spill(const fs::path& path, const std::string& text) {
