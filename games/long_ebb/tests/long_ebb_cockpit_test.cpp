@@ -171,7 +171,7 @@ struct rgb {
 /// The game's palette: the colour of each entry, as the pictures show it.
 std::vector<rgb> palette() {
     std::vector<rgb> out;
-    for (const auto& c : json_of("tools/palette.json").at("colours"))
+    for (const auto whole = json_of("tools/palette.json"); const auto& c : whole.at("colours"))
         out.push_back({c[0].get<int>(), c[1].get<int>(), c[2].get<int>()});
     return out;
 }

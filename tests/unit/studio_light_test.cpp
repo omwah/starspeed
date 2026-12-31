@@ -283,8 +283,8 @@ TEST(StudioLight, ALampsClipsGoFromWhatItWasAndBack) {
         run(on, "clip.add",
             clip({{"at", 4}, {"beats", 2}, {"level", 0}, {"fade_in", 1}, {"fade_out", 0.5}}));
     std::vector<std::string> levels;
-    for (const auto& line :
-         run(on, "scene.log", {{"scene", "lamps"}, {"args", {{"system", 2}}}})["lines"])
+    for (auto whole = run(on, "scene.log", {{"scene", "lamps"}, {"args", {{"system", 2}}}});
+         const auto& line : whole["lines"])
         if (const auto text = line.get<std::string>();
             text.find("body:light ") != std::string::npos)
             levels.push_back(text);

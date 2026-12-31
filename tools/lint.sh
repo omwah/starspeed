@@ -19,6 +19,7 @@
 #      a directory added to a side cannot slip past them.
 #   9. The files of words (lang/, app/studio/lang/) have every key the code asks for, and none that it does not
 #      (tools/lint_words.py).
+#  10. No loop goes over a part of a value that is gone before the loop starts (tools/lint_loops.py).
 cd "$(dirname "$0")/.." || exit 2
 status=0
 
@@ -150,6 +151,11 @@ if [ -n "$uncovered" ]; then
 fi
 # (A key with no words would be shown as it is written.)
 if ! hits=$(python3 tools/lint_words.py); then
+    echo "$hits"
+    status=1
+fi
+# (Compilers differ in how long such a value is kept: the newest ones hide the fault.)
+if ! hits=$(python3 tools/lint_loops.py); then
     echo "$hits"
     status=1
 fi

@@ -210,7 +210,7 @@ json ships_compared(const held_game& game) {
             rows.push_back(std::move(row));
     else
         left_out.push_back(craft.error().message);
-    for (const auto& people : fleets_listed(game)["peoples"]) {
+    for (auto whole = fleets_listed(game); const auto& people : whole["peoples"]) {
         if (people["editable"] == true)
             add_fleet_rows(game, people, rows);
         else

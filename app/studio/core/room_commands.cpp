@@ -284,7 +284,8 @@ core::result<void> not_named_in_steps(const room_view& room, const json& data,
                                  {id, std::to_string(i + 1), where, command}));
         return {};
     };
-    for (const auto& [clicked, steps] : data.value("clicks", json::object()).items())
+    for (const auto whole = data.value("clicks", json::object());
+         const auto& [clicked, steps] : whole.items())
         if (auto ok = judge(steps, tr("room.what_click_on_does", {clicked}), "room.click"); !ok)
             return ok;
     const json triggers = data.value("triggers", json::array());

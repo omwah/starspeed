@@ -17,7 +17,8 @@ TEST(make_code, lowercases_and_replaces_separators) {
 }
 
 TEST(make_code, a_code_is_told_from_what_no_device_gives) {
-    for (const auto& [action, codes] : games::ui::default_bindings().all())
+    for (const auto whole = games::ui::default_bindings();
+         const auto& [action, codes] : whole.all())
         for (const auto& code : codes)
             EXPECT_TRUE(platform::is_code(code)) << action << ' ' << code;
     for (const char* code : {"key:keypad_8", "pad:left_trigger", "mouse:wheel_up"})

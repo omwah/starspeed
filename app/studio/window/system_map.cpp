@@ -865,7 +865,8 @@ void system_view::map_form(const json& who, const content::star_system& system) 
     if (one != look["systems"].end()) {
         heading(tr("systems.map.on_the_map"));
         json own = json::object();
-        for (const auto& [name, values] : look["look"].value("systems", json::object()).items())
+        for (const auto whole = look["look"].value("systems", json::object());
+             const auto& [name, values] : whole.items())
             if (games::trade::system_key(name) == key)
                 own = values;
         json shape = own.value("shape", json());

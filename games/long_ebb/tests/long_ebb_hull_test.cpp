@@ -411,7 +411,7 @@ TEST(long_ebb_hull, the_cockpit_shows_the_hull_and_warns_in_red_when_it_is_low) 
     ASSERT_NE(cockpit, nullptr);
     keep_the_fleet_away(*cockpit);
     json plate;
-    for (const auto& dial : json_of("layouts/cockpit.json").at("dials"))
+    for (const auto whole = json_of("layouts/cockpit.json"); const auto& dial : whole.at("dials"))
         if (dial.at("kind") == "plate")
             plate = dial.at("plate");
     ASSERT_FALSE(plate.is_null());

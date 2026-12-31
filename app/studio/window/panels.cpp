@@ -633,7 +633,8 @@ void app::scene_contents() {
             if (matches(body.value("id", std::string()), find_here_) ||
                 matches(body.value("model", std::string()), find_here_))
                 bodies.push_back(body);
-        for (const auto& [id, camera] : set_.value("cameras", json::object()).items())
+        for (const auto whole = set_.value("cameras", json::object());
+             const auto& [id, camera] : whole.items())
             if (matches(id, find_here_))
                 cameras[id] = camera;
         if (bodies.empty() && cameras.empty() && !find_here_.empty())

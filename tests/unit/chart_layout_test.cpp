@@ -694,7 +694,8 @@ TEST(chart_layout, a_maps_dial_is_read_with_its_defaults_and_refused_when_wrong)
           R"({"columns": 42})", R"({"sheet": "a/b"})", R"({"x": -1})", R"({"x": 313})",
           R"({"y": 193})", R"({"depth": 3})"}) {
         auto in = whole;
-        for (const auto& [key, value] : nlohmann::json::parse(bad).items())
+        for (const auto whole = nlohmann::json::parse(bad);
+             const auto& [key, value] : whole.items())
             in[key] = value;
         EXPECT_TRUE(refused(in)) << bad;
     }

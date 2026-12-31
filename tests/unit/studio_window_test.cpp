@@ -2974,7 +2974,8 @@ TEST(StudioRoomWindow, ThePictureComesNearerAndTheKeysMoveWhatIsChosen) {
     settle(window);
     auto& shown = *window.panels->rooms();
     const auto place = [&]() -> json {
-        for (const auto& each : answer(on, "room.info", {{"room", "berth"}})["things"])
+        for (auto whole = answer(on, "room.info", {{"room", "berth"}});
+             const auto& each : whole["things"])
             if (each["id"] == "log")
                 return each["record"]["area"]["box"];
         return {};
@@ -5367,7 +5368,8 @@ TEST(StudioPartsWindow, ANewPartIsAskedForItsWordsAndPictureWhereTheTradePageHas
     press("new eyes 1");
     press_add();
     std::vector<bool> odd;
-    for (const auto& one : json::parse(**on.pack.read("rules/ship.json"))["bays"][4]["sockets"])
+    for (auto whole = json::parse(**on.pack.read("rules/ship.json"));
+         const auto& one : whole["bays"][4]["sockets"])
         odd.push_back(std::ranges::find(one["takes"], "odd_eye") != one["takes"].end());
     EXPECT_EQ(odd, (std::vector<bool>{false, true, false, false}));
     shown.open("odd_eye");
@@ -6304,7 +6306,7 @@ TEST(StudioItemsWindow, WhatIsTypedInAFieldIsOneChangeInEveryPlaceAndAnUndoBring
     type_in("sells vellid", "9");
     EXPECT_EQ(told()["prices"][0]["people"], was["prices"][0]["people"]);
     const auto sells = [&] {
-        for (const auto& one : told()["prices"])
+        for (auto whole = told(); const auto& one : whole["prices"])
             if (one["people"] == "vellid")
                 return one["sells"];
         return json();

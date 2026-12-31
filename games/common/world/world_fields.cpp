@@ -26,18 +26,22 @@ void read_into(layout& out, const nlohmann::json& doc) {
         const auto& section = *it;
         out.first = section.value("first", out.first);
         out.species_count = section.value("count", out.species_count);
-        for (const auto& [k, v] : section.value("fields", nlohmann::json::object()).items())
+        for (const auto whole = section.value("fields", nlohmann::json::object());
+             const auto& [k, v] : whole.items())
             out.fields[static_cast<unsigned>(std::stoul(k))] = v.get<std::string>();
     }
-    for (const auto& [i, fields] : doc.value("by_species", nlohmann::json::object()).items())
+    for (const auto whole = doc.value("by_species", nlohmann::json::object());
+         const auto& [i, fields] : whole.items())
         for (const auto& [k, v] : fields.items())
             out.by_species[static_cast<unsigned>(std::stoul(i))]
                           [static_cast<unsigned>(std::stoul(k))] = v.get<std::string>();
     if (const auto it = doc.find("rows"); it != doc.end())
         out.rows = it->value("count", out.rows);
-    for (const auto& [k, v] : doc.value("renamed", nlohmann::json::object()).items())
+    for (const auto whole = doc.value("renamed", nlohmann::json::object());
+         const auto& [k, v] : whole.items())
         out.renamed[static_cast<unsigned>(std::stoul(k))] = v.get<std::string>();
-    for (const auto& [k, v] : doc.value("renamed_tally", nlohmann::json::object()).items())
+    for (const auto whole = doc.value("renamed_tally", nlohmann::json::object());
+         const auto& [k, v] : whole.items())
         out.renamed_tally[k] = v.get<std::string>();
 }
 

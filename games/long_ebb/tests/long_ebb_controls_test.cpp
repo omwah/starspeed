@@ -289,7 +289,8 @@ TEST(long_ebb_controls, ctrl_chords_the_recall_the_detail_and_the_match_speed) {
         EXPECT_EQ(a.take().roll, -1);
         for (const auto& entry : actions.table())
             if (entry.action != "flight.engine_room" && (entry.where & 1) != 0) {
-                for (const auto& code : actions.defaults().codes(entry.action))
+                for (const auto whole = actions.defaults();
+                     const auto& code : whole.codes(entry.action))
                     EXPECT_NE(code, "key:tab") << entry.action;
             }
     }
@@ -465,7 +466,7 @@ TEST(long_ebb_controls,
     // No other action of the fight has any of the six buttons: the menus and the trade page, which
     // do, are screens of their own.
     for (const auto& entry : actions.table())
-        for (const auto& code : actions.defaults().codes(entry.action))
+        for (const auto whole = actions.defaults(); const auto& code : whole.codes(entry.action))
             for (const auto& b : buttons)
                 if (code == b.code && (entry.where & 1) != 0) {
                     EXPECT_TRUE(entry.action.starts_with("flight.heave_") ||

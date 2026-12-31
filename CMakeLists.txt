@@ -43,6 +43,14 @@ if(STARSPEED_FAST_CHECKS)
   else()
     set(starspeed_library_options -O2 -D_GLIBCXX_ASSERTIONS)
     add_compile_options(${starspeed_library_options})
+    # In a loop over a part of a value made there, for (x : made().part()), C++23 keeps the value until the loop ends:
+    # GCC does from release 15. A compiler before that does not, and the loop reads freed memory. The checks follow the
+    # earlier rule, so that the tests meet such a loop with a newer GCC too (tools/lint_loops.py finds most).
+    include(CheckCXXCompilerFlag)
+    check_cxx_compiler_flag(-fno-range-for-ext-temps starspeed_has_no_range_for_ext_temps)
+    if(starspeed_has_no_range_for_ext_temps)
+      add_compile_options($<$<COMPILE_LANGUAGE:CXX>:-fno-range-for-ext-temps>)
+    endif()
   endif()
 endif()
 

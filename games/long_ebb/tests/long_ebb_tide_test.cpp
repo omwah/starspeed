@@ -30,7 +30,8 @@ namespace story = games::long_ebb::story;
 const std::vector<std::string>& rule_words() {
     static const auto words = [] {
         std::vector<std::string> out;
-        for (const auto& word : json_of("content/screen_words.json").at("rules"))
+        for (const auto whole = json_of("content/screen_words.json");
+             const auto& word : whole.at("rules"))
             out.push_back(word.get<std::string>());
         return out;
     }();

@@ -908,7 +908,7 @@ TEST(StudioSystems, OneIsRemovedOnlyWhenNothingMentionsIt) {
     EXPECT_TRUE(has(refused(on, "system.remove", {{"system", "Skerry"}}), "removed already"));
     EXPECT_TRUE(has(refused(on, "system.add", {{"name", "skerry"}, {"position", {1, 2, 3}}}),
                     "still in begun ones"));
-    for (const auto& way : run(on, "journey.show")["clusters"][0]["journeys"])
+    for (auto whole = run(on, "journey.show"); const auto& way : whole["clusters"][0]["journeys"])
         EXPECT_TRUE(way["from"] != "Skerry" && way["to"] != "Skerry") << way.dump();
     run(on, "system.restore", {{"system", "Skerry"}});
     EXPECT_TRUE(
@@ -931,7 +931,8 @@ TEST(StudioSystems, TheStarMapsLookIsASystemsOwn) {
                        "\"gaunt\": {\"picture\": \"suns/skerry\"}}}\n");
     const auto own = [&](const std::string& system) {
         std::string out;
-        for (const auto& one : run(on, "system.mentions", {{"system", system}})["its_own"])
+        for (auto whole = run(on, "system.mentions", {{"system", system}});
+             const auto& one : whole["its_own"])
             if (one["file"] == look)
                 out += std::to_string(one["line"].get<int>()) + " ";
         return out;
@@ -974,7 +975,8 @@ TEST(StudioSystems, EachWayAPackMentionsOneIsFoundWithItsLine) {
     auto on = opened("starspeed_studio_systems_mentions", small_flight);
     const auto of = [&](const std::string& list) {
         std::string out;
-        for (const auto& one : run(on, "system.mentions", {{"system", "Skerry"}})[list])
+        for (auto whole = run(on, "system.mentions", {{"system", "Skerry"}});
+             const auto& one : whole[list])
             out +=
                 one["file"].get<std::string>() + ":" + std::to_string(one["line"].get<int>()) + " ";
         return out;
@@ -1029,7 +1031,8 @@ TEST(StudioSystems, WhatSaysOneAsTheGameItselfDoesIsFound) {
     auto on = opened("starspeed_studio_systems_forms", small_flight);
     const auto of = [&](const std::string& list) {
         std::string out;
-        for (const auto& one : run(on, "system.mentions", {{"system", "Skerry"}})[list])
+        for (auto whole = run(on, "system.mentions", {{"system", "Skerry"}});
+             const auto& one : whole[list])
             out +=
                 one["file"].get<std::string>() + ":" + std::to_string(one["line"].get<int>()) + " ";
         return out;
@@ -1147,7 +1150,8 @@ TEST(StudioSystems, ThePictureIsLookedForInTheFolderThePageNames) {
     page["picture"]["folder"] = "places";
     spill(layout, page.dump(2));
     const auto picture_of = [&](const char* system) {
-        for (const auto& one : run(on, "system.show", {{"system", system}})["elsewhere"])
+        for (auto whole = run(on, "system.show", {{"system", system}});
+             const auto& one : whole["elsewhere"])
             if (one["what"] == "Its picture")
                 return one["file"].get<std::string>();
         return std::string();
@@ -1524,7 +1528,7 @@ TEST(StudioShips, WhatAFileLeavesOutIsShownAsTheGameHasIt) {
     EXPECT_EQ(values["stores"]["craft_store"]["value"], 10);
     auto ebb = opened("starspeed_studio_ships_left_out_ebb");
     for (auto* const pack : {&on, &ebb})
-        for (const auto& craft : run(*pack, "craft.show")["craft"])
+        for (auto whole = run(*pack, "craft.show"); const auto& craft : whole["craft"])
             for (const auto& [name, value] : craft["values"].items())
                 if (name != "launch_at") { // (a place under the ship that depends on the craft)
                     EXPECT_FALSE(value["value"].is_null()) << craft["craft"] << " " << name;
@@ -1590,7 +1594,7 @@ TEST(StudioBehaviours, TheListTellsEachWithItsNeedsAndWhoHasIt) {
     // (Every value a script gives has words, and its unit is one the studio knows.)
     for (const char* const pack : {"games/long_ebb", small_flight}) {
         auto own = opened("starspeed_studio_behaviours_all", pack);
-        for (const auto& one : run(own, "behaviour.list")["behaviours"]) {
+        for (auto whole = run(own, "behaviour.list"); const auto& one : whole["behaviours"]) {
             EXPECT_FALSE(one["title"].empty());
             EXPECT_FALSE(one["ships"].empty()) << one["name"];
         }
@@ -1787,7 +1791,7 @@ TEST(StudioBuiltBehaviours, ItsPhasesAreChangedAddedMovedAndTakenOut) {
     };
     const auto names = [&] {
         std::vector<std::string> out;
-        for (const auto& one : built_shown(on)["phases"])
+        for (auto whole = built_shown(on); const auto& one : whole["phases"])
             out.push_back(one["name"]);
         return out;
     };
@@ -2591,7 +2595,8 @@ TEST(StudioParts, ALedgerAndAListOfIdsChangeOnlyInWhatIsTheirs) {
 /// Gives the pack a script that lists the ids of its items, which a pack may keep.
 void give_a_list_of_ids(studio::studio_session& on) {
     std::string list = "-- The items by their place.\nreturn {\n";
-    for (const auto& item : json::parse(slurp(on.pack.dir() / "rules/items.json"))["items"])
+    for (auto whole = json::parse(slurp(on.pack.dir() / "rules/items.json"));
+         const auto& item : whole["items"])
         list += "  " + item["id"].dump() + ",\n";
     spill(on.pack.dir() / "items.lua", list + "}\n");
     auto made = json::parse(slurp(on.pack.dir() / "tools/made_files.json"));
@@ -2682,7 +2687,7 @@ TEST(StudioParts, ANewPartGoesInTheSocketsChosenForIt) {
     const auto was = files_of(on.pack);
     const auto fits = [&](const char* id) {
         json out = json::object();
-        for (const auto& bay : held_ship(on)["bays"]) {
+        for (auto whole = held_ship(on); const auto& bay : whole["bays"]) {
             int socket = 0;
             for (const auto& entry : bay["sockets"])
                 for (int i = 0; i < entry.value("repeat", 1); ++i) {
@@ -2834,7 +2839,7 @@ TEST(StudioParts, ASocketThatTakesOnlyTheNewPartNeedsNoToolRun) {
     run(on, "part.sockets", {{"part", "spin_coil"}, {"bay", "drive"}, {"sockets", {1, 3, 5}}});
     run(on, "save");
     // (The place says whose its pictures are, so the new part is not drawn as the old one.)
-    for (const auto& place : held_file(on, "layouts/engine_room.json")["board"])
+    for (auto whole = held_file(on, "layouts/engine_room.json"); const auto& place : whole["board"])
         if (place["group"] == 0 && place["slot"] == 6) {
             EXPECT_EQ(place["parts"], json{"spin_coil"});
         }
@@ -2901,7 +2906,8 @@ TEST(StudioParts, ARenameReachesTheSocketsThatANewPartSharesWithAnother) {
     run(on, "part.add",
         {{"name", "Tide coil"}, {"words", "Tide coil: new."}, {"sockets", {{"drive", {1, 7}}}}});
     const auto socket_words = [&] {
-        for (const auto& place : held_file(on, "layouts/engine_room.json")["board"])
+        for (auto whole = held_file(on, "layouts/engine_room.json");
+             const auto& place : whole["board"])
             if (place["group"] == 0 && place["slot"] == 6)
                 return place["empty_about"].get<std::string>();
         return std::string();
@@ -3265,7 +3271,7 @@ TEST(StudioItems, AnItemOfAPackWithoutAToolIsAddedAndTakenBack) {
               json::array());
     for (const char* const pack : {"games/long_ebb", small_flight, small_trade, small_rooms}) {
         auto on = opened("starspeed_studio_items_left", pack);
-        for (const auto& one : run(on, "item.list")["items"])
+        for (auto whole = run(on, "item.list"); const auto& one : whole["items"])
             EXPECT_EQ(one["things_left"], 0)
                 << pack << run(on, "item.show", {{"item", one["item"]}}).dump(1);
     }

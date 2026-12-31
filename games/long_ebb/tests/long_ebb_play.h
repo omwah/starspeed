@@ -117,8 +117,8 @@ struct play {
         if (!t || !t->runner().current())
             return 0;
         long chars = 0;
-        for (const auto& line : words()
-                                    .at("nodes")
+        for (const auto whole = words();
+             const auto& line : whole.at("nodes")
                                     .at(static_cast<std::size_t>(t->runner().current()->node))
                                     .at("prose"))
             chars += static_cast<long>(line.get<std::string>().size());

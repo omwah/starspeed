@@ -126,7 +126,7 @@ box inner(const box& cell) {
 /// the rest.
 void hold(play& game, const std::map<std::string, int>& wanted) {
     auto& cargo = game.run.game->world().get<games::trade::ship_cargo>(game.player());
-    for (const auto& item : json_of("rules/items.json").at("items")) {
+    for (const auto whole = json_of("rules/items.json"); const auto& item : whole.at("items")) {
         const auto name = item.at("id").get<std::string>();
         const int number = game.item(name.c_str());
         const auto found = wanted.find(name);
@@ -240,7 +240,8 @@ std::string first_words(play& game) {
 const std::vector<std::string>& rule_words() {
     static const auto words = [] {
         std::vector<std::string> out;
-        for (const auto& word : json_of("content/screen_words.json").at("rules"))
+        for (const auto whole = json_of("content/screen_words.json");
+             const auto& word : whole.at("rules"))
             out.push_back(word.get<std::string>());
         return out;
     }();

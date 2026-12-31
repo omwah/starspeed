@@ -62,7 +62,7 @@ void only(const json& of, std::initializer_list<std::string_view> keys, const st
              core::tr("pilot_json.there_no_key_here_keys", {where, key, known}));
 }
 
-const json& list(const json& of, const char* key, std::size_t most, const std::string& where) {
+const json& list(const json& of, const char* key, std::size_t most, std::string_view where) {
     const std::string_view example =
         std::string_view(key) == "names"   ? "\"names\": [\"Ada\", \"Marrow\"]"
         : std::string_view(key) == "suits" ? "\"suits\": [{\"id\": \"flight\", ...}]"
@@ -70,7 +70,7 @@ const json& list(const json& of, const char* key, std::size_t most, const std::s
     need(of.contains(key) && of.at(key).is_array() && !of.at(key).empty() &&
              of.at(key).size() <= most,
          core::tr("pilot_json.must_list_1_entries",
-                  {where, key, std::to_string(most), std::string(example)}));
+                  {std::string(where), key, std::to_string(most), std::string(example)}));
     return of.at(key);
 }
 

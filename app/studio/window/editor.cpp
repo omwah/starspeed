@@ -499,7 +499,8 @@ void app::add_menu(const std::string& row, double beat) {
             ImGui::EndMenu();
         }
         if (ImGui::BeginMenu(tr("add.camera").c_str())) {
-            for (const auto& [id, camera] : set_.value("cameras", json::object()).items())
+            for (const auto whole = set_.value("cameras", json::object());
+                 const auto& [id, camera] : whole.items())
                 if (ImGui::MenuItem(id.c_str()))
                     add({{"kind", "camera"}, {"camera", id}});
             ImGui::EndMenu();
@@ -656,7 +657,8 @@ void app::timeline_playlist() {
         rows.emplace_back("body:" + id, id);
         rows.emplace_back("fx:" + id, tr("row.effects", {id}));
     }
-    for (const auto& [id, cockpit] : set_.value("cockpits", json::object()).items())
+    for (const auto whole = set_.value("cockpits", json::object());
+         const auto& [id, cockpit] : whole.items())
         rows.emplace_back("values:" + id, tr("row.instruments", {id}));
     if (!inside)
         rows.emplace_back("pattern", tr("row.patterns"));
@@ -853,7 +855,8 @@ void app::timeline_playlist() {
             for (const auto& answer : clip.value("answers", json::array()))
                 label += (label.empty() ? "" : " / ") + answer.get<std::string>();
         } else if (kind == "values") {
-            for (const auto& [key, value] : clip.value("values", json::object()).items())
+            for (const auto whole = clip.value("values", json::object());
+                 const auto& [key, value] : whole.items())
                 label += (label.empty() ? "" : ", ") + key;
         } else if (kind == "fade") {
             label = tr(clip.value("fade", std::string("out")) == "in" ? "label.fade_in"
@@ -1219,7 +1222,8 @@ void app::clip_inspector() {
             values["params"] = params;
     } else if (kind == "camera") {
         std::vector<std::pair<std::string, std::string>> cameras;
-        for (const auto& [id, camera] : set_.value("cameras", json::object()).items())
+        for (const auto whole = set_.value("cameras", json::object());
+             const auto& [id, camera] : whole.items())
             cameras.emplace_back(id, id);
         std::string camera = clip.value("camera", std::string());
         if (choice_field(tr("clip.camera_name").c_str(), camera, cameras))
@@ -1453,7 +1457,8 @@ void app::other_clip_fields(const json& clip, json& values) const {
             pick("cockpit", "clip.cockpit_name", ids("cockpits"), "", false);
         json held = clip.value("values", json::object());
         bool changed = false;
-        for (const auto& [key, value] : clip.value("values", json::object()).items()) {
+        for (const auto whole = clip.value("values", json::object());
+             const auto& [key, value] : whole.items()) {
             json now = value;
             if (typed_field(key.c_str(), now)) {
                 // (A value emptied is taken away.)
