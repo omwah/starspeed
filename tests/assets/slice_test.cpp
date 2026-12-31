@@ -2208,6 +2208,44 @@ TEST(lightspeed_slice,
     EXPECT_NE(there.game->make_named("engine_room", {}), nullptr) << "with no cockpit it opens";
 }
 
+TEST(lightspeed_slice,
+     a_trade_page_over_the_cockpit_the_drive_led_to_opens_that_ships_engine_room) {
+    const auto dir = lightspeed_dir();
+    if (dir.empty())
+        GTEST_SKIP() << "STARSPEED_DATA has no Lightspeed directory";
+    flown_there there;
+    ASSERT_NO_FATAL_FAILURE(there.fly(dir, "starspeed_trade_room_after_drive_test"));
+    games::hooks::script_request asked;
+    asked.name = "trade";
+    std::string why;
+    auto made = there.game->make_requested(asked, why);
+    auto* const page = dynamic_cast<games::screens::original_trade_screen*>(made.get());
+    ASSERT_NE(page, nullptr) << why;
+    auto& session = *there.session;
+    session.screens().push(std::move(made));
+    session.tick();
+    // (The buttons are deal, clear, the resources, the engine room; no resources, no such button.)
+    using games::screens::trade_page;
+    const auto& layout = page->page_assets().layout;
+    const auto press_engine_room = [&](std::size_t button) {
+        const auto& area = layout.buttons[button].area;
+        session.feed({input::input_event::kind::pointer,
+                      {},
+                      false,
+                      (area.x0 + area.x1) / 2,
+                      (area.y0 + area.y1) / 2});
+        session.tick();
+        session.tap("mouse:left");
+    };
+    press_engine_room(3);
+    ASSERT_EQ(session.screens().top()->name(), "engine_room");
+    session.tick();
+    session.tap("key:escape");
+    ASSERT_EQ(session.screens().top(), page) << "the player is back on the page";
+    EXPECT_EQ(there.kept()->panels_broken(), there.cockpit->ship_model().panels_broken())
+        << "the room was that of the ship flown";
+}
+
 TEST(lightspeed_slice, a_ship_a_script_moves_is_the_one_the_cockpit_the_drive_led_to_has) {
     const auto dir = lightspeed_dir();
     if (dir.empty())

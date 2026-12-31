@@ -113,6 +113,8 @@ public:
     const alert& shown_alert() const { return alert_; }
     /// The ticks the caller has waited for an answer (0: none is wanted). For tests.
     int waited() const { return state_ == state::waiting ? ticks_ : 0; }
+    /// Whether a page the call opened is over the cockpit: the ship is taken back as it goes.
+    bool page_out() const { return page_out_; }
     /// A page has gone from over the cockpit (one of the call's, or any other).
     void uncovered();
     /// Whether what is held now is to count as not held, as the call goes full screen and as it

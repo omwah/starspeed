@@ -1097,6 +1097,12 @@ std::unique_ptr<ui::screen> campaign::make_trade(int species, std::span<const st
         std::function<std::unique_ptr<ui::screen>()> engine;
         if (ship_part().engine_ui)
             engine = [this]() -> std::unique_ptr<ui::screen> {
+                // (A cockpit under the page has the ship in hand: the room is that ship's. Not so
+                // while a call held in the cockpit has the page up: the cockpit takes the game's
+                // own ship as the page goes, with what was bought on it.)
+                if (auto* const cockpit = cockpit_in_hand();
+                    cockpit && !(cockpit->call() && cockpit->call()->page_out()))
+                    return cockpit->engine_room();
                 auto room = make_engine_room(*ships().player_model(), [this] {
                     spares_into_hold();
                     tell_compared("fitted");

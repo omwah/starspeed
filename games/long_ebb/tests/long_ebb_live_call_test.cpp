@@ -574,5 +574,48 @@ TEST(long_ebb_live_call, the_tug_holds_still_for_a_trade_and_takes_what_it_chang
     EXPECT_EQ(cockpit->store_missiles(), 0);
 }
 
+TEST(long_ebb_live_call, the_engine_room_of_a_calls_trade_has_what_was_bought_and_the_cockpit_too) {
+    SKIP_WITHOUT_LARGE_FILES();
+    call_game g("starspeed_long_ebb_call_trade_room");
+    ASSERT_TRUE(g.at_system_of(vellid));
+    auto* const cockpit = g.cockpit();
+    ASSERT_TRUE(g.full_screen());
+    ASSERT_TRUE(g.game.say("Go on"));
+    ASSERT_TRUE(g.game.say("Trade"));
+    ASSERT_EQ(g.game.walk->screen_name(), "trade");
+    const int coil = g.game.run.host->data().items->find("spin_coil");
+    const auto loose = [&] {
+        return cockpit->ship_model().declared()->spares[static_cast<std::size_t>(coil)];
+    };
+    const int before = loose();
+    // (The ship is the game's own while the page is up: a coil in its hold is as one bought.)
+    for (const auto e : g.game.run.game->world().view<games::trade::ship_cargo>())
+        g.game.run.game->world().get<games::trade::ship_cargo>(e).goods.add(coil, 1);
+    const auto click = [&](const json& box) {
+        g.game.walk->feed({input::input_event::kind::pointer,
+                           {},
+                           false,
+                           (box[0].get<int>() + box[2].get<int>()) / 2,
+                           (box[1].get<int>() + box[3].get<int>()) / 2});
+        g.run(2);
+        g.press_key("mouse:left");
+        g.run(3);
+    };
+    const auto read = [&](const char* file) {
+        const auto bytes = g.game.run.files.read(file);
+        return json::parse(bytes->begin(), bytes->end());
+    };
+    click(read("layouts/trade.json").at("page").at("buttons")[2].at("area"));
+    ASSERT_EQ(g.game.walk->screen_name(), "engine_room");
+    click(read("layouts/engine_room.json").at("picks")[0][0].at("area")); // (a coil taken out)
+    g.press_key("key:escape");
+    g.run(3);
+    ASSERT_EQ(g.game.walk->screen_name(), "trade");
+    g.press_key("key:escape");
+    g.run(2);
+    ASSERT_EQ(g.cockpit(), cockpit);
+    EXPECT_EQ(loose(), before + 2) << "the coil bought and the one taken out";
+}
+
 } // namespace
 } // namespace long_ebb_tests

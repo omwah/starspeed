@@ -1200,6 +1200,38 @@ TEST(long_ebb_rules,
     EXPECT_TRUE(listed()) << "the loose coil is offered on the page it came back to";
 }
 
+TEST(long_ebb_rules, a_part_moved_from_a_trade_page_over_the_cockpit_is_moved_in_the_ship_flown) {
+    SKIP_WITHOUT_LARGE_FILES();
+    started_game game("starspeed_long_ebb_rules_loose_parts_page_over_cockpit");
+    ASSERT_TRUE(game.begin());
+    const auto coil = static_cast<std::size_t>(game.run.host->data().items->find("spin_coil"));
+    const auto room = nlohmann::json::parse(text_of("layouts/engine_room.json"));
+    const auto page_layout = nlohmann::json::parse(text_of("layouts/trade.json"));
+    const auto socket = middle_of(room.at("picks")[0][0].at("area"));
+    auto screen = game.run.game->make_combat(2, 0, false);
+    auto* const cockpit = dynamic_cast<games::screens::combat_screen*>(screen.get());
+    ASSERT_NE(cockpit, nullptr);
+    game.run.session->screens().push(std::move(screen));
+    game.walk->run_ticks(4);
+    ASSERT_NE(open_trade(game, 4), nullptr);
+    game.walk->run_ticks(3);
+    click(*game.walk, middle_of(page_layout.at("page").at("buttons")[2].at("area")));
+    ASSERT_EQ(game.walk->screen_name(), "engine_room");
+    game.walk->run_ticks(3);
+    game.walk->feed(
+        {input::input_event::kind::pointer, {}, false, socket.first + 3, socket.second});
+    game.walk->run_ticks(2);
+    click(*game.walk, socket);
+    ASSERT_TRUE(press(*game.walk, "key:escape"));
+    game.walk->run_ticks(3);
+    ASSERT_EQ(game.walk->screen_name(), "trade");
+    EXPECT_EQ(game.run.game->hold_count_of("spin_coil"), std::optional<long long>(1));
+    EXPECT_EQ(cockpit->ship_model().declared()->spares[coil], 1);
+    // The cockpit gives its ship back, and the part is still where it was put.
+    cockpit->give_way();
+    EXPECT_EQ(game.run.game->hold_count_of("spin_coil"), std::optional<long long>(1));
+}
+
 TEST(long_ebb_rules, a_part_taken_out_in_the_engine_room_of_the_cockpit_is_offered_in_a_trade) {
     SKIP_WITHOUT_LARGE_FILES();
     started_game game("starspeed_long_ebb_rules_loose_parts_cockpit");
