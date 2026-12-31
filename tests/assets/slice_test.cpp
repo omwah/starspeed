@@ -22,6 +22,7 @@
 #include "games/common/campaign/subsystem_services.h"
 #include "games/common/dialog/shipped_dialogs.h"
 #include "games/common/hooks/events.h"
+#include "games/common/hooks/menu_lines.h"
 #include "games/common/hooks/script_requests.h"
 #include "games/common/preferences.h"
 #include "games/common/screens/chart_screen.h"
@@ -2121,15 +2122,19 @@ TEST(lightspeed_slice, the_spindrive_takes_the_ship_to_the_system_burning_fuel_a
 namespace {
 
 /// A game that has flown from home to another system, in the cockpit the drive has led to: the ship
-/// flown has a panel broken, which the game's own count of the ship has not heard of.
+/// flown has a panel broken, which the game's own count of the ship has not heard of. The other
+/// system is the one numbered `number`.
 struct flown_there {
+    static constexpr int broodmaster_home = 1; ///< (its ships are in sight as the drive ends)
+    static constexpr int cold_system_2 = 16;   ///< nobody's
+
     vfs::vfs files;
     std::unique_ptr<games::common::campaign> game;
     std::optional<games::session> session;
     games::screens::combat_screen* cockpit = nullptr;
     entt::entity home = entt::null;
 
-    void fly(const std::string& dir, const char* saves) {
+    void fly(const std::string& dir, const char* saves, int number = broodmaster_home) {
         auto src = vfs::directory_source::open(dir);
         ASSERT_TRUE(src);
         files.mount("game", std::move(*src));
@@ -2145,7 +2150,7 @@ struct flown_there {
         home = world.get<games::location>(*world.view<games::player_tag>().begin()).system;
         entt::entity far = entt::null;
         for (const auto e : world.view<games::star_system_info>())
-            if (e != home)
+            if (world.get<games::star_system_info>(e).index == number)
                 far = e;
         auto* const chart = dynamic_cast<games::screens::starmap_screen*>(session->screens().top());
         ASSERT_NE(chart, nullptr);
@@ -2155,6 +2160,9 @@ struct flown_there {
         cockpit = dynamic_cast<games::screens::combat_screen*>(session->screens().top());
         ASSERT_NE(cockpit, nullptr);
         ASSERT_FALSE(cockpit->driving());
+        ASSERT_TRUE(world.get<games::location>(*world.view<games::player_tag>().begin()).system ==
+                    far)
+            << "nobody was met on the way";
         core::msc_lcg rng;
         const_cast<games::combat::ship_model&>(cockpit->ship_model()).break_panel(rng);
         ASSERT_NE(kept()->panels_broken(), cockpit->ship_model().panels_broken());
@@ -2202,6 +2210,70 @@ TEST(lightspeed_slice, a_ship_a_script_moves_is_the_one_the_cockpit_the_drive_le
     there.session->screens().push(std::move(going));
     there.session->tick();
     EXPECT_EQ(there.kept()->panels_broken(), broken) << "the harm the ship came to goes with it";
+}
+
+TEST(lightspeed_slice, a_notice_for_now_shows_at_once_in_the_cockpit_the_drive_led_to) {
+    const auto dir = lightspeed_dir();
+    if (dir.empty())
+        GTEST_SKIP() << "STARSPEED_DATA has no Lightspeed directory";
+    flown_there there;
+    ASSERT_NO_FATAL_FAILURE(there.fly(dir, "starspeed_notice_after_drive_test"));
+    EXPECT_TRUE(there.game->say_notice_now("The gate is closing."));
+    EXPECT_EQ(there.cockpit->banner(), "The gate is closing.");
+}
+
+namespace {
+
+/// Counts how often the lines of a system's page are asked for.
+class counted_lines final : public games::hooks::menu_lines_forward {
+public:
+    counted_lines(std::unique_ptr<menu_lines> next, int& asked)
+        : menu_lines_forward(std::move(next)), asked_(asked) {}
+    std::vector<games::hooks::menu_line> below(games::hooks::campaign_view& view,
+                                               std::string_view menu) override {
+        if (menu == "system_view")
+            ++asked_;
+        return base().below(view, menu);
+    }
+
+private:
+    int& asked_;
+};
+
+/// How often the added lines are asked for as a script opens the page of the system the ship has
+/// flown to, over the cockpit there.
+void lines_asked_for(const std::string& dir, const char* saves, int number, int& asked) {
+    asked = 0;
+    flown_there there;
+    ASSERT_NO_FATAL_FAILURE(there.fly(dir, saves, number));
+    ASSERT_EQ(there.cockpit->may_fight(), number == flown_there::broodmaster_home);
+    there.game->services().decorate<games::hooks::menu_lines>(
+        "test.lines",
+        [&](std::unique_ptr<games::hooks::menu_lines> next)
+            -> std::unique_ptr<games::hooks::menu_lines> {
+            return std::make_unique<counted_lines>(std::move(next), asked);
+        });
+    games::hooks::script_request page;
+    page.name = "system_view";
+    page.system = number;
+    std::string why;
+    ASSERT_NE(there.game->make_requested(page, why), nullptr) << why;
+}
+
+} // namespace
+
+TEST(lightspeed_slice,
+     a_systems_page_has_no_added_lines_with_a_fleet_by_the_cockpit_the_drive_led_to) {
+    const auto dir = lightspeed_dir();
+    if (dir.empty())
+        GTEST_SKIP() << "STARSPEED_DATA has no Lightspeed directory";
+    int asked = 0;
+    ASSERT_NO_FATAL_FAILURE(
+        lines_asked_for(dir, "starspeed_lines_at_peace_test", flown_there::cold_system_2, asked));
+    EXPECT_EQ(asked, 1) << "with nobody about the lines are there";
+    ASSERT_NO_FATAL_FAILURE(lines_asked_for(dir, "starspeed_lines_by_a_fleet_test",
+                                            flown_there::broodmaster_home, asked));
+    EXPECT_EQ(asked, 0) << "a fight may come in the cockpit under the page";
 }
 
 TEST(lightspeed_slice, the_cockpits_drive_key_goes_where_the_charts_cursor_was_left) {

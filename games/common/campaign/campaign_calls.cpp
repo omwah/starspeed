@@ -159,12 +159,12 @@ void campaign::run_timers() {
 }
 
 bool campaign::say_notice_now(std::string_view line) {
-    const auto shown = cockpits().cockpit_shown().lock();
-    if (!shown || !*shown)
+    auto* const cockpit = cockpit_in_hand();
+    if (!cockpit)
         return false;
     std::string words(line);
     std::ranges::replace(words, '\n', ' ');
-    return (*shown)->say_now(std::move(words));
+    return cockpit->say_now(std::move(words));
 }
 
 bool campaign::leave_notice(std::string_view line) {

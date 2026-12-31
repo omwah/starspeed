@@ -1378,10 +1378,9 @@ std::unique_ptr<ui::screen> campaign::make_system_screen(entt::entity system) {
     bool journeying = false;
     if (has_subsystem(subsystem_names::travel))
         journeying = travelling().journey().active;
-    const auto cockpit = cockpits().cockpit_shown().lock();
+    const auto* const cockpit = cockpit_in_hand();
     const bool fighting =
-        cockpit && *cockpit &&
-        ((*cockpit)->may_fight() || (*cockpit)->driving() || (*cockpit)->coming_in());
+        cockpit && (cockpit->may_fight() || cockpit->driving() || cockpit->coming_in());
     if (system == ship_system() && !encounter_ && !journeying && !fighting) {
         auto seen = view();
         for (auto& line : menu_lines_service().below(seen, page->name()))
