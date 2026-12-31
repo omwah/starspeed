@@ -5,7 +5,8 @@
 // and over what is pointed at its name (with a frame about it where the keys chose it).
 //
 // (Where the set file gives the arrows to walking, they walk the player's actor while they are
-// held, and Tab and a pad's shoulders alone go through the things.)
+// held, and Tab and a pad's shoulders alone go through the things. Where its script takes
+// the arrows (`r.arrows`), the room does nothing with them, and what is pointed at stays so.)
 //
 // The pointer points at what is under it, and a click acts on it (its `on_click`); Tab and the
 // arrows (a pad's shoulders and its pad) go from one thing pointed at to the next, and Return (a
@@ -331,6 +332,8 @@ private:
     ui::screen_action finish(ui::screen_context& ctx);
     void play_sounds(ui::screen_context& ctx);
     void stop_voices(audio::cue_player* sound);
+    /// Points at what is under (`x`, `y`), as the pointer does.
+    void point_under(int x, int y);
     /// The player's pointer and keys, with no handler blocking.
     void point(ui::screen_context& ctx);
     /// Tells the script of the keys it listens for (`room_script::keys`), after the room's own.

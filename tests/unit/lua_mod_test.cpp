@@ -30,6 +30,7 @@
 #include "games/wide/scene3d/scene3d_director.h"
 #include "games/wide/scene3d/scene3d_script.h"
 #include "games/wide/supply/sprite_json.h"
+#include "input/input.h"
 #include "temp_root.h"
 #include "wide_fight_toys.h"
 
@@ -4417,6 +4418,55 @@ TEST_F(lua_mods, a_rooms_script_hears_the_keys_it_registered_while_no_handler_bl
     EXPECT_FALSE(run.script->blocking());
     EXPECT_EQ(run.script->key(*run.room, "mod.m.bag"), state::running);
     EXPECT_EQ(log_, (std::vector<std::string>{"m: bag\t4", "m: shut\t7", "m: another"}));
+}
+
+TEST_F(lua_mods, a_rooms_script_asks_which_keys_are_down) {
+    ASSERT_TRUE(load_experimental(R"(
+        local ss = starspeed
+        ss.register_action("mod.m.flip", { "key:z", "pad:west" }, "room")
+        ss.register_action("mod.m.log", { "key:l" }, "chart")
+        ss.room("table", { set = false }, function(r)
+            print(pcall(r.down, "log"))
+            print(pcall(r.arrows, "mine"))
+            print(pcall(r.point, "nothing"))
+            r.thread(function()
+                while true do
+                    print(r.down("flip"), r.down("mod.m.flip"), r.down("ui.left"))
+                    r.wait(1)
+                end
+            end)
+        end))"));
+    room_run run(*loader_, "table");
+    starspeed::input::bindings bound;
+    bound.set("mod.m.flip", {"key:q", "pad:west"}); // (the player's own key in place of Z)
+    bound.set("ui.left", {"key:left", "pad:dpad_left"});
+    starspeed::input::input_state keys(bound);
+    const auto told = [&](std::initializer_list<std::pair<const char*, bool>> events) {
+        for (const auto& [code, down] : events)
+            keys.handle({starspeed::input::input_event::kind::button, code, down});
+        run.room->hear(&keys);
+        EXPECT_TRUE(run.tick());
+        run.room->hear(nullptr);
+        keys.end_tick();
+        return log_.back();
+    };
+    EXPECT_EQ(told({}), "m: false\tfalse\tfalse");
+    ASSERT_EQ(log_.size(), 4u);
+    EXPECT_NE(log_[0].find("there is no action 'log'"), std::string::npos) << log_[0];
+    EXPECT_NE(log_[1].find("r.arrows(\"script\")"), std::string::npos) << log_[1];
+    EXPECT_NE(log_[2].find("no object \"nothing\""), std::string::npos) << log_[2];
+    EXPECT_EQ(told({{"key:z", true}}), "m: false\tfalse\tfalse") << "the player gave it another";
+    EXPECT_EQ(told({{"key:q", true}}), "m: true\ttrue\tfalse");
+    EXPECT_EQ(told({{"key:left", true}}), "m: true\ttrue\ttrue") << "two at once";
+    EXPECT_EQ(told({}), "m: true\ttrue\ttrue") << "for as long as they are held";
+    EXPECT_EQ(told({{"key:q", false}}), "m: false\tfalse\ttrue");
+    EXPECT_EQ(told({{"pad:west", true}, {"pad:west", false}}), "m: true\ttrue\ttrue")
+        << "pressed and let go within the tick";
+    EXPECT_EQ(told({{"key:q", true}, {"key:left_alt", true}}), "m: false\tfalse\ttrue")
+        << "with Alt a key is the program's";
+    // (Nobody's keys are told where no player is.)
+    ASSERT_TRUE(run.tick());
+    EXPECT_EQ(log_.back(), "m: false\tfalse\tfalse");
 }
 
 TEST_F(lua_mods, a_room_that_is_watched_is_skipped_by_its_own_function) {

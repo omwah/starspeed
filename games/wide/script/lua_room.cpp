@@ -1135,6 +1135,52 @@ void give_calls(const std::shared_ptr<lua_rooms>& state, lua_mod& mod) {
         now.playing->on_key(l, 2, name);
         return 0;
     });
+    fn("down", [st, room_now](lua_State* l) {
+        constexpr const char* call = "r.down";
+        auto& now = room_now(l, call);
+        std::size_t size = 0;
+        const char* const text = luaL_checklstring(l, 1, &size);
+        std::string name(text, size);
+        if (std::ranges::find(room::keys_told, name) == room::keys_told.end()) {
+            const std::string own = "mod." + now.mod->id() + ".";
+            if (!name.starts_with(own))
+                name = own + name;
+            const auto known = st->actions.find(now.mod);
+            if (known == st->actions.end() || !known->second.contains(name))
+                return starspeed::script::lua_fail(l, "lua_room.down_no_action",
+                                                   {call, text, name.c_str()});
+        }
+        lua_pushboolean(l, now.room->down(name) ? 1 : 0);
+        return 1;
+    });
+    fn("arrows", [room_now](lua_State* l) {
+        constexpr const char* call = "r.arrows";
+        auto& now = room_now(l, call);
+        const std::string_view whose =
+            lua_type(l, 1) == LUA_TSTRING ? lua_tostring(l, 1) : std::string_view();
+        if (whose != "script" && whose != "room")
+            return starspeed::script::lua_fail(l, "lua_room.arrows_script_or_room", {call});
+        now.room->give_arrows(whose == "script");
+        return 0;
+    });
+    fn("point", [room_now, object_at](lua_State* l) {
+        constexpr const char* call = "r.point";
+        auto& d = *room_now(l, call).room;
+        if (lua_isnoneornil(l, 1)) {
+            d.point_at(-1);
+            return 0;
+        }
+        if (lua_type(l, 1) != LUA_TSTRING) {
+            d.point_at(object_at(l, 1, call).second);
+            return 0;
+        }
+        const int slot = d.find(lua_tostring(l, 1));
+        if (slot < 0)
+            return starspeed::script::lua_fail(l, "lua_room.room_has_no_object",
+                                               {call, lua_tostring(l, 1)});
+        d.point_at(slot);
+        return 0;
+    });
     fn("leave", [room_now](lua_State* l) {
         auto& now = room_now(l, "r.leave");
         now.room->leave();

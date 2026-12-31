@@ -849,6 +849,23 @@ function r.thread(fn) end
 ---@param fn fun(r: starspeed.room)|nil
 function r.on_key(action, fn) end
 
+---Whether a key of `action` is held now, or went down within this tick (`r.wait(1)` in a thread asks at each tick).
+---The keys are those the player has given the action, a pad's buttons among them. False while a choice or a talk is up,
+---and, for the script's own actions, while Alt is held.
+---@param action "ui.left"|"ui.right"|"ui.up"|"ui.down"|"room.act"|"room.next"|"room.previous"|string one of these, or an action this script registered for rooms, whole or without its `mod.<id>.`
+---@return boolean
+function r.down(action) end
+
+---Whose the arrows are: with "script" the room does nothing with them (what is pointed at stays so, and the act key acts
+---on it), and the script reads them with `r.down`; with "room" they do what the room's set file says. It holds until the
+---room is left; the room's function calls it again where a saved game is loaded.
+---@param whose "script"|"room"
+function r.arrows(whose) end
+
+---Points at an object as the keys do, so that the act key acts on it at once; nil: at nothing.
+---@param object starspeed.room_object|string|nil its handle or its id
+function r.point(object) end
+
 ---Leaves the room at the end of this tick (its on_leave runs); the thread that asks goes no further.
 function r.leave() end
 

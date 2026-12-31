@@ -300,6 +300,9 @@ else.
 | `r.tick()` | the room's tick, from 0 as it is entered |
 | `r.thread(fn)` | starts `fn(r)` as a thread that blocks nothing (a lamp that flickers now and then, a clock): it runs in this tick, after the thread that started it, and waits as any does. It is dropped as the room is left |
 | `r.on_key(action, fn)` | has `fn(r)` run as the player presses a key of the script's own: see [keys of the script's own](#keys-of-the-scripts-own) |
+| `r.down(action)` | whether a key of the action is held now: see [keys held down](#keys-held-down) |
+| `r.arrows(whose)` | `"script"`: the room does nothing with the arrows, which the script reads itself; `"room"`: they do what the set file says: see [keys held down](#keys-held-down) |
+| `r.point(object)` | points at an object (its handle or its id) as the keys do, so that the act key acts on it at once; `r.point(nil)` points at nothing. What is asked while a handler that blocks runs is pointed at as it ends |
 | `r.leave()` | leaves the room at the end of this tick (its `on_leave` runs); the thread that asks goes no further |
 | `r.hold(hint)`, `r.skipped()` | holds the player in the room for a time, as for a briefing they are not to miss: the leave key does not leave it. With words (`r.hold("%s to skip.")`) there is something to skip: the leave key and the act key end the words a handler waits on, and `r.skipped()` is true from then until the next `r.hold`; the words are at the foot of the picture, `%s` being the name of the key, as in `skip_hint`. With nothing (`r.hold()`) the leave key opens the Pause menu over the room, and over a talk's own page in it (Settings and Load game work there; Save game only where the room is [at rest](#saving-in-a-room)). `r.hold(false)` lets the player go. An exit, `r.leave` and `r.go_to` still leave the room. It is not kept in a saved game: the room's function holds again as it runs |
 | `r.visit(name, opts)` | opens another room over this one, and waits until it is left: see [a room over a room](#a-room-over-a-room) |
@@ -570,6 +573,7 @@ and `ui.down`) to walking, in a room with a player's actor and walkable areas:
 - An arrow pressed on the way to a thing lets that thing go: it is not acted on.
 - The mouse works as in any room. While a handler that blocks runs or a choice is up, the arrows walk nobody.
 - With the player's actor hidden, or none in the room, the arrows go through the things as in any room.
+- A script may take them for itself for a time, with [`r.arrows("script")`](#keys-held-down).
 
 Without the key, or with `"things"`, a room is played as before.
 
@@ -743,6 +747,47 @@ end)
 - The action is on the Settings' Keys page **Mods**, where the player may give it other keys.
 - An action opens a page over the chart and a cockpit, or is heard in rooms, not both. For one key that does both,
   register two actions with the same key: they are used on different screens and do not clash.
+
+### Keys held down
+
+`r.down(action)` says whether a key of an action is held now: true for as long as one is, and in the tick it goes down
+in, however short the press. Asked in each tick, it steers something:
+
+```lua
+ss.register_action("mod.my-pack.fast", { "key:z", "pad:west" }, "room")
+
+ss.room("bat_and_ball", { leave_hint = "%s to stop playing." }, function(r)
+  local bat = r.object("bat")
+  r.arrows("script")            -- the arrows are this script's
+  r.point("ball")               -- and the act key acts on the ball
+  r.thread(function()
+    while true do
+      local x, y = bat:at()
+      local step = r.down("fast") and 8 or 4
+      if r.down("ui.left") then x = math.max(x - step, 80) end
+      if r.down("ui.right") then x = math.min(x + step, 1200) end
+      bat:place(x, y)
+      r.wait(1)
+    end
+  end)
+end)
+```
+
+- The action is one the same script registered with `"room"`, by its name whole or without its `mod.<id>.`, or one of
+  the program's: `ui.left`, `ui.right`, `ui.up`, `ui.down` (the arrows and a pad's directions), `room.act`, `room.next`
+  and `room.previous`. Any other raises an error. The keys are those the player has given the action, a pad's buttons
+  among them, and several may be down at once. (`room.act` has the left mouse button too.)
+- It may be asked anywhere in the room's script: in a thread, a handler, an `on_frame`. A handler that blocks does not
+  stop it.
+- It is false while a choice or a talk is up, which have the keys then, and, for the script's own actions, while Alt is
+  held. A key held as the room is entered, or as a page over it closes, counts once it is pressed again.
+- What is held is part of a recording, as every key is: a replay is told the same.
+
+`r.arrows("script")` takes the arrows from the room: they neither go through the things nor walk the player's actor.
+What is pointed at then stays so, whatever the arrows do and wherever the pointer lies that is not over a thing, and the
+act key acts on it. Tab and a pad's shoulders go on to the next thing, and the pointer points at what it is moved over.
+`r.arrows("room")` gives them back. It holds until the room is left and is not kept in a saved game: the room's function
+calls it again as it runs. An arrow at a choice, in a talk or in words of several pages does what it does in any room.
 
 ## Leaving and errors
 

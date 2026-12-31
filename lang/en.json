@@ -2445,6 +2445,8 @@
   "lua_room.box_must_name_box_table": "{0}: 'box' must be the name of a box, or a table of a box's keys",
   "lua_room.caption_game_has_no_font": "{0}: 'font' must name a font of the game's fonts/, for example \"body\": there is no font \"{1}\" (fonts/{1}.json)",
   "lua_room.box_game_has_no_font": "{0}: 'box': the game has no font \"{1}\"",
+  "lua_room.down_no_action": "{0}: there is no action '{1}' whose keys a room's script may ask of. Name one of the program's (\"ui.left\", \"ui.right\", \"ui.up\", \"ui.down\", \"room.act\", \"room.next\" or \"room.previous\"), or register one of your own in the script's main chunk, for example ss.register_action(\"{2}\", {\"key:z\"}, \"room\")",
+  "lua_room.arrows_script_or_room": "{0}: the first value must say whose the arrows are: \"script\" (the room does nothing with them) or \"room\" (they do what the room's set file says), for example r.arrows(\"script\")",
   "lua_room.on_key_no_action": "{0}: no key of a room is called '{1}'. Register it in the script's main chunk, for example ss.register_action(\"{2}\", {\"key:i\"}, \"room\")",
   "lua_room.needed": "{0}: '{1}' is needed",
   "lua_room.must_place_x_y_room": "{0}: 'at' must be a place {x, y} of the room",

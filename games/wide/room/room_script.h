@@ -9,6 +9,7 @@
 
 #include "games/wide/room/room_director.h"
 
+#include <array>
 #include <cstdint>
 #include <functional>
 #include <map>
@@ -27,6 +28,11 @@ struct room_talk {
     int species = 0;
     friend bool operator==(const room_talk&, const room_talk&) = default;
 };
+
+/// The program's own actions a room's script may ask of whether they are down (`r.down`), beside
+/// those it registered.
+inline constexpr std::array<std::string_view, 7> keys_told{
+    "ui.left", "ui.right", "ui.up", "ui.down", "room.act", "room.next", "room.previous"};
 
 /// How a room is played, as its script registered it.
 struct room_options {

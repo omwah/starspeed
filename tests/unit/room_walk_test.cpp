@@ -1505,6 +1505,64 @@ TEST(room_walk_script, the_arrows_walk_the_captain_where_the_set_file_gives_them
     EXPECT_EQ(w.variable("mod.small-trade.wheel_pulls"), 1);
 }
 
+TEST(room_walk_script, the_arrows_a_script_takes_leave_what_is_pointed_at_and_the_act_key_acts) {
+    // (The set file has them walk the captain: the script takes them, reads them and gives them
+    // back.)
+    const auto pack =
+        script_copy("own_arrows", "r.arrows('script')\n"
+                                  "r.point('window')\n"
+                                  "r.on_key('back', function() r.arrows('room') end)\n"
+                                  "r.thread(function()\n"
+                                  "  r.object('window').on_click = function() "
+                                  "ss.vars.add('acted', 1) end\n"
+                                  "  while true do\n"
+                                  "  if r.down('ui.left') then ss.vars.add('left', 1) end\n"
+                                  "  r.wait(1)\n"
+                                  "end end)\n");
+    std::ofstream(pack / "scripts/wheel.lua", std::ios::binary | std::ios::app)
+        << "\nss.register_action('mod.small-trade.back', {'key:v'}, 'room')\n";
+    const auto set = pack / "rooms/lamp_wheel.json";
+    auto text = text_of(set);
+    const std::string format = "\"format\": 3,";
+    ASSERT_NE(text.find(format), std::string::npos);
+    text.replace(text.find(format), format.size(), "\"format\": 6, \"arrows\": \"walk\",");
+    std::ofstream(set, std::ios::binary) << text;
+    walk_run w("own_arrows", pack, "walk.input", 300);
+    ASSERT_TRUE(w.walk);
+    auto* const room = w.room();
+    ASSERT_NE(room, nullptr) << w.failure;
+    auto& d = room->room();
+    const int window = d.find("window"), cap = d.find("captain");
+    // (On the window's sill already, so that it is acted on at once.)
+    const auto to = d.at(window).record.walk_to;
+    ASSERT_TRUE(to);
+    d.place(cap, to->first, to->second);
+    EXPECT_EQ(room->pointed(), window) << "as the script pointed";
+    const auto held = w.variable("mod.small-trade.left");
+    w.walk->feed(long_ebb_tests::key("key:left", true));
+    ASSERT_TRUE(w.walk->run_ticks(12));
+    w.walk->feed(long_ebb_tests::key("key:left", false));
+    ASSERT_TRUE(w.walk->run_ticks(5));
+    EXPECT_EQ(w.variable("mod.small-trade.left"), held + 12) << "each tick it was held, no more";
+    EXPECT_EQ(d.at(cap).record.x, to->first) << "nobody walks";
+    EXPECT_EQ(room->pointed(), window);
+    // The pointer over nothing leaves it too, and the act key acts at once.
+    w.point(100, 340);
+    ASSERT_EQ(d.hit(100, 340), -1);
+    EXPECT_EQ(room->pointed(), window);
+    for (int times = 1; times <= 2; ++times) {
+        ASSERT_TRUE(long_ebb_tests::press(*w.walk, "key:return"));
+        ASSERT_TRUE(w.walk->run_ticks(2));
+        EXPECT_EQ(w.variable("mod.small-trade.acted"), times);
+    }
+    // Given back, they walk the captain.
+    ASSERT_TRUE(long_ebb_tests::press(*w.walk, "key:v"));
+    w.walk->feed(long_ebb_tests::key("key:left", true));
+    ASSERT_TRUE(w.walk->run_ticks(20));
+    EXPECT_NE(d.at(cap).record.x, to->first);
+    EXPECT_EQ(room->pointed(), -1);
+}
+
 TEST(room_walk_script, a_script_makes_an_actor_walks_it_and_turns_it) {
     const auto pack = script_copy(
         "actor",

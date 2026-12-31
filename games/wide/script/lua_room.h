@@ -8,6 +8,8 @@
 ///   `leave` ("key", the default: the leave key leaves it; "script": only `r.leave` does) and
 ///   `on_leave` (a function run once as the room is left, given `r` and the arguments; it cannot
 ///   wait);
+/// - `r.down(action)` says whether a key of an action is held now, `r.arrows("script")` gives the
+///   script the arrows, and `r.point(object)` points at an object as the keys do;
 /// - `r.on_key(action, fn)` has `fn(r)` run, as an `on_click` does, as the player presses the key
 /// of
 ///   an action the mod registered for rooms (`ss.register_action(name, codes, "room")`);

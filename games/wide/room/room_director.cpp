@@ -2,6 +2,7 @@
 #include "games/wide/room/room_director.h"
 
 #include "core/words.h"
+#include "input/input.h"
 
 #include <algorithm>
 #include <initializer_list>
@@ -806,6 +807,16 @@ void director::answer(int number) {
         answers_told_.emplace_back(
             choice_->name.empty() ? std::to_string(choice_->number) : choice_->name, number);
     drop_choice();
+}
+
+bool director::down(const std::string& action) const {
+    if (!keys_ || choice_ || talking())
+        return false;
+    if (action.starts_with("mod.") &&
+        (keys_->code_down("key:left_alt") || keys_->code_down("key:right_alt")))
+        return false;
+    // (Held, or pressed and let go within the tick.)
+    return keys_->down(action) || keys_->pressed(action);
 }
 
 void director::drop_choice() {

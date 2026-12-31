@@ -30,6 +30,10 @@
 #include <utility>
 #include <vector>
 
+namespace starspeed::input {
+class input_state;
+}
+
 namespace starspeed::games::room {
 
 /// Words over the room, for a while or until taken away.
@@ -472,6 +476,23 @@ public:
     void skip_held() { skipped_ = true; }
     bool skipped() const { return skipped_; }
 
+    // ---- the player's keys ----------------------------------------------------------------------
+    /// The player's input while a tick is run, as the room's own keys read it (null: nobody's, and
+    /// no key is down). The screen gives it as its tick begins and takes it back as that ends.
+    void hear(const input::input_state* keys) { keys_ = keys; }
+    /// Whether a key of `action` is held, or went down within this tick (`r.down`). None is while a
+    /// choice or a talk is up, whose the keys then are; and none of a script's own action
+    /// (`mod.<id>.`) while Alt is held, as its press is not heard then.
+    bool down(const std::string& action) const;
+    /// The arrows are the script's (`r.arrows("script")`): the room does nothing with them. (Not
+    /// kept in a saved game: the room's function says it again as it is loaded.)
+    void give_arrows(bool to_script) { arrows_of_script_ = to_script; }
+    bool arrows_of_script() const { return arrows_of_script_; }
+    /// The script points at the object at `index`, as the keys do (-1: at nothing); taken by the
+    /// screen.
+    void point_at(int index) { point_at_ = index; }
+    std::optional<int> take_point() { return std::exchange(point_at_, std::nullopt); }
+
     // ---- saving ---------------------------------------------------------------------------------
     /// What the room keeps in a saved game, as it stands now.
     kept_room kept() const;
@@ -565,6 +586,9 @@ private:
     bool leaving_ = false;
     bool held_ = false, skipped_ = false;
     std::string skip_hint_;
+    const input::input_state* keys_ = nullptr;
+    bool arrows_of_script_ = false;
+    std::optional<int> point_at_;
     std::optional<going_on> going_;
     std::string entry_;
     bool restored_ = false;

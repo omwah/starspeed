@@ -30,6 +30,18 @@ constexpr int ticks_per_second = 70;
 /// The most lines of words a box shows at once (more are paged).
 constexpr int most_lines = 4;
 
+/// While one lives, the room's script may ask which keys are down (`r.down`).
+class hearing_scope {
+public:
+    hearing_scope(director& d, const input::input_state& keys) : d_(d) { d_.hear(&keys); }
+    ~hearing_scope() { d_.hear(nullptr); }
+    hearing_scope(const hearing_scope&) = delete;
+    hearing_scope& operator=(const hearing_scope&) = delete;
+
+private:
+    director& d_;
+};
+
 } // namespace
 
 // ---- a talk shown in the room -------------------------------------------------------------------
@@ -650,6 +662,10 @@ bool screen::walk_by_arrows(const ui::screen_context& ctx) {
     const int player = walking_player();
     if (!assets_.arrows_walk || player < 0)
         return false;
+    if (d.arrows_of_script()) {
+        d.steer(player, 0, 0); // (one the arrows walked as the script took them stands)
+        return false;
+    }
     // (Held, or pressed and let go within the tick.)
     const auto& in = ctx.input;
     const auto held = [&in](const char* action) {
@@ -763,12 +779,21 @@ bool screen::act_on(int index) {
 
 void screen::click_at(int x, int y) {
     auto& d = *assets_.room;
-    pointed_ = d.hit(x, y);
-    by_keys_ = false;
-    if (pointed_ >= 0)
+    point_under(x, y);
+    if (d.hit(x, y) >= 0)
         act(pointed_);
     else
         walk_player(x, y);
+}
+
+void screen::point_under(int x, int y) {
+    const auto& d = *assets_.room;
+    const int under = d.hit(x, y);
+    // (Where the arrows are the script's, what is pointed at stays so until something else is.)
+    if (under < 0 && pointed_ >= 0 && d.arrows_of_script())
+        return;
+    pointed_ = under;
+    by_keys_ = false;
 }
 
 void screen::answer_alone() {
@@ -801,19 +826,19 @@ void screen::point(ui::screen_context& ctx) {
     const auto order = d.key_order();
     // The pointer points at what is under it: tried again at every tick (what is under it moves,
     // hides, shows and changes too), unless the keys chose since it last moved.
-    if (in.pointer_dx() != 0 || in.pointer_dy() != 0)
-        by_keys_ = false;
-    if (!by_keys_)
-        pointed_ = d.hit(in.pointer_x(), in.pointer_y());
+    if (!by_keys_ || in.pointer_dx() != 0 || in.pointer_dy() != 0)
+        point_under(in.pointer_x(), in.pointer_y());
     const bool arrows_walk = walk_by_arrows(ctx);
+    // (The arrows go through the things, unless they walk the player's actor or are the script's.)
+    const bool arrows_point = !arrows_walk && !d.arrows_of_script();
     // The keys go from one thing to the next (Shift with Tab: back).
     int way = 0;
     if (in.pressed("room.next"))
         way = in.code_down("key:left_shift") || in.code_down("key:right_shift") ? -1 : 1;
     else if (in.pressed("room.previous") ||
-             (!arrows_walk && (in.pressed("ui.left") || in.pressed("ui.up"))))
+             (arrows_point && (in.pressed("ui.left") || in.pressed("ui.up"))))
         way = -1;
-    else if (!arrows_walk && (in.pressed("ui.right") || in.pressed("ui.down")))
+    else if (arrows_point && (in.pressed("ui.right") || in.pressed("ui.down")))
         way = 1;
     if (way != 0 && !order.empty()) {
         const auto at = std::ranges::find(order, pointed_);
@@ -831,9 +856,8 @@ void screen::point(ui::screen_context& ctx) {
     if (in.code_pressed("mouse:left")) {
         // (A click acts on what is under the pointer; where nothing is, it walks the player's
         // actor there, in a room with one.)
-        pointed_ = d.hit(in.pointer_x(), in.pointer_y());
-        by_keys_ = false;
-        if (pointed_ >= 0)
+        point_under(in.pointer_x(), in.pointer_y());
+        if (d.hit(in.pointer_x(), in.pointer_y()) >= 0)
             act(pointed_);
         else
             walk_player(in.pointer_x(), in.pointer_y());
@@ -1071,6 +1095,7 @@ ui::screen_action screen::update(ui::screen_context& ctx) {
     }
     auto& d = *assets_.room;
     auto& script = *assets_.script;
+    const hearing_scope hearing(d, ctx.input);
     // (The save and load keys, where the game has them: the room, as it stands at rest, is kept.)
     if (begun_)
         if (auto opened = file_keys(ctx))
@@ -1221,6 +1246,11 @@ ui::screen_action screen::update(ui::screen_context& ctx) {
         failure_ = d.fault();
     if (!failure_.empty())
         return finish(ctx);
+    // (What the script points at, as the keys do.)
+    if (const auto at = d.take_point()) {
+        pointed_ = *at;
+        by_keys_ = true;
+    }
     if (pointed_ >= 0 && (pointed_ >= d.count() || !d.pointable(pointed_)))
         pointed_ = -1;
     // The names the frames fire: those of the tags begun at this tick, then, the sprites a tick
