@@ -140,6 +140,7 @@ target_sources(starspeed_unit_tests PRIVATE ../games/long_ebb/tests/long_ebb_tal
 target_sources(starspeed_unit_tests PRIVATE ../games/long_ebb/tests/long_ebb_captions_test.cpp) # its captions and their review
 target_sources(starspeed_unit_tests PRIVATE ../games/long_ebb/tests/long_ebb_new_pilot_test.cpp) # the pilot a new game asks for: the page by keys, pad and pointer, what is kept, the name in the words
 target_sources(starspeed_unit_tests PRIVATE ../games/long_ebb/tests/long_ebb_live_call_test.cpp) # a talk held over the live cockpit
+target_sources(starspeed_unit_tests PRIVATE ../games/long_ebb/tests/long_ebb_cockpit_trade_test.cpp) # deals made with the cockpit under the page
 target_sources(starspeed_unit_tests PRIVATE ../games/long_ebb/tests/long_ebb_menu_pages_test.cpp) # Settings and Pause as controls
 target_sources(starspeed_unit_tests PRIVATE ../games/long_ebb/tests/long_ebb_fights_test.cpp) # its fights
 target_sources(starspeed_unit_tests PRIVATE ../games/long_ebb/tests/long_ebb_behaviours_test.cpp) # how its fleets' ships behave, and small-flight's: as the scripts that had it all in them did, with any values, and what is refused

@@ -253,6 +253,10 @@ std::unique_ptr<ui::screen> campaign::make_conversation(int species, int kind, b
     auto bin = talks_part().dialog_files.find(key);
     if (it == talks_part().conversations.end() || bin == talks_part().dialog_files.end())
         return nullptr;
+    // (A talk over a cockpit, in a room entered from it or asked for by a script, acts on the ship
+    // the cockpit has. A call sees to that itself.)
+    if (!in_call)
+        take_ship_from_beneath();
     const auto player = ensure_player(world_);
     {
         auto seen = view();
@@ -557,6 +561,13 @@ std::unique_ptr<ui::screen> campaign::make_conversation(int species, int kind, b
         }
         const int terrain = translator->terrain;
         talk->set_translator(std::move(*translator), terrain);
+    }
+    if (!in_call && cockpit_beneath()) {
+        give_ship_to_beneath(); // (what the opening changed)
+        const auto nothing = [] {};
+        const auto give_back = [this] { give_ship_to_beneath(); };
+        talk->around_choices(nothing, give_back);
+        talk->around_end(nothing, give_back);
     }
     return talk;
 }
@@ -1015,6 +1026,10 @@ std::unique_ptr<ui::screen> campaign::make_trade(int species, std::span<const st
     const int row = species - 2;
     if (row < 0 || static_cast<std::size_t>(row) >= trading().prices().size())
         return nullptr;
+    // (Over a cockpit the ship and its hold are as the cockpit has them, and each deal is given to
+    // it: else what was bought would be lost, and what was sold come back, as it gives its ship
+    // back.)
+    take_ship_from_beneath();
     // (The people's row as the system the ship is at has it, then the game's rule, then a talk's
     // offer.)
     const auto standard = prices_here(row);
@@ -1050,6 +1065,7 @@ std::unique_ptr<ui::screen> campaign::make_trade(int species, std::span<const st
         auto& vars = world_.get<variables>(ensure_player(world_)).values;
         ++vars["trade.deals"];
         hold_into_spares();
+        give_ship_to_beneath();
         tell_compared("trade");
     };
     const trade::deal_rule judge = [this](int offered, int requested) {

@@ -1246,22 +1246,8 @@ std::unique_ptr<screens::live_call> campaign::make_live_call(entt::entity system
 
     // The ship is the cockpit's while it flies and the campaign's while the talk acts on it: it
     // is handed over before, and taken back after.
-    const auto missiles_in_hold = [this](int store) {
-        for (const auto entity : world_.view<trade::ship_cargo>())
-            store = world_.get<trade::ship_cargo>(entity).missiles;
-        return store;
-    };
-    const auto give = [this, &cockpit] {
-        ships().player_model() = combat::ship_holder(cockpit.ship_model().clone());
-        spares_into_hold();
-        for (const auto entity : world_.view<trade::ship_cargo>())
-            world_.get<trade::ship_cargo>(entity).missiles = cockpit.store_missiles();
-        tell_compared("fight");
-    };
-    const auto take = [this, &cockpit, missiles_in_hold] {
-        cockpit.take_ship_back(ships().player_model(), missiles_in_hold(cockpit.store_missiles()));
-        encounter_put_back_ = false; // (the cockpit has the whole of the ship now)
-    };
+    const auto give = [this, &cockpit] { take_ship_from_cockpit(cockpit); };
+    const auto take = [this, &cockpit] { give_ship_to_cockpit(cockpit); };
     // The talk draws random numbers of its own, so that the flight's are what they would have
     // been: seeded from where the game's are, without drawing one.
     auto own = std::make_shared<core::shared_rng>(rng_.state() * 2654435761U +

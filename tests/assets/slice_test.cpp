@@ -2246,6 +2246,45 @@ TEST(lightspeed_slice,
         << "the room was that of the ship flown";
 }
 
+TEST(lightspeed_slice, a_deal_on_a_trade_page_over_the_cockpit_the_drive_led_to_is_that_ships) {
+    const auto dir = lightspeed_dir();
+    if (dir.empty())
+        GTEST_SKIP() << "STARSPEED_DATA has no Lightspeed directory";
+    flown_there there;
+    ASSERT_NO_FATAL_FAILURE(there.fly(dir, "starspeed_deal_after_drive_test"));
+    games::hooks::script_request asked;
+    asked.name = "trade";
+    std::string why;
+    auto made = there.game->make_requested(asked, why);
+    auto* const page = dynamic_cast<games::screens::original_trade_screen*>(made.get());
+    ASSERT_NE(page, nullptr) << why;
+    auto& session = *there.session;
+    session.screens().push(std::move(made));
+    session.tick();
+    const auto held = [&] {
+        auto& world = there.game->world();
+        return world.get<games::trade::ship_cargo>(*world.view<games::player_tag>().begin())
+            .goods.components;
+    };
+    const auto before = held();
+    // The first thing the species sells is asked for, and paid for with data casings.
+    using games::trade::category;
+    session.tap("key:right");
+    session.tap("key:return");
+    ASSERT_EQ(page->session().requested(category::components).size(), 1u);
+    session.tap("key:left");
+    for (int i = 0; i < 15 && !page->session().acceptable(category::components); ++i)
+        session.tap("key:return");
+    session.tap("key:a");
+    ASSERT_TRUE(page->session().requested(category::components).empty()) << "no deal was made";
+    const auto after = held();
+    ASSERT_NE(after, before);
+    session.tap("key:escape");
+    ASSERT_EQ(session.screens().top(), there.cockpit);
+    there.cockpit->give_way();
+    EXPECT_EQ(held(), after) << "what was bought is kept and what was sold is gone";
+}
+
 TEST(lightspeed_slice, a_ship_a_script_moves_is_the_one_the_cockpit_the_drive_led_to_has) {
     const auto dir = lightspeed_dir();
     if (dir.empty())

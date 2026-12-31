@@ -1478,6 +1478,18 @@ private:
     /// where there is none (empty: the game names no item).
     std::function<bool()> probe_payment();
     void spares_into_hold();
+    /// The ship is the cockpit's while it flies and the game's while something outside the cockpit
+    /// acts on it (a talk, a trade): it is handed over before, and given back after.
+    void take_ship_from_cockpit(screens::combat_screen& cockpit);
+    void give_ship_to_cockpit(screens::combat_screen& cockpit);
+    /// The cockpit that waits under the page or the room on show with the game's ship in hand
+    /// (null: none does; a practice fight's ship is not the game's).
+    screens::combat_screen* cockpit_beneath() const;
+    /// The same for whatever cockpit is beneath, if one is. The first is asked before a page reads
+    /// or changes the ship or the hold, and takes the ship once while the cockpit waits; the second
+    /// after each change.
+    void take_ship_from_beneath();
+    void give_ship_to_beneath();
     /// Before a save: a ship with a hull is kept as the cockpit has it now.
     void take_ship_of(const screens::combat_screen& cockpit);
     void load_talk_tables();

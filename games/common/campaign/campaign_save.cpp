@@ -219,6 +219,38 @@ void campaign::take_ship_of(const screens::combat_screen& cockpit) {
     spares_into_hold();
 }
 
+void campaign::take_ship_from_cockpit(screens::combat_screen& cockpit) {
+    ships().player_model() = combat::ship_holder(cockpit.ship_model().clone());
+    spares_into_hold();
+    for (const auto entity : world_.view<trade::ship_cargo>())
+        world_.get<trade::ship_cargo>(entity).missiles = cockpit.store_missiles();
+    cockpit.ship_lent();
+    tell_compared("fight");
+}
+
+void campaign::give_ship_to_cockpit(screens::combat_screen& cockpit) {
+    int missiles = cockpit.store_missiles();
+    for (const auto entity : world_.view<trade::ship_cargo>())
+        missiles = world_.get<trade::ship_cargo>(entity).missiles;
+    cockpit.take_ship_back(ships().player_model(), missiles);
+    encounter_put_back_ = false; // (the cockpit has the whole of the ship now)
+}
+
+screens::combat_screen* campaign::cockpit_beneath() const {
+    auto* const cockpit = cockpit_in_hand();
+    return cockpit && !cockpit->practice() && !cockpit->stepping() ? cockpit : nullptr;
+}
+
+void campaign::take_ship_from_beneath() {
+    if (auto* const cockpit = cockpit_beneath(); cockpit && !cockpit->has_lent_ship())
+        take_ship_from_cockpit(*cockpit);
+}
+
+void campaign::give_ship_to_beneath() {
+    if (auto* const cockpit = cockpit_beneath())
+        give_ship_to_cockpit(*cockpit);
+}
+
 core::result<void> campaign::save_game() {
     return save_to(save_path());
 }

@@ -691,6 +691,42 @@ TEST(example_flight_pack,
     EXPECT_NE(escaped.find(", screen cockpit,"), std::string::npos) << escaped;
 }
 
+TEST(example_flight_pack,
+     a_cell_bought_in_the_talk_over_the_cockpit_at_ashgate_is_in_the_ship_flown) {
+    // The wardens' talk that the scene's second answer asks for is over the cockpit. A power cell
+    // is bought there for scrap, and the engine room is opened from the cockpit and left, which
+    // makes the ship flown the game's.
+    const auto pack = copy_of(flight, "cell_bought");
+    write(pack / "scripts/raiders.lua", text_of(pack / "scripts/raiders.lua") + R"(
+starspeed.on("trade_completed", function() print("dealt") end)
+starspeed.on("screen_closed", function(e)
+  print("closed " .. e.name .. " with " .. starspeed.hold.count("cell") .. " cells")
+end)
+)");
+    auto keys = text_of(flight / "recordings/ashgate.input");
+    const auto end = keys.find("6000 end");
+    ASSERT_NE(end, std::string::npos);
+    keys.erase(end);
+    // (The places are pixels of the 1280 by 720 picture.)
+    const auto click = [](int tick, const std::string& at) {
+        return std::to_string(tick) + " pointer " + at + "\n" + tap(tick + 3, "mouse:left");
+    };
+    keys += tap(5850, "key:return") + tap(5900, "key:down") + tap(5930, "key:return"); // (Trade)
+    keys += click(6010, "250 181") + click(6020, "250 181") + click(6030, "1000 181");
+    keys += click(6040, "154 659") + click(6060, "1122 659"); // (Deal and Leave)
+    keys += tap(6090, "key:down") + tap(6095, "key:down") + tap(6100, "key:return");
+    keys += tap(6200, "key:e") + tap(6260, "key:escape") + "6300 end\n";
+    const auto file = pack.parent_path() / "cell_bought.input";
+    write(file, keys);
+    std::string said;
+    EXPECT_EQ(launch(pack, "--replay " + quoted(file), said), 0) << said;
+    EXPECT_NE(said.find("dealt"), std::string::npos) << said;
+    EXPECT_NE(said.find("closed trade with 2 cells"), std::string::npos) << said;
+    EXPECT_NE(said.find("closed talk with 2 cells"), std::string::npos) << said;
+    EXPECT_NE(said.find("closed engine_room with 2 cells"), std::string::npos) << said;
+    EXPECT_NE(said.find(", screen cockpit,"), std::string::npos) << said;
+}
+
 TEST(example_flight_pack, the_courier_is_berthed_goes_aboard_undocks_and_docks_again_at_havens_depot) {
     // dock.input: berthed on coming to Haven, aboard and back, undocked, one tap of throttle, docked by the
     // pilot's own flying, and aboard again. The script prints what the port's events tell it.

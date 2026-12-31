@@ -1949,6 +1949,14 @@ void combat_screen::count_time_covered(const screen_context& ctx, bool from_paus
 screen_action combat_screen::update(screen_context& ctx) {
     if (auto held = hold_for_photo(ctx))
         return std::move(*held);
+    struct step_mark {
+        bool& on;
+        explicit step_mark(bool& b) : on(b) { on = true; }
+        ~step_mark() { on = false; }
+        step_mark(const step_mark&) = delete;
+        step_mark& operator=(const step_mark&) = delete;
+    } const in_step(stepping_);
+    lent_ = false;
     update_begins();
     count_time_covered(ctx, paused_ != nullptr);
     tell_of_hostilities();

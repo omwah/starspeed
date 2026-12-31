@@ -1489,6 +1489,13 @@ public:
     /// The ship and its missiles as they are after what was done to them outside the cockpit (a
     /// talk's gifts and repairs, a trade).
     void take_ship_back(const combat::ship_holder& ship, int missiles);
+    /// Whether the cockpit is in a step of its own: what is made for it then (a talk that takes its
+    /// place, a page of a call) has the ship by the cockpit's own ways.
+    bool stepping() const { return stepping_; }
+    /// Whether the game has the ship as this cockpit has it: since the cockpit was made, or since
+    /// `ship_lent` was told so, no step of the cockpit has changed its own.
+    bool has_lent_ship() const { return lent_; }
+    void ship_lent() { lent_ = true; }
     /// The window the 3D view is drawn in: the cockpit's, or the plain view without a cockpit
     /// picture.
     space3d::view_window scene_window() const;
@@ -2281,6 +2288,8 @@ protected:
     void step_calls(screen_context& ctx);
     void say_script_notice();
     bool input_break_ = false;
+    bool stepping_ = false; ///< see `stepping`
+    bool lent_ = true;      ///< see `has_lent_ship`
     /// The call's tick, after the cockpit's, given what the cockpit asks for.
     screen_action step_call(screen_context& ctx, screen_action action);
     /// Opens the pause over the cockpit (none: there is no pause page).
