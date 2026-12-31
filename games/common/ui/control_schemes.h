@@ -96,7 +96,8 @@ struct page_scheme {
 control_theme theme_in(const page_scheme& scheme, const content::palette& palette);
 
 /// The same on a display in full colour: every colour of the theme as it is (`own_colour`), with no
-/// palette between. (Where one could not be read on another it is another of the scheme's.)
+/// palette between. (Where one could not be read on another it is another of the scheme's, or one
+/// of them lighter or darker.)
 control_theme theme_as_it_is(const page_scheme& scheme);
 
 /// Puts the colours of the scheme `name` (or `own`, in its place) into `palette`, each in an entry

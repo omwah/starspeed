@@ -201,8 +201,8 @@ A game in [true colour](packs.md#how-a-colour-is-given) draws a scheme in its ow
 In 256 colours it is drawn in the entries of the page's palette that come nearest to them, so it works over any
 palette; the fewer colours the palette has, the more alike the schemes become. Where the nearest entry would be hard to
 read, a readable one is taken: words stand 4.5 to 1 from what is behind them, and greyed words, the arrows
-and the edges at the focus 3 to 1, wherever the palette has such colours (in true colour, wherever the scheme or the
-game's own 16 colours do). The colours go, each over the last: the
+and the edges at the focus 3 to 1, wherever the palette has such colours (in true colour a
+lighter or darker shade of the scheme's own is found). The colours go, each over the last: the
 default's, the skin's `theme`, the scheme's (all of them, but for `midnight`, which leaves the skin its own), the page's
 `theme`.
 

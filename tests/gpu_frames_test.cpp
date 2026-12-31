@@ -1924,38 +1924,41 @@ TEST_F(gpu_frame, the_controls_page_of_small_trade_comes_out_as_in_software_in_b
         return std::vector<std::uint8_t>{std::istreambuf_iterator<char>(in),
                                          std::istreambuf_iterator<char>()};
     };
-    auto setup = games::screens::read_controls_test(
-        read, [&](std::string_view name) -> std::shared_ptr<const content::image> {
-            const auto bytes = read("pictures/" + std::string(name) + ".png");
-            if (!bytes)
-                return nullptr;
-            auto image = formats::decode_png(*bytes);
-            if (!image)
-                return nullptr;
-            return std::make_shared<const content::image>(std::move(*image));
-        });
-    ASSERT_TRUE(setup) << setup.error().message;
+    const auto picture_of = [&](std::string_view name) -> std::shared_ptr<const content::image> {
+        const auto bytes = read("pictures/" + std::string(name) + ".png");
+        if (!bytes)
+            return nullptr;
+        auto image = formats::decode_png(*bytes);
+        if (!image)
+            return nullptr;
+        return std::make_shared<const content::image>(std::move(*image));
+    };
     content::font font;
     font.first_char = 32, font.glyph_count = 95, font.height = 10, font.fixed_width = 6;
     font.glyphs.assign(95, std::vector<std::uint8_t>(10, 0xF8));
-    games::screens::controls_test_screen screen(std::move(*setup));
-    const auto bindings = games::ui::default_bindings();
-    input::input_state in(bindings);
-    const games::ui::theme colours;
-    two_plane_renderer r(2, screen.layout());
-    const auto press = [&](const char* code) {
-        games::ui::screen_context ctx{r, in, font, colours};
-        in.handle({input::input_event::kind::button, code, true, 0, 0});
-        static_cast<void>(screen.update(ctx));
-        in.end_tick();
-        in.handle({input::input_event::kind::button, code, false, 0, 0});
-    };
-    for (int skin = 0; skin < 2; ++skin) {
-        games::ui::screen_context ctx{r, in, font, colours};
-        screen.draw(ctx);
-        expect_same(r, "skin " + std::to_string(skin));
-        press("key:up");
-        press("key:right");
+    // (With the colours of its skins in entries of the page's palette, and as they are.)
+    for (const bool own : {false, true}) {
+        auto setup = games::screens::read_controls_test(read, picture_of, nullptr, {}, own);
+        ASSERT_TRUE(setup) << setup.error().message;
+        games::screens::controls_test_screen screen(std::move(*setup));
+        const auto bindings = games::ui::default_bindings();
+        input::input_state in(bindings);
+        const games::ui::theme colours;
+        two_plane_renderer r(2, screen.layout());
+        const auto press = [&](const char* code) {
+            games::ui::screen_context ctx{r, in, font, colours};
+            in.handle({input::input_event::kind::button, code, true, 0, 0});
+            static_cast<void>(screen.update(ctx));
+            in.end_tick();
+            in.handle({input::input_event::kind::button, code, false, 0, 0});
+        };
+        for (int skin = 0; skin < 2; ++skin) {
+            games::ui::screen_context ctx{r, in, font, colours};
+            screen.draw(ctx);
+            expect_same(r, "skin " + std::to_string(skin) + (own ? ", own colours" : ", entries"));
+            press("key:up");
+            press("key:right");
+        }
     }
 }
 

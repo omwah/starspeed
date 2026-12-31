@@ -505,7 +505,8 @@ control_theme theme_in(const page_scheme& scheme, const content::palette& palett
 }
 
 control_theme theme_as_it_is(const page_scheme& scheme) {
-    // (The scheme's colours alone are chosen among: its parts, the single ones and the toolkit's.)
+    // (The scheme's colours alone are chosen among: its parts, the single ones and the toolkit's;
+    // and its parts lighter and darker, so that one that is hard to read keeps its hue.)
     const auto* const parts = scheme.colours ? &*scheme.colours : colours_of_scheme(scheme.name);
     std::vector<rgb> colours;
     if (parts)
@@ -519,6 +520,17 @@ control_theme theme_as_it_is(const page_scheme& scheme) {
             colours.push_back(*colour);
     for (const auto& colour : toolkit_colours())
         colours.push_back(colour);
+    constexpr int steps = 8;
+    if (parts)
+        for (int step = 1; step < steps; ++step)
+            for (const int end : {255, 0})
+                for (const auto& c : scheme_colour_names) {
+                    const auto& from = parts->*c.colour;
+                    const auto part = [&](std::uint8_t of) {
+                        return static_cast<std::uint8_t>(of + (end - of) * step / steps);
+                    };
+                    colours.push_back({part(from.r), part(from.g), part(from.b)});
+                }
     content::palette shades;
     shades.colors.fill(colours.back());
     for (std::size_t i = 0; i < std::min(colours.size(), shades.colors.size() - 1); ++i)

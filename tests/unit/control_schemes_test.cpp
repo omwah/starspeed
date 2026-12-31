@@ -260,6 +260,11 @@ TEST(control_schemes,
             EXPECT_EQ(theme.at("text"), ui::own_colour(parts->text)) << one.name;
         }
     }
+    // (A colour that is hard to read keeps its hue: ember's greyed words are no blue.)
+    const auto greyed =
+        ui::rgb_of_own(ui::theme_as_it_is({.name = std::string("ember")}).at("text_greyed"));
+    EXPECT_GT(greyed.r, greyed.g);
+    EXPECT_GE(greyed.g, greyed.b);
     // (One of the game's single colours is itself, and one left out is not drawn.)
     ui::page_scheme own{"ember"};
     own.own["mark"] = content::rgb{255, 255, 1}, own.own["button_edge"] = std::nullopt;
