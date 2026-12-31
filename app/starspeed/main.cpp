@@ -1745,7 +1745,8 @@ int launch(int argc, char** argv) {
         };
         // (A file of colours that cannot be read is told of as the game is.)
         const auto names = games::supply::colour_names_in(files);
-        auto setup = games::screens::read_controls_test(read, pictures, names ? &*names : nullptr);
+        auto setup = games::screens::read_controls_test(read, pictures, names ? &*names : nullptr,
+                                                        drawing->draws_own_colours());
         if (!setup) {
             std::fputs(core::tr("main.ui_test", {setup.error().message}).c_str(), stderr);
             return 1;

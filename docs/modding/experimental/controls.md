@@ -135,9 +135,8 @@ skin = {backdrop = "frame", full_colour = "frame_full"}
 ```
 
 It is drawn as large as the page, so one of twice the page's size (1280 by 720 for a page of 640 by 360) shows every
-pixel in a window that large. The page's colours are still those of its palette, the skin's `tint` recolours the
-palette picture only, and a display of 256 colours shows that picture. It needs `truecolour = true` under `[display]`,
-and both need `format = 11`.
+pixel in a window that large. The skin's `tint` recolours the palette picture only, and a display of 256
+colours shows that picture. It needs `truecolour = true` under `[display]`, and both need `format = 11`.
 
 The pictures a skin's parts are cut from (`picture` in its `looks`: a button's, a panel's, a field's) may be in full
 colour too, soft edges and all: what is behind the control is seen through what is clear.
@@ -197,10 +196,12 @@ A page is drawn in the `scheme` its function gives, or else its file's. No choic
 that says nothing is in `midnight` for everyone. To let the player choose, put a `choice` on the page and keep the
 answer, as the order book does; `ss.control_schemes()` gives the list, each `{name = "midnight", label = "Midnight"}`.
 
-A scheme is written in colours, and drawn in the entries of the page's palette that come nearest to them, so it works
-over any palette; the fewer colours the palette has, the more alike the schemes become. Where the nearest entry would
-be hard to read, a readable one is taken: words stand 4.5 to 1 from what is behind them, and greyed words, the arrows
-and the edges at the focus 3 to 1, wherever the palette has such colours. The colours go, each over the last: the
+A game in [true colour](packs.md#how-a-colour-is-given) draws a scheme in its own colours, whatever the page's palette.
+In 256 colours it is drawn in the entries of the page's palette that come nearest to them, so it works over any
+palette; the fewer colours the palette has, the more alike the schemes become. Where the nearest entry would be hard to
+read, a readable one is taken: words stand 4.5 to 1 from what is behind them, and greyed words, the arrows
+and the edges at the focus 3 to 1, wherever the palette has such colours (in true colour, wherever the scheme or the
+game's own 16 colours do). The colours go, each over the last: the
 default's, the skin's `theme`, the scheme's (all of them, but for `midnight`, which leaves the skin its own), the page's
 `theme`.
 

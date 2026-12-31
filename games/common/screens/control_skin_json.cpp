@@ -4,12 +4,14 @@
 #include "core/words.h"
 #include "games/common/sequence/front_json.h"
 #include "games/common/ui/control_schemes.h"
+#include "games/common/ui/ui.h"
 
 #include <algorithm>
 #include <array>
 #include <charconv>
 #include <map>
 #include <nlohmann/json.hpp>
+#include <span>
 #include <utility>
 
 namespace starspeed::games::screens {
@@ -148,6 +150,16 @@ void look_places::put(const content::image& palette) {
     found->place(each);
 }
 
+void look_places::draw_as_they_are(const content::image& palette) {
+    seen = palette.pal.value_or(content::palette{});
+    // (Where the picture's palette does not put them up, the toolkit's are there.)
+    const auto toolkit = ui::toolkit_colours();
+    for (std::size_t i = 0; i < toolkit.size(); ++i)
+        if (const int entry = 240 + static_cast<int>(i);
+            entry < palette.pal_first || entry > palette.pal_last)
+            seen->colors[static_cast<std::size_t>(entry)] = toolkit[i];
+}
+
 int look_places::entry(int colour) {
     if (found)
         return found->entry(colour);
@@ -157,13 +169,13 @@ int look_places::entry(int colour) {
         return colour;
     }
     wanted.push_back(colour);
-    return 0;
+    return seen ? colour : 0;
 }
 
 namespace {
 
-/// What each palette entry of a picture is drawn as.
-using tint_map = std::array<std::uint8_t, 256>;
+/// What each palette entry of a picture is drawn as: an entry, or a colour as it is.
+using tint_map = std::array<int, 256>;
 
 bool no_such_colour(sequence::json_reader& in, const std::string& name, const std::string& where) {
     return in.fail(where, core::tr("control_skin_json.colour_palette_entry_from_0",
@@ -241,7 +253,7 @@ bool read_theme(sequence::json_reader& in, const json& at, look_places* places,
 bool read_tint(sequence::json_reader& in, const json& at, const ui::control_theme& theme,
                look_places* places, tint_map& out, const std::string& where) {
     for (int i = 0; i < 256; ++i)
-        out[static_cast<std::size_t>(i)] = static_cast<std::uint8_t>(i);
+        out[static_cast<std::size_t>(i)] = i;
     const auto tint = at.find("tint");
     if (tint == at.end())
         return true;
@@ -255,14 +267,38 @@ bool read_tint(sequence::json_reader& in, const json& at, const ui::control_them
                            core::tr("control_skin_json.not_palette_entry_tint_whole", {entry}));
         if (!read_colour(in, *tint, entry, theme, places, to, where + ".tint"))
             return false;
-        out[static_cast<std::size_t>(from)] = static_cast<std::uint8_t>(std::max(to, 0));
+        out[static_cast<std::size_t>(from)] = std::max(to, 0);
     }
     return true;
 }
 
-void put_tint(content::image& picture, const tint_map& tint) {
-    for (auto& p : picture.pixels)
-        p = tint[p];
+/// Tints `pictures`, all of them palette pictures. Where one is then drawn in a colour that is no
+/// entry they are all made full colour, their entries as they are seen in `places`.
+void put_tint(std::span<content::image> pictures, const tint_map& tint, const look_places* places) {
+    const bool full = places && places->seen &&
+                      std::ranges::any_of(pictures, [&tint](const content::image& picture) {
+                          return std::ranges::any_of(picture.pixels, [&tint](std::uint8_t p) {
+                              return ui::is_own_colour(tint[p]);
+                          });
+                      });
+    for (auto& picture : pictures) {
+        if (!full) {
+            for (auto& p : picture.pixels)
+                p = static_cast<std::uint8_t>(tint[p]);
+            continue;
+        }
+        content::image made;
+        made.width = picture.width, made.height = picture.height;
+        made.format = content::pixel_format::rgba8;
+        made.pixels.reserve(picture.pixels.size() * 4);
+        for (const auto p : picture.pixels) {
+            const int colour = tint[p]; // (entry 0 is clear)
+            const auto c = colour ? ui::rgb_in(*places->seen, colour) : content::rgb{};
+            const std::uint8_t alpha = colour ? 255 : 0;
+            made.pixels.insert(made.pixels.end(), {c.r, c.g, c.b, alpha});
+        }
+        picture = std::move(made);
+    }
 }
 
 /// The `tint` of a picture in full colour: what each pixel's red, green, blue and alpha is
@@ -303,7 +339,9 @@ bool read_shade(sequence::json_reader& in, const json& at, const ui::control_the
         return in.fail(where, core::tr("control_skin_json.tint_needs_palette"));
     if (places && places->found)
         palette = &places->found->palette();
-    const auto& c = palette->colors[static_cast<std::size_t>(entry)];
+    else if (places && places->seen)
+        palette = &*places->seen;
+    const auto c = ui::rgb_in(*palette, entry);
     out = {c.r, c.g, c.b, 255};
     return true;
 }
@@ -350,11 +388,11 @@ bool read_state(sequence::json_reader& in, const sequence::picture_source& from,
             return in.fail(where, core::tr("control_skin_json.cut_does_not_fit_must"));
         // (The parts alone are tinted: a sheet is far larger than what is cut of it.)
         auto drawn = std::make_shared<ui::stretched_picture>(*parts);
-        for (auto& part : drawn->parts)
-            if (full)
+        if (full)
+            for (auto& part : drawn->parts)
                 put_shade(part, shade);
-            else
-                put_tint(part, tint);
+        else
+            put_tint(drawn->parts, tint, places);
         if (places && !places->found)
             for (const auto& part : drawn->parts)
                 places->used |= ui::entries_used(part);
@@ -386,17 +424,21 @@ bool read_controls_look(sequence::json_reader& in, const sequence::picture_sourc
     const bool own = scheme == ui::default_scheme; // (which leaves a skin the colours it has)
     if (!own && !colours.palette)
         return in.fail(where, core::tr("control_skin_json.colour_scheme_found_pages_palette"));
-    auto theme = colours.find_default && colours.palette
-                     ? ui::scheme_theme(ui::default_scheme, *colours.palette)
-                     : ui::default_theme();
+    const bool as_they_are = colours.places && colours.places->seen;
+    const auto theme_of = [&](std::string_view of) {
+        return as_they_are ? ui::theme_as_it_is({.name = std::string(of)})
+                           : ui::scheme_theme(of, *colours.palette);
+    };
+    auto theme = colours.find_default && colours.palette ? theme_of(ui::default_scheme)
+                                                         : ui::default_theme();
     if (!read_theme(in, at, colours.places, theme, where))
         return false;
     if (!own)
-        theme = ui::scheme_theme(scheme, *colours.palette);
+        theme = theme_of(scheme);
     // (The file's over all: the one place a pack changes every skin.)
     if (colours.over && !read_theme(in, *colours.over, colours.places, theme, colours.over_name))
         return false;
-    if (colours.places && !colours.places->found)
+    if (colours.places && !colours.places->found && !as_they_are)
         for (const auto& [name, entry] : theme)
             colours.places->entry(entry);
     out.looks = ui::themed_skin(theme);
@@ -439,7 +481,7 @@ bool read_controls_look(sequence::json_reader& in, const sequence::picture_sourc
         return in.fail(where, core::tr("control_skin_json.clear_cannot_1_page_always"));
     if (out.backdrop) {
         auto drawn = std::make_shared<content::image>(*out.backdrop);
-        put_tint(*drawn, tint);
+        put_tint({drawn.get(), 1}, tint, colours.places);
         if (colours.places && !colours.places->found)
             colours.places->used |= ui::entries_used(*drawn);
         out.backdrop = std::move(drawn);

@@ -2728,7 +2728,7 @@ private:
 
     /// The same of a form's look, with the colours that got no entry.
     void check_look_colours(const std::string& file, const games::screens::form_look& look) {
-        if (look.placed.any() || !look.left_out.empty())
+        if (look.own_colours)
             need_colours_format(file);
         warn_left_out(file, "(file)", look.left_out);
     }
@@ -5696,6 +5696,7 @@ private:
                    text.find('\'' + name + '\'') != std::string::npos;
         };
         sc::form_sources sources;
+        sources.in_full_colour = draws_own_colours();
         sources.files =
             [game](const std::string& path) -> std::optional<std::vector<std::uint8_t>> {
             auto bytes = game->files().read(path);

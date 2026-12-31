@@ -234,6 +234,25 @@ TEST(pack_own_colours, check_tells_of_an_older_format_for_a_forms_look_too) {
     EXPECT_FALSE(with("11"));
 }
 
+TEST(pack_own_colours, check_tells_of_a_skins_that_gets_no_entry_but_not_in_true_colour) {
+    const auto pack = copy_of("own_skin");
+    starspeed::test_files::write_palette_picture(pack / "pictures/all.png", 20, 20,
+                                                 starspeed::test_files::spread_palette(),
+                                                 [](int x, int y) { return (y * 20 + x) % 256; });
+    std::ofstream(pack / "layouts/controls/full.json")
+        << R"({"palette": "all", "theme": {"panel": [240, 201, 61]},
+               "skin": {"looks": {"button": {"normal": {"picture": "all", "cut": [0, 0, 20, 20],
+                                                        "border": 4}}}}})";
+    const char* const what = "[240, 201, 61] can get no palette entry";
+    auto found = check_pack(pack);
+    EXPECT_EQ(told(found, what), nullptr) << all_of(found);
+    change(pack / "game.toml", "truecolour = true", "truecolour = false");
+    found = check_pack(pack);
+    const auto* const p = told(found, what);
+    ASSERT_NE(p, nullptr) << all_of(found);
+    EXPECT_EQ(p->file, "layouts/controls/full.json");
+}
+
 TEST(pack_own_colours, check_tells_of_those_of_the_layouts_of_the_games_pages) {
     const auto pack = copy_of("own_page_colours");
     std::ofstream(pack / "colours.json") << R"({"named_colours": {"gold": [240, 201, 61]}})";
