@@ -282,6 +282,12 @@
           "type": "string",
           "enum": ["check", "switch", "pair"]
         },
+        "lines": {
+          "description": "Where the lines of Settings and Pause stand in the room under the title: from its top, or in its middle. A page with more lines than there is room for fills it either way.",
+          "type": "string",
+          "enum": ["top", "middle"],
+          "default": "top"
+        },
         "theme": {
           "description": "Single colours by name (button, panel_edge...) that go over the scheme's: a colour, or -1 for one that is not drawn.",
           "type": "object",
@@ -1113,7 +1119,7 @@
       }
     },
     "quit_prompt": {
-      "description": "The question asked before the game ends, drawn about the middle of the space of the screen it is over.",
+      "description": "The question asked before the game ends or goes back to the main menu, over any screen: in its middle, or in a frame of its own (`window`). A colour given as a palette entry is one of the screen it is over: [red, green, blue] or a name is the same everywhere.",
       "type": "object",
       "additionalProperties": false,
       "properties": {
@@ -1125,11 +1131,45 @@
           "default": 7
         },
         "side": {
-          "description": "More room on each side than the letters take.",
+          "description": "More room on each side than the letters take. In a `window`, what is kept clear on each side: words that would come nearer go on in the next line.",
           "type": "integer",
           "minimum": 0,
           "maximum": 256,
           "default": 8
+        },
+        "window": {
+          "description": "The frame itself: left, top, width and height in the pages' space, inside it, with the words in its middle (`margin` is then not used). Over a screen with another space it takes as large a part of that. Left out: as large as the words need, in the middle of the screen.",
+          "type": "array",
+          "minItems": 4,
+          "maxItems": 4,
+          "items": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 4096
+          }
+        },
+        "line_step": {
+          "description": "From one line of the words to the next, in the units of the screen it is over (0: what the font needs, with some room between the lines).",
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 4096,
+          "default": 0
+        },
+        "fill": {
+          "description": "The colour of the ground, or -1 for none. Left out: the darkest colour of the screen it is over.",
+          "$ref": "sequence.schema.json#/$defs/colour_or_none"
+        },
+        "frame": {
+          "description": "The colour of the line about it, or -1 for none. Left out: the lightest colour of the screen it is over.",
+          "$ref": "sequence.schema.json#/$defs/colour_or_none"
+        },
+        "text": {
+          "description": "The colour of the question. Left out: the lightest colour of the screen it is over.",
+          "$ref": "sequence.schema.json#/$defs/colour"
+        },
+        "text_below": {
+          "description": "The colour of the line under the question, as the one that says what would be lost. Left out: the question's.",
+          "$ref": "sequence.schema.json#/$defs/colour"
         }
       }
     }

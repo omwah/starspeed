@@ -34,6 +34,8 @@ constexpr std::array<int, 2> colour{0, 255};   ///< a palette entry
 constexpr std::array<int, 2> level{0, 63};     ///< a VGA level
 /// The range of a colour that is drawn in: an entry, or red, green and blue, or a name.
 constexpr std::array<int, 2> drawn_colour{0, 1 << 24};
+/// The same of one that may be -1, for what is not drawn.
+constexpr std::array<int, 2> colour_or_none{-1, 1 << 24};
 
 /// A value of a part of the record, and the range of its numbers.
 struct field {
@@ -75,9 +77,10 @@ bool read_value(sequence::json_reader& read, const nlohmann::json& value, const 
         return true;
     };
     if (auto* const* n = std::get_if<int*>(&f.to)) {
-        if (f.range == drawn_colour) {
+        if (f.range == drawn_colour || f.range == colour_or_none) {
             std::string why;
-            const auto read_as = sequence::colour_of(value, key, 0, read.colour_names(), why);
+            const auto read_as =
+                sequence::colour_of(value, key, f.range[0], read.colour_names(), why);
             if (!read_as)
                 return read.fail(where, why);
             **n = *read_as;
@@ -248,7 +251,26 @@ std::vector<field> page_fields(screens::page_layout& p) {
 }
 
 std::vector<field> prompt_fields(ui::prompt_layout& q) {
-    return {{"margin", &q.margin, {0, 256}}, {"side", &q.side, {0, 256}}};
+    return {{"margin", &q.margin, {0, 256}},
+            {"side", &q.side, {0, 256}},
+            {"window", std::span<int>(q.window), {0, far}},
+            {"line_step", &q.line_step, {0, far}},
+            {"fill", &q.fill, colour_or_none},
+            {"frame", &q.frame, colour_or_none},
+            {"text", &q.text, drawn_colour},
+            {"text_below", &q.text_below, drawn_colour}};
+}
+
+/// Reads `lines` of `menu_controls` (`in`): where the lines stand under the title.
+bool read_menu_lines(sequence::json_reader& read, const nlohmann::json& in,
+                     screens::lines_place& out, const std::string& where) {
+    std::string name = "top";
+    if (!read.words(in, "lines", name, where))
+        return false;
+    if (name != "top" && name != "middle")
+        return read.fail(where, core::tr("window_layout_json.lines_top_or_middle", {name}));
+    out = name == "middle" ? screens::lines_place::middle : screens::lines_place::top;
+    return true;
 }
 
 /// Reads `menu_controls`: a scheme by name or the pack's own, and single colours over it.
@@ -258,7 +280,7 @@ bool read_menu_controls(sequence::json_reader& read, const nlohmann::json& in,
     if (at == in.end())
         return true;
     const std::string where = "menu_controls";
-    if (!read.keys(*at, {"scheme", "colours", "theme", "toggles"}, where) ||
+    if (!read.keys(*at, {"scheme", "colours", "theme", "toggles", "lines"}, where) ||
         !read.words(*at, "scheme", out.scheme, where))
         return false;
     if (ui::scheme_index(out.scheme) < 0)
@@ -273,6 +295,8 @@ bool read_menu_controls(sequence::json_reader& read, const nlohmann::json& in,
                 where, core::tr("window_layout_json.toggles", {ui::no_such_toggle_style(name)}));
         out.toggles = *style;
     }
+    if (!read_menu_lines(read, *at, out.lines, where))
+        return false;
     if (const auto own = at->find("colours"); own != at->end()) {
         const auto inside = where + ".colours";
         if (at->contains("scheme"))
@@ -312,12 +336,13 @@ bool read_menu_controls(sequence::json_reader& read, const nlohmann::json& in,
                                  static_cast<std::uint8_t>(got[1]),
                                  static_cast<std::uint8_t>(got[2])};
         }
-        for (const auto& [key, value] : own->items())
-            if (std::ranges::find(ui::scheme_colour_names, key, &ui::scheme_colour_name::name) ==
+        for (auto given = own->begin(); given != own->end(); ++given)
+            if (std::ranges::find(ui::scheme_colour_names, given.key(),
+                                  &ui::scheme_colour_name::name) ==
                 std::end(ui::scheme_colour_names))
-                return read.fail(
-                    inside,
-                    core::tr("window_layout_json.there_no_colour_called_schemes", {key, all}));
+                return read.fail(inside,
+                                 core::tr("window_layout_json.there_no_colour_called_schemes",
+                                          {given.key(), all}));
     }
     const auto theme = at->find("theme");
     if (theme == at->end())
@@ -416,6 +441,18 @@ core::result<screens::window_pages_layout> read_window_pages_layout(std::string_
         !read_part(read, in, "mod_page", page_fields(out.page)) ||
         !read_part(read, in, "quit_prompt", prompt_fields(out.prompt)))
         return std::unexpected(read.error());
+    // (The question is drawn over other pages too, which may have another space.)
+    out.prompt.space = {out.space.width, out.space.height};
+    if (const auto asked = in.find("quit_prompt"); asked != in.end() && asked->contains("window")) {
+        const auto& w = out.prompt.window;
+        if (!out.prompt.has_window() || w[0] + w[2] > out.space.width ||
+            w[1] + w[3] > out.space.height) {
+            read.fail("quit_prompt", core::tr("window_layout_json.prompt_window_must_inside_space",
+                                              {std::to_string(out.space.width),
+                                               std::to_string(out.space.height)}));
+            return std::unexpected(read.error());
+        }
+    }
     return out;
 }
 

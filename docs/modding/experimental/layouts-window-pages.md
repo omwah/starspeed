@@ -31,11 +31,11 @@ or lay the pages out in a space of their own, with no cockpit behind them:
 | `full_colour` | the name of an RGB or RGBA picture drawn over the backdrop as large as the space, in a game drawn in full colour; a palette picture as the backdrop still gives the colours, and with no backdrop this is the backdrop ([the game's palette](packs.md#the-games-palette)) |
 | `clear` | the colour behind everything when there is no cockpit |
 | `menu` | the menus: the band the lines are centred in (`text_x`, `text_w`; a line of the Settings that is wider than it in the menu's font, as the graphics line with a long card name is, is cut at its end and finished with "..."), the title, the line under it, the first choice and the step to the next, how many choices a page shows, how much higher everything stands with one line more, where the words asking for a key stand, how many letters a line of the Settings holds, and the colours |
-| `menu_controls` | the colours of Settings and Pause when they are made of [controls](controls.md) (as they are unless the player's settings say `[menus] new_pages = false`); see [below](#the-colours-of-the-new-menus) |
+| `menu_controls` | the colours, and where the lines stand, of Settings and Pause when they are made of [controls](controls.md) (as they are unless the player's settings say `[menus] new_pages = false`); see [below](#the-colours-of-the-new-menus) |
 | `file_dialog` | the dialog: the title, the prompt, the name typed, the list of files (its first place, rows and columns, steps), what went wrong, the longest name, `case_names` and the colours; places are from the window's corner |
 | `status_page` | the status page: the planet and its colours, each resource's pile of icons and its words, the lists of species (and the two columns), the time, the cargo, the rating and the rows of the page that congratulates; the planet and the icons are from the window's corner |
 | `mod_page` | [mods' pages](README.md#pages): the rows' left, the title and its line, the first row, the grid's cells, the rows shown, the arrow heads and how far beside them a click takes them, and the colours of the words |
-| `quit_prompt` | the frame of the question: the room above and below the letters (`margin`) and beside them (`side`); it is drawn about the middle of the screen it is over |
+| `quit_prompt` | the questions asked before the game ends and before it goes back to the main menu: see [below](#the-question-before-leaving) |
 
 The schema says each key's kind and range. [Colours](packs.md#how-a-colour-is-given) are palette entries,
 `[red, green, blue]` or names of `colours.json` (but `planet_colour`, `faint_from` and `shades_from`, which are entries);
@@ -62,7 +62,31 @@ pages, are in the same colours, looked for in the palette those pages are drawn 
 `theme` says of `panel` and `panel_edge`, since they lie over a picture.
 
 The lines of Settings and Pause stand one unit further apart than the `line_step` of `menu`, and never nearer than 15
-units. A page with more lines than there is room for scrolls.
+units. A page with more lines than there is room for scrolls. They stand from the top of the room under the title;
+`"lines": "middle"` puts those of a page that does not fill it in its middle, with the title where it was:
+
+    "menu_controls": {"scheme": "brass", "lines": "middle"}
+
+## The question before leaving
+
+"Quit the game?" and "Return to the main menu?" are asked in a frame over whatever screen is up. With nothing said it is
+in the middle of that screen, as large as the words need, in the darkest and the lightest colour there. `quit_prompt`
+changes that:
+
+    "quit_prompt": {"window": [140, 300, 920, 260], "side": 40,
+                    "fill": [22, 18, 16], "frame": [120, 72, 36], "text": "gold", "text_below": [210, 180, 140]}
+
+| Key | What it is |
+|---|---|
+| `margin`, `side` | the room above and below the letters, and beside them |
+| `window` | the frame itself, `[left, top, width, height]` in the pages' `space`, such as the one Pause is drawn in, with the words in its middle: `margin` is then not used, and words that would come nearer to its sides than `side` go on in the next line. Over a screen laid out in another space, a room say, it takes as large a part of that |
+| `line_step` | from one line of the words to the next; left out, as the font's letters need, with some room between |
+| `fill`, `frame` | the ground and the line about it, or -1 for one that is not drawn |
+| `text`, `text_below` | the question, and the line under it that says what would be lost (left out: the question's colour) |
+
+A colour given as a palette entry is one of the screen the question is over, which may be any: `[red, green, blue]` or a
+name of `colours.json` looks the same over all of them. A display of 256 colours shows those in the nearest colour of
+that screen.
 
 ## Rules
 

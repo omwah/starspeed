@@ -364,8 +364,9 @@ public:
                                                        "lit",         "shadow",   "blink"};
         // (Colours where they are a number, and words or places where they are not.)
         static constexpr std::string_view numbers[] = {
-            "outline", "text", "fill",  "dim",  "highlight", "highlight_text", "button",
-            "panel",   "mark", "point", "warn", "arrow",     "glyph",          "clear"};
+            "outline",   "text",           "text_below", "fill",  "dim",
+            "highlight", "highlight_text", "button",     "panel", "mark",
+            "point",     "warn",           "arrow",      "glyph", "clear"};
         // (The first of 32 shades that a world or a sun of the chart is drawn in.)
         static constexpr std::string_view shades[] = {"star_colours", "colours", "upper"};
         static constexpr std::string_view pictures[] = {"picture", "panel",    "frame",

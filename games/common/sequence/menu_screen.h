@@ -8,6 +8,7 @@
 #include "games/common/ui/colour_places.h"
 #include "games/common/ui/control_schemes.h"
 #include "games/common/ui/controls.h"
+#include "games/common/ui/prompt_layout.h"
 #include "games/common/ui/screen.h"
 #include "games/common/ui/talk_boxes.h"
 #include "games/common/ui/ui.h"
@@ -50,6 +51,9 @@ public:
     std::optional<int> line_at(int x, int y) const;
     /// The page as its file describes it.
     const menu_page& page() const { return page_; }
+    /// Where the question before the game ends goes, and how it looks (the original games', if not
+    /// told).
+    void set_prompt(ui::prompt_layout prompt) { prompt_ = prompt; }
 
 private:
     void refresh();
@@ -63,6 +67,7 @@ private:
     ui::screen_action update_buttons(ui::screen_context& ctx);
 
     menu_page page_;
+    ui::prompt_layout prompt_;
     std::function<std::vector<live_line>()> make_lines_;
     std::vector<std::function<ui::screen_action()>> does_;
     std::shared_ptr<const content::image> background_;

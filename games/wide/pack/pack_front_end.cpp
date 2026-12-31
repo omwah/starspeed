@@ -166,8 +166,10 @@ std::unique_ptr<ui::screen> make_load_list(common::campaign& game, sequence::men
         }
         return out;
     };
-    return std::make_unique<sequence::menu_screen>(
+    auto made = std::make_unique<sequence::menu_screen>(
         std::move(page), std::move(lines), pictures_of(game), game.menu_scheme(), colours_of(game));
+    made->set_prompt(game.content_of_game().window_pages().prompt);
+    return made;
 }
 
 /// What choosing a line of a page does.
@@ -271,9 +273,11 @@ std::vector<sequence::live_line> lines_of(const std::shared_ptr<front_state>& st
 
 std::unique_ptr<ui::screen> make_page(const std::shared_ptr<front_state>& state,
                                       const sequence::menu_page& page) {
-    return std::make_unique<sequence::menu_screen>(
+    auto made = std::make_unique<sequence::menu_screen>(
         page, [state, page] { return lines_of(state, page); }, pictures_of(*state->campaign()),
         state->campaign()->menu_scheme(), colours_of(*state->campaign()));
+    made->set_prompt(state->campaign()->content_of_game().window_pages().prompt);
+    return made;
 }
 
 class pack_front_end final : public common::port_front_end {

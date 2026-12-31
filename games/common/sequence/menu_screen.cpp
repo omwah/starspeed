@@ -111,7 +111,7 @@ ui::screen_action menu_screen::back() {
     switch (page_.back) {
     case menu_page::backing::quit:
         stale_ = true;
-        return ui::ask_to_quit();
+        return ui::ask_to_quit(false, prompt_);
     case menu_page::backing::back:
         return ui::screen_action::pop();
     case menu_page::backing::none:

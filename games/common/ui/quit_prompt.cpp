@@ -1,9 +1,12 @@
 #include "games/common/ui/quit_prompt.h"
 
+#include "games/common/ui/ui.h"
 #include "render/raster.h"
 
 #include <algorithm>
 #include <string_view>
+#include <utility>
+#include <vector>
 
 namespace starspeed::games::ui {
 
@@ -62,6 +65,11 @@ screen_action confirm_prompt::update(screen_context& ctx) {
 void confirm_prompt::draw(screen_context& ctx) {
     auto& r = ctx.renderer;
     const auto& font = ctx.cockpit_font ? *ctx.cockpit_font : ctx.font;
+    const auto dark = extreme(r.palette(), false), light = extreme(r.palette(), true);
+    const auto ink_of = [](int colour, render::ink otherwise) {
+        return colour == prompt_layout::usual ? otherwise : render::ink(colour);
+    };
+    const render::ink text = ink_of(place_.text, light);
     // As much room on each side of the letters: what they mark, not the spacing after the last or
     // rows left blank.
     const auto inked = [&](const std::string& line) {
@@ -69,31 +77,71 @@ void confirm_prompt::draw(screen_context& ctx) {
             return font.units(render::raster::glyph_pixels(font, line) - font.spacing);
         return r.text_width(font, line) - font.spacing;
     };
-    const int width = std::max(inked(question_), below_.empty() ? 0 : inked(below_));
-    const int top = inked_rows(font, question_).first;
-    // The second line is a step below the first: the screen's line height, or more where the font's
-    // letters are taller than that (the one line must not run into the other).
-    int step = ctx.line_height;
-    if (!below_.empty())
-        step =
-            std::max(step, inked_rows(font, question_).second - inked_rows(font, below_).first + 1);
-    const int bottom = below_.empty() ? inked_rows(font, question_).second
-                                      : step + inked_rows(font, below_).second;
-    const int margin = place_.margin; // (the frame's line and what is clear inside it)
-    const int height = bottom - top + 2 * margin;
-    const render::rect box{(ctx.layout.width - width) / 2 - place_.side,
-                           ctx.layout.height / 2 - height / 2, width + 2 * place_.side, height};
-    const auto dark = extreme(r.palette(), false), light = extreme(r.palette(), true);
-    r.fill_rect({}, {dark, render::color_op::replace}, box);
-    draw_frame(r, {}, box, light);
-    render::text_style style;
-    style.fg = light;
-    int y = box.y + margin - top;
-    for (const auto* line : {&question_, &below_}) {
-        if (!line->empty())
-            r.draw_text({}, font, style, box.x + (box.w - inked(*line)) / 2, y, *line,
-                        render::clip_all);
-        y += step;
+    // The frame, where the layout says it: in the units of the screen this is over.
+    render::rect box{};
+    if (place_.has_window()) {
+        const auto across = [&](int x) {
+            return x * ctx.layout.width / std::max(1, place_.space[0]);
+        };
+        const auto down = [&](int y) {
+            return y * ctx.layout.height / std::max(1, place_.space[1]);
+        };
+        const auto& w = place_.window;
+        box = {across(w[0]), down(w[1]), across(w[0] + w[2]) - across(w[0]),
+               down(w[1] + w[3]) - down(w[1])};
+    }
+    struct line {
+        std::string words;
+        render::ink colour;
+        int y = 0; ///< from the first line's
+    };
+    std::vector<line> lines;
+    const auto add = [&](const std::string& words, render::ink colour) {
+        if (words.empty())
+            return;
+        // (Words too wide for a frame of a size of its own go on in the next line.)
+        const int room = box.w - 2 * place_.side;
+        if (box.w > 0 && room > 0 && inked(words) > room)
+            for (auto& part : wrap_text(r, font, words, room))
+                lines.push_back({std::move(part), colour});
+        else
+            lines.push_back({words, colour});
+    };
+    add(question_, text);
+    add(below_, ink_of(place_.text_below, text));
+    if (lines.empty())
+        return;
+    // Each line is a step below the one before it: the screen's line height, or more where the
+    // font's letters are taller than that: what is clear between two lines is then a quarter of
+    // the letters' height.
+    for (std::size_t i = 1; i < lines.size(); ++i) {
+        const auto over = inked_rows(font, lines[i - 1].words);
+        const int clear = std::max(1, (over.second - over.first) / 4);
+        const int least = over.second - inked_rows(font, lines[i].words).first + clear;
+        lines[i].y = lines[i - 1].y +
+                     (place_.line_step > 0 ? place_.line_step : std::max(ctx.line_height, least));
+    }
+    const int top = inked_rows(font, lines.front().words).first;
+    const int bottom = lines.back().y + inked_rows(font, lines.back().words).second;
+    if (!place_.has_window()) {
+        int width = 0;
+        for (const auto& l : lines)
+            width = std::max(width, inked(l.words));
+        const int height = bottom - top + 2 * place_.margin; // (the frame's line and what is clear)
+        box = {(ctx.layout.width - width) / 2 - place_.side, ctx.layout.height / 2 - height / 2,
+               width + 2 * place_.side, height};
+    }
+    if (place_.fill != prompt_layout::nothing)
+        r.fill_rect({}, {ink_of(place_.fill, dark), render::color_op::replace}, box);
+    if (place_.frame != prompt_layout::nothing)
+        draw_frame(r, {}, box, ink_of(place_.frame, light));
+    const int first =
+        (place_.has_window() ? box.y + (box.h - (bottom - top)) / 2 : box.y + place_.margin) - top;
+    for (const auto& l : lines) {
+        render::text_style style;
+        style.fg = l.colour;
+        r.draw_text({}, font, style, box.x + (box.w - inked(l.words)) / 2, first + l.y, l.words,
+                    render::clip_all);
     }
 }
 

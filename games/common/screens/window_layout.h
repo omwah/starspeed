@@ -137,7 +137,10 @@ struct page_layout {
     friend constexpr bool operator==(const page_layout&, const page_layout&) = default;
 };
 
-/// The colours of the menus made of the interface's controls.
+/// Where the lines of a page of controls stand in the room there is for them under its title.
+enum class lines_place { top, middle };
+
+/// The colours of the menus made of the interface's controls, and where their lines stand.
 struct menu_controls_layout {
     std::string scheme{ui::default_scheme};    ///< a ready-made scheme
     std::optional<ui::scheme_colours> colours; ///< or the pack's own, in its place
@@ -145,6 +148,7 @@ struct menu_controls_layout {
     /// what is not drawn (or as a layout holds others: ui/colour_places.h).
     std::map<std::string, int, std::less<>> theme;
     ui::toggle_style toggles = ui::toggle_style::check; ///< how on and off are drawn
+    lines_place lines = lines_place::top;
     friend bool operator==(const menu_controls_layout&, const menu_controls_layout&) = default;
 };
 

@@ -113,7 +113,16 @@ cockpit_menu_screen::controls_places cockpit_menu_screen::places(const render::r
         form_ && form_->full_height ? fit : std::clamp(static_cast<int>(items_.size()), 1, fit);
     out.gap = 1;
     out.row = step - out.gap;
-    out.lines = {left, top, width, high};
+    // (In the middle, where there is room for all the lines: more of them fill the page as ever.
+    // The note, which comes and goes, does not move them while it has room under them.)
+    int above = 0;
+    if (const int count = static_cast<int>(items_.size());
+        assets_.layout.menu_controls.lines == lines_place::middle && count <= fit) {
+        out.shown = std::max(count, 1);
+        const int used = out.shown * step - out.gap;
+        above = std::max(0, std::min((high + note - used) / 2, high - used));
+    }
+    out.lines = {left, top + above, width, high - above};
     out.note_y = view.y + view.h - note;
     return out;
 }

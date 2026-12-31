@@ -7,6 +7,7 @@
 #include "games/common/screens/status_screen.h"
 #include "games/common/session.h"
 #include "games/common/space3d/computed_tables.h"
+#include "games/common/ui/colour_places.h"
 #include "games/common/ui/quit_prompt.h"
 #include "games/wide/pack/window_layout_json.h"
 #include "render/indexed_renderer.h"
@@ -228,7 +229,7 @@ public:
         inner.fill_spans(v, color, y0, y1, left, right);
     }
     void fill_rect(const render::view& v, const render::pen& p, const render::rect& r) override {
-        rects.push_back({r, p.color.entry()});
+        rects.push_back({r, p.color.number()});
         inner.fill_rect(v, p, r);
     }
     void replace_color(const render::view& v, const render::rect& r, const render::ink& from,
@@ -250,7 +251,7 @@ public:
     }
     int draw_text(const render::view& v, const content::font& font, render::text_style& style,
                   int x, int y, std::string_view words, unsigned clipping) override {
-        texts.push_back({x, y, std::string(words), style.fg.entry()});
+        texts.push_back({x, y, std::string(words), style.fg.number()});
         return inner.draw_text(v, font, style, x, y, words, clipping);
     }
     int text_width(const content::font& font, std::string_view words) const override {
@@ -1252,6 +1253,124 @@ TEST(window_pages, the_quit_questions_frame_is_as_its_layout_says) {
 
 namespace {
 
+/// `question` over `below` as asked over a screen of `space`, in the small font made `times` as
+/// large.
+recording_renderer asked_in(const ui::prompt_layout& place, const core::layout_space& space,
+                            const std::string& question = "ASKED",
+                            const std::string& below = "LOST", int times = 1) {
+    auto font = small_font();
+    font.height *= times, font.descender *= times;
+    for (auto& glyph : font.glyphs)
+        glyph.assign(static_cast<std::size_t>(6 * times), 0xF0);
+    ui::confirm_prompt prompt(
+        question, below, [] { return ui::screen_action::quit(); }, false, place);
+    static const auto bindings = ui::default_bindings();
+    input::input_state in(bindings);
+    const ui::theme colours;
+    recording_renderer r(space);
+    ui::screen_context ctx{r, in, font, colours};
+    ctx.layout = space;
+    r.begin_frame(space);
+    prompt.draw(ctx);
+    return r;
+}
+
+} // namespace
+
+TEST(window_pages, the_question_has_the_window_and_the_colours_its_layout_gives) {
+    const auto read = pack::read_window_pages_layout(
+        R"({"space": [640, 400], "shape": "square", "window": [0, 0, 640, 400], "backdrop": "",
+            "quit_prompt": {"window": [100, 40, 200, 100], "fill": [1, 2, 3], "frame": -1,
+                            "text": 40, "text_below": [4, 5, 6], "line_step": 30}})",
+        "test.json");
+    ASSERT_TRUE(read) << read.error().message;
+    const auto& place = read->prompt;
+    const auto r = asked_in(place, read->space);
+    ASSERT_EQ(r.rects.size(), 1u) << "no frame is drawn about the ground";
+    EXPECT_EQ(r.rects[0].area, (render::rect{100, 40, 200, 100}));
+    EXPECT_EQ(r.rects[0].colour, ui::own_colour({1, 2, 3}));
+    ASSERT_EQ(r.texts.size(), 2u);
+    EXPECT_EQ(r.texts[0].colour, 40);
+    EXPECT_EQ(r.texts[1].colour, ui::own_colour({4, 5, 6}));
+    EXPECT_EQ(r.texts[1].y - r.texts[0].y, 30);
+    // (In the middle: as much above the first line's letters, 6 high, as below the second's.)
+    EXPECT_EQ(r.texts[0].y - 40, 140 - (r.texts[1].y + 6));
+    // Over a screen of another space it is as large a part of that.
+    const auto half = asked_in(place, {320, 200, core::layout_space::pixel_shape::square});
+    EXPECT_EQ(half.rects.at(0).area, (render::rect{50, 20, 100, 50}));
+    // Words too wide for it go on in the next line.
+    auto narrow = place;
+    narrow.window[2] = 60, narrow.side = 10;
+    const auto wrapped = asked_in(narrow, read->space, "ONE TWO THREE FOUR", "");
+    EXPECT_GT(wrapped.texts.size(), 1u);
+    for (const auto& t : wrapped.texts) {
+        EXPECT_GE(t.x, 110);
+        EXPECT_LE(t.x + r.text_width(small_font(), t.words), 151);
+    }
+    for (const char* const wrong : {"[600, 0, 100, 50]", "[0, 0, 0, 50]"}) {
+        const auto refused = pack::read_window_pages_layout(
+            std::string(R"({"quit_prompt": {"window": )") + wrong + "}}", "test.json");
+        ASSERT_FALSE(refused) << wrong;
+        EXPECT_NE(refused.error().message.find("'window' is the frame of the question"),
+                  std::string::npos)
+            << refused.error().message;
+    }
+}
+
+TEST(window_pages, the_two_lines_of_a_question_do_not_touch_in_a_tall_font) {
+    // (Letters 36 units high, as on a page of a unit to each of the window's 1080 rows.)
+    const auto r =
+        asked_in({}, {1920, 1080, core::layout_space::pixel_shape::square}, "ASKED", "LOST", 6);
+    ASSERT_EQ(r.texts.size(), 2u);
+    EXPECT_GE(r.texts[1].y - r.texts[0].y, 36 + 6);
+}
+
+TEST(window_pages, the_lines_of_a_menu_of_controls_stand_in_the_middle_where_the_layout_says_so) {
+    screens::window_pages_layout layout;
+    layout.window = {0, 0, 320, 200};
+    const auto font = small_font();
+    // The top of the first line and the foot of the last, of a menu of `count` with `note` said.
+    const auto ends = [&](int count, const std::string& note = "") {
+        auto assets = moved_assets(layout);
+        assets.font = font;
+        screens::cockpit_menu_screen menu("pause_menu", assets, "Pause",
+                                          std::vector<screens::cockpit_menu_screen::item>(
+                                              static_cast<std::size_t>(count), {"X", true}),
+                                          nullptr);
+        menu.use_controls({});
+        menu.set_note(note);
+        recording_renderer r;
+        record(menu, r, font);
+        std::pair<int, int> out{-1, -1};
+        for (const auto& c : menu.controls().placed())
+            if (c.shown && c.node->kind == ui::control_kind::button) {
+                if (out.first < 0)
+                    out.first = c.area.y;
+                out.second = c.area.y + c.area.h;
+            }
+        return out;
+    };
+    const auto top = ends(3), full = ends(40);
+    EXPECT_EQ(top.first, full.first);
+    layout.menu_controls.lines = screens::lines_place::middle;
+    const auto middle = ends(3);
+    EXPECT_EQ(middle.second - middle.first, top.second - top.first);
+    // (As much room above them, from where the lines began, as below, to the window's margin.)
+    EXPECT_NEAR(middle.first - top.first, 200 - 6 - middle.second, 1);
+    EXPECT_EQ(ends(3, "Not now."), middle) << "what is said below does not move them";
+    EXPECT_EQ(ends(40), full) << "a page that is full stays so";
+    const auto read = [](const std::string& where) {
+        return pack::read_window_pages_layout(R"({"menu_controls": {"lines": ")" + where + "\"}}",
+                                              "test.json");
+    };
+    ASSERT_TRUE(read("middle"));
+    EXPECT_EQ(read("middle")->menu_controls.lines, screens::lines_place::middle);
+    ASSERT_FALSE(read("centre"));
+    EXPECT_NE(read("centre").error().message.find("\"top\""), std::string::npos);
+}
+
+namespace {
+
 /// Draws on the two-plane renderer, two pixels to a unit.
 class two_plane_presentation final : public present::presentation {
 public:
@@ -1541,7 +1660,14 @@ TEST(window_pages, the_schema_names_every_key_the_reader_knows_with_the_original
         EXPECT_EQ(properties.size(), keys.size()) << part;
         for (const auto& key : keys) {
             ASSERT_TRUE(properties.contains(key)) << part << "." << key;
-            // The value the schema gives as the default is read as the original's own.
+            // The value the schema gives as the default is read as the original's own. (What has
+            // none, as it depends on the screen, says what comes of leaving it out.)
+            if (!properties.at(key).contains("default")) {
+                EXPECT_NE(properties.at(key).at("description").get<std::string>().find("Left out:"),
+                          std::string::npos)
+                    << part << "." << key;
+                continue;
+            }
             nlohmann::json one;
             one[part][key] = properties.at(key).at("default");
             const auto read = pack::read_window_pages_layout(one.dump(), "test.json");
