@@ -100,10 +100,13 @@
 #include <cstddef>
 #include <cstdint>
 #include <cstdlib>
+#include <cstring>
 #include <filesystem>
 #include <fstream>
+#include <functional>
 #include <map>
 #include <memory>
+#include <mutex>
 #include <nlohmann/json.hpp>
 #include <optional>
 #include <ranges>
@@ -279,6 +282,25 @@ private:
         std::map<int, std::size_t> toolkit_pixels;
     };
     std::map<std::string, std::optional<picture_facts>> facts_; ///< what is known of pictures read
+    /// The sets of meshes read (`meshes_of`), and the content they were read from.
+    std::map<std::string, core::result<std::shared_ptr<const games::supply::mesh_set>>> meshes_;
+    const games::supply::content_source* meshes_from_ = nullptr;
+    /// A sprite read, without the pictures of its frames: only their places and their format.
+    struct known_sprite {
+        core::result<std::shared_ptr<const games::animation::sprite_sheet>> sheet;
+        /// Of the sprite and then each of its layers, where it has a dye mask, a row of each colour
+        /// the mask has where the sprite is not clear.
+        std::vector<content::image> masks;
+    };
+    /// One kept for the next check: with the files it was read from, by their hashes, and what is
+    /// known of those that are pictures.
+    struct remembered_sprite {
+        known_sprite sprite;
+        std::vector<std::pair<std::string, std::pair<std::size_t, std::size_t>>> files;
+        std::map<std::string, std::optional<picture_facts>> pictures;
+    };
+    std::map<std::string, known_sprite> sprites_; ///< by name (`known`)
+    std::set<std::string> sprite_files_; ///< the files the last sprite was read from ("": an .ase)
     /// MIDI files for the MT-32 that were checked, with how long each plays once in nanoseconds
     /// (none for one that cannot be read)
     std::map<std::string, std::optional<std::uint64_t>> songs_told_;
@@ -777,8 +799,11 @@ private:
                 add(path, "(file)", bytes.error().message);
                 continue;
             }
+            // (What it is is kept, so that the checks after this one need not decode it again.)
             if (const auto image = formats::decode_png(*bytes); !image)
                 add(path, "(file)", image.error().message);
+            else
+                note_facts(path, *image);
         }
     }
 
@@ -1602,7 +1627,7 @@ private:
                     const std::string& mesh, const games::present::model_dress& dress,
                     const games::supply::texture_list& list,
                     const std::map<std::string, std::shared_ptr<const render::pattern>>& patterns) {
-        const auto meshes = game_content().meshes(set);
+        const auto meshes = meshes_of(set);
         if (!meshes || !*meshes)
             return;
         const auto at =
@@ -1956,7 +1981,7 @@ private:
         std::set<std::string> lit, lamps; // (the materials of any of them)
         std::string accepted;
         for (const auto& [set, mesh] : found) {
-            const auto meshes = game_content().meshes(set);
+            const auto meshes = meshes_of(set);
             // (A set that cannot be read is told of where the models are; what it has is not
             // known.)
             if (!meshes || !*meshes)
@@ -2524,17 +2549,23 @@ private:
     std::optional<picture_facts> facts_of(const std::string& path) {
         if (const auto found = facts_.find(path); found != facts_.end())
             return found->second;
-        std::optional<picture_facts> out;
-        if (const auto image = decode_picture(path))
-            out = picture_facts{kind_of(*image), image->width, image->height, image->pal,
-                                toolkit_entries_used(*image)};
-        return facts_.emplace(path, std::move(out)).first->second;
+        if (!decode_picture(path))
+            return facts_.emplace(path, std::nullopt).first->second;
+        return facts_.at(path);
+    }
+
+    /// Keeps what `image`, the picture at `path`, is, for `facts_of`.
+    void note_facts(const std::string& path, const content::image& image) {
+        if (!facts_.contains(path))
+            facts_.emplace(path, picture_facts{kind_of(image), image.width, image.height, image.pal,
+                                               toolkit_entries_used(image)});
     }
 
     /// `path` (a picture of the pack) decoded, for a check that needs its pixels: none if it is not
     /// there, is an LFS pointer or does not decode. The picture is not kept (a check works out what
-    /// it needs from it and lets it go, so that no picture of the pack stays in memory).
-    std::optional<content::image> decode_picture(const std::string& path) const {
+    /// it needs from it and lets it go, so that no picture of the pack stays in memory); what
+    /// `facts_of` tells of it is.
+    std::optional<content::image> decode_picture(const std::string& path) {
         if (!has(path) || lfs_.contains(vfs::normalise_path(path)))
             return std::nullopt;
         const auto bytes = files_.read(path);
@@ -2543,6 +2574,7 @@ private:
         auto image = formats::decode_png(*bytes);
         if (!image)
             return std::nullopt;
+        note_facts(path, *image);
         return std::move(*image);
     }
 
@@ -4349,7 +4381,8 @@ private:
 
     /// The sprite `sprites/<name>.ase` (an Aseprite file) read as the game reads it.
     core::result<std::shared_ptr<const games::animation::sprite_sheet>>
-    read_drawn_sprite(const std::string& name) const {
+    read_drawn_sprite(const std::string& name) {
+        sprite_files_.insert(std::string());
         const std::string path = std::string(games::supply::sprites_folder) + name + ".ase";
         const auto bytes = files_.read(path);
         if (!bytes)
@@ -4364,8 +4397,9 @@ private:
     /// The sprite `sprites/<name>.json` read as the game reads it, with the sprites its layers
     /// name where `layers`; or else, as the game does, `sprites/<name>.ase`.
     core::result<std::shared_ptr<const games::animation::sprite_sheet>>
-    read_sprite_file(const std::string& name, bool layers) const {
+    read_sprite_file(const std::string& name, bool layers) {
         const std::string path = std::string(games::supply::sprites_folder) + name + ".json";
+        sprite_files_.insert(path);
         const auto text = read_text(dir_ / path);
         if (!text) {
             if (has(std::string(games::supply::sprites_folder) + name + ".ase"))
@@ -4376,7 +4410,9 @@ private:
         auto sprite = games::supply::read_sprite(
             *text, path,
             [this](const std::string& file) -> core::result<content::image> {
-                if (auto image = decode_picture(std::string(games::supply::sprites_folder) + file))
+                const auto picture = std::string(games::supply::sprites_folder) + file;
+                sprite_files_.insert(picture);
+                if (auto image = decode_picture(picture))
                     return std::move(*image);
                 return core::fail(core::errc::invalid,
                                   core::tr("check.sprites_not_there_not_picture", {file}));
@@ -4388,6 +4424,112 @@ private:
         if (!sprite)
             return std::unexpected(sprite.error());
         return std::make_shared<const games::animation::sprite_sheet>(std::move(*sprite));
+    }
+
+    /// The same with its layers, but with no pictures in its frames, and what the checks ask of
+    /// those: each sprite is read once, however many rooms and actors have it. One of a check
+    /// before in this program is taken again where every file it was read from is as it was (the
+    /// studio checks a pack after each change, and most of the time went into its sprites).
+    const known_sprite& known(const std::string& name) {
+        if (const auto found = sprites_.find(name); found != sprites_.end())
+            return found->second;
+        static std::mutex guard;
+        static std::map<std::string, remembered_sprite> remembered; // (the last of each name)
+        {
+            const std::lock_guard hold(guard);
+            if (const auto last = remembered.find(name);
+                last != remembered.end() && std::ranges::all_of(last->second.files, [&](auto& f) {
+                    return hash_of(f.first) == f.second;
+                })) {
+                for (const auto& [path, facts] : last->second.pictures)
+                    facts_.emplace(path, facts);
+                return sprites_.emplace(name, last->second.sprite).first->second;
+            }
+        }
+        sprite_files_.clear();
+        const auto read = read_sprite_file(name, true);
+        const auto& made = sprites_.emplace(name, without_pictures(read)).first->second;
+        // (An Aseprite file is read with the game's palette too, and is not remembered.)
+        if (read && !sprite_files_.contains(std::string())) {
+            remembered_sprite kept{made, {}, {}};
+            for (const auto& path : sprite_files_) {
+                const auto hash = hash_of(path);
+                if (!hash)
+                    return made;
+                kept.files.emplace_back(path, *hash);
+                if (const auto facts = facts_.find(path); facts != facts_.end())
+                    kept.pictures.insert(*facts);
+            }
+            const std::lock_guard hold(guard);
+            remembered.insert_or_assign(name, std::move(kept));
+        }
+        return made;
+    }
+
+    /// What tells the file at `path` from another, by all it holds; none where it cannot be read.
+    std::optional<std::pair<std::size_t, std::size_t>> hash_of(const std::string& path) const {
+        const auto bytes = files_.read(path);
+        if (!bytes)
+            return std::nullopt;
+        const std::string_view all(reinterpret_cast<const char*>(bytes->data()), bytes->size());
+        return std::pair(all.size(), std::hash<std::string_view>{}(all));
+    }
+
+    static known_sprite without_pictures(
+        const core::result<std::shared_ptr<const games::animation::sprite_sheet>>& read) {
+        known_sprite out{read, {}};
+        const auto bare = [&out](const games::animation::sprite_sheet& sheet) {
+            auto kept = std::make_shared<games::animation::sprite_sheet>();
+            std::set<std::uint32_t> shades;
+            content::image mask;
+            for (const auto& f : sheet.frames) {
+                games::animation::sprite_frame place{f.x,        f.y,        f.w,     f.h,
+                                                     f.origin_x, f.origin_y, f.ticks, {},
+                                                     f.part_x,   f.part_y,   {}};
+                place.picture.format = f.picture.format;
+                kept->frames.push_back(std::move(place));
+                if (f.dye_mask.pixels.empty()) // (no mask, or a frame wholly clear)
+                    continue;
+                mask.format = f.dye_mask.format;
+                const auto wide = static_cast<std::size_t>(mask.bytes_per_pixel());
+                std::uint32_t last = 0;
+                for (std::size_t i = 0; i * 4 < f.picture.pixels.size(); ++i) {
+                    if (f.picture.pixels[i * 4 + 3] == 0)
+                        continue;
+                    std::uint32_t shade = 0;
+                    std::memcpy(&shade, f.dye_mask.pixels.data() + i * wide, wide);
+                    if (shades.empty() || shade != last)
+                        shades.insert(shade);
+                    last = shade;
+                }
+            }
+            for (const auto shade : shades) {
+                const auto* const bytes = reinterpret_cast<const std::uint8_t*>(&shade);
+                mask.pixels.insert(mask.pixels.end(), bytes, bytes + mask.bytes_per_pixel());
+            }
+            mask.width = static_cast<int>(shades.size());
+            mask.height = 1;
+            out.masks.push_back(std::move(mask));
+            kept->tags = sheet.tags;
+            kept->points = sheet.points;
+            kept->layers = sheet.layers;
+            kept->hit = sheet.hit;
+            kept->palette = sheet.palette;
+            kept->masked = sheet.masked;
+            kept->pal_first = sheet.pal_first, kept->pal_last = sheet.pal_last;
+            return kept;
+        };
+        if (read) {
+            auto sheet = bare(**read);
+            for (auto& layer : sheet->layers) {
+                if (layer.sheet)
+                    layer.sheet = bare(*layer.sheet);
+                else
+                    out.masks.emplace_back();
+            }
+            out.sheet = std::move(sheet);
+        }
+        return out;
     }
 
     /// The sprites of `sprites/`: each read as the game reads it (what is wrong is told in the
@@ -4492,7 +4634,7 @@ private:
                             given.at("sprite").is_string())
                             named.insert(given.at("sprite").get<std::string>());
             }
-            const auto sprite = read_sprite_file(name, true);
+            const auto& sprite = known(name).sheet;
             if (!sprite) {
                 add_error(path, sprite.error());
                 continue;
@@ -4503,8 +4645,10 @@ private:
             const std::string drawn = std::string(games::supply::sprites_folder) + name + ".ase";
             if (!has(drawn) || lfs_.contains(vfs::normalise_path(drawn)))
                 continue;
-            if (const auto ase = read_drawn_sprite(name)) {
-                if (const auto differs = games::supply::sprite_difference(**sprite, **ase);
+            // (Compared with its pictures, which `known` has let go of.)
+            const auto whole = read_sprite_file(name, true);
+            if (const auto ase = read_drawn_sprite(name); ase && whole) {
+                if (const auto differs = games::supply::sprite_difference(**whole, **ase);
                     !differs.empty())
                     add_warning(path, "(file)",
                                 core::tr("check.not_what_imports_game_reads", {drawn, differs}));
@@ -4581,29 +4725,27 @@ private:
             return;
         // (What is wrong with the file is told of where the pack's content is read.)
         const auto page = gp::read_pilot_page(
-            *text, file, files_,
-            [this](const std::string& name) { return read_sprite_file(name, true); }, &*names);
+            *text, file, files_, [this](const std::string& name) { return known(name).sheet; },
+            &*names);
         if (!page)
             return;
         for (const auto& suit : page->suits) {
             const auto cloths = games::screens::pilot_dye(suit, 0).cloths;
             std::set<int> seen;
-            const auto look = [&](const games::animation::sprite_sheet& sheet) {
-                if (!sheet.masked || cloths.empty())
+            const auto& masks = known(suit.costume).masks;
+            const auto look = [&](const games::animation::sprite_sheet& sheet, std::size_t at) {
+                if (!sheet.masked || cloths.empty() || at >= masks.size())
                     return;
                 const auto& colours = games::screens::mask_colours(sheet);
-                for (const auto& frame : sheet.frames)
-                    for (std::size_t i = 0;
-                         i * 4 < frame.picture.pixels.size() && seen.size() <= cloths.size(); ++i)
-                        if (frame.picture.pixels[i * 4 + 3] != 0)
-                            seen.insert(
-                                games::screens::cloth_at(frame.dye_mask, i, cloths, colours));
+                for (int i = 0; i < masks[at].width; ++i)
+                    seen.insert(games::screens::cloth_at(masks[at], static_cast<std::size_t>(i),
+                                                         cloths, colours));
             };
-            look(*suit.sheet);
+            look(*suit.sheet, 0);
             // (What the costume wears over it is dyed with it.)
-            for (const auto& layer : suit.sheet->layers)
-                if (layer.sheet)
-                    look(*layer.sheet);
+            for (std::size_t n = 0; n < suit.sheet->layers.size(); ++n)
+                if (const auto& layer = suit.sheet->layers[n].sheet)
+                    look(*layer, n + 1);
             for (std::size_t n = 0; n < cloths.size(); ++n)
                 if (!seen.contains(static_cast<int>(n)))
                     add_warning(file, "'" + suit.ramps[n].id + "'",
@@ -4869,6 +5011,21 @@ private:
     /// The content read from those files.
     const games::supply::content_source& game_content() const {
         return merged_ ? *merged_ : content();
+    }
+
+    /// The meshes of the set `set` of that content, read once for each content: many checks ask for
+    /// them, a model or a part at a time.
+    const core::result<std::shared_ptr<const games::supply::mesh_set>>&
+    meshes_of(const std::string& set) {
+        const auto& from = game_content();
+        if (meshes_from_ != &from) {
+            meshes_.clear();
+            meshes_from_ = &from;
+        }
+        auto found = meshes_.find(set);
+        if (found == meshes_.end())
+            found = meshes_.emplace(set, from.meshes(set)).first;
+        return found->second;
     }
 
     /// A 3D scene's set file judged against the game as the launcher loads it (the pack with its
@@ -6229,7 +6386,7 @@ private:
             const std::string place = "objects[" + std::to_string(i) + "] (" + o.id + ")";
             std::optional<render::rect> box;
             if (!o.sprite.empty()) {
-                const auto sprite = read_sprite_file(o.sprite, true);
+                const auto& sprite = known(o.sprite).sheet;
                 if (!sprite) {
                     add(file, place + ".sprite",
                         core::tr("check.names_sprite_which_cannot_had",
@@ -6427,7 +6584,7 @@ private:
             const std::string place = "actors[" + std::to_string(i) + "] (" + a.id + ")";
             if (a.actor && a.actor->player)
                 player = static_cast<int>(i);
-            const auto sprite = read_sprite_file(a.sprite, true);
+            const auto& sprite = known(a.sprite).sheet;
             if (!sprite) {
                 add(file, place + ".costume",
                     core::tr("check.names_sprite_which_cannot_had",
@@ -6633,6 +6790,9 @@ private:
         };
         each("pictures", lists.pictures, [&](const std::string& place, const std::string& name) {
             const std::string path = "pictures/" + name + ".png";
+            // (One that `check_pictures` decoded need not be again.)
+            if (const auto known = facts_.find(path); known != facts_.end() && known->second)
+                return;
             if (!lfs_.contains(vfs::normalise_path(path)) && !content().picture(name))
                 add(file, place, core::tr("check.names_which_not_there_cannot", {path}));
         });

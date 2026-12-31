@@ -71,6 +71,22 @@ TEST(pack_sprite_check, the_example_speaker_and_its_sprites_pass) {
     EXPECT_FALSE(has_errors(found)) << all_of(found);
 }
 
+TEST(pack_sprite_check, a_sprite_changed_between_two_checks_is_read_again) {
+    // (A check takes a sprite again from the one before it where its files are as they were: the
+    // studio checks a pack after each change.)
+    const auto pack = temp_root() / "sprite_check_again";
+    fs::copy(source / "packs/examples/small-rooms", pack, fs::copy_options::recursive);
+    EXPECT_FALSE(has_errors(check_pack(pack))) << all_of(check_pack(pack));
+    const auto was = text_of(pack / "sprites/tide_clock.png");
+    // Its picture is now a smaller one, which its frames lie outside.
+    fs::copy_file(pack / "sprites/key.png", pack / "sprites/tide_clock.png",
+                  fs::copy_options::overwrite_existing);
+    const auto found = check_pack(pack);
+    EXPECT_NE(told(found, "sprites/tide_clock.json", ""), nullptr) << all_of(found);
+    std::ofstream(pack / "sprites/tide_clock.png", std::ios::binary) << was;
+    EXPECT_FALSE(has_errors(check_pack(pack))) << all_of(check_pack(pack));
+}
+
 TEST(pack_sprite_check, a_pack_with_sprites_that_does_not_say_their_format_is_an_error) {
     // (A starspeed from before sprites played the example's wardens without their speaker, on the
     // plain page, and said nothing: format 3 makes it refuse the pack.)
