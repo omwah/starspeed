@@ -2924,6 +2924,7 @@
   "named_screens.there_no_screen_named": "there is no screen named \"{0}\"",
   "named_screens.game_has_no_which_screen": "the game has no {0}, which the screen \"{1}\" belongs to",
   "named_screens.screen_cannot_made_asked": "the screen \"{0}\" cannot be made as asked for",
+  "named_screens.engine_room_not_now": "the engine room cannot be opened from the cockpit as it is now. It opens as its key opens it: at the ship's own controls or its turret, with no missile flown, no escape pod sent, a hull left, and an engine room in the game",
   "named_screens.games_flow_names_screen_cannot": "the game's flow names a screen that cannot be made: {0}\n",
   "named_screens.no_game_being_played": "no game is being played",
   "named_screens.there_no_system": "there is no system {0}",

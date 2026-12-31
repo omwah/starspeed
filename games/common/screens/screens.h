@@ -1742,6 +1742,9 @@ public:
     /// Whether it is a practice fight.
     bool practice() const { return practice_; }
     screen_action open_page(screen_context& ctx, std::unique_ptr<screen> page) override;
+    /// The engine room of the ship in this cockpit, as the room's key opens it (null: not now, or
+    /// the game has none). It goes over the cockpit, or over what is over that.
+    std::unique_ptr<screen> engine_room();
 
     /// The instruments as they read now, but for the fuel (which is the ship's cargo's to say).
     instrument_readings instruments() const;

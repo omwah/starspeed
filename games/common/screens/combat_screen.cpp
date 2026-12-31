@@ -2461,17 +2461,12 @@ screen_action combat_screen::step(screen_context& ctx) {
         sim_->viewpoint() == 0)
         if (auto page = assets_.on_status())
             return open_over(std::move(page));
-    if (asked.engine_room && (!practice_ || assets_.room_in_practice) && assets_.on_engine_room &&
-        pod_phase_ < 0 && sim_->viewpoint() < 2 && !hull_gone()) {
-        // (A tug with no hull left, behind a pod that has got away, has no room to go to: nothing
-        // of it is to be kept.)
-        if (auto room = assets_.on_engine_room(*ship_)) {
+    if (asked.engine_room)
+        if (auto room = engine_room()) {
             palette_.restore(ctx.renderer);
             ctx.play(cues::engine_room);
-            back_from_room_ = true;
             return open_over(std::move(room));
         }
-    }
     if (asked.probe && !practice_ && pod_phase_ < 0 && sim_->viewpoint() == 0) {
         // (A game that counts its probes launches one only while the ship holds one, and spends
         // it.)
@@ -3207,9 +3202,21 @@ space3d::view_window combat_screen::display_window(const cockpit_layout& layout)
             layout.display_focal};
 }
 
+std::unique_ptr<screen> combat_screen::engine_room() {
+    // (A tug with no hull left, behind a pod that has got away, has no room to go to: nothing of it
+    // is to be kept.)
+    if ((practice_ && !assets_.room_in_practice) || !assets_.on_engine_room || pod_phase_ >= 0 ||
+        sim_->viewpoint() >= 2 || hull_gone())
+        return nullptr;
+    auto room = assets_.on_engine_room(*ship_);
+    back_from_room_ = back_from_room_ || room;
+    return room;
+}
+
 screen_action combat_screen::open_page(screen_context& ctx, std::unique_ptr<screen> page) {
     palette_.restore(ctx.renderer);
-    ctx.play(cues::stop);
+    // (The engine room a script asked for is heard as the one its key opens.)
+    ctx.play(page && page->name() == "engine_room" ? cues::engine_room : cues::stop);
     // A star chart opened over the cockpit (a script asked for it) takes its journeys as the
     // cockpit's own does: the cockpit hands its ship back as the ship sets out.
     if (page && page->name() == "chart" && assets_.adopt_chart && !practice_ && pod_phase_ < 0)

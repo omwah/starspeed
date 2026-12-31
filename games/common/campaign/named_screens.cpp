@@ -253,6 +253,16 @@ std::unique_ptr<ui::screen> campaign::make_requested(const hooks::script_request
                 return nullptr;
             }
         }
+        // (A cockpit has the ship in hand: the room is that ship's, as the cockpit's own key opens
+        // it, and the player comes back to the screen it was asked over.)
+        const auto shown = cockpits().cockpit_shown().lock();
+        if (shown && *shown && step.screen == "engine_room" &&
+            screen_left_out_by(step.screen).empty()) {
+            auto room = (*shown)->engine_room();
+            if (!room)
+                why = core::tr("named_screens.engine_room_not_now");
+            return room;
+        }
         return screen_of_step(step, why);
     }
     case kind::talk: {

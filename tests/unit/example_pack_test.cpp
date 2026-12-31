@@ -633,6 +633,47 @@ TEST(example_flight_pack, the_lance_shots_change_the_fight_the_raiders_are_in) {
     EXPECT_NE(fired, idle) << "the shots made no difference to the fight";
 }
 
+TEST(example_flight_pack, a_script_opens_the_engine_room_of_the_ship_in_the_cockpit) {
+    const auto pack = copy_of(flight, "engine_room_asked");
+    write(pack / "scripts/raiders.lua", text_of(pack / "scripts/raiders.lua") + R"(
+starspeed.on("fight_ended", function() starspeed.screen.open("engine_room") end)
+starspeed.on("screen_opened", function(e) print("opened " .. e.name) end)
+starspeed.on("screen_closed", function(e) print("closed " .. e.name) end)
+starspeed.on("part_fitted", function(e) print("fitted " .. e.bay .. " " .. e.socket) end)
+starspeed.on("hold_changed", function(e)
+  print("spares " .. e.item .. " " .. e.delta .. ", left " .. starspeed.hold.count(e.item))
+end)
+)");
+    // (Without trade the spares are the ship's own, and are counted all the same.)
+    auto toml = text_of(pack / "game.toml");
+    const std::string trade = "\"trade\", ";
+    ASSERT_NE(toml.find(trade), std::string::npos);
+    write(pack / "game.toml", toml.erase(toml.find(trade), trade.size()));
+    auto keys = text_of(flight / "recordings/fight.input");
+    keys.erase(keys.find("2100 end"));
+    const auto file = pack.parent_path() / "engine_room_asked.input";
+    const auto played = [&](const std::string& more) {
+        write(file, keys + more);
+        std::string said;
+        EXPECT_EQ(launch(pack, "--replay " + quoted(file), said), 0) << said;
+        return said;
+    };
+    // It opens over the cockpit, and goes back to it.
+    const auto open = played("2100 end\n");
+    EXPECT_NE(open.find(", screen engine_room,"), std::string::npos) << open;
+    EXPECT_EQ(open.find("closed cockpit", open.find("fight won")), std::string::npos) << open;
+    // The spare cell is put in the empty socket there (pixels of the 1280 by 720 picture), and is
+    // in the ship as the room is left.
+    const auto back =
+        played("2110 pointer 172 60\n" + tap(2112, "mouse:left") + "2120 pointer 348 60\n" +
+               tap(2122, "mouse:left") + tap(2140, "key:escape") + "2200 end\n");
+    EXPECT_NE(back.find("fitted cells 4"), std::string::npos) << back;
+    EXPECT_NE(back.find("spares cell -1, left 0"), std::string::npos) << back;
+    EXPECT_NE(back.find("closed engine_room"), std::string::npos) << back;
+    EXPECT_EQ(back.find("closed cockpit", back.find("fight won")), std::string::npos) << back;
+    EXPECT_NE(back.find(", screen cockpit,"), std::string::npos) << back;
+}
+
 TEST(example_flight_pack,
      the_scene_at_ashgate_takes_the_answer_chosen_and_escape_takes_its_default) {
     // The recording takes the second answer at the warden's choice, which asks for the wardens'

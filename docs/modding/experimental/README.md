@@ -351,7 +351,10 @@ is asked for past that is dropped, and the error stream says so once.
   story is over.
 - `screen.open(name, with)`: `name` is a screen of the catalogue, as a [flow](game-flow.md) names them; `with` holds
   what it is opened with, by name: whole numbers (`species`, `level`, `cluster`, `kind`, ...), words (`table`,
-  `outcome`, ...), and `system`, a system by its place in the cluster's file.
+  `outcome`, ...), and `system`, a system by its place in the cluster's file. `engine_room` over a cockpit (or over a
+  chart opened from one) is the engine room of the ship flown, as the cockpit's own key opens it: the parts moved are in
+  the ship as the room is left, and the player is back where it was asked for. It cannot be made while a craft or a
+  missile is flown or an escape pod is out, as the key does nothing then; the error stream says so.
 - `talk.open(species)`: the talk with that species, at the system the ship is at (with the scene of a home world
   there, or else a colony's).
 - `flow.raise(name)`: the game's flow is told of the `named` event `name`, at the system the ship is at; the screen

@@ -67,7 +67,8 @@ std::shared_ptr<int> campaign::chart_from_fight(ui::screen& chart, const combat:
     if (!map)
         return nullptr;
     auto go = std::make_shared<int>(0);
-    // (What the cockpit's ship was as the chart opened: the refusals are about that ship.)
+    // (The refusals are about the cockpit's ship, as it is by then: an engine room a script opened
+    // over the chart may have refitted it. With no cockpit left, as it was as the chart opened.)
     const auto kept = std::make_shared<const combat::ship_holder>(ship.clone());
     const auto asking = [this, kept, fighting, held, go](bool emergency) {
         return [this, kept, fighting, held, go,
@@ -78,7 +79,9 @@ std::shared_ptr<int> campaign::chart_from_fight(ui::screen& chart, const combat:
             // refuses: a refused choice changes nothing.)
             const auto before = travelling().journey().to;
             travelling().journey().to = to;
-            auto why = held ? fleet_near_text_ : emergency_refusal(**kept);
+            const auto shown = cockpits().cockpit_shown().lock();
+            auto why = held ? fleet_near_text_
+                            : emergency_refusal(shown && *shown ? (*shown)->ship_model() : **kept);
             if (why.empty() && !emergency && fighting)
                 why = travel_words(14);
             if (!why.empty()) {
