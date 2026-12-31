@@ -51,7 +51,7 @@
                     "maximum": 7680
                 },
                 "truecolour": {
-                    "description": "Draw in true colour at that picture's size (default true in a game of the common module that says format = 12 or later, else false).",
+                    "description": "Draw in true colour at that picture's size (default true, whatever the game's format; false: in 256 colours. A game on a module of an original game is in 256 colours unless this is true).",
                     "type": "boolean"
                 },
                 "soft_text": {

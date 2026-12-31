@@ -44,8 +44,12 @@ void conversation_screen::set_translator(translator t, int terrain) {
     terrain_figures_.clear();
     for (const auto& s : tr_->terrain_sprites)
         terrain_figures_.emplace_back(s.sheet).show(s.tag);
-    // (The actors are drawn in palette entries, which a terrain in full colour cannot hold.)
-    terrain_apart_ = full_colour_terrain() || !terrain_figures_.empty();
+    // (Actors in palette entries and a terrain in full colour cannot be put on one picture, nor can
+    // actors in full colour and a terrain of either kind: their sizes change with the page's.)
+    terrain_apart_ = full_colour_terrain() || !terrain_figures_.empty() ||
+                     std::ranges::any_of(tr_->pan->sprites, [](const content::image& s) {
+                         return s.format == content::pixel_format::rgba8;
+                     });
     scene_ = std::make_unique<animated_scene>(terrain_apart_ ? clear_over(*tr_->backdrop)
                                                              : *tr_->backdrop,
                                               tr_->pan, static_cast<std::int16_t>(runner_.music()));
@@ -279,6 +283,12 @@ void conversation_screen::draw_scene(render::renderer& r, const render::view& v,
                                      tr_->terrain_sprites[i].at_y, scale);
         if (tr_->pan->sprites.empty())
             return;
+        // (Those in full colour are drawn one by one, and no others are then on the scene's.)
+        if (tr_->pan->sprites.front().format == content::pixel_format::rgba8) {
+            for (const auto& s : scene_->full_colour_shown())
+                draw_full_picture(r, inside, x - left, y - top, s.x, s.y, *s.sprite, scale, drawn_);
+            return;
+        }
     }
     put(scene_->image());
 }

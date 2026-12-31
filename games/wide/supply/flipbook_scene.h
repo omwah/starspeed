@@ -17,7 +17,7 @@ constexpr std::size_t flipbook_most_frames = 250;
 constexpr std::size_t flipbook_most_loop = 256;
 constexpr int flipbook_most_ticks = 255;
 
-/// Gives the picture `file` (a plain name of the scene's folder): an indexed picture, or why not.
+/// Gives the picture `file` (a plain name of the scene's folder), or why not.
 using sheet_loader = std::function<core::result<content::image>(const std::string& file)>;
 
 /// Reads a flip-book scene from `text` (the file named `where`):
@@ -25,21 +25,19 @@ using sheet_loader = std::function<core::result<content::image>(const std::strin
 ///     {"kind": "speaker", "picture": "face.png", "at": [640, 20],
 ///      "frames": [[0, 0, 640, 640], [640, 0, 640, 640]], "loop": [0, 1], "ticks_a_frame": 18}
 ///
-/// `picture` is a palette picture holding the frames (its colour 0 is clear), `frames` the
-/// rectangles of it that are the frames, `loop` the order they are shown in, each for
-/// `ticks_a_frame` ticks of the game's clock, over and over, and `at` where the frames' top left
-/// corners are put on the scene's picture. `kind` (only "speaker"), `speaker`, `species`,
+/// `picture` holds the frames: a palette picture (its colour 0 is clear), or an RGB or RGBA one,
+/// whose alpha says what is clear (its frames are then RGBA, and the scene has no colours).
+/// `frames` are the rectangles of it that are the frames, `loop` the order they are shown in, each
+/// for `ticks_a_frame` ticks of the game's clock, over and over, and `at` where the frames' top
+/// left corners are put on the scene's picture. `kind` (only "speaker"), `speaker`, `species`,
 /// `terrain`, `space` and `frame_size` are notes the reader checks for their kind and does not
 /// use. The scene is made as the animation the screens run (the same type the original's scenes
 /// are), so that conversations and the ending show it as they show an original's.
 ///
 /// A key not named, a value of the wrong kind or out of range, a frame that is not wholly inside
-/// the picture, a loop that names a frame there is not, or a picture that is not a palette picture
-/// is refused, naming `where` and the place. With `full_colour` the picture may be an RGB or RGBA
-/// one too, whose alpha says what is clear: its frames are then RGBA, and the scene has no colours.
+/// the picture, or a loop that names a frame there is not is refused, naming `where` and the place.
 core::result<formats::pan_file> read_flipbook_scene(std::string_view text, const std::string& where,
-                                                    const sheet_loader& load,
-                                                    bool full_colour = false);
+                                                    const sheet_loader& load);
 
 /// Reads a terrain scene from `text` (the file named `where`) and gives its picture:
 ///

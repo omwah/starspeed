@@ -1251,8 +1251,6 @@ TEST(ending_full_colour, a_pack_gives_its_pictures_and_colours) {
     const auto planet = common::ending_planet_of(*parts->picture, *(*content)->ending().layout, 0);
     EXPECT_TRUE(planet.valid());
     EXPECT_EQ(planet.format, content::pixel_format::rgba8);
-    // (A talk draws no scene in full colour, so it is not given one.)
-    EXPECT_FALSE((*content)->animation("ending"));
     EXPECT_TRUE(pack::content_makes(**content, "ending"));
 
     const auto small = pack_of(full_picture(300, 200, {240, 200, 0, 90}));

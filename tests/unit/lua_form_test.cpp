@@ -356,6 +356,19 @@ TEST(lua_form, a_backdrop_may_be_in_full_colour_with_no_palette_picture) {
     p.walk->picture(); // (drawn)
 }
 
+TEST(lua_form, a_palette_that_names_a_picture_in_full_colour_is_the_games_own) {
+    const auto palette_of = [](const std::string& named) {
+        auto script = form_of(R"({words = "x"})", "", "scheme = 'ember',");
+        const std::string was = "palette = 'frame', ";
+        script.replace(script.find(was), was.size(), named);
+        auto p = run_with_full("palette", script);
+        const auto* const form = p.form();
+        EXPECT_TRUE(form) << named;
+        return form ? *form->look().palette->pal : content::palette{};
+    };
+    EXPECT_EQ(palette_of("palette = 'full', ").colors, palette_of("").colors);
+}
+
 TEST(lua_form, a_picture_that_cannot_be_shown_ends_the_page_and_not_the_script) {
     const std::vector<std::string> forms{
         form_of(R"({picture = "nowhere"})"),

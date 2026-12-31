@@ -4,6 +4,7 @@
 #include "games/common/campaign/game_internal.h"
 #include "games/common/combat/fight_pace.h"
 #include "games/common/hooks/scene3d_scripts.h"
+#include "games/common/screens/control_skin_json.h"
 #include "games/wide/campaign/wide_campaign.h"
 #include "games/wide/pack/palette_pictures.h"
 #include "games/wide/scene3d/scene3d_screen.h"
@@ -428,7 +429,9 @@ std::unique_ptr<ui::screen> wide_campaign_scenes::scene3d_screen_of(
                 colours.colors[i] = fleet->palette.colors[i];
     }
     a.palette = colours;
-    a.picture = [self](std::string_view picture) { return self->content_->picture(picture); };
+    // (Each is read once: the scene asks for those it lays over the view at every drawing.)
+    a.picture = screens::once_each(
+        [self](std::string_view picture) { return self->content_->picture(picture); });
     const bool in_game = self->mod_variables() != nullptr;
     a.began = [self, name, in_game] {
         // (Seen once it begins, and kept with the game: a scene played once a game is not asked

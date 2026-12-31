@@ -1427,6 +1427,28 @@ bool rect_drawn(const std::vector<call>& all, const render::rect& r) {
 
 } // namespace
 
+TEST(default_pages_arrangement,
+     the_talk_page_is_in_the_toolkits_colours_whatever_was_shown_before) {
+    // (A narrow page has no scene, and one with no picture has none to bring colours.)
+    for (const auto& frame : {std::pair{1920, 1080}, std::pair{320, 200}}) {
+        talk_page t("talk_colours", nullptr, frame);
+        ASSERT_NE(t.talk, nullptr);
+        render::indexed_renderer r;
+        ui::install_ui_palette(r);
+        const auto meant = r.palette().colors;
+        r.set_palette(0, std::vector<content::rgb>(256, {200, 10, 10})); // (a cockpit's, say)
+        input::bindings keys = ui::default_bindings();
+        input::input_state in(keys);
+        ui::theme theme;
+        ui::screen_context ctx{r, in, t.run.game->font(), theme, 9};
+        ctx.layout = t.m.space;
+        r.begin_frame(t.m.space);
+        t.talk->draw(ctx);
+        for (std::size_t entry = 240; entry < 256; ++entry)
+            EXPECT_EQ(r.palette().colors[entry], meant[entry]) << entry;
+    }
+}
+
 TEST(default_pages_arrangement, the_talk_page_shows_the_speakers_name_in_its_scene_where_there_is_no_picture) {
     talk_page t("talk_name");
     ASSERT_NE(t.talk, nullptr);
@@ -1473,6 +1495,20 @@ TEST(default_pages_arrangement, the_talk_page_shows_the_packs_picture_in_its_sce
     EXPECT_EQ(sprite->x1, 2 * sprite->y1);
     // The name is then only the words' heading.
     EXPECT_EQ(std::ranges::count_if(words, [](const call& c) { return c.text == "TESTER"; }), 1);
+}
+
+TEST(default_pages_arrangement, a_talk_shows_a_picture_in_full_colour_as_one_with_a_palette) {
+    auto full = std::make_shared<content::image>();
+    full->width = 2, full->height = 1, full->format = content::pixel_format::rgba8;
+    const auto wanted = ui::toolkit_colours()[4];
+    for (int i = 0; i < 2; ++i)
+        full->pixels.insert(full->pixels.end(), {wanted.r, wanted.g, wanted.b, 255});
+    talk_page page("talk_full_colour", full);
+    const auto g = screens::default_talk_geometry_for(page.m, 5).scene;
+    const auto& frame = page.s.draw();
+    const auto i = static_cast<std::size_t>((g.y + g.h / 2) * frame.width + g.x + g.w / 2);
+    ASSERT_TRUE(frame.pal);
+    EXPECT_EQ(frame.pal->colors[frame.pixels[i]], wanted);
 }
 
 TEST(default_pages_arrangement, a_talk_at_a_renamed_system_shows_the_picture_files_have_for_it) {

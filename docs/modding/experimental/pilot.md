@@ -24,7 +24,7 @@ The Long Ebb's own [`pilot.json`](../../../games/long_ebb/pilot.json) is the exa
 | Key | What it is |
 |---|---|
 | `words` | every word of the page; two may be left out: `looks_title` and `looks_done`, the title and the button of the page as [a room opens it later](#changing-the-looks-later) (without them, `title` and `begin`) |
-| `background` | a palette picture of `pictures/` drawn over the whole page (960 by 540); left out, the page is plain |
+| `background` | a picture of `pictures/`, [in full colour](packs.md#the-games-palette) (with `format = 12`) or a palette picture, drawn over the whole page (960 by 540: one of twice that size shows every pixel in a window that large); left out, the page is plain |
 | `name_length` | the most letters of a name, 16 (the default) to 24 |
 | `names` | 1 to 200 suggested names, printable ASCII, none longer than `name_length`; one is filled in as the page opens, and "Random name" (`words.another`) takes another of them by chance, never the one shown; the same run is offered the same names |
 | `suits` | 1 to 4 suits; the first is chosen as the page opens |

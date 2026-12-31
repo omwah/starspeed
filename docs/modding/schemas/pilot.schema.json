@@ -11,7 +11,7 @@
   ],
   "properties": {
     "background": {
-      "description": "A palette picture of pictures/, drawn over the whole page of 960 by 540.",
+      "description": "A picture of pictures/, in full colour (format 12) or with a palette, drawn over the whole page of 960 by 540.",
       "type": "string",
       "minLength": 1,
       "maxLength": 40

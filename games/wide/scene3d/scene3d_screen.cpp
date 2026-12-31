@@ -1963,8 +1963,14 @@ void screen::draw(ui::screen_context& ctx) {
             break;
         }
         case overlay::kind::picture:
-            if (const auto picture = assets_.picture ? assets_.picture(o->text) : nullptr)
-                r.draw_sprite({}, sx(o->x), sy(o->y), *picture);
+            if (const auto picture = assets_.picture ? assets_.picture(o->text) : nullptr) {
+                // (A display of 256 colours shows one in full colour in the nearest of them.)
+                if (picture->format == content::pixel_format::rgba8 && !r.draws_full_colour())
+                    r.draw_sprite({}, sx(o->x), sy(o->y),
+                                  overlays_kept_.entries_of(*picture, r.palette()));
+                else
+                    r.draw_sprite({}, sx(o->x), sy(o->y), *picture);
+            }
             break;
         case overlay::kind::rect:
             r.fill_rect(

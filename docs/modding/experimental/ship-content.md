@@ -338,8 +338,10 @@ given as the text of `content/ship_stats.json`; a bad one stops the launcher, na
 
 ## scenes/2d/<name>.json: a flip-book scene
 
-A scene of frames shown in turn, with the palette picture that holds them in `scenes/2d/`; see
+A scene of frames shown in turn, with the picture that holds them in `scenes/2d/`; see
 `schemas/flipbook_scene.schema.json`. A conversation or the ending shows it as it shows an
-original's scene. The picture's colour 0 is clear; in a scene the ending plays the picture may be
-[in full colour](layouts-ending.md#an-ending-in-full-colour), and its alpha says what is clear; `loop` names the frames in order and
+original's scene. The picture may be in full colour (an RGB or RGBA PNG), and its alpha then says what is clear, soft
+edges and all; a speaker's needs `format = 12`, that of [the ending](layouts-ending.md#an-ending-in-full-colour)
+`format = 11`. In a palette picture colour 0 is clear. A speaker's frames in full colour may be drawn over a terrain of
+either kind, and bring no colours for the talk's words. `loop` names the frames in order and
 `ticks_a_frame` how long each stays.

@@ -77,18 +77,29 @@ void animated_scene::step() {
         draw_cel(frame_, cel);
 }
 
-void animated_scene::draw_cel(content::image& target, const animation::placed_cel& cel) const {
+const content::image* animated_scene::sprite_of(const animation::placed_cel& cel) const {
     // The cel number indexes the file's table; the sprites are stored in table order.
     if (cel.cel >= pan_->cel_table.size() || pan_->cel_table[cel.cel] == 0)
-        return;
+        return nullptr;
     std::size_t sprite = 0;
     for (int i = 0; i < cel.cel; ++i)
         sprite += pan_->cel_table[static_cast<std::size_t>(i)] != 0;
-    if (sprite >= pan_->sprites.size())
+    return sprite < pan_->sprites.size() ? &pan_->sprites[sprite] : nullptr;
+}
+
+std::vector<animated_scene::placed_sprite> animated_scene::full_colour_shown() const {
+    std::vector<placed_sprite> out;
+    for (const auto& cel : system_.visible())
+        if (const auto* const s = sprite_of(cel); s && s->format == content::pixel_format::rgba8)
+            out.push_back({s, origin_x_ + cel.x, origin_y_ + cel.y});
+    return out;
+}
+
+void animated_scene::draw_cel(content::image& target, const animation::placed_cel& cel) const {
+    const auto* const sprite = sprite_of(cel);
+    if (!sprite || sprite->format != target.format)
         return;
-    const auto& s = pan_->sprites[sprite];
-    if (s.format != target.format)
-        return;
+    const auto& s = *sprite;
     const bool full = s.format == content::pixel_format::rgba8;
     for (int y = 0; y < s.height; ++y)
         for (int x = 0; x < s.width; ++x) {

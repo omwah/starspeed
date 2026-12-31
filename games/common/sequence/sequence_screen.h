@@ -85,6 +85,12 @@ private:
     std::vector<page_item> shown_;
     int background_ = 0;
     std::map<const content::image*, std::bitset<256>> used_; ///< the entries each picture names
+    /// A picture in full colour as a display of 256 colours shows it: in the nearest of `of`.
+    struct in_entries {
+        content::palette of;
+        std::shared_ptr<const content::image> picture;
+    };
+    std::map<const content::image*, in_entries> nearest_;
     ui::kept_places places_;
     /// The palette without the words' own colours, once there were any: what the screen came up
     /// on, and what each picture shown since has put in it.

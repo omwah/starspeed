@@ -22,7 +22,8 @@ constexpr const char* file_name = "layouts/controls_test.json";
 
 core::result<controls_test_setup> read_controls_test(const controls_test_files& files,
                                                      const sequence::picture_source& pictures,
-                                                     const ui::colour_names* names) {
+                                                     const ui::colour_names* names,
+                                                     const content::palette& game) {
     const auto from = once_each(pictures);
     const auto bytes = files(file_name);
     if (!bytes)
@@ -48,6 +49,11 @@ core::result<controls_test_setup> read_controls_test(const controls_test_files& 
             !read_control_picture(in, from, doc, "palette", out.palette,
                                   core::tr("controls_test.file")))
             return false;
+        if (out.palette && out.palette->format == content::pixel_format::rgba8) {
+            auto colours = std::make_shared<content::image>();
+            colours->pal = game;
+            out.palette = std::move(colours);
+        }
         out.area = area;
         if (const auto icon = doc.find("icon"); icon != doc.end()) {
             render::rect cut{};
@@ -193,9 +199,14 @@ ui::control_page controls_test_screen::describe() const {
                         {.tip = core::tr("controls_test.choose_type_press_return_end")});
         page.row();
         page.button("Reset name", {.width = ui::fit_width});
-        if (setup_.icon)
-            page.picture(setup_.icon, setup_.icon->width, setup_.icon->height,
-                         {.width = setup_.icon->width});
+        if (setup_.icon) {
+            ui::control_options options{.width = setup_.icon->width};
+            if (setup_.icon->format == content::pixel_format::rgba8)
+                options.paint = [this](const ui::control_paint& p) {
+                    kept_.draw(p.r, *setup_.icon, p.area, {.how = picture_look::fit::stretch});
+                };
+            page.picture(setup_.icon, setup_.icon->width, setup_.icon->height, std::move(options));
+        }
         page.end();
         page.words(core::tr("controls_test.page_shows_controls_escape_leaves"));
     }

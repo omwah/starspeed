@@ -62,14 +62,11 @@ bool read_control_picture(sequence::json_reader& in, const sequence::picture_sou
     out = from(name);
     const bool full = out && out->format == content::pixel_format::rgba8;
     const bool palette = out && !full && out->pal;
-    if ((palette && wanted != picture_wanted::full_colour) ||
-        (full && wanted != picture_wanted::palette))
+    if (full || (palette && wanted == picture_wanted::any))
         return true;
     const std::string said(key);
     return in.fail(where,
-                   wanted == picture_wanted::palette
-                       ? core::tr("control_skin_json.names_pictures_png_which_not", {said, name})
-                   : wanted == picture_wanted::full_colour
+                   wanted == picture_wanted::full_colour
                        ? core::tr("control_skin_json.names_picture_not_full_colour", {said, name})
                        : core::tr("control_skin_json.names_picture_cannot_shown", {said, name}),
                    picture_fault);
@@ -95,13 +92,16 @@ bool inside(const content::image& sheet, const render::rect& cut) {
 
 std::shared_ptr<const content::image> cut_out(const content::image& sheet,
                                               const render::rect& cut) {
-    if (!inside(sheet, cut) || sheet.format != content::pixel_format::indexed8)
+    if (!inside(sheet, cut))
         return nullptr;
+    const auto bytes = static_cast<std::size_t>(sheet.bytes_per_pixel());
     auto part = std::make_shared<content::image>();
     part->width = cut.w, part->height = cut.h;
+    part->format = sheet.format;
     for (int y = cut.y; y < cut.y + cut.h; ++y) {
-        const auto* row = sheet.pixels.data() + static_cast<std::size_t>(y) * sheet.width + cut.x;
-        part->pixels.insert(part->pixels.end(), row, row + cut.w);
+        const auto* row =
+            sheet.pixels.data() + (static_cast<std::size_t>(y) * sheet.width + cut.x) * bytes;
+        part->pixels.insert(part->pixels.end(), row, row + cut.w * bytes);
     }
     return part;
 }
@@ -332,7 +332,7 @@ bool read_state(sequence::json_reader& in, const sequence::picture_source& from,
         *to = colour;
     }
     std::shared_ptr<const content::image> sheet;
-    if (!read_control_picture(in, from, at, "picture", sheet, where, picture_wanted::any))
+    if (!read_control_picture(in, from, at, "picture", sheet, where))
         return false;
     if (sheet) {
         const bool full = sheet->format == content::pixel_format::rgba8;
@@ -425,7 +425,7 @@ bool read_controls_look(sequence::json_reader& in, const sequence::picture_sourc
         (at.contains("clear") &&
          !read_colour(in, at, "clear", theme, colours.places, out.clear, where)) ||
         !read_tint(in, at, theme, colours.places, tint, where) ||
-        !read_control_picture(in, from, at, "backdrop", out.backdrop, where, picture_wanted::any) ||
+        !read_control_picture(in, from, at, "backdrop", out.backdrop, where) ||
         !read_control_picture(in, from, at, "full_colour", out.view, where,
                               picture_wanted::full_colour))
         return false;

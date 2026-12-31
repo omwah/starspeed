@@ -2,8 +2,8 @@
 
 *Experimental.* The original games are drawn as they always were: pictures of palette indices, a pixel to a unit of
 their 320 x 200 space, and their own software renderer for their models. A game that draws with the truecolour
-presentation (a pack, later HD) is drawn as this page says. The screens of a game that chooses it (a pack with `truecolour` under `[display]`, The Long Ebb) are
-drawn this way.
+presentation (a pack, later HD) is drawn as this page says. A pack is, unless it says `truecolour = false` under
+`[display]`.
 
 ## Two planes
 
@@ -28,8 +28,8 @@ Places, sizes and text widths are in units whatever `pixels_per_unit` is.
 
 ## Choosing the truecolour presentation
 
-A game chooses it in its manifest: [`truecolour` under `[display]`](packs.md#the-window-and-the-picture-display). The
-frame is then the reference picture's size, and each screen is drawn at the whole pixels to a unit that fill it, so
+A pack has it unless its manifest says [`truecolour = false` under
+`[display]`](packs.md#the-window-and-the-picture-display). The frame is then the reference picture's size, and each screen is drawn at the whole pixels to a unit that fill it, so
 screens in spaces of different sizes (960 by 540 units at 2 pixels, 1920 by 1080 at 1) all show as a full frame.
 
 ## Fonts

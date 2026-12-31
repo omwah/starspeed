@@ -95,7 +95,7 @@ public:
 
     std::string window_title() const override { return manifest_.name; }
     std::optional<own_picture> picture() const override {
-        if (!manifest_.display)
+        if (!manifest_.display || !manifest_.display->own_size)
             return std::nullopt;
         return own_picture{manifest_.display->width, manifest_.display->height,
                            manifest_.display->smooth};
@@ -108,6 +108,7 @@ public:
             return false;
         manifest_.display->width = width;
         manifest_.display->height = height;
+        manifest_.display->own_size = true;
         return true;
     }
 

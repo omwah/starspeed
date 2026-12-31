@@ -94,7 +94,7 @@ void push_constant(core::byte_vector& out, int v) {
 } // namespace
 
 core::result<formats::pan_file> read_flipbook_scene(std::string_view text, const std::string& where,
-                                                    const sheet_loader& load, bool full_colour) {
+                                                    const sheet_loader& load) {
     const auto in = json::parse(text, nullptr, false);
     if (in.is_discarded())
         return std::unexpected(
@@ -125,10 +125,9 @@ core::result<formats::pan_file> read_flipbook_scene(std::string_view text, const
     if (!sheet)
         return std::unexpected(
             bad(where, core::tr("flipbook_scene.picture", {sheet.error().message})));
-    if (!sheet->valid() || (sheet->format != content::pixel_format::indexed8 && !full_colour))
-        return std::unexpected(bad(
-            where, core::tr("flipbook_scene.picture_must_palette_picture",
-                            {core::tr(make_palette_words), picture, not_palette_words(*sheet)})));
+    if (!sheet->valid())
+        return std::unexpected(
+            bad(where, core::tr("flipbook_scene.picture_cannot_be_used", {picture})));
 
     const auto bytes = static_cast<std::ptrdiff_t>(sheet->bytes_per_pixel());
     formats::pan_file pan;

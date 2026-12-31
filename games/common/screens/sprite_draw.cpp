@@ -19,8 +19,33 @@ std::pair<int, int> corner_of(const animation::sprite_frame& f, bool flipped) {
     return {flipped ? -(f.w - 1 - f.origin_x) : -f.origin_x, -f.origin_y};
 }
 
-/// Draws the frame `f` of `sheet`, in full colour: dyed by its mask, and at another size with
-/// smooth edges. (A renderer of 256 colours is given the nearest of them.)
+/// Draws `picture`, in full colour, its corner at (`left`, `top`) of the scene, in `light`, and at
+/// another size with smooth edges. (A renderer of 256 colours is given the nearest of them.)
+std::optional<render::rect> draw_placed(render::renderer& r, const render::view& v, int x, int y,
+                                        int left, int top, const content::image& picture,
+                                        bool flipped, sprite_scale scale, sprite_pictures& kept,
+                                        const sprite_light* light) {
+    // (The light last: it changes as a figure walks, and what it is laid on need not be made
+    // again.)
+    const auto as_drawn = [&](const content::image& plain) -> const content::image& {
+        const auto& made = light ? kept.lit_of(plain, *light, r.palette()) : plain;
+        return r.draws_full_colour() ? made : kept.entries_of(made, r.palette());
+    };
+    if (scale.num == scale.den || scale.num <= 0 || scale.den <= 0) {
+        if (!flipped)
+            return r.draw_sprite(v, x + left, y + top, as_drawn(picture));
+        return r.draw_sprite_scaled(v, x + left, y + top, -picture.width, picture.height,
+                                    as_drawn(picture));
+    }
+    const int k = r.pixels_per_unit();
+    const auto& sized = kept.sized_of(picture, left, top, scale.num, scale.den, flipped, k);
+    if (sized.picture.width <= 0 || sized.picture.height <= 0)
+        return std::nullopt;
+    return r.draw_sprite_scaled(v, x + sized.x, y + sized.y, sized.picture.width / k,
+                                sized.picture.height / k, as_drawn(sized.picture));
+}
+
+/// Draws the frame `f` of `sheet`, in full colour, dyed by its mask.
 std::optional<render::rect> draw_full(render::renderer& r, const render::view& v, int x, int y,
                                       int left, int top, const animation::sprite_sheet& sheet,
                                       const animation::sprite_frame& f, bool flipped,
@@ -32,26 +57,8 @@ std::optional<render::rect> draw_full(render::renderer& r, const render::view& v
     // (Entries say nothing of a mask that has none.)
     if (dye && (sheet.palette || !dye->cloths.empty()))
         picture = &kept.dyed_of(f, *dye, mask_colours(sheet));
-    // (The light last: it changes as a figure walks, and what it is laid on need not be made
-    // again.)
-    const auto as_drawn = [&](const content::image& plain) -> const content::image& {
-        const auto& made = light ? kept.lit_of(plain, *light, r.palette()) : plain;
-        return r.draws_full_colour() ? made : kept.entries_of(made, r.palette());
-    };
     left += flipped ? f.w - f.part_x - picture->width : f.part_x;
-    top += f.part_y;
-    if (scale.num == scale.den || scale.num <= 0 || scale.den <= 0) {
-        if (!flipped)
-            return r.draw_sprite(v, x + left, y + top, as_drawn(*picture));
-        return r.draw_sprite_scaled(v, x + left, y + top, -picture->width, picture->height,
-                                    as_drawn(*picture));
-    }
-    const int k = r.pixels_per_unit();
-    const auto& sized = kept.sized_of(*picture, left, top, scale.num, scale.den, flipped, k);
-    if (sized.picture.width <= 0 || sized.picture.height <= 0)
-        return std::nullopt;
-    return r.draw_sprite_scaled(v, x + sized.x, y + sized.y, sized.picture.width / k,
-                                sized.picture.height / k, as_drawn(sized.picture));
+    return draw_placed(r, v, x, y, left, top + f.part_y, *picture, flipped, scale, kept, light);
 }
 
 /// Draws frame `frame` with its top left corner at (`left`, `top`) of the scene, unscaled, the
@@ -86,6 +93,13 @@ std::optional<render::rect> draw_at(render::renderer& r, const render::view& v, 
 }
 
 } // namespace
+
+std::optional<render::rect> draw_full_picture(render::renderer& r, const render::view& v, int x,
+                                              int y, int left, int top,
+                                              const content::image& picture, sprite_scale scale,
+                                              sprite_pictures& kept) {
+    return draw_placed(r, v, x, y, left, top, picture, false, scale, kept, nullptr);
+}
 
 int sprite_scale::of(int v) const {
     if (num == den || den <= 0)

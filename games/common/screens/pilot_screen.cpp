@@ -191,6 +191,7 @@ void pilot_screen::choose_suit(std::size_t n) {
     choice_.scheme = std::min(choice_.scheme, page_->suits[n].schemes.size() - 1);
     figure_.reset();
     figure_sized_ = {};
+    entries_ = {};
 }
 
 void pilot_screen::choose_colours(std::size_t n) {
@@ -199,6 +200,7 @@ void pilot_screen::choose_colours(std::size_t n) {
     choice_.scheme = n;
     figure_.reset();
     figure_sized_ = {};
+    entries_ = {};
 }
 
 void pilot_screen::suggest(std::size_t n) {
@@ -440,9 +442,13 @@ void pilot_screen::draw(ui::screen_context& ctx) {
         middle(b, said, chosen ? colors.highlight_text : colors.text);
     };
 
+    // (A display of 256 colours is given the nearest of them.)
+    const auto as_shown = [&](const content::image& full) -> const content::image& {
+        return r.draws_full_colour() ? full : entries_.entries_of(full, r.palette());
+    };
     r.clear(0, colors.background);
     if (background_)
-        r.draw_sprite_scaled({}, 0, 0, 960, 540, *background_);
+        r.draw_sprite_scaled({}, 0, 0, 960, 540, as_shown(*background_));
     else
         fill({figure_x - 10, figure_y - 10, figure_w + 20, figure_h + 20}, colors.panel);
     const auto& picture = figure();
@@ -469,7 +475,7 @@ void pilot_screen::draw(ui::screen_context& ctx) {
             r.draw_sprite_scaled({}, left + drawn.x, top + drawn.y, drawn.picture.width / k,
                                  drawn.picture.height / k, drawn.picture);
         } else {
-            r.draw_sprite_scaled({}, left, top, w, h, picture);
+            r.draw_sprite_scaled({}, left, top, w, h, as_shown(picture));
         }
     }
 

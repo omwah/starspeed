@@ -226,7 +226,7 @@ change, and its figures are not those of the next.
 - a problem for a key that is unknown, missing, of another kind or out of range; a scene or room no script
   registers; an entry the room does not have; a recording that is missing, does not read or ends before the
   measured part does; a fight against a species the game does not have; a tick of `expect` past the run's end; a
-  pack with sequences that is not truecolour;
+  pack with sequences that says `truecolour = false`;
 - a warning for a scored sequence under 600 frames, one with no `expect`, two with one title, and one with no
   `answers` whose scene's or room's script holds a call that asks the player.
 

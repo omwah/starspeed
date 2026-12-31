@@ -410,7 +410,8 @@ TEST(benchmark_program, refuses_what_it_cannot_measure) {
     // A pack that is not drawn in true colour has no size to be given.
     const auto indexed = starspeed::test_files::temp_root() / "benchmark_indexed";
     fs::create_directories(indexed / "benchmarks");
-    write(indexed / "game.toml", "id = \"indexed\"\nname = \"Indexed\"\napi = 1\n");
+    write(indexed / "game.toml", "id = \"indexed\"\nname = \"Indexed\"\napi = 1\n"
+                                 "[display]\ntruecolour = false\n");
     write(indexed / "benchmarks/a.json", "{}");
     EXPECT_EQ(launch("--benchmark --data " + quoted(indexed), printed), 1);
     EXPECT_NE(printed.find("not drawn in true colour"), std::string::npos) << printed;

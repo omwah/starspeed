@@ -113,7 +113,7 @@ as clear as its alpha says: what is behind shows through. A pack may have sprite
   An actor of a room whose costume has none is [given one](rooms.md#the-light-on-people) by the game.
 - **At another size** (a room's [scale line](rooms.md#walking)) the picture is scaled smoothly: each pixel drawn is the mean
   of what it covers, and the edges stay soft. A palette sprite is stretched to the nearest pixel, as before.
-- **The game need not say `truecolour`** (under `[display]` in `game.toml`). One that does not shows such sprites in their own
+- **A game may say `truecolour = false`** (under `[display]` in `game.toml`). It shows such sprites in their own
   colours all the same, a pixel to a unit, and is drawn as before everywhere else. A picture made of 256 colours alone (a
   test's) shows the nearest colour of the game's palette for a pixel at least half opaque, and nothing for the others.
 - **What it takes.** A pixel takes four bytes where a palette sprite's takes one. The game holds of each frame only the

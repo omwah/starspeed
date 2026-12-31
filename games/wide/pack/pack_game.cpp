@@ -1047,7 +1047,7 @@ core::result<loaded_pack> load_pack(const vfs::vfs& files, pack_manifest manifes
     // laid out for the frame it is drawn in (a game with a module of its own has its own pages).
     if (manifest.runs_on == common_module_id) {
         screens::default_page_frame frame;
-        if (manifest.display && manifest.display->truecolour)
+        if (manifest.display && manifest.display->truecolour && manifest.display->own_size)
             frame = {manifest.display->width, manifest.display->height, true};
         from.default_pages = frame;
     }

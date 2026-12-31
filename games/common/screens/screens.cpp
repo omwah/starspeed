@@ -1481,6 +1481,9 @@ void conversation_screen::draw_default(screen_context& ctx) {
     auto& r = ctx.renderer;
     const auto& m = *metrics_;
     const int W = m.space.width, mg = m.margin, pd = m.pad, row = m.row;
+    // (The page's colours are the toolkit's, whatever was shown before it, and whether or not
+    // there is a picture that brings them.)
+    ui::install_ui_palette(r);
     auto page = default_talk_page_for(m, r, ctx.font, answers_);
     const auto& g = page.places;
     const auto& c = ctx.colors;
@@ -1490,6 +1493,11 @@ void conversation_screen::draw_default(screen_context& ctx) {
         draw_default_panel(r, c, g.scene);
         if (speaker_view_) {
             draw_scene_sprite(r, c, g.scene);
+        } else if (scene_picture_ && scene_picture_->format == content::pixel_format::rgba8) {
+            ui::draw_frame(r, {}, g.scene, c.frame);
+            scene_kept_.draw(r, *scene_picture_,
+                             {g.scene.x + 1, g.scene.y + 1, std::max(1, g.scene.w - 2),
+                              std::max(1, g.scene.h - 2)});
         } else if (!scene_picture_ || !draw_default_picture(r, c, g.scene, *scene_picture_)) {
             const auto lines = ui::wrap_text(r, ctx.font, speaker_, g.scene.w - 2 * pd - 2);
             int y =

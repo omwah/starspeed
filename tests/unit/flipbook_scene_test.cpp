@@ -141,16 +141,22 @@ TEST(flipbook_scene, refuses_what_is_not_the_form_and_names_the_place) {
     fails(changed("\"loop\": [0, 1]", "\"loop\": []"), "'loop' must be a list of 1 to 256");
 }
 
-TEST(flipbook_scene, refuses_a_picture_that_is_not_a_palette_picture_and_bounds_the_frames) {
+TEST(flipbook_scene, cuts_frames_in_full_colour_and_bounds_the_frames) {
     const auto rgba = [](const std::string&) -> core::result<content::image> {
         content::image s;
         s.width = 8, s.height = 4, s.format = content::pixel_format::rgba8;
-        s.pixels.assign(8 * 4 * 4, 0);
+        for (int i = 0; i < 32; ++i)
+            s.pixels.insert(s.pixels.end(), {static_cast<std::uint8_t>(i), 5, 6, 128});
         return s;
     };
     const auto pan = supply::read_flipbook_scene(scene_text, "s.json", rgba);
-    ASSERT_FALSE(pan);
-    EXPECT_NE(pan.error().message.find("'picture' must be a palette picture"), std::string::npos);
+    ASSERT_TRUE(pan) << pan.error().message;
+    EXPECT_FALSE(pan->palette);
+    ASSERT_EQ(pan->sprites.size(), 2u);
+    EXPECT_EQ(pan->sprites[1].format, content::pixel_format::rgba8);
+    ASSERT_EQ(pan->sprites[1].pixels.size(), 4u * 4 * 4);
+    EXPECT_EQ(pan->sprites[1].pixels[4 * 4], 12); // (the second row of the second frame)
+    EXPECT_EQ(pan->sprites[1].pixels[4 * 4 + 3], 128);
     // More than 250 frames are refused before any are cut.
     std::string frames = "[";
     for (int i = 0; i < 251; ++i)

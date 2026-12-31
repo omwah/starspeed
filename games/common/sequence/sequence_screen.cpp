@@ -129,7 +129,14 @@ void sequence_screen::draw(ui::screen_context& ctx) {
     };
     // (Once one has been, the palette is told from what the pictures brought, not from the
     // renderer's, which has it in an entry a later picture may be drawn in.)
-    if (!found_palette_ && !ui::is_own_colour(background_) && std::ranges::none_of(shown_, own)) {
+    // (A display of 256 colours shows a picture in full colour in the nearest of them, which are
+    // known once every picture has put its own up.)
+    const auto in_full = [](const page_item& item) {
+        return item.picture && item.picture->format == content::pixel_format::rgba8;
+    };
+    const bool nearest = !r.draws_full_colour() && std::ranges::any_of(shown_, in_full);
+    if (!nearest && !found_palette_ && !ui::is_own_colour(background_) &&
+        std::ranges::none_of(shown_, own)) {
         r.clear(0, static_cast<render::color_index>(background_));
         for (const auto& item : shown_)
             draw_item(ctx, item);
@@ -156,12 +163,24 @@ void sequence_screen::draw(ui::screen_context& ctx) {
         used |= at->second;
     }
     r.set_palette(0, found_palette_->colors);
-    auto& places = places_.in(ui::palette_under(r, nullptr), used, std::move(colours));
+    const auto under = ui::palette_under(r, nullptr);
+    if (nearest)
+        for (const auto& item : shown_)
+            if (in_full(item)) {
+                auto& made = nearest_[item.picture.get()];
+                if (!made.picture || made.of.colors != under.colors)
+                    made = {under, std::make_shared<const content::image>(
+                                       render::in_nearest_entries(*item.picture, under))};
+                used |= ui::entries_used(*made.picture);
+            }
+    auto& places = places_.in(under, used, std::move(colours));
     places.show(r);
     r.clear(0, static_cast<render::color_index>(places.entry(background_)));
     for (auto item : shown_) {
         item.colour = places.entry(item.colour);
         item.colours = false; // (they are up)
+        if (nearest && in_full(item))
+            item.picture = nearest_.at(item.picture.get()).picture;
         draw_item(ctx, item);
     }
     ui::install_ui_palette(r); // (entries 240-255 stay the toolkit's, whatever a picture brings)

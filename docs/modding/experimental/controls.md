@@ -112,7 +112,7 @@ keys of its table change that:
 | Key | What it is |
 |---|---|
 | `layout` | the name of a file of `layouts/controls/` ([schema](../schemas/form_look.schema.json)) that has any of the keys below, for several pages to share; a key in the table goes over the file's |
-| `palette` | the picture of `pictures/` whose palette the page is drawn in |
+| `palette` | the picture of `pictures/` whose palette the page is drawn in. It can be left out: the page is then in the palette of the game's own pages, with the colours of [`colours.json`](packs.md#the-colours-file-coloursjson), and so it is if the picture is in full colour (with `format = 12`), which has no palette |
 | `skin` | the name of a file of `layouts/control_skins/`, or the skin itself |
 | `scheme` | the [colour scheme](#colour-schemes) |
 | `theme` | single [colours](../../../packs/examples/small-trade/README.md#changing-the-colours) by name, over the scheme's: an entry of the page's palette, `{red, green, blue}`, a name of `colours.json` ([how a colour is given](packs.md#how-a-colour-is-given)), or -1 for one that is not drawn |
@@ -136,8 +136,8 @@ skin = {backdrop = "frame", full_colour = "frame_full"}
 
 It is drawn as large as the page, so one of twice the page's size (1280 by 720 for a page of 640 by 360) shows every
 pixel in a window that large. The page's colours are still those of its palette, the skin's `tint` recolours the
-palette picture only, and a display of 256 colours shows that picture. It needs `truecolour = true` under `[display]`,
-and both need `format = 11`.
+palette picture only, and a display of 256 colours shows that picture. A game that says `truecolour = false` under
+`[display]` never shows it. Both need `format = 11`.
 
 The pictures a skin's parts are cut from (`picture` in its `looks`: a button's, a panel's, a field's) may be in full
 colour too, soft edges and all: what is behind the control is seen through what is clear.

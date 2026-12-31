@@ -83,9 +83,9 @@ std::shared_ptr<const content::image> picture(const std::string& name, const vfs
     const auto bytes = files.read(at);
     need(bytes.has_value(), core::tr("pilot_json.picture_cannot_read_check_file", {where, at}));
     auto image = formats::decode_png(*bytes);
-    need(image.has_value() && image->pal.has_value() &&
-             image->format == content::pixel_format::indexed8,
-         core::tr("pilot_json.not_palette_picture_save_png", {where, at}));
+    need(image.has_value() &&
+             (image->pal.has_value() || image->format == content::pixel_format::rgba8),
+         core::tr("pilot_json.picture_has_no_colours", {where, at}));
     return std::make_shared<const content::image>(std::move(*image));
 }
 

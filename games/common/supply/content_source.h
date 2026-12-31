@@ -115,8 +115,7 @@ public:
         (void)name;
         return {};
     }
-    /// A scene the ending plays: as `animation`, but its pictures may be in full colour, which the
-    /// other screens do not draw.
+    /// A scene the ending plays.
     virtual std::shared_ptr<const formats::pan_file> ending_scene(std::string_view name) const {
         return animation(name);
     }

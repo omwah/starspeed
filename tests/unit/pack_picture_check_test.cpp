@@ -223,18 +223,28 @@ TEST(pack_picture_check, a_scene_file_that_is_not_there_is_still_told_as_missing
         << joined(lines);
 }
 
-TEST(pack_picture_check, a_full_colour_speaker_sheet_is_told_and_a_terrain_is_not) {
+TEST(pack_picture_check, a_full_colour_speaker_sheet_is_taken_and_needs_the_pack_format) {
     const auto pack = copy_of("small-trade", "pcheck_sheets");
-    // (A flip-book, which is a palette picture, in the place of the sprite the example ships.)
+    // (A flip-book in the place of the sprite the example ships.)
     for (const char* file : {"quayfolk.json", "quayfolk.png"})
         fs::copy_file(source / "tests/fixtures/scenes" / file, pack / "scenes/2d" / file,
                       fs::copy_options::overwrite_existing);
     make_full_colour(pack / "scenes/2d/quayfolk.png");
     make_full_colour(pack / "scenes/2d/quay.png");
+    const auto set_format = [&](const std::string& format) {
+        std::ifstream in(pack / "game.toml");
+        std::string text{std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>()};
+        in.close();
+        text =
+            std::regex_replace(text, std::regex("(^|\\n)format = [0-9]+"), "$1format = " + format);
+        std::ofstream(pack / "game.toml") << text;
+    };
+    set_format("11");
+    const auto before = lines_of(pack);
+    EXPECT_TRUE(says(before, {"scenes/2d/quayfolk.json", "format = 12"})) << joined(before);
+    set_format("12");
     const auto lines = lines_of(pack);
-    EXPECT_TRUE(says(lines, {"scenes/2d/quayfolk.json", "'picture' must be a palette picture",
-                             "'quayfolk.png' is a full-colour picture"}))
-        << joined(lines);
+    EXPECT_FALSE(says(lines, {"scenes/2d/quayfolk.json"})) << joined(lines);
     EXPECT_FALSE(says(lines, {"scenes/2d/quay.json"})) << joined(lines);
 }
 

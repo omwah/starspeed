@@ -34,7 +34,7 @@
     },
     "palette": {
       "type": "string",
-      "description": "The picture of pictures/ whose palette the page is drawn in (that of the game's own pages if left out)."
+      "description": "The picture of pictures/ whose palette the page is drawn in (that of the game's own pages if left out, or if the picture is in full colour, which needs format 12)."
     },
     "skin": {
       "description": "The look: the name of a file of layouts/control_skins/, or the skin itself. Colours alone if left out.",

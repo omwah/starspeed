@@ -97,9 +97,8 @@ bool known_keys(sequence::json_reader& reader, const nlohmann::json& in,
 
 /// Which pictures a key can name.
 enum class picture_wanted {
-    palette,     ///< one with a palette
-    full_colour, ///< an RGB or RGBA one
-    any          ///< either
+    any,        ///< one with a palette, or an RGB or RGBA one
+    full_colour ///< an RGB or RGBA one
 };
 /// The error of a key that names a picture which is not there or is not of the kind wanted, so that
 /// a page can tell it from what a script got wrong.
@@ -108,13 +107,13 @@ inline constexpr core::errc picture_fault = core::errc::unsupported;
 bool read_control_picture(sequence::json_reader& in, const sequence::picture_source& from,
                           const nlohmann::json& at, std::string_view key,
                           std::shared_ptr<const content::image>& out, const std::string& where,
-                          picture_wanted wanted = picture_wanted::palette);
+                          picture_wanted wanted = picture_wanted::any);
 /// Reads the four numbers of `cut`.
 bool read_control_cut(sequence::json_reader& in, const nlohmann::json& at, render::rect& out,
                       const std::string& where);
 /// Whether `cut` is wholly inside `sheet`, and has something in it.
 bool inside(const content::image& sheet, const render::rect& cut);
-/// The part `cut` of `sheet` (a palette picture) by itself, or null where it is not wholly inside
+/// The part `cut` of `sheet` by itself, or null where it is not wholly inside
 /// it.
 std::shared_ptr<const content::image> cut_out(const content::image& sheet, const render::rect& cut);
 

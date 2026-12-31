@@ -1,5 +1,6 @@
 // A pack may say which pack format it needs: a program that reads only lower formats refuses it
 // for that reason first, and a new pack says the format it was made for.
+#include "games/common/module/builtin_module.h"
 #include "games/wide/pack/pack_manifest.h"
 #include "pack/pack_tool.h"
 #include "temp_root.h"
@@ -52,27 +53,35 @@ TEST(pack_format, the_format_a_pack_says_is_kept_and_one_it_leaves_out_is_0) {
     EXPECT_EQ(unsaid->format, 0);
 }
 
-TEST(pack_format, a_pack_is_in_true_colour_from_format_12_on_unless_it_says_it_is_not) {
+TEST(pack_format, a_pack_of_any_format_or_none_is_in_true_colour_unless_it_says_it_is_not) {
     const auto truecolour = [](const std::string& more) {
         const auto read = games::pack::read_pack_manifest(head + more);
         EXPECT_TRUE(read) << read.error().message;
         return read && read->display && read->display->truecolour;
     };
-    EXPECT_TRUE(truecolour("format = 12\n"));
-    EXPECT_TRUE(truecolour("format = 12\n[display]\nwidth = 640\nheight = 360\n"));
-    EXPECT_FALSE(truecolour("format = 12\n[display]\ntruecolour = false\n"));
-    // (Older packs stay as they are, and so does one that does not say its format.)
-    EXPECT_FALSE(truecolour("format = 11\n[display]\nwidth = 640\n"));
-    EXPECT_FALSE(truecolour(""));
-    EXPECT_TRUE(truecolour("format = 11\n[display]\ntruecolour = true\n"));
+    for (const std::string format : {"", "format = 1\n", "format = 11\n", "format = 12\n"}) {
+        EXPECT_TRUE(truecolour(format)) << format;
+        EXPECT_TRUE(truecolour(format + "[display]\nwidth = 640\nheight = 360\n")) << format;
+        EXPECT_FALSE(truecolour(format + "[display]\ntruecolour = false\n")) << format;
+    }
 }
 
 TEST(pack_format, a_game_on_an_original_games_module_is_in_true_colour_only_where_it_says_so) {
-    const std::string_view modules[] = {"starspeed.one"};
-    const auto read = games::pack::read_pack_manifest(
-        head + "module = \"starspeed.one\"\nformat = 12\n", modules);
-    ASSERT_TRUE(read) << read.error().message;
-    EXPECT_FALSE(read->display && read->display->truecolour);
+    const std::string_view modules[] = {"starspeed.lightspeed", "starspeed.hyperspeed",
+                                        "starspeed.one"};
+    const auto truecolour = [&](std::string_view module, const std::string& more) {
+        const auto read = games::pack::read_pack_manifest(
+            head + "module = \"" + std::string(module) + "\"\nformat = 12\n" + more, modules);
+        EXPECT_TRUE(read) << read.error().message;
+        return read && read->display && read->display->truecolour;
+    };
+    for (const auto original : games::original_module_ids) {
+        EXPECT_FALSE(truecolour(original, "")) << original;
+        EXPECT_FALSE(truecolour(original, "[display]\nwidth = 640\n")) << original;
+        EXPECT_TRUE(truecolour(original, "[display]\ntruecolour = true\n")) << original;
+    }
+    // (A module of a pack's own is no original game's.)
+    EXPECT_TRUE(truecolour("starspeed.one", ""));
 }
 
 TEST(pack_format, sprites_came_after_format_2_and_this_program_reads_their_format) {
