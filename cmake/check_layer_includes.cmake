@@ -6,6 +6,8 @@
 # A file's layer, header or source, is that of its directory (starspeed_layer_of_path in cmake/layers.cmake);
 # each source of the manifest the configure writes must sit in a directory of its target's layer (as the
 # configure checks too).
+# (A script has no policies of the project's: without this, a CMake before 4.0 does not know IN_LIST here.)
+cmake_minimum_required(VERSION 3.25)
 include("${CMAKE_CURRENT_LIST_DIR}/layers.cmake")
 if(NOT KNOWN)
   set(KNOWN "${SOURCE_DIR}/cmake/layer_known_includes.txt")

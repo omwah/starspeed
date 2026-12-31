@@ -232,7 +232,7 @@ TEST_P(assets, shipped_manifest_extracts_cleanly) {
     }
     // Every terrain picture the table names is in the game directory.
     for (std::uint32_t i = 0; content->strings.find("terrain.picture." + std::to_string(i)); ++i) {
-        const auto& name = content->strings.get("terrain.picture." + std::to_string(i));
+        const auto name = content->strings.get("terrain.picture." + std::to_string(i));
         // (Hyperspeed's disk has no EGA pictures: the table still names them, and nothing reads them.)
         if (name.empty() || (name.find("ega.") != std::string::npos && !files.exists(name)))
             continue;
