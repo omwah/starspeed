@@ -885,6 +885,7 @@ campaign::load_saved_game(const std::filesystem::path& file) {
         // (A game loaded over a cockpit has no cockpit above the engine room it resumes in: the
         // old one goes with the game it was in.)
         cockpits().cockpit_shown().reset();
+        cockpits().cockpit_come_to().reset();
         // (A room that is a checkpoint itself has nothing under it. One that is not entered again
         // leaves the game where a new one starts, with what the saved game holds.)
         if (resume->screen == "room" && resume_room) {

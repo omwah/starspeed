@@ -2318,6 +2318,7 @@ std::unique_ptr<ui::screen> campaign::put_ship_at(entt::entity to) {
     // (It is no more the one there is: a handler of what follows that docks the ship, or says a
     // line, means the one to come.)
     cockpits().cockpit_shown().reset();
+    cockpits().cockpit_come_to().reset();
     held_at_.reset();
     berth_ahead_.reset();
     travelling().journey() = {};

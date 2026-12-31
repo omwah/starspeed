@@ -93,6 +93,9 @@ public:
     virtual ~cockpit_access() = default;
     /// The cockpit shown (expired when none is).
     virtual std::weak_ptr<screens::combat_screen* const>& cockpit_shown() = 0;
+    /// The cockpit the drive has led to, in a game whose pages are drawn as if it were not there
+    /// (the original games': `cockpit_shown` leaves it out). It has the ship in hand all the same.
+    virtual std::weak_ptr<screens::combat_screen* const>& cockpit_come_to() = 0;
 };
 
 } // namespace starspeed::games::common

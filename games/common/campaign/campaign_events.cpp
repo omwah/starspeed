@@ -79,9 +79,9 @@ std::shared_ptr<int> campaign::chart_from_fight(ui::screen& chart, const combat:
             // refuses: a refused choice changes nothing.)
             const auto before = travelling().journey().to;
             travelling().journey().to = to;
-            const auto shown = cockpits().cockpit_shown().lock();
+            const auto* const cockpit = cockpit_in_hand();
             auto why = held ? fleet_near_text_
-                            : emergency_refusal(shown && *shown ? (*shown)->ship_model() : **kept);
+                            : emergency_refusal(cockpit ? cockpit->ship_model() : **kept);
             if (why.empty() && !emergency && fighting)
                 why = travel_words(14);
             if (!why.empty()) {

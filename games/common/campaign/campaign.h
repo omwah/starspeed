@@ -875,6 +875,13 @@ private:
     travel_access& travelling() const { return travel_part(); }
     ship_access& ships() const { return ship_part(); }
     cockpit_access& cockpits() const { return fights_part(); }
+    /// The cockpit that has the ship in hand, the one the drive has led to among them (null: none).
+    screens::combat_screen* cockpit_in_hand() const {
+        for (const auto* const known : {&cockpits().cockpit_shown(), &cockpits().cockpit_come_to()})
+            if (const auto there = known->lock())
+                return *there;
+        return nullptr;
+    }
     bool menu_assets(screens::cockpit_menu_screen::assets& a);
     std::unique_ptr<ui::screen> make_options_menu();
     /// What follows a ship destroyed: the game is forgotten, and a page offers to load a saved

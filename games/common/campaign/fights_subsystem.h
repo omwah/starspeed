@@ -36,6 +36,9 @@ public:
     std::weak_ptr<screens::combat_screen* const>& cockpit_shown() override {
         return cockpit_shown_;
     }
+    std::weak_ptr<screens::combat_screen* const>& cockpit_come_to() override {
+        return cockpit_come_to_;
+    }
 
     // What it keeps.
     bool fight_ready =
@@ -73,6 +76,7 @@ public:
 private:
     std::weak_ptr<screens::combat_screen* const>
         cockpit_shown_; ///< the cockpit there is, while there is one
+    std::weak_ptr<screens::combat_screen* const> cockpit_come_to_; ///< (see `cockpit_access`)
 };
 
 } // namespace starspeed::games::common

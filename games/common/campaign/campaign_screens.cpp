@@ -656,9 +656,10 @@ std::unique_ptr<ui::screen> campaign::make_combat(int species, int level, bool a
                 // (What the drive leads to was made before the drive's own cockpit, which has been
                 // the one shown since: a cockpit there is the one shown from here on. The original
                 // games' pages are drawn as they were without it.)
-                if (const auto* const there = dynamic_cast<screens::combat_screen*>(next->get());
-                    there && data().fight_world.world == combat::fight_world::kind::wide)
-                    cockpits().cockpit_shown() = there->watch();
+                if (const auto* const there = dynamic_cast<screens::combat_screen*>(next->get()))
+                    (data().fight_world.world == combat::fight_world::kind::wide
+                         ? cockpits().cockpit_shown()
+                         : cockpits().cockpit_come_to()) = there->watch();
                 return std::move(*next);
             };
         travelling().drive_frames() = 0;
@@ -1822,8 +1823,8 @@ std::unique_ptr<ui::screen> campaign::make_mod_page(screens::page_source source)
     // menu leaves the fight, which only the cockpit can do.)
     if (!source.over_menu)
         source.pause = [this]() -> std::unique_ptr<ui::screen> {
-            if (const auto shown = cockpits().cockpit_shown().lock();
-                shown && *shown && (*shown)->practice())
+            const auto* const cockpit = cockpit_in_hand();
+            if (cockpit && cockpit->practice())
                 return nullptr;
             auto asked = std::make_shared<screens::pause_request>();
             asked->over_room = true; // (nothing under the page carries out what is chosen)
