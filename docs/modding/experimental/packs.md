@@ -1406,8 +1406,7 @@ has one), where that is a palette picture.
 - **`full_colour`, the older spelling.** Each of those backdrops, the cockpit's `picture` and `map.picture` may have
   `full_colour` beside it: `"background": "title", "full_colour": "title_full"`. With a palette picture under it, that
   one gives the page its colours and is what a display of 256 colours shows, and the one in full colour is drawn over
-  it, as large. It needs `format = 11`. With none under it, it is the
-  backdrop itself, and needs `format = 12`.
+  it, as large. It needs `format = 11`. With none under it, it is the backdrop itself, and needs `format = 12`.
 - **What is still told.** A grey picture with no palette says no colours: behind a menu its words are drawn in the
   colours the last screen left, the engine room cannot be made of one, and a trade page with neither a palette picture
   nor two in full colour stops the game as it loads. The frames of a speaker that is a flip-book of `scenes/2d/` are a

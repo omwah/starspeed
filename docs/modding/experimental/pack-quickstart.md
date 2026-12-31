@@ -18,8 +18,8 @@ player points into, `packs/examples/small-rooms` has every part (section 14).
     cp -r packs/examples/small-trade mygame     # or packs/examples/small-flight, if it flies
 
 Open `mygame/game.toml`; change `id` (lower case letters, digits, `-`, `_`) and `name`. Keep
-its `format` (11 for small-trade; 12 once a screen has a full-colour picture alone). Then `starspeed-pack check mygame` prints nothing and exits 0:
-the pack is good.
+its `format` (11 for small-trade; 12 once a screen has a full-colour picture alone). Then
+`starspeed-pack check mygame` prints nothing and exits 0: the pack is good.
 
 ## 3. The loop
 
