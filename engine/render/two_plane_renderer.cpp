@@ -166,7 +166,8 @@ void two_plane_renderer::clear(page_id id, const ink& color) {
         discard();
     auto& pg = page(id);
     std::fill(pg.index.begin(), pg.index.end(), color.entry());
-    std::fill(pg.indexed.begin(), pg.indexed.end(), std::uint8_t{color.is_own() ? 0 : 1});
+    std::fill(pg.indexed.begin(), pg.indexed.end(),
+              static_cast<std::uint8_t>(color.is_own() ? 0 : 1));
     if (color.is_own())
         fill_colour(pg.rgba.data(), pg.index.size(), color.own());
     else
@@ -558,7 +559,7 @@ void two_plane_renderer::fill_rect(const view& v, const pen& p, const rect& r) {
             const auto row = static_cast<std::ptrdiff_t>(from);
             std::fill_n(pg.index.begin() + row, right - left, p.color.entry());
             std::fill_n(pg.indexed.begin() + row, right - left,
-                        std::uint8_t{p.color.is_own() ? 0 : 1});
+                        static_cast<std::uint8_t>(p.color.is_own() ? 0 : 1));
             if (p.color.is_own())
                 fill_colour(&pg.rgba[from * 4], static_cast<std::size_t>(right - left),
                             p.color.own());
