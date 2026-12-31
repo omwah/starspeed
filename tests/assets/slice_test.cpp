@@ -2134,7 +2134,7 @@ struct flown_there {
     games::screens::combat_screen* cockpit = nullptr;
     entt::entity home = entt::null;
 
-    void fly(const std::string& dir, const char* saves, int number = broodmaster_home) {
+    void fly(const fs::path& dir, const char* saves, int number = broodmaster_home) {
         auto src = vfs::directory_source::open(dir);
         ASSERT_TRUE(src);
         files.mount("game", std::move(*src));
@@ -2333,7 +2333,7 @@ private:
 
 /// How often the added lines are asked for as a script opens the page of the system the ship has
 /// flown to, over the cockpit there.
-void lines_asked_for(const std::string& dir, const char* saves, int number, int& asked) {
+void lines_asked_for(const fs::path& dir, const char* saves, int number, int& asked) {
     asked = 0;
     flown_there there;
     ASSERT_NO_FATAL_FAILURE(there.fly(dir, saves, number));
