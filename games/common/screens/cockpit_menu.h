@@ -77,9 +77,12 @@ public:
     /// The brightness (0..63, the DAC's six bits) of the green the words are in: they fade in
     /// and out by it. Negative: the colour is the palette's own.
     void set_green_level(int level) { green_level_ = level; }
-    /// The bay's doors over the view, as they are `tick` ticks after they appear (null: none).
-    void set_doors(std::shared_ptr<const content::image> doors, int tick) {
+    /// The bay's doors over the view, as they are `tick` ticks after they appear (null: none), and
+    /// the same in full colour, for a display that draws it.
+    void set_doors(std::shared_ptr<const content::image> doors, int tick,
+                   std::shared_ptr<const content::image> full = nullptr) {
         doors_ = std::move(doors);
+        doors_full_ = std::move(full);
         door_tick_ = tick;
     }
     /// How the menu is left for a game: the sound heard, and whether the stars first rush past the
@@ -179,7 +182,8 @@ private:
     int raised_ = 0;                  ///< how much higher than usual they stand
     std::string note_;
     int green_level_ = -1;
-    std::shared_ptr<const content::image> doors_;
+    std::shared_ptr<const content::image> doors_, doors_full_;
+    kept_pictures doors_kept_;
     int door_tick_ = 0;
     departure departure_;
     std::function<std::vector<item>()> live_;
@@ -211,6 +215,8 @@ private:
     bool dressed_ = false; ///< the skin's colours are in the palette
     bool ticked_ = false;  ///< the controls have been laid out by a tick
     void dress();
+    /// The theme in entries of the palette, with the scheme's colours put where there is room.
+    ui::control_theme theme_in_entries();
     /// Where the parts of a page of controls stand in the view, which it fills.
     struct controls_places {
         render::rect title, rule, lines;

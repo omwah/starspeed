@@ -120,7 +120,7 @@ public:
         kept_->destroy_page(page);
         at_once_->destroy_page(page);
     }
-    void clear(render::page_id page, render::color_index color) override {
+    void clear(render::page_id page, const render::ink& color) override {
         kept_->clear(page, color);
         at_once_->clear(page, color);
     }
@@ -152,7 +152,7 @@ public:
         kept_->line(v, p, x0, y0, x1, y1);
         at_once_->line(v, p, x0, y0, x1, y1);
     }
-    void fill_spans(const render::view& v, render::color_index color, int y0, int y1,
+    void fill_spans(const render::view& v, const render::ink& color, int y0, int y1,
                     std::span<const std::uint16_t> left,
                     std::span<const std::uint16_t> right) override {
         kept_->fill_spans(v, color, y0, y1, left, right);
@@ -162,8 +162,8 @@ public:
         kept_->fill_rect(v, p, r);
         at_once_->fill_rect(v, p, r);
     }
-    void replace_color(const render::view& v, const render::rect& r, render::color_index from,
-                       render::color_index to) override {
+    void replace_color(const render::view& v, const render::rect& r, const render::ink& from,
+                       const render::ink& to) override {
         kept_->replace_color(v, r, from, to);
         at_once_->replace_color(v, r, from, to);
     }

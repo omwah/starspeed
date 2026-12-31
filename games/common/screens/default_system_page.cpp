@@ -311,7 +311,7 @@ void system_screen::draw_page(screen_context& ctx) {
     }
     lay_out(r, font);
     const page_pen pen{r, font, p.theme};
-    r.clear(0, static_cast<render::color_index>(std::max(0, pen.entry("background"))));
+    r.clear(0, render::ink(std::max(0, pen.entry("background"))));
     pen.fill(p.frame, "panel");
     pen.frame(p.frame, "panel_edge");
     draw_page_frame(r, p.kept, {p.frame.x + 2, p.frame.y + 2, p.frame.w - 4, p.frame.h - 4},

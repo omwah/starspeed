@@ -3,6 +3,7 @@
 #include "core/words.h"
 #include "games/common/screens/form_view.h"
 #include "games/common/screens/window_backdrop.h"
+#include "games/common/ui/colour_places.h"
 
 #include <algorithm>
 #include <utility>
@@ -313,14 +314,22 @@ void mod_page_screen::draw(screen_context& ctx) {
     r.set_palette(0, assets_.palette.colors);
     if (panel_)
         panel_->apply_colours(r);
-    r.clear(0, 0);
+    clear_window(r, assets_.layout, assets_.backdrop.get());
     const auto picture =
         window_backdrop(assets_.layout, panel_.get(), assets_.instruments, assets_.backdrop);
     draw_window_backdrop(r, picture, panel_.get());
     draw_full_colour_view(r, assets_.layout.space, assets_.view.get());
-    // Colours the picture does not use, for the words.
+    // Colours the picture does not use, for the words (in full colour, the colours themselves).
     std::array<int, 6> pen{pl.green, pl.white, pl.green, pl.green, pl.green, pl.green};
-    {
+    const auto shade_of = [](const layout_level& shade) {
+        return content::palette::from_vga6(static_cast<std::uint8_t>(shade.r),
+                                           static_cast<std::uint8_t>(shade.g),
+                                           static_cast<std::uint8_t>(shade.b));
+    };
+    if (assets_.layout.in_full_colour) {
+        for (std::size_t i = 0; i < pl.shades.size(); ++i)
+            pen[i + 2] = ui::own_colour(shade_of(pl.shades[i]));
+    } else {
         bool used[256] = {};
         for (const auto pixel : picture.pixels)
             used[pixel] = true;
@@ -328,17 +337,14 @@ void mod_page_screen::draw(screen_context& ctx) {
         const int least = placed_.page_own ? 0 : pl.green;
         for (int i = std::min(pl.shades_from, 255); i > least && next < pl.shades.size(); --i)
             if (!used[i] && !placed_.entries.test(static_cast<std::size_t>(i))) {
-                const auto& shade = pl.shades[next];
-                const content::rgb colour = content::palette::from_vga6(
-                    static_cast<std::uint8_t>(shade.r), static_cast<std::uint8_t>(shade.g),
-                    static_cast<std::uint8_t>(shade.b));
+                const auto colour = shade_of(pl.shades[next]);
                 r.set_palette(i, std::span<const content::rgb>(&colour, 1));
                 pen[next++ + 2] = i;
             }
     }
     const auto write = [&](int x, int y, const std::string& text, int colour, bool bold) {
         render::text_style style;
-        style.fg = static_cast<render::color_index>(colour);
+        style.fg = render::ink(colour);
         r.draw_text({}, assets_.font, style, x, y, text);
         if (bold)
             r.draw_text({}, assets_.font, style, x + 1, y, text);
@@ -346,7 +352,7 @@ void mod_page_screen::draw(screen_context& ctx) {
     const int title_width = r.text_width(assets_.font, content_.title);
     const int middle = pl.view_x + view_width() / 2;
     write(middle - title_width / 2, pl.title_y, content_.title, pl.green, false);
-    r.line({}, {static_cast<render::color_index>(pl.green), render::color_op::replace},
+    r.line({}, {render::ink(pl.green), render::color_op::replace},
            middle - title_width / 2 - pl.rule_extra, pl.rule_y,
            middle + title_width / 2 + pl.rule_extra, pl.rule_y);
     int y = pl.first_y;

@@ -1,6 +1,7 @@
 #include "games/common/screens/page_draw.h"
 
 #include "games/common/art/builtin_art.h"
+#include "games/common/ui/colour_places.h"
 #include "games/common/ui/ui.h"
 
 #include <algorithm>
@@ -372,17 +373,17 @@ int page_pen::entry(std::string_view name) const {
 }
 
 content::rgb page_pen::colour(std::string_view name) const {
-    return r.palette().colors[static_cast<std::size_t>(std::clamp(entry(name), 0, 255))];
+    return ui::rgb_in(r.palette(), std::max(entry(name), 0));
 }
 
 void page_pen::fill(const render::rect& a, std::string_view name) const {
     if (const int c = entry(name); c >= 0 && a.w > 0 && a.h > 0)
-        r.fill_rect({}, {static_cast<render::color_index>(c), render::color_op::replace}, a);
+        r.fill_rect({}, {render::ink(c), render::color_op::replace}, a);
 }
 
 void page_pen::frame(const render::rect& a, std::string_view name) const {
     if (const int c = entry(name); c >= 0)
-        ui::draw_frame(r, {}, a, static_cast<render::color_index>(c));
+        ui::draw_frame(r, {}, a, render::ink(c));
 }
 
 std::string cut_words(const render::renderer& r, const content::font& font, std::string words,
@@ -419,7 +420,7 @@ void page_pen::text(int x, int y, std::string_view words, int colour, int room) 
     if (colour < 0)
         return;
     render::text_style style;
-    style.fg = static_cast<render::color_index>(colour);
+    style.fg = render::ink(colour);
     if (room > 0 && width(words) > room)
         r.draw_text({}, font, style, x, y, cut_words(r, font, std::string(words), room));
     else
@@ -436,7 +437,7 @@ void page_pen::arrow(int x, int y, int size, bool rightward, int colour) const {
         return;
     for (int i = 0; i < size; ++i) {
         const int half = rightward ? size - 1 - i : i;
-        r.fill_rect({}, {static_cast<render::color_index>(colour), render::color_op::replace},
+        r.fill_rect({}, {render::ink(colour), render::color_op::replace},
                     {x + i, y - half, 1, 2 * half + 1});
     }
 }
@@ -505,10 +506,10 @@ ui::control_theme install_page_palette(render::renderer& r, const ui::page_schem
     r.set_palette(scheme_first, named);
     r.set_palette(ui::first_default_entry, ui::default_scheme_colours());
     ui::install_ui_palette(r);
-    auto theme = ui::theme_in(scheme, r.palette());
+    auto theme =
+        r.draws_own_colours() ? ui::theme_as_it_is(scheme) : ui::theme_in(scheme, r.palette());
     const auto at = theme.find("background");
-    const auto ground = r.palette().colors[static_cast<std::size_t>(
-        std::clamp(at == theme.end() ? 0 : at->second, 0, 255))];
+    const auto ground = ui::rgb_in(r.palette(), at == theme.end() ? 0 : std::max(at->second, 0));
     const content::rgb wood[] = {mixed(ground, {120, 74, 34}, 22)};
     r.set_palette(table_ground_entry, wood);
     return theme;

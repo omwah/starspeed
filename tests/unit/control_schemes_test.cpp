@@ -3,6 +3,7 @@
 // like it; and no two are alike.
 #include "games/common/screens/control_skin_json.h"
 #include "games/common/screens/controls_test.h"
+#include "games/common/ui/colour_places.h"
 #include "games/common/ui/control_schemes.h"
 #include "games/common/ui/ui.h"
 #include "render/indexed_renderer.h"
@@ -41,8 +42,7 @@ std::string too_near(const ui::control_theme& theme, const content::palette& pal
     std::string out;
     for (const auto& pair : ui::legible_colours()) {
         const int mark = theme.find(pair.mark)->second, ground = theme.find(pair.ground)->second;
-        const int apart = ui::contrast(palette.colors[static_cast<std::size_t>(mark)],
-                                       palette.colors[static_cast<std::size_t>(ground)]);
+        const int apart = ui::contrast(ui::rgb_in(palette, mark), ui::rgb_in(palette, ground));
         if (apart < pair.least)
             out += std::string(pair.mark) + " on " + std::string(pair.ground) + ": " +
                    std::to_string(apart) + " of " + std::to_string(pair.least) + "\n";
@@ -246,4 +246,36 @@ TEST(control_schemes, a_check_box_a_switch_and_a_pair_can_be_seen_in_each) {
                     }
                 }
     }
+}
+
+TEST(control_schemes,
+     in_true_colour_each_is_in_its_own_colours_and_can_be_read_whatever_the_palette) {
+    for (const auto& one : ui::control_schemes()) {
+        const auto theme = ui::theme_as_it_is({std::string(one.name)});
+        EXPECT_EQ(too_near(theme, {}), "") << one.name;
+        for (const auto& [name, colour] : theme)
+            EXPECT_TRUE(colour < 0 || ui::is_own_colour(colour)) << one.name << ": " << name;
+        if (const auto* const parts = ui::colours_of_scheme(one.name)) {
+            EXPECT_EQ(theme.at("panel"), ui::own_colour(parts->panel)) << one.name;
+            EXPECT_EQ(theme.at("text"), ui::own_colour(parts->text)) << one.name;
+        }
+    }
+    // (One of the game's single colours is itself, and one left out is not drawn.)
+    ui::page_scheme own{"ember"};
+    own.own["mark"] = content::rgb{255, 255, 1}, own.own["button_edge"] = std::nullopt;
+    const auto theme = ui::theme_as_it_is(own);
+    EXPECT_EQ(theme.at("mark"), ui::own_colour({255, 255, 1}));
+    EXPECT_EQ(theme.at("button_edge"), -1);
+}
+
+TEST(control_schemes, a_colour_that_cannot_be_read_goes_only_as_far_as_it_must) {
+    const content::palette none{};
+    const auto ground = ui::own_colour({40, 40, 40});
+    const auto legible = ui::own_colour({250, 240, 10});
+    EXPECT_EQ(ui::legible_entry(none, legible, ground, ui::words_apart), legible);
+    const auto found =
+        ui::legible_entry(none, ui::own_colour({60, 20, 20}), ground, ui::words_apart);
+    ASSERT_TRUE(ui::is_own_colour(found));
+    EXPECT_GE(ui::contrast(ui::rgb_of_own(found), {40, 40, 40}), ui::words_apart);
+    EXPECT_GT(ui::rgb_of_own(found).r, ui::rgb_of_own(found).g); // (still a red)
 }

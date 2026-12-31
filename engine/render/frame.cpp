@@ -467,22 +467,7 @@ void replay_effects(const plane_refs& planes, int pixels_per_unit, const effect_
                 const auto i =
                     static_cast<std::size_t>(y) * static_cast<std::size_t>(planes.width) +
                     static_cast<std::size_t>(x);
-                auto& dst = planes.index[i];
-                switch (p.op) {
-                case color_op::replace:
-                    dst = p.color;
-                    break;
-                case color_op::bit_and:
-                    dst &= p.color;
-                    break;
-                case color_op::bit_or:
-                    dst |= p.color;
-                    break;
-                case color_op::bit_xor:
-                    dst ^= p.color;
-                    break;
-                }
-                planes.marks[i] = 1;
+                pen_into(planes.index[i], planes.marks[i], planes.rgba + i * 4, p);
             }
     };
     for (const auto& c : e.calls) {
@@ -572,6 +557,10 @@ color_index nearest_entry(const content::palette& colours, const content::rgb& w
     return static_cast<color_index>(best);
 }
 
+color_index entry_for(const content::palette& colours, const ink& colour) {
+    return colour.is_own() ? nearest_entry(colours, colour.own()) : colour.entry();
+}
+
 content::image in_nearest_entries(const content::image& picture, const content::palette& colours) {
     content::image out;
     if (picture.format != content::pixel_format::rgba8 || !picture.valid())
@@ -603,7 +592,7 @@ void renderer::smooth_line(const view& v, const ink& colour, double x0, double y
     };
     view cut = v;
     cut.clip_lines = true;
-    const auto entry = colour.own ? nearest_entry(palette(), *colour.own) : colour.entry;
+    const auto entry = entry_for(palette(), colour);
     line(cut, {entry, color_op::replace}, unit(x0), unit(y0), unit(x1), unit(y1));
 }
 
@@ -615,7 +604,7 @@ void renderer::smooth_dot(const view& v, const ink& colour, double x, double y, 
     const int r = static_cast<int>(std::lround(std::clamp(radius, 0.0, 4096.0)));
     view cut = v;
     cut.clip_lines = true;
-    const auto entry = colour.own ? nearest_entry(palette(), *colour.own) : colour.entry;
+    const auto entry = entry_for(palette(), colour);
     for (int dy = -r; dy <= r; ++dy) {
         const int half = static_cast<int>(std::sqrt(r * r - dy * dy) + .5);
         line(cut, {entry, color_op::replace}, cx - half, cy + dy, cx + half, cy + dy);

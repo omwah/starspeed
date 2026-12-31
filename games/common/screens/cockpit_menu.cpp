@@ -4,6 +4,7 @@
 #include "games/common/flight/motion.h"
 #include "games/common/screens/bay_doors.h"
 #include "games/common/screens/window_backdrop.h"
+#include "games/common/ui/colour_places.h"
 #include "games/common/ui/quit_prompt.h"
 
 #include <algorithm>
@@ -239,8 +240,19 @@ void cockpit_menu_screen::draw(screen_context& ctx) {
     r.set_palette(0, assets_.palette.colors);
     if (panel_)
         panel_->apply_colours(r);
+    // (A display in full colour draws the words in the colour itself, as far up as it has come.)
+    int green = m.green;
+    if (green_level_ >= 0 && ui::is_own_colour(m.green)) {
+        const int level = std::min(green_level_, 63);
+        const auto full = ui::rgb_of_own(m.green);
+        const auto up = [level](std::uint8_t c) {
+            return static_cast<std::uint8_t>(c * level / 63);
+        };
+        green = ui::own_colour({up(full.r), up(full.g), up(full.b)});
+    }
     // (A colour of the layout's own that shares its entry with the picture stays as it is.)
-    if (green_level_ >= 0 && (!placed_.menu_own || placed_.menu_alone)) {
+    if (green_level_ >= 0 && !ui::is_own_colour(m.green) &&
+        (!placed_.menu_own || placed_.menu_alone)) {
         const auto level = static_cast<std::uint8_t>(green_level_ > 63 ? 63 : green_level_);
         auto colour = content::palette::from_vga6(0, level, 0);
         if (placed_.menu_own) {
@@ -253,7 +265,7 @@ void cockpit_menu_screen::draw(screen_context& ctx) {
         }
         r.set_palette(m.green, std::span<const content::rgb>(&colour, 1));
     }
-    r.clear(0, 0);
+    clear_window(r, l, assets_.backdrop.get());
     content::image picture =
         window_backdrop(l, panel_.get(), assets_.instruments, assets_.backdrop);
     // The stars still in the dark view.
@@ -282,10 +294,35 @@ void cockpit_menu_screen::draw(screen_context& ctx) {
     if (doors_ && panel_)
         draw_bay_doors(picture.pixels, *doors_, door_tick_);
     draw_window_backdrop(r, picture, panel_.get());
+    if (doors_full_ && panel_ && r.draws_full_colour()) {
+        // (Over the same doors in palette entries, cut to the view.)
+        const auto layout = original_cockpit_layout();
+        render::view cut;
+        cut.origin_x = layout.window.x, cut.origin_y = layout.window.y;
+        cut.max_x = layout.window.w - 1, cut.max_y = layout.window.h - 1;
+        for (const auto& door : bay_door_panels(door_tick_)) {
+            const int columns = door.columns > 0 ? std::min(door.columns, doors_full_->width)
+                                                 : doors_full_->width - door.first;
+            if (columns <= 0)
+                continue;
+            picture_look look;
+            look.how = picture_look::fit::stretch;
+            look.part = {door.first, 0, columns, doors_full_->height};
+            doors_kept_.draw(r, *doors_full_,
+                             {layout.doors_x + door.first + door.shift - layout.window.x,
+                              layout.doors_y - layout.window.y, columns, doors_full_->height},
+                             look, cut);
+        }
+    }
     draw_full_colour_view(r, l.space, assets_.view.get());
     // A faint green for lines not to be had: in a colour the picture does not use.
-    int faint = m.green;
-    {
+    int faint = green;
+    const auto faint_shade = content::palette::from_vga6(static_cast<std::uint8_t>(m.faint.r),
+                                                         static_cast<std::uint8_t>(m.faint.g),
+                                                         static_cast<std::uint8_t>(m.faint.b));
+    if (l.in_full_colour) {
+        faint = ui::own_colour(faint_shade);
+    } else {
         bool used[256] = {};
         for (const auto pixel : picture.pixels)
             used[pixel] = true;
@@ -294,16 +331,13 @@ void cockpit_menu_screen::draw(screen_context& ctx) {
         for (int i = std::min(m.faint_from, 255); i > least; --i)
             if (!used[i] && !placed_.entries.test(static_cast<std::size_t>(i)) && i != m.white) {
                 faint = i;
-                const content::rgb colour = content::palette::from_vga6(
-                    static_cast<std::uint8_t>(m.faint.r), static_cast<std::uint8_t>(m.faint.g),
-                    static_cast<std::uint8_t>(m.faint.b));
-                r.set_palette(faint, std::span<const content::rgb>(&colour, 1));
+                r.set_palette(faint, std::span<const content::rgb>(&faint_shade, 1));
                 break;
             }
     }
     auto line = [&](int y, const std::string& words, int colour) {
         render::text_style style;
-        style.fg = static_cast<render::color_index>(colour);
+        style.fg = render::ink(colour);
         const int width = r.text_width(assets_.font, words);
         r.draw_text({}, assets_.font, style, m.text_x + (m.text_w - width) / 2, y, words);
     };
@@ -321,18 +355,18 @@ void cockpit_menu_screen::draw(screen_context& ctx) {
         title += " " + std::to_string(page_shown()) + "/" +
                  std::to_string((items_.size() + page_ - 1) / page_);
     if (!title.empty()) {
-        line(m.title_y - raised_, title, m.green);
+        line(m.title_y - raised_, title, green);
         const int half =
             static_cast<int>((title.size() * static_cast<std::size_t>(m.rule_letter)) >> 1) +
             m.rule_extra;
-        r.line({}, {static_cast<render::color_index>(m.green), render::color_op::replace},
-               m.rule_centre - half, m.rule_y - raised_, m.rule_centre + half, m.rule_y - raised_);
+        r.line({}, {render::ink(green), render::color_op::replace}, m.rule_centre - half,
+               m.rule_y - raised_, m.rule_centre + half, m.rule_y - raised_);
     }
     if (capture_) {
         line(m.first_y + m.capture_line * m.line_step, core::tr("cockpit_menu.press_key_button"),
              m.white);
         line(m.first_y + m.capture_escape_line * m.line_step,
-             core::tr("cockpit_menu.escape_cancels"), m.green);
+             core::tr("cockpit_menu.escape_cancels"), green);
         return;
     }
     const auto first = plain_ ? 0 : first_;
@@ -341,10 +375,10 @@ void cockpit_menu_screen::draw(screen_context& ctx) {
         line(m.first_y - raised_ + static_cast<int>(i - first) * m.line_step, items_[i].label,
              !plain_ && i == selected_ ? m.white
              : items_[i].dim           ? faint
-                                       : m.green);
-    bar().draw(r, bar_colours(l, ctx.colors, m.white, faint, m.green));
+                                       : green);
+    bar().draw(r, bar_colours(l, ctx.colors, m.white, faint, green));
     if (!note_.empty())
-        line(m.first_y - raised_ + static_cast<int>(page_) * m.line_step, note_, m.green);
+        line(m.first_y - raised_ + static_cast<int>(page_) * m.line_step, note_, green);
 }
 
 } // namespace starspeed::games::screens

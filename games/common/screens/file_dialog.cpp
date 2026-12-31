@@ -226,15 +226,14 @@ void file_dialog_screen::draw(screen_context& ctx) {
     r.set_palette(0, assets_.palette.colors);
     if (panel_)
         panel_->apply_colours(r);
-    r.clear(0, 0);
+    clear_window(r, l, assets_.backdrop.get());
     draw_window_backdrop(r, window_backdrop(l, panel_.get(), assets_.instruments, assets_.backdrop),
                          panel_.get());
     draw_full_colour_view(r, l.space, assets_.view.get());
-    r.fill_rect({}, {static_cast<render::color_index>(d.fill), render::color_op::replace},
-                l.window);
+    r.fill_rect({}, {render::ink(d.fill), render::color_op::replace}, l.window);
     auto text = [&](int x, int y, const std::string& words, int colour) {
         render::text_style style;
-        style.fg = static_cast<render::color_index>(colour);
+        style.fg = render::ink(colour);
         r.draw_text({}, assets_.font, style, l.window.x + x, l.window.y + y, words);
     };
     text((d.title_w - r.text_width(assets_.font, title_)) / 2, d.title_y, title_, d.green);
@@ -270,7 +269,7 @@ void file_dialog_screen::draw(screen_context& ctx) {
         text(x, y, name, colour);
     }
     // (The original's window leaves no fainter green than the words'.)
-    beside.draw(r, {d.white, l.over_cockpit() ? d.green : static_cast<int>(ctx.colors.dim)});
+    beside.draw(r, {d.white, l.over_cockpit() ? d.green : ctx.colors.dim.number()});
     if (!error_.empty())
         text(d.error.x, d.error.y, error_, d.red);
 }

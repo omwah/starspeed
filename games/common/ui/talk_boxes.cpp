@@ -1,6 +1,7 @@
 #include "games/common/ui/talk_boxes.h"
 
 #include "core/words.h"
+#include "games/common/ui/colour_places.h"
 #include "games/common/ui/control_schemes.h"
 
 #include <algorithm>
@@ -12,21 +13,20 @@ namespace starspeed::games::ui {
 namespace {
 
 render::pen pen_of(int colour) {
-    return {static_cast<render::color_index>(colour), render::color_op::replace};
+    return {render::ink(colour), render::color_op::replace};
 }
 
 /// Draws `words` in `colour` from (x, y).
 void put_words(render::renderer& r, const content::font& font, int x, int y, std::string_view words,
                int colour) {
     render::text_style st;
-    st.fg = static_cast<render::color_index>(colour);
+    st.fg = render::ink(colour);
     r.draw_text({}, font, st, x, y, words);
 }
 
 } // namespace
 
-void draw_arrow(render::renderer& r, const render::rect& area, bool up,
-                render::color_index colour) {
+void draw_arrow(render::renderer& r, const render::rect& area, bool up, render::ink colour) {
     const int size = std::max(3, std::min(area.w, area.h) / 2);
     const int x = area.x + area.w / 2, top = area.y + (area.h - size) / 2;
     for (int i = 0; i < size; ++i) {
@@ -145,7 +145,7 @@ void words_box::draw_lines(render::renderer& r, const content::font& font,
     if (look.panel >= 0)
         r.fill_rect({}, pen_of(look.panel), a);
     if (look.frame >= 0)
-        draw_frame(r, {}, a, static_cast<render::color_index>(look.frame));
+        draw_frame(r, {}, a, render::ink(look.frame));
     const int pd = look.pad;
     // (Where a line starts: from the left inside the frame, in the middle, or ending at the right.)
     const auto x_of = [&](std::string_view line) {
@@ -229,8 +229,7 @@ answer_list_look recoloured(answer_list_look look, const box_record& b,
     if (b.button)
         look.greyed = look.button;
     const auto told = [&](int mark, int ground, int least) {
-        return contrast(palette.colors[static_cast<std::size_t>(mark)],
-                        palette.colors[static_cast<std::size_t>(ground)]) >= least;
+        return contrast(rgb_in(palette, mark), rgb_in(palette, ground)) >= least;
     };
     /// Changes the one of the two that the box does not give, where they are too near each other.
     const auto settle = [&](int& mark, bool mark_given, int& ground, bool ground_given, int least) {
@@ -408,7 +407,7 @@ void draw_answer(render::renderer& r, const content::font& font, const answer_li
     if (const int fill = !enabled ? look.greyed : chosen ? look.highlight : look.button; fill >= 0)
         r.fill_rect({}, pen_of(fill), area);
     if (const int edge = chosen ? look.highlight_edge : look.frame; edge >= 0)
-        draw_frame(r, {}, area, static_cast<render::color_index>(edge));
+        draw_frame(r, {}, area, render::ink(edge));
     if (chosen && look.mark >= 0) {
         // (An arrow's head pointing at the words, as at a control with the focus.)
         const int size = std::clamp(look.text / 3, 2, std::max(2, look.lead() - 4));
@@ -437,7 +436,7 @@ void answer_list::draw(render::renderer& r, const content::font& font,
     if (look.panel >= 0)
         r.fill_rect({}, pen_of(look.panel), at.area);
     if (look.panel_edge >= 0)
-        draw_frame(r, {}, at.area, static_cast<render::color_index>(look.panel_edge));
+        draw_frame(r, {}, at.area, render::ink(look.panel_edge));
     const auto& lines = measured_[at.bar.needed() ? 1 : 0].lines;
     for (std::size_t k = 0; k < at.bands.size(); ++k) {
         const auto i = static_cast<std::size_t>(at.first) + k;
@@ -541,7 +540,7 @@ void menu_list::draw(render::renderer& r, const content::font& font, const menu_
                      const core::layout_space& space) const {
     menu_.draw(r, {}, font, look.colours, look.x, look.y, look.width, look.step, look.bar_top,
                look.bar_height, first_shown(look), look.rows, look.centred);
-    scrolling(look, space).draw(r, {look.colours.highlight, look.colours.dim});
+    scrolling(look, space).draw(r, {look.colours.highlight.number(), look.colours.dim.number()});
 }
 
 // ---------------------------------------------------------------------------- the boxes' records
@@ -615,8 +614,8 @@ menu_list_look apply(menu_list_look look, const box_record& b) {
     look.bar_top = b.bar_top.value_or(look.bar_top);
     look.bar_height = b.bar_height.value_or(look.bar_height);
     auto& c = look.colours;
-    const auto colour = [](const std::optional<int>& v, render::color_index was) {
-        return v ? static_cast<render::color_index>(*v) : was;
+    const auto colour = [](const std::optional<int>& v, render::ink was) {
+        return v ? render::ink(*v) : was;
     };
     c.text = colour(b.colour, c.text), c.dim = colour(b.dim, c.dim);
     c.highlight = colour(b.highlight, c.highlight);

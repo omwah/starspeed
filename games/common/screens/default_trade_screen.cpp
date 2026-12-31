@@ -1070,7 +1070,7 @@ void trade_screen::draw_default(screen_context& ctx) {
     const auto& font = page_font(ctx);
     if (p.under) {
         p.under->draw(ctx);
-        p.theme = p.finder.in(r.palette());
+        p.theme = p.finder.in(r);
     } else {
         p.theme = install_page_palette(r, p.scheme);
     }
@@ -1082,7 +1082,7 @@ void trade_screen::draw_default(screen_context& ctx) {
     const auto kind = trade::category::components;
     const int give = session_.offered_value(kind), take = session_.requested_value(kind);
     if (!p.under)
-        r.clear(0, static_cast<render::color_index>(std::max(0, pen.entry("background"))));
+        r.clear(0, render::ink(std::max(0, pen.entry("background"))));
     pen.fill(at.panel, "panel");
     if (at.framed) {
         pen.frame(at.panel, "panel_edge");

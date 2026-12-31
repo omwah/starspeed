@@ -1501,7 +1501,7 @@ TEST(hit_effects, effects_kept_for_a_gpu_come_out_as_drawn_and_lie_under_what_fo
                 both(render::two_plane_renderer& x, render::two_plane_renderer& y) : a(x), b(y) {}
                 render::page_id create_page() override { return 0; }
                 void destroy_page(render::page_id) override {}
-                void clear(render::page_id p, render::color_index c) override {
+                void clear(render::page_id p, const render::ink& c) override {
                     a.clear(p, c), b.clear(p, c);
                 }
                 void show(render::page_id) override {}
@@ -1520,7 +1520,7 @@ TEST(hit_effects, effects_kept_for_a_gpu_come_out_as_drawn_and_lie_under_what_fo
                           int y1) override {
                     a.line(v, p, x0, y0, x1, y1), b.line(v, p, x0, y0, x1, y1);
                 }
-                void fill_spans(const render::view& v, render::color_index c, int y0, int y1,
+                void fill_spans(const render::view& v, const render::ink& c, int y0, int y1,
                                 std::span<const std::uint16_t> l,
                                 std::span<const std::uint16_t> r) override {
                     a.fill_spans(v, c, y0, y1, l, r), b.fill_spans(v, c, y0, y1, l, r);
@@ -1530,7 +1530,7 @@ TEST(hit_effects, effects_kept_for_a_gpu_come_out_as_drawn_and_lie_under_what_fo
                     a.fill_rect(v, p, r), b.fill_rect(v, p, r);
                 }
                 void replace_color(const render::view& v, const render::rect& r,
-                                   render::color_index f, render::color_index t) override {
+                                   const render::ink& f, const render::ink& t) override {
                     a.replace_color(v, r, f, t), b.replace_color(v, r, f, t);
                 }
                 void copy_rect(const render::view& s, int sx, int sy, int w, int h,

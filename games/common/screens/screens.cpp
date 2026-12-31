@@ -21,14 +21,13 @@ namespace {
 // ticks a second that is 3.85 ticks: counted here in hundredths.
 constexpr int scene_step_hundredths = 385;
 
-void draw_text(screen_context& ctx, int x, int y, std::string_view text,
-               render::color_index color) {
+void draw_text(screen_context& ctx, int x, int y, std::string_view text, render::ink color) {
     render::text_style st;
     st.fg = color;
     ctx.renderer.draw_text({}, ctx.font, st, x, y, text);
 }
 
-void draw_centered(screen_context& ctx, int y, std::string_view text, render::color_index color) {
+void draw_centered(screen_context& ctx, int y, std::string_view text, render::ink color) {
     const int w = ctx.renderer.text_width(ctx.font, text);
     draw_text(ctx, std::max(0, (320 - w) / 2), y, text, color);
 }
@@ -445,9 +444,9 @@ void system_screen::draw(screen_context& ctx) {
     // The toolkit's colours, with those the record gives in their place.
     ui::theme c = ctx.colors;
     ui::colour_places* places = nullptr; // (those of its colours that are no entries, once found)
-    const auto take = [&places](render::color_index& role, const std::optional<int>& given) {
+    const auto take = [&places](render::ink& role, const std::optional<int>& given) {
         if (given)
-            role = static_cast<render::color_index>(places ? places->entry(*given) : *given);
+            role = render::ink(places ? places->entry(*given) : *given);
     };
     const auto take_all = [&] {
         take(c.background, L.colours.background);
@@ -460,13 +459,13 @@ void system_screen::draw(screen_context& ctx) {
     take_all();
     // The page's body font: the large one, or the small one of the cockpit's messages.
     const content::font& font = body_font(ctx);
-    const auto draw_in = [&](int x, int y, std::string_view text, render::color_index colour) {
+    const auto draw_in = [&](int x, int y, std::string_view text, render::ink colour) {
         render::text_style st;
         st.fg = colour;
         r.draw_text({}, font, st, x, y, text);
     };
     const auto at = [&](const system_view_layout::place& p, std::string_view text,
-                        render::color_index colour) { draw_in(p.x, p.y, text, colour); };
+                        render::ink colour) { draw_in(p.x, p.y, text, colour); };
     // The menu, with its frame and the line of keys under the page where the layout has them.
     const auto draw_menu = [&] {
         if (L.menu_frame)
@@ -491,12 +490,13 @@ void system_screen::draw(screen_context& ctx) {
     std::vector<int> given;
     for (const int* const colour : system_view_colours(layout_))
         given.push_back(*colour);
-    if (std::ranges::any_of(given, ui::is_own_colour)) {
+    // (A display in full colour draws them as they are.)
+    if (!r.draws_own_colours() && std::ranges::any_of(given, ui::is_own_colour)) {
         auto used = picture_ ? ui::entries_used(*picture_) : std::bitset<256>();
         const auto& t = ctx.colors;
         for (const auto entry : {t.text, t.dim, t.highlight, t.highlight_text, t.frame,
                                  t.background, t.panel, t.button, t.warning})
-            used.set(entry);
+            used.set(entry.entry());
         places = &places_.in(r.palette(), used, std::move(given));
         take_all();
         places->show(r);
@@ -1529,7 +1529,7 @@ void conversation_screen::draw_default(screen_context& ctx) {
 
     // The replies, as the interface's controls are drawn; a window of them where there are more
     // than the page holds, with a scroll bar beside them.
-    page.replies.look = ui::dressed(page.replies.look, scheme_.in(r.palette()));
+    page.replies.look = ui::dressed(page.replies.look, scheme_.in(r));
     answers_.draw(r, ctx.font, page.replies);
     draw_text(ctx, mg, g.hint_y, core::tr("screens.up_down_choose_return_say"), c.dim);
 }
@@ -1593,10 +1593,10 @@ void ship_palette::apply(render::renderer& r, const content::palette& ship, cons
         return;
     const auto& now = r.palette().colors;
     saved.assign(now.begin(), now.end());
-    text = static_cast<render::color_index>(nearest(ship, now[t.text]));
-    dim = static_cast<render::color_index>(nearest(ship, now[t.dim]));
-    highlight = static_cast<render::color_index>(nearest(ship, now[t.highlight]));
-    frame = static_cast<render::color_index>(nearest(ship, now[t.frame]));
+    text = render::ink(nearest(ship, t.text.seen_in(r.palette())));
+    dim = render::ink(nearest(ship, t.dim.seen_in(r.palette())));
+    highlight = render::ink(nearest(ship, t.highlight.seen_in(r.palette())));
+    frame = render::ink(nearest(ship, t.frame.seen_in(r.palette())));
     r.set_palette(0, std::span<const content::rgb>(ship.colors.data(), 256));
     active = true;
 }

@@ -241,6 +241,9 @@ public:
     /// Whether what it draws with shows pictures in full colour as they are (the original games'
     /// draws palette entries alone).
     virtual bool draws_full_colour() const { return false; }
+    /// Whether words and shapes are drawn in colours of their own too, not in palette entries (a
+    /// game in true colour).
+    virtual bool draws_own_colours() const { return draws_full_colour(); }
     /// Whether a graphics card draws its meshes.
     virtual bool meshes_on_gpu() const { return false; }
     /// Whether its models are drawn with the patterns and markings a pack gives them (none: with a

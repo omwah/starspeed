@@ -126,7 +126,8 @@ void menu_screen::place_colours(const render::renderer& r) {
     content::image game; // (only its colours are looked at)
     if (view_ && !background_)
         game.pal = colours_;
-    places_.emplace(ui::palette_under(r, background_ ? background_.get() : &game));
+    places_.emplace(ui::palette_under(r, background_ ? background_.get() : &game),
+                    r.draws_own_colours());
     if (background_)
         places_->keep(ui::entries_used(*background_));
     places_->place(page_.drawn_colours());
@@ -136,6 +137,17 @@ void menu_screen::dress(const render::renderer& r, const content::font& font) {
     if (std::exchange(dressed_, true))
         return;
     place_colours(r);
+    const auto sized = [&] {
+        skin_.pad = skin_.gutter = menu_page::button_pad(font.rows_in_units());
+        skin_.line_gap = std::max(1, font.rows_in_units() / 8);
+        skin_.gap = skin_.line_gap;
+        skin_.row = font.rows_in_units() + 2 * skin_.pad;
+    };
+    if (r.draws_own_colours()) {
+        skin_ = ui::themed_skin(ui::theme_as_it_is(scheme_));
+        sized();
+        return;
+    }
     // The scheme's own colours go into entries that neither the picture nor the page's words use,
     // and never into those that are the toolkit's.
     auto palette = background_ && background_->pal     ? *background_->pal
@@ -160,10 +172,7 @@ void menu_screen::dress(const render::renderer& r, const content::font& font) {
     for (const int entry : ui::put_scheme_colours(scheme_.name, scheme_.colours, used, palette))
         put_.emplace_back(entry, palette.colors[static_cast<std::size_t>(entry)]);
     skin_ = ui::themed_skin(ui::theme_in(scheme_, palette));
-    skin_.pad = skin_.gutter = menu_page::button_pad(font.rows_in_units());
-    skin_.line_gap = std::max(1, font.rows_in_units() / 8);
-    skin_.gap = skin_.line_gap;
-    skin_.row = font.rows_in_units() + 2 * skin_.pad;
+    sized();
 }
 
 void menu_screen::lay_out(const render::renderer& r, const content::font& font) {
@@ -266,7 +275,7 @@ ui::screen_action menu_screen::update(ui::screen_context& ctx) {
 void menu_screen::draw(ui::screen_context& ctx) {
     auto& r = ctx.renderer;
     place_colours(r);
-    r.clear(0, static_cast<render::color_index>(page_.clear));
+    r.clear(0, render::ink(page_.clear));
     if (background_)
         draw_item(ctx, {background_, true, {}, 0, 0, 0, align::left});
     if (view_ && !background_) {

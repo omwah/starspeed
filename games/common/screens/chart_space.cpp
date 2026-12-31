@@ -5,6 +5,7 @@
 #include "games/common/screens/chart_screen.h"
 #include "games/common/screens/star_map_dots.h"
 #include "games/common/trade/trade.h"
+#include "games/common/ui/colour_places.h"
 #include "games/common/world/components.h"
 
 #include <algorithm>
@@ -175,15 +176,20 @@ std::vector<star_map::system> starmap_screen::space_systems(const screen_context
                                                             const chart_overlay& overlay) const {
     const auto& look = *layout_.map;
     const auto& file = map_->space.look;
-    const auto entry = [](int colour) { return static_cast<render::color_index>(colour); };
-    const render::color_index text = ctx ? ctx->colors.text : render::color_index{15};
-    // (Words are drawn in palette entries alone: the nearest to the colours the look gives.)
+    const auto entry = [](int colour) { return render::ink(colour); };
+    const render::ink text = ctx ? ctx->colors.text : render::ink{15};
+    // (In 256 colours, the entries nearest to the colours the look gives.)
+    const auto drawn_in = [&](const content::rgb& c) {
+        return ctx->renderer.draws_own_colours()
+                   ? ui::own_colour(c)
+                   : render::nearest_entry(ctx->renderer.palette(), c);
+    };
     int name_colour = look.names ? look.names->colour : 0,
         chosen_colour = look.names ? look.names->chosen_colour : 0;
     if (ctx && file && file->names.colour)
-        name_colour = render::nearest_entry(ctx->renderer.palette(), *file->names.colour);
+        name_colour = drawn_in(*file->names.colour);
     if (ctx && file && file->names.chosen_colour)
-        chosen_colour = render::nearest_entry(ctx->renderer.palette(), *file->names.chosen_colour);
+        chosen_colour = drawn_in(*file->names.chosen_colour);
     std::vector<star_map::system> out;
     out.reserve(systems_.size());
     for (std::size_t i = 0; i < systems_.size(); ++i) {
@@ -212,9 +218,7 @@ std::vector<star_map::system> starmap_screen::space_systems(const screen_context
             }
             // (A place gone dark is drawn dull and faint, whatever colour the look gives it.)
             if (mark.dim && shown.strength == 1 && ctx) {
-                shown.colour = star_map::dimmed(
-                    shown.colour.own ? *shown.colour.own
-                                     : ctx->renderer.palette().colors[shown.colour.entry]);
+                shown.colour = star_map::dimmed(shown.colour.seen_in(ctx->renderer.palette()));
                 if (dot && dot->picture)
                     shown.picture = dot->picture->dim();
                 shown.strength = .8, shown.least_through = least_dim_through_tide;
@@ -356,7 +360,7 @@ void starmap_screen::draw_space(screen_context& ctx, const chart_overlay& overla
                                 const std::function<void()>& over_cluster) {
     auto& r = ctx.renderer;
     const auto& l = layout_;
-    const auto entry = [](int colour) { return static_cast<render::color_index>(colour); };
+    const auto entry = [](int colour) { return render::ink(colour); };
     const auto now = space_->motion.seen_now();
     const double unit = now.in().scale();
     star_map::picture p;
@@ -422,7 +426,7 @@ void starmap_screen::draw_space(screen_context& ctx, const chart_overlay& overla
     const auto sign = turning_sign();
     const bool on_it = pointer_seen_ && pointer_x_ >= sign.x && pointer_x_ < sign.x + sign.w &&
                        pointer_y_ >= sign.y && pointer_y_ < sign.y + sign.h;
-    const render::color_index colour =
+    const render::ink colour =
         l.map->names ? entry(on_it ? l.map->names->chosen_colour : l.map->names->colour)
                      : (on_it ? ctx.colors.highlight : ctx.colors.text);
     const double x = sign.x + (sign.w - 1) / 2.0, y = sign.y + (sign.h - 1) / 2.0, h = sign.w * .28;

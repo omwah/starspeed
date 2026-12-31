@@ -39,7 +39,8 @@ or lay the pages out in a space of their own, with no cockpit behind them:
 
 The schema says each key's kind and range. [Colours](packs.md#how-a-colour-is-given) are palette entries,
 `[red, green, blue]` or names of `colours.json` (but `planet_colour`, `faint_from` and `shades_from`, which are entries);
-the fainter lines and the colours of a mod's words are put in entries the picture leaves free, looked for downwards from `faint_from` and `shades_from`.
+in 256 colours the fainter lines and the colours of a mod's words are put in entries the picture leaves free, looked for
+downwards from `faint_from` and `shades_from`. A game in true colour draws them as they are.
 
 ## The colours of the new menus
 
@@ -50,7 +51,7 @@ Settings and Pause made of controls fill the whole of `window`. They are in the 
 
 or one of the pack's own, `colours`, with all thirteen of `ground`, `panel`, `raised`, `lit`, `edge`, `text`, `dim`,
 `quiet`, `heading`, `accent`, `on`, `danger` and `risk`, each `[red, green, blue]` from 0 to 255 or a name of `colours.json`
-(the schema says what each is for). They are put in palette entries the backdrop leaves free. As with every scheme, a colour that would be hard
+(the schema says what each is for). In 256 colours they are put in palette entries the backdrop leaves free. As with every scheme, a colour that would be hard
 to read on what is behind it gives way to a nearby one that is not. `theme` then changes single colours by name, to an
 entry of the backdrop's palette, `[red, green, blue]`, a name of `colours.json`, or to -1 for one that is not drawn: `{"panel": -1, "button_edge": -1}` leaves the
 view as it is behind bare words. `toggles` chooses how on and off are drawn: `"check"` (a check box, the default),

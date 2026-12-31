@@ -74,9 +74,9 @@ void indexed_renderer::destroy_page(page_id id) {
     pages_[static_cast<std::size_t>(id)].reset();
 }
 
-void indexed_renderer::clear(page_id id, color_index color) {
+void indexed_renderer::clear(page_id id, const ink& color) {
     auto& p = page(id).pixels;
-    std::fill(p.begin(), p.end(), color);
+    std::fill(p.begin(), p.end(), entry_for(palette_, color));
 }
 
 void indexed_renderer::copy_page(const page_data& from, page_data& to) {
@@ -129,20 +129,26 @@ color_index indexed_renderer::get_pixel(page_id id, int x, int y) const {
 }
 
 void indexed_renderer::apply(std::uint8_t& dst, const pen& p) {
+    const auto entry = p.color.entry();
     switch (p.op) {
     case color_op::replace:
-        dst = p.color;
+        dst = entry;
         break;
     case color_op::bit_and:
-        dst &= p.color;
+        dst &= entry;
         break;
     case color_op::bit_or:
-        dst |= p.color;
+        dst |= entry;
         break;
     case color_op::bit_xor:
-        dst ^= p.color;
+        dst ^= entry;
         break;
     }
+}
+
+pen indexed_renderer::in_entries(const pen& p) const {
+    // (A colour of its own is looked for once a call, not once a pixel.)
+    return p.color.is_own() ? pen{entry_for(palette_, p.color), color_op::replace} : p;
 }
 
 void indexed_renderer::put(page_data& pg, int x, int y, const pen& p) {
@@ -151,13 +157,15 @@ void indexed_renderer::put(page_data& pg, int x, int y, const pen& p) {
     apply(pg.pixels[static_cast<std::size_t>(y * pg.width + x)], p);
 }
 
-void indexed_renderer::plot(const view& v, const pen& p, int x, int y) {
+void indexed_renderer::plot(const view& v, const pen& given, int x, int y) {
+    const pen p = in_entries(given);
     auto& pg = page(v.page);
     if (!v.cuts(x, y))
         put(pg, x + v.origin_x, y + v.origin_y, p);
 }
 
-void indexed_renderer::line(const view& v, const pen& p, int x0, int y0, int x1, int y1) {
+void indexed_renderer::line(const view& v, const pen& given, int x0, int y0, int x1, int y1) {
+    const pen p = in_entries(given);
     auto& pg = page(v.page);
     raster::line(x0 + v.origin_x, y0 + v.origin_y, x1 + v.origin_x, y1 + v.origin_y,
                  [&](int x, int y) {
@@ -166,11 +174,12 @@ void indexed_renderer::line(const view& v, const pen& p, int x0, int y0, int x1,
                  });
 }
 
-void indexed_renderer::fill_spans(const view& v, color_index color, int y0, int y1,
+void indexed_renderer::fill_spans(const view& v, const ink& given, int y0, int y1,
                                   std::span<const std::uint16_t> left,
                                   std::span<const std::uint16_t> right) {
     if (y0 < 0 || y0 > y1)
         return;
+    const auto color = entry_for(palette_, given);
     auto& pg = page(v.page);
     for (int y = y0; y <= y1; ++y) {
         if (static_cast<std::size_t>(y) >= left.size() ||
@@ -190,7 +199,8 @@ void indexed_renderer::fill_spans(const view& v, color_index color, int y0, int 
     }
 }
 
-void indexed_renderer::fill_rect(const view& v, const pen& p, const rect& r) {
+void indexed_renderer::fill_rect(const view& v, const pen& given, const rect& r) {
+    const pen p = in_entries(given);
     auto& pg = page(v.page);
     // The rectangle is clipped to the page first, so a huge one costs no more than the page.
     const long long left = std::max<long long>(0, v.origin_x + static_cast<long long>(r.x));
@@ -204,8 +214,9 @@ void indexed_renderer::fill_rect(const view& v, const pen& p, const rect& r) {
             put(pg, static_cast<int>(x), static_cast<int>(y), p);
 }
 
-void indexed_renderer::replace_color(const view& v, const rect& r, color_index from,
-                                     color_index to) {
+void indexed_renderer::replace_color(const view& v, const rect& r, const ink& was,
+                                     const ink& wanted) {
+    const auto from = entry_for(palette_, was), to = entry_for(palette_, wanted);
     auto& pg = page(v.page);
     for (int y = 0; y < r.h; ++y) {
         for (int x = 0; x < r.w; ++x) {
@@ -282,15 +293,27 @@ int indexed_renderer::text_width(const content::font& font, std::string_view tex
     return raster::text_width(font, text);
 }
 
-int indexed_renderer::draw_text(const view& given, const content::font& font, text_style& style,
+int indexed_renderer::draw_text(const view& given, const content::font& font, text_style& wanted,
                                 int x, int y, std::string_view text, unsigned clipping) {
     const view v = sized(given);
+    if (wanted.fg.is_own() || wanted.background.is_own()) {
+        // (The style keeps the colours asked for, but for a colour code in the text.)
+        auto style = wanted;
+        style.fg = entry_for(palette_, wanted.fg);
+        style.background = entry_for(palette_, wanted.background);
+        const auto before = style.fg;
+        const int end = draw_text(given, font, style, x, y, text, clipping);
+        if (style.fg != before)
+            wanted.fg = style.fg;
+        return end;
+    }
+    auto& style = wanted;
     auto& pg = page(v.page);
     if (font.needs_fine_text())
         return raster::fine_text(
             v, font, style, x, y, text, clipping, 1, pg.width, pg.height,
-            [&](int px, int py, color_index c) { put(pg, px, py, {c, color_op::replace}); });
-    return raster::text(v, font, style, x, y, text, clipping, [&](int px, int py, color_index c) {
+            [&](int px, int py, const ink& c) { put(pg, px, py, {c, color_op::replace}); });
+    return raster::text(v, font, style, x, y, text, clipping, [&](int px, int py, const ink& c) {
         put(pg, px, py, {c, color_op::replace});
     });
 }

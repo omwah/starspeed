@@ -28,7 +28,7 @@ render::view whole_screen(const core::layout_space& space) {
 
 /// A pen of a palette entry, replacing what is there.
 render::pen pen_of(int colour) {
-    return {static_cast<render::color_index>(colour), render::color_op::replace};
+    return {render::ink(colour), render::color_op::replace};
 }
 
 /// A piece of a picture, cut by a rectangle.
@@ -56,7 +56,18 @@ int dim_entry(const content::palette& palette, int of) {
     return best;
 }
 
-/// Puts the page's colours that are no entries in entries its pictures leave free.
+/// The same of a colour of the layout's; of one that is no entry, that grey itself.
+int dim_colour(const content::palette& palette, int of) {
+    if (!ui::is_own_colour(of))
+        return dim_entry(palette, of);
+    const auto c = ui::rgb_of_own(of);
+    const auto level = static_cast<std::uint8_t>(lightness(c.r, c.g, c.b) / 2);
+    return ui::own_colour({level, level, level});
+}
+
+/// Puts the page's colours that are no entries in entries its pictures leave free. A display in
+/// full colour draws them as they are, but for one that turns up in a palette picture: one colour
+/// of the button's mark, where the picture has the other.
 void place_colours(trade_page::assets& a) {
     auto& c = a.layout.colours;
     const auto colours = trade_colours(a.layout);
@@ -72,7 +83,10 @@ void place_colours(trade_page::assets& a) {
     }
     if (a.backdrop)
         places.keep(ui::entries_used(*a.backdrop));
-    places.place(colours);
+    if (!a.in_full_colour)
+        places.place(colours);
+    else if (ui::is_own_colour(c.mark) != ui::is_own_colour(c.mark_alternate))
+        places.place(std::array{&c.mark, &c.mark_alternate});
     a.palette = places.palette();
 }
 
@@ -120,9 +134,9 @@ trade_page::trade_page(assets a) : assets_(std::move(a)) {
         // other and back)
         blinked_button_ = marked_button_;
         const auto& area = l.pieces.blink_area;
-        const auto from = static_cast<std::uint8_t>(l.colours.mark),
-                   to = static_cast<std::uint8_t>(l.colours.mark_alternate);
-        if (blinked_button_.format == content::pixel_format::indexed8)
+        const auto from = render::ink(l.colours.mark).entry(),
+                   to = render::ink(l.colours.mark_alternate).entry();
+        if (from != to && blinked_button_.format == content::pixel_format::indexed8)
             for (int y = std::max(area.y, 0); y < area.y + area.h && y < blinked_button_.height;
                  ++y)
                 for (int x = std::max(area.x, 0); x < area.x + area.w && x < blinked_button_.width;
@@ -142,7 +156,7 @@ trade_page::trade_page(assets a) : assets_(std::move(a)) {
         for (const auto& p : pictures_)
             greyed_pictures_.push_back(greyed(p, assets_.palette, ramp));
         greyed_button_ = greyed(button_, assets_.palette, ramp);
-        grey_text_ = l.unwanted ? l.unwanted->text : dim_entry(assets_.palette, l.colours.text);
+        grey_text_ = l.unwanted ? l.unwanted->text : dim_colour(assets_.palette, l.colours.text);
     }
     marker_ = slice(sheet, l.pieces.marker);
     bar_ = slice(sheet, l.pieces.bar);
@@ -217,7 +231,7 @@ void trade_page::draw_held(render::renderer& r, const state& s, int item, int x,
     const auto at = static_cast<std::size_t>(l.item_picture[static_cast<std::size_t>(item)]);
     r.draw_sprite(v, x, y, grey ? greyed_pictures_[at] : pictures_[at]);
     render::text_style st;
-    st.fg = static_cast<render::color_index>(grey ? l.unwanted->text : l.colours.text);
+    st.fg = render::ink(grey ? l.unwanted->text : l.colours.text);
     // (the original shows a price as a signed byte)
     const int price =
         static_cast<std::int8_t>(s.session->prices().buys[static_cast<std::size_t>(item)]);
@@ -251,7 +265,7 @@ void trade_page::draw_lists(render::renderer& r, const state& s) const {
                                  l.item_picture[static_cast<std::size_t>(item)])]
                            : picture(item));
         render::text_style st;
-        st.fg = static_cast<render::color_index>(grey ? grey_text_ : l.colours.text);
+        st.fg = render::ink(grey ? grey_text_ : l.colours.text);
         r.draw_text(
             v, assets_.label_font, st, slot.x0 + l.list_text.x, slot.y0 + l.list_text.y,
             fill_trade_format(
@@ -276,7 +290,7 @@ void trade_page::draw_lists(render::renderer& r, const state& s) const {
                 const auto& slot = slots[static_cast<std::size_t>(shown)];
                 if (lines[i].item < 0) {
                     render::text_style st;
-                    st.fg = static_cast<render::color_index>(l.one_page->heading);
+                    st.fg = render::ink(l.one_page->heading);
                     const int wide = r.text_width(assets_.label_font, lines[i].words);
                     const int x = l.one_page->centred ? slot.x0 + (slot.x1 - slot.x0 - wide) / 2
                                                       : slot.x0 + l.list_text.x;
@@ -480,7 +494,7 @@ void trade_page::draw_caption(render::renderer& r, const std::string& caption) c
         return;
     const auto& l = assets_.layout;
     render::text_style st;
-    st.fg = static_cast<render::color_index>(l.colours.text);
+    st.fg = render::ink(l.colours.text);
     r.draw_text(whole_screen(l.space), assets_.label_font, st,
                 l.caption.x + (l.caption.width - r.text_width(assets_.label_font, caption)) / 2,
                 l.caption.y, caption);
@@ -522,9 +536,9 @@ void trade_page::draw_button(render::renderer& r, const button& b, const content
         y = top + (picture.height - (last - first + detail) / detail) / 2 - first / detail;
     }
     render::text_style st;
-    st.fg = static_cast<render::color_index>(l.colours.shadow);
+    st.fg = render::ink(l.colours.shadow);
     r.draw_text(v, assets_.button_font, st, x + f.shadow.x, y + f.shadow.y, words);
-    st.fg = static_cast<render::color_index>(barred ? grey_text_ : l.colours.button_text);
+    st.fg = render::ink(barred ? grey_text_ : l.colours.button_text);
     r.draw_text(v, assets_.button_font, st, x, y, words);
 }
 
@@ -563,7 +577,7 @@ void trade_page::draw_resources(render::renderer& r, const state& s) const {
     if (!s.lists_covered)
         draw_extras(r, s, std::min(l.buttons.size(), assets_.resource_labels.size()));
     render::text_style ts;
-    ts.fg = static_cast<render::color_index>(l.colours.text);
+    ts.fg = render::ink(l.colours.text);
     r.draw_text(v, assets_.label_font, ts, page.title.x, page.title.y, assets_.resource_title);
     r.draw_text(v, assets_.label_font, ts, page.species.x, page.species.y, s.species_name);
     for (const auto& ln : page.lines)
@@ -591,7 +605,7 @@ void trade_page::draw_resources(render::renderer& r, const state& s) const {
         const auto& at = page.right_slots[n++];
         r.draw_sprite(v, at.x, at.y, picture(l.item_picture[static_cast<std::size_t>(item)]));
         render::text_style t;
-        t.fg = static_cast<render::color_index>(l.colours.text);
+        t.fg = render::ink(l.colours.text);
         r.draw_text(v, assets_.label_font, t, at.x + page.text.x, at.y + page.text.y,
                     std::to_string(price));
     }
@@ -642,7 +656,7 @@ void trade_page::draw_values(render::renderer& r, const state& s) const {
     for (const auto& ln : view.inner_lines)
         r.line(v, line, ln.x0, ln.y0, ln.x1, ln.y1);
     render::text_style t;
-    t.fg = static_cast<render::color_index>(l.colours.text);
+    t.fg = render::ink(l.colours.text);
     const auto centred = [&](const trade_page_layout::centred& at, const std::string& text) {
         r.draw_text(v, assets_.label_font, t,
                     at.x + (at.width - r.text_width(assets_.label_font, text)) / 2, at.y, text);
@@ -702,7 +716,7 @@ void trade_page::draw(render::renderer& r, const state& s) const {
         draw_resources(r, s);
         return;
     }
-    r.clear(0, static_cast<render::color_index>(l.colours.background));
+    r.clear(0, render::ink(l.colours.background));
     r.draw_sprite(v, l.backdrop_at.x, l.backdrop_at.y, *assets_.backdrop);
     // The buttons: a grey one each (the marked one red), the words beside.
     // (A page of one page has the one set of words, and all its buttons.)
@@ -725,7 +739,7 @@ void trade_page::draw(render::renderer& r, const state& s) const {
     r.draw_sprite(v, l.left_list.bar_at.x, l.left_list.bar_at.y, bar_);
     r.draw_sprite(v, l.right_list.bar_at.x, l.right_list.bar_at.y, bar_);
     render::text_style st;
-    st.fg = static_cast<render::color_index>(l.colours.text);
+    st.fg = render::ink(l.colours.text);
     r.draw_text(v, assets_.label_font, st, l.title.x, l.title.y, assets_.title);
     r.draw_text(v, assets_.label_font, st, l.species.x, l.species.y, s.species_name);
     const auto line = pen_of(l.colours.text);

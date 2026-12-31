@@ -1,6 +1,8 @@
 #include "games/common/ui/control_schemes.h"
 
 #include "core/words.h"
+#include "games/common/ui/colour_places.h"
+#include "games/common/ui/ui.h"
 
 #include <algorithm>
 #include <array>
@@ -221,7 +223,7 @@ public:
         int best = 1, best_contrast = -1;
         long best_far = 0;
         for (int i = 1; i < 256; ++i) {
-            const auto& c = at(i);
+            const auto& c = palette_.colors[static_cast<std::size_t>(i)];
             int apart = least;
             for (const int ground : grounds)
                 apart = std::min(apart, contrast(c, at(ground)));
@@ -238,7 +240,7 @@ public:
     int apart(int a, int b) const { return contrast(at(a), at(b)); }
 
 private:
-    const rgb& at(int entry) const { return palette_.colors[static_cast<std::size_t>(entry)]; }
+    rgb at(int colour) const { return rgb_in(palette_, colour); }
 
     const content::palette& palette_;
 };
@@ -279,8 +281,26 @@ control_theme default_in(const chooser& find) {
 } // namespace
 
 int legible_entry(const content::palette& palette, int wanted, int against, int least) {
-    return chooser(palette).nearest(palette.colors[static_cast<std::size_t>(wanted)], {against},
-                                    least);
+    const chooser find(palette);
+    if (!is_own_colour(wanted))
+        return find.nearest(rgb_in(palette, wanted), {against}, least);
+    // (A colour of its own goes towards white or black, whichever is read sooner, only as far as it
+    // must.)
+    const auto from = rgb_of_own(wanted), ground = rgb_in(palette, against);
+    constexpr int steps = 32;
+    const auto towards = [&](int end, int step) {
+        const auto part = [&](std::uint8_t c) {
+            return static_cast<std::uint8_t>(c + (end - c) * step / steps);
+        };
+        return rgb{part(from.r), part(from.g), part(from.b)};
+    };
+    for (int step = 0; step <= steps; ++step)
+        for (const int end : {255, 0})
+            if (const auto c = towards(end, step); contrast(c, ground) >= least)
+                return own_colour(c);
+    return own_colour(contrast({255, 255, 255}, ground) >= contrast({0, 0, 0}, ground)
+                          ? rgb{255, 255, 255}
+                          : rgb{0, 0, 0});
 }
 
 std::span<const legible_colour> legible_colours() {
@@ -484,6 +504,32 @@ control_theme theme_in(const page_scheme& scheme, const content::palette& palett
     return theme;
 }
 
+control_theme theme_as_it_is(const page_scheme& scheme) {
+    // (The scheme's colours alone are chosen among: its parts, the single ones and the toolkit's.)
+    const auto* const parts = scheme.colours ? &*scheme.colours : colours_of_scheme(scheme.name);
+    std::vector<rgb> colours;
+    if (parts)
+        for (const auto& c : scheme_colour_names)
+            colours.push_back(parts->*c.colour);
+    else
+        colours.assign(default_scheme_colours().begin(), default_scheme_colours().end());
+    const auto known = default_theme();
+    for (const auto& [name, colour] : scheme.own)
+        if (colour && known.contains(name))
+            colours.push_back(*colour);
+    for (const auto& colour : toolkit_colours())
+        colours.push_back(colour);
+    content::palette shades;
+    shades.colors.fill(colours.back());
+    for (std::size_t i = 0; i < std::min(colours.size(), shades.colors.size() - 1); ++i)
+        shades.colors[i + 1] = colours[i];
+    auto theme = theme_in(scheme, shades);
+    for (auto& [name, colour] : theme)
+        if (colour >= 0)
+            colour = own_colour(rgb_in(shades, colour));
+    return theme;
+}
+
 std::vector<int> put_scheme_colours(std::string_view name, const std::optional<scheme_colours>& own,
                                     std::span<const bool, 256> used, content::palette& palette) {
     const auto* const scheme = own ? &*own : colours_of_scheme(name);
@@ -512,6 +558,14 @@ const control_theme& scheme_finder::in(const content::palette& palette) {
         theme_ = theme_in(scheme_, palette);
     }
     return theme_;
+}
+
+const control_theme& scheme_finder::in(const render::renderer& r) {
+    if (!r.draws_own_colours())
+        return in(r.palette());
+    if (!as_it_is_)
+        as_it_is_ = theme_as_it_is(scheme_);
+    return *as_it_is_;
 }
 
 } // namespace starspeed::games::ui

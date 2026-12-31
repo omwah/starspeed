@@ -1619,6 +1619,7 @@ bool campaign::has_cockpit() {
 // What the original's menus are drawn on: the cockpit, with its view dark.
 bool campaign::menu_assets(screens::cockpit_menu_screen::assets& a) {
     a.layout = content_->window_pages();
+    a.layout.in_full_colour = draws_own_colours();
     if (!a.layout.over_cockpit()) {
         // A game laid out without the cockpit: its backdrop (if it names one) and its colours, with
         // the toolkit's own in 240 to 255.
@@ -2149,6 +2150,7 @@ std::unique_ptr<ui::screen> campaign::make_opening() {
     if (auto pan = content_->animation("bay"); pan && pan->background)
         a.bay_animation = std::move(pan);
     a.cockpit = load_cockpit();
+    a.cockpit_view = fights_part().cockpit_view;
     a.doors_animation = content_->animation("title.doors");
     a.credits_animation = content_->animation("title.credits");
     a.glow_shades = fights_part().glow_shades;
@@ -2191,7 +2193,11 @@ std::unique_ptr<screens::credits_screen> campaign::make_credits() {
             a.palette.colors[i] = fights_part().cockpit->pal->colors[i];
     a.drawn_over = ui::entries_used(*doors);
     auto credits = std::make_unique<screens::credits_screen>(std::move(a), std::move(pages), rng_);
+    std::shared_ptr<const content::image> doors_full = content_->picture(doors_picture_name_);
+    if (doors_full && doors_full->format != content::pixel_format::rgba8)
+        doors_full.reset();
     credits->open_with({std::move(doors),
+                        std::move(doors_full),
                         {cues::engines_quiet, cues::bay_doors},
                         cues::bay_doors_open,
                         cues::stop});
@@ -2246,14 +2252,7 @@ std::unique_ptr<ui::screen> campaign::make_docking(std::optional<std::uint32_t> 
         !fights_part().flight_math)
         return nullptr;
     const auto models = content_->model_set("title");
-    std::shared_ptr<const content::image> cockpit = load_cockpit();
-    // (The film is drawn in palette entries: a cockpit in full colour is shown in the nearest.)
-    if (const auto& view = fights_part().cockpit_view; cockpit && view && view->alone)
-        if (const auto colours = content_->game_colours(); colours && *colours) {
-            const auto layout = cockpit_layout_in_use();
-            cockpit = screens::palette_companion(*view->image, layout.space, **colours,
-                                                 screens::changing_entries(layout), false);
-        }
+    const auto cockpit = load_cockpit();
     if (!models || !cockpit || !cockpit->pal)
         return nullptr;
     const auto* const openings = opening_maker();
@@ -2273,6 +2272,7 @@ std::unique_ptr<ui::screen> campaign::make_docking(std::optional<std::uint32_t> 
     if (auto pan = content_->animation("bay"); pan && pan->background)
         a.bay_animation = std::move(pan);
     a.cockpit = cockpit;
+    a.cockpit_view = fights_part().cockpit_view;
     a.glow_shades = fights_part().glow_shades;
     a.blink_tables = fights_part().blink_tables;
     a.bay_sounds = true;

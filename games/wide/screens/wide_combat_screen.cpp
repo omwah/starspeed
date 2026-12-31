@@ -974,7 +974,7 @@ void wide_combat_screen::draw_view_label(render::renderer& r, const content::fon
         }
     }
     render::text_style st;
-    st.fg = static_cast<std::uint8_t>(shown);
+    st.fg = render::ink(shown);
     const auto& small = assets_.message_font.glyphs.empty() ? big : assets_.message_font;
     r.draw_text({}, l.view_label.font == 1 ? big : small, st, x, y, label.text);
 }
@@ -1905,7 +1905,7 @@ void wide_combat_screen::draw_view_banner(screen_context& ctx) {
     const auto& look = assets_.cinematic->banner;
     banner_look drawn;
     const auto entry = [&](int given, int own) { return given >= 0 ? given : own; };
-    drawn.colour = entry(look.colour, palette_.text);
+    drawn.colour = entry(look.colour, palette_.text.number());
     drawn.outline = look.outline;
     drawn.shadow = look.outline >= 0
                        ? -1

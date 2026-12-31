@@ -266,6 +266,7 @@ std::unique_ptr<ui::screen> campaign::make_ending_screen(ending_page page, int v
     const auto& pic = parts->picture;
     const auto* const fonts = &parts->fonts;
     ending_screen::assets a;
+    a.in_full_colour = draws_own_colours();
     a.scene = pan;
     // (The picture carries the upper colours; the scene's animation has the lower.)
     // (A picture in full colour has none: the numbers mean the game's own.)
@@ -1023,6 +1024,7 @@ std::optional<screens::status_screen::assets> campaign::status_assets() {
     // (Drawn over the cockpit: a layout that is not keeps the original's places.)
     if (auto layout = content_->window_pages(); layout.over_cockpit())
         a.layout = std::move(layout);
+    a.layout.in_full_colour = draws_own_colours();
     // The four resources' icons: pieces of a picture, 19 x 17, in the order of the page's counts.
     if (auto picture = content_->picture(ending_part().status_picture_name)) {
         // (The icons are cut from it byte by byte.)

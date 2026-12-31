@@ -94,7 +94,7 @@ struct menu_page {
     }
     /// How the lines are drawn and pointed at (the menu box of `ui::menu_list`).
     ui::menu_list_look lines_look() const {
-        const auto entry = [](int colour) { return static_cast<render::color_index>(colour); };
+        const auto entry = [](int colour) { return render::ink(colour); };
         ui::theme drawn;
         drawn.text = entry(colours.text), drawn.dim = entry(colours.dim);
         drawn.highlight = entry(colours.highlight);

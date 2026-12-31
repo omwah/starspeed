@@ -31,6 +31,7 @@
 #include "games/common/world/components.h"
 #include "games/dos16/combat/combat.h"
 #include "games/dos16/combat/dos_fight.h"
+#include "games/dos16/screens/opening_screen.h"
 #include "games/dos16/space3d/object_renderer.h"
 #include "games/dos16/supply/original_content.h"
 #include "games/lightspeed/lightspeed_sound.h"
@@ -38,6 +39,8 @@
 #include "games/originals/standing.h"
 #include "menu_helpers.h"
 #include "original_campaign.h"
+#include "render/indexed_renderer.h"
+#include "render/two_plane_renderer.h"
 #include "shipped_species.h"
 #include "talk_action_coverage.h"
 #include "temp_root.h"
@@ -1570,6 +1573,77 @@ TEST(lightspeed_slice, the_opening_movie_plays_to_its_clock_the_credits_follow_a
     session.tick();
     EXPECT_EQ(session.screens().size(), 1u);
     EXPECT_EQ(sound.played, (std::vector<int>{2, 28, 0}));
+}
+
+/// The movie's bay, with the doors of the cockpit after it, where the game has its cockpit in full
+/// colour: that picture is seen round the window, and the doors in it.
+TEST(lightspeed_slice, the_bays_doors_are_seen_in_a_cockpit_in_full_colour) {
+    const auto dir = lightspeed_dir();
+    if (dir.empty())
+        GTEST_SKIP() << "STARSPEED_DATA has no Lightspeed directory";
+    vfs::vfs files;
+    auto src = vfs::directory_source::open(dir);
+    ASSERT_TRUE(src);
+    files.mount("game", std::move(*src));
+    auto game = test_support::load_original(files, starspeed::test_files::temp_root() /
+                                                       "starspeed_doors_test");
+    ASSERT_TRUE(game) << game.error().message;
+    const auto& from = (*game)->content_of_game();
+
+    // (A colour that is in no palette of the game's.)
+    const content::rgb painted{203, 17, 142};
+    auto art = std::make_shared<content::image>();
+    art->width = 320, art->height = 200, art->format = content::pixel_format::rgba8;
+    for (int i = 0; i < 320 * 200; ++i)
+        art->pixels.insert(art->pixels.end(), {painted.r, painted.g, painted.b, 255});
+    games::screens::opening_parts parts;
+    parts.models = from.model_set("title");
+    const auto turns = games::space3d::computed_trig_tables();
+    parts.trig = std::make_shared<const games::space3d::trig>(turns.tables, turns.octants);
+    parts.math =
+        std::make_shared<const games::flight::flight_math>(games::space3d::computed_sine_table());
+    ASSERT_TRUE(from.cockpit().stars);
+    parts.star_tables = *from.cockpit().stars;
+    if (from.cockpit().blink)
+        parts.blink_tables = *from.cockpit().blink;
+    parts.bay_animation = from.animation("bay");
+    parts.cockpit = from.picture(from.cockpit().picture);
+    ASSERT_TRUE(parts.models && parts.cockpit && parts.cockpit->pal);
+    parts.palette = *parts.cockpit->pal;
+    parts.cockpit_view = std::make_shared<games::screens::cockpit_picture>(std::move(art));
+    parts.doors_animation = from.animation("title.doors");
+    const auto made = games::screens::make_original_opening_maker()->make(
+        std::move(parts), core::shared_rng(std::uint32_t{7}), true);
+
+    const input::bindings keys;
+    const input::input_state input(keys);
+    const games::ui::theme colours;
+    render::two_plane_renderer full(1);
+    render::indexed_renderer few;
+    games::ui::screen_context seen{full, input, (*game)->font(), colours};
+    games::ui::screen_context plain{few, input, (*game)->font(), colours};
+    int ticks = 0, with_it = 0;
+    while (made.screen->update(seen).what == games::ui::screen_action::kind::none &&
+           ++ticks < 14000) {
+        if (ticks % 7 != 0)
+            continue;
+        made.screen->draw(seen);
+        const auto& shown = full.screen_image();
+        const auto at = [&](int x, int y) {
+            const auto* const c = &shown.pixels[static_cast<std::size_t>(y * 320 + x) * 4];
+            return content::rgb{c[0], c[1], c[2]};
+        };
+        if (!(at(2, 198) == painted))
+            continue;
+        ++with_it;
+        EXPECT_EQ(at(317, 1), painted);
+        EXPECT_EQ(at(160, 150), painted);
+        EXPECT_FALSE(at(160, 50) == painted); // (the window: the doors, or what is past them)
+        made.screen->draw(plain);
+        EXPECT_EQ(few.get_pixel(0, 2, 198),
+                  from.picture(from.cockpit().picture)->pixels[198 * 320 + 2]);
+    }
+    EXPECT_GT(with_it, 10);
 }
 
 TEST(lightspeed_slice, a_new_game_is_written_in_the_originals_format) {

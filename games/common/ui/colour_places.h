@@ -3,8 +3,9 @@
 // a colour as the number of a palette entry, as red, green and blue, or by a name of its colours
 // file. A layout holds each of them in the `int` it holds an entry in: an entry is its own number
 // (-1 for none), a colour given as red, green and blue is a number above them all (`own_colour`;
-// a name is read as the colour it stands for). What is drawn is drawn in entries, so a screen puts
-// each such colour in an entry that nothing on it uses (`colour_places`) before it draws.
+// a name is read as the colour it stands for). A display in full colour draws each such colour as
+// it is (`render::ink`), however many a screen has. One of 256 colours draws in entries, so there a
+// screen puts each in an entry that nothing on it uses (`colour_places`) before it draws.
 
 #include "content/content.h"
 #include "render/renderer.h"
@@ -26,17 +27,19 @@ using colour_names = std::map<std::string, content::rgb, std::less<>>;
 
 /// The colour `c` as a layout holds one that is no entry.
 constexpr int own_colour(const content::rgb& c) {
-    return 1 << 24 | c.r << 16 | c.g << 8 | c.b;
+    return render::ink(c).number();
 }
 /// Whether a layout's colour is one of those, and no entry.
 constexpr bool is_own_colour(int colour) {
-    return colour >= 1 << 24;
+    return render::ink::is_own_number(colour);
 }
 /// Its red, green and blue.
 constexpr content::rgb rgb_of_own(int colour) {
-    return {static_cast<std::uint8_t>(colour >> 16 & 0xFF),
-            static_cast<std::uint8_t>(colour >> 8 & 0xFF),
-            static_cast<std::uint8_t>(colour & 0xFF)};
+    return render::ink(colour).own();
+}
+/// What a layout's colour looks like in `shown`: an entry's, or its own.
+constexpr content::rgb rgb_in(const content::palette& shown, int colour) {
+    return render::ink(colour).seen_in(shown);
 }
 
 /// The entries a palette picture's pixels name (none of one in full colour).
@@ -57,7 +60,9 @@ class colour_places {
 public:
     /// `shown` is the palette of the screen as it is seen: with the toolkit's colours in 240 to
     /// 255, which stay, as does entry 0, which a picture leaves clear.
-    explicit colour_places(const content::palette& shown);
+    /// With `as_they_are` (a display in full colour) no colour is put anywhere: `entry` gives each
+    /// back as it was asked for, to be drawn as it is.
+    explicit colour_places(const content::palette& shown, bool as_they_are = false);
 
     /// Keeps the entry `colour`; one that is no entry says nothing.
     void keep(int colour);
@@ -68,7 +73,8 @@ public:
     /// The entry `colour` is drawn in: a number is its own.
     int entry(int colour);
     /// The entry `colour` (one that is none) is put in by itself, though the palette has it
-    /// already, for what changes the entry as the screen is shown; none where no entry is left.
+    /// already, for what changes the entry as the screen is shown; none where no entry is left (or
+    /// colours are drawn as they are).
     std::optional<int> entry_alone(int colour);
     /// Puts an entry in place of each of `colours` that is none, all their numbers kept first.
     void place(std::span<int* const> colours);
@@ -88,6 +94,7 @@ public:
 
 private:
     content::palette palette_;
+    bool as_they_are_ = false;
     std::bitset<256> kept_, left_;
     std::map<int, int> found_; ///< by the colour as asked for
     std::vector<std::pair<int, content::rgb>> placed_;

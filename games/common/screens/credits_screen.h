@@ -24,6 +24,7 @@ public:
     /// The doors that open before the first page, and the sounds of it all.
     struct lead_in {
         std::shared_ptr<const content::image> doors;
+        std::shared_ptr<const content::image> doors_full; ///< the same in full colour (null: none)
         std::vector<cues::name> start; ///< as the doors appear
         cues::name page = cues::stop;  ///< as each page comes up
         cues::name end = cues::stop;   ///< as the credits are left

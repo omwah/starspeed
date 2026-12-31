@@ -25,25 +25,58 @@ using color_index = std::uint8_t;
 /// pen had these four modes.
 enum class color_op { replace, bit_and, bit_or, bit_xor };
 
-struct pen {
-    color_index color = 0;
-    color_op op = color_op::replace;
+/// What words, lines and boxes are drawn in: a palette entry, or a colour of its own (red, green
+/// and blue, as many of them on a screen as are drawn). A pixel drawn in an entry follows the
+/// palette as it changes; one drawn in a colour of its own keeps that colour. A renderer that draws
+/// in palette entries alone takes the entry nearest that colour.
+///
+/// As a number (what a layout holds a colour in) an entry is itself, and a colour of its own is
+/// its three bytes above all entries (`number`).
+class ink {
+public:
+    constexpr ink(color_index entry = 0) : number_(entry) {}
+    constexpr ink(const content::rgb& c) : number_(first_own | c.r << 16 | c.g << 8 | c.b) {}
+    /// Of a layout's number. Of one that is neither an entry nor a colour, the low eight bits.
+    constexpr ink(int number) : number_(is_own_number(number) ? number : number & 0xFF) {}
+
+    /// Whether a number is a colour of its own, and no entry.
+    static constexpr bool is_own_number(int number) {
+        return number >= first_own && number < 2 * first_own;
+    }
+    constexpr bool is_own() const { return number_ >= first_own; }
+    /// The palette entry (0 for a colour of its own).
+    constexpr color_index entry() const {
+        return is_own() ? color_index{0} : static_cast<color_index>(number_);
+    }
+    /// The red, green and blue of a colour of its own.
+    constexpr content::rgb own() const {
+        return {static_cast<std::uint8_t>(number_ >> 16 & 0xFF),
+                static_cast<std::uint8_t>(number_ >> 8 & 0xFF),
+                static_cast<std::uint8_t>(number_ & 0xFF)};
+    }
+    /// The colour as it is seen in `colours`.
+    constexpr content::rgb seen_in(const content::palette& colours) const {
+        return is_own() ? own() : colours.colors[entry()];
+    }
+    constexpr int number() const { return number_; }
+    friend constexpr bool operator==(const ink&, const ink&) = default;
+
+private:
+    static constexpr int first_own = 1 << 24;
+    int number_;
 };
 
-/// What a smoothed shape is drawn in: a palette entry, or a colour of its own. A renderer that
-/// draws in palette entries alone takes the entry nearest that colour.
-struct ink {
-    color_index entry = 0;
-    std::optional<content::rgb> own;
-
-    constexpr ink(color_index of = 0) : entry(of) {}
-    constexpr ink(const content::rgb& colour) : own(colour) {}
-    friend constexpr bool operator==(const ink&, const ink&) = default;
+struct pen {
+    ink color = 0;
+    /// (Only entries are combined with what is there: a colour of its own always replaces it.)
+    color_op op = color_op::replace;
 };
 
 /// The entry of `colours` nearest `wanted`, the first of them where several are as near. Entry 0,
 /// which pictures have for clear, is not taken.
 color_index nearest_entry(const content::palette& colours, const content::rgb& wanted);
+/// The entry `colour` is drawn in by a renderer of 256 colours: its own, or the nearest.
+color_index entry_for(const content::palette& colours, const ink& colour);
 /// `picture` (in full colour) in the entries of `colours`, for a renderer of 256 colours: the
 /// nearest to each pixel at least half opaque, the others entry 0, which is clear.
 content::image in_nearest_entries(const content::image& picture, const content::palette& colours);
@@ -101,8 +134,8 @@ struct hidden_by {
 /// How text is drawn. Characters with the high bit set in the string change
 /// the colour (to the low seven bits) for the rest of the string.
 struct text_style {
-    color_index fg = 15;
-    color_index background = 0;
+    ink fg = 15;
+    ink background = 0;
     bool opaque = false;         ///< fill each cell with `background`
     bool descender_rows = false; ///< also draw the font's descender rows
 };
@@ -136,7 +169,7 @@ public:
     // --- pages: page 0 is the screen ---
     virtual page_id create_page() = 0;
     virtual void destroy_page(page_id page) = 0;
-    virtual void clear(page_id page, color_index color) = 0;
+    virtual void clear(page_id page, const ink& color) = 0;
     /// Copies a page onto the screen (page 0).
     virtual void show(page_id page) = 0;
     virtual void swap_with_screen(page_id page) = 0;
@@ -154,6 +187,7 @@ public:
     }
 
     // --- pixels and shapes ---
+    /// The entry a unit shows (0 where it is drawn in a colour of its own).
     virtual color_index get_pixel(page_id page, int x, int y) const = 0;
     virtual void plot(const view& v, const pen& p, int x, int y) = 0;
     virtual void line(const view& v, const pen& p, int x0, int y0, int x1, int y1) = 0;
@@ -176,11 +210,12 @@ public:
                                 double w, double h, double strength = 1);
     /// Fills horizontal spans for rows y0..y1 (`left[y]..right[y]` inclusive)
     /// with the pen colour (always replacing).
-    virtual void fill_spans(const view& v, color_index color, int y0, int y1,
+    virtual void fill_spans(const view& v, const ink& color, int y0, int y1,
                             std::span<const std::uint16_t> left,
                             std::span<const std::uint16_t> right) = 0;
     virtual void fill_rect(const view& v, const pen& p, const rect& r) = 0;
-    virtual void replace_color(const view& v, const rect& r, color_index from, color_index to) = 0;
+    /// Draws the pixels of `r` that are drawn in `from` in `to`.
+    virtual void replace_color(const view& v, const rect& r, const ink& from, const ink& to) = 0;
     virtual void copy_rect(const view& src, int sx, int sy, int w, int h, const view& dst, int dx,
                            int dy) = 0;
 
@@ -263,6 +298,10 @@ public:
     /// Whether a full-colour (RGBA) picture is drawn in its own colours. The default: no, only
     /// palette entries are drawn, and `draw_sprite` leaves such a picture out.
     virtual bool draws_full_colour() const { return false; }
+    /// Whether an `ink` with a colour of its own is to be drawn in it, so that nobody need find an
+    /// entry for one first: where a game is in true colour. The default: no. (Such an ink drawn all
+    /// the same takes the nearest entry where only entries are drawn.)
+    virtual bool draws_own_colours() const { return false; }
     /// How many pixels each way a unit is drawn as: a full-colour picture made at that density and
     /// drawn as `draw_sprite_scaled` in units is drawn pixel for pixel. The default: one.
     virtual int pixels_per_unit() const { return 1; }

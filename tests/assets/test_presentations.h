@@ -21,7 +21,7 @@ public:
     void begin_frame(const core::layout_space& space) override { below_.begin_frame(space); }
     render::page_id create_page() override { return below_.create_page(); }
     void destroy_page(render::page_id page) override { below_.destroy_page(page); }
-    void clear(render::page_id page, render::color_index color) override {
+    void clear(render::page_id page, const render::ink& color) override {
         below_.clear(page, color);
     }
     void show(render::page_id page) override { below_.show(page); }
@@ -40,7 +40,7 @@ public:
               int y1) override {
         below_.line(v, p, x0, y0, x1, y1);
     }
-    void fill_spans(const render::view& v, render::color_index color, int y0, int y1,
+    void fill_spans(const render::view& v, const render::ink& color, int y0, int y1,
                     std::span<const std::uint16_t> left,
                     std::span<const std::uint16_t> right) override {
         below_.fill_spans(v, color, y0, y1, left, right);
@@ -48,8 +48,8 @@ public:
     void fill_rect(const render::view& v, const render::pen& p, const render::rect& r) override {
         below_.fill_rect(v, p, r);
     }
-    void replace_color(const render::view& v, const render::rect& r, render::color_index from,
-                       render::color_index to) override {
+    void replace_color(const render::view& v, const render::rect& r, const render::ink& from,
+                       const render::ink& to) override {
         below_.replace_color(v, r, from, to);
     }
     void copy_rect(const render::view& src, int sx, int sy, int w, int h, const render::view& dst,

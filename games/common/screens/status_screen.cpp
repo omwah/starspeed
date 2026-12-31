@@ -15,7 +15,7 @@ namespace starspeed::games::screens {
 void outline_circle(render::renderer& r, int radius, int cx, int cy, int colour) {
     auto plot4 = [&](std::int64_t across, std::int64_t down) {
         const int x = static_cast<int>(across), y = static_cast<int>(down);
-        const render::pen pen{static_cast<render::color_index>(colour), render::color_op::replace};
+        const render::pen pen{render::ink(colour), render::color_op::replace};
         r.plot({}, pen, cx + x, cy + y);
         if (x != 0)
             r.plot({}, pen, cx - x, cy + y);
@@ -129,13 +129,12 @@ void status_screen::draw(screen_context& ctx) {
     r.set_palette(0, colours.colors);
     if (panel_)
         panel_->apply_colours(r);
-    r.clear(0, 0);
+    clear_window(r, l, assets_.backdrop.get());
     draw_window_backdrop(r, window_backdrop(l, panel_.get(), instruments_, assets_.backdrop),
                          panel_.get());
-    r.fill_rect({}, {static_cast<render::color_index>(st.fill), render::color_op::replace}, win);
+    r.fill_rect({}, {render::ink(st.fill), render::color_op::replace}, win);
 
-    const auto shadow = static_cast<render::color_index>(st.shadow);
-    const auto fore = static_cast<render::color_index>(st.fore);
+    const int shadow = st.shadow, fore = st.fore;
     const int sx = st.shadow_offset.x, sy = st.shadow_offset.y;
     auto say = [&](layout_point at, const std::string& words) {
         render::text_style style;
@@ -230,8 +229,7 @@ void status_screen::draw(screen_context& ctx) {
 
     // The congratulation: the window cleared and five lines centred in it.
     if (congratulating_) {
-        r.fill_rect({}, {static_cast<render::color_index>(st.fill), render::color_op::replace},
-                    win);
+        r.fill_rect({}, {render::ink(st.fill), render::color_op::replace}, win);
         for (std::size_t n = 0; n < data_.congratulation.size() && n < st.congratulation_y.size();
              ++n)
             centred(win.x, st.congratulation_y[n], data_.congratulation[n], win.w);

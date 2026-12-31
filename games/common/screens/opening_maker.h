@@ -12,6 +12,7 @@
 #include "games/common/flight/palette_cycle.h"
 #include "games/common/flight/starfield.h"
 #include "games/common/present/presentation.h"
+#include "games/common/screens/cockpit_view.h"
 #include "games/common/space3d/trig.h"
 #include "games/common/ui/screen.h"
 
@@ -41,6 +42,9 @@ struct opening_parts {
     /// The cockpit the bay's doors are seen from (a whole screen with its own palette), the
     /// animation of the doors over it (out1.pan), and the cockpit's glow and blinking colours.
     std::shared_ptr<const content::image> cockpit;
+    /// The cockpit in full colour, seen in its place where the display draws full colour (null:
+    /// none).
+    std::shared_ptr<cockpit_picture> cockpit_view;
     std::shared_ptr<const formats::pan_file> doors_animation;
     /// The credits that follow, in the same view with the doors gone (out2.pan); null: none.
     std::shared_ptr<const formats::pan_file> credits_animation;

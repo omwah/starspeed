@@ -1455,8 +1455,8 @@ a colour is:
   colour, and the pack tool. A screen that shows a palette picture still puts up that picture's palette, so
   `check` warns of a picture whose entries differ from those the file gives. `--palette mygame/colours.json` brings a
   picture onto it.
-- The names are for [the keys that take a colour](#how-a-colour-is-given). `check` warns of a name whose colour can get no
-  entry of the game's palette.
+- The names are for [the keys that take a colour](#how-a-colour-is-given). In a game of 256 colours `check` warns of a
+  name whose colour can get no entry of the game's palette.
 - A pack with the file must say `format = 11`. A mod's `colours.json` takes the place of the pack's. A pack without the
   file is as it was.
 
@@ -1490,11 +1490,15 @@ A key that names a **run** of entries still takes numbers alone, as it says what
 `star_colours` and the `colours` of its planets, the ending's `glow` and the `colours` of its `fades`, the `first` of a
 terrain's `turns`.
 
-The game draws these in palette entries all the same. A colour the screen's palette already has is drawn in the entry
-it has there; any other is put, while the screen is up, in an entry below 240 that no picture or number on the screen
-uses. Where none is left it is drawn in the nearest colour there is, and `check` warns of it where it can tell before
-the game is played (menus, sequences, the window's pages, forms, a room's backdrop, the layouts of the game's own pages). A palette picture that leaves some
-entries unused has room for them.
+**A game in true colour** (`truecolour = true` under `[display]`) draws `[red, green, blue]` and names in that very
+colour, however many a screen has and whatever its pictures use. So are the colours of a scheme of controls. Two
+places still put them in entries: a form with its skin, and the cockpit and the fights (below 192, as above).
+
+**In 256 colours**, and in those two places, the game draws in palette entries all the same. A colour the screen's
+palette already has is drawn in the entry it has there; any other is put, while the screen is up, in an entry below 240
+that no picture or number on the screen uses. Where none is left it is drawn in the nearest colour there is, and `check`
+warns of it where it can tell before the game is played (menus, sequences, the window's pages, forms, a room's backdrop,
+the layouts of the game's own pages). A palette picture that leaves some entries unused has room for them.
 
 ## Formats the game reads
 

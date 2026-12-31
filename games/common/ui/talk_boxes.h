@@ -31,7 +31,7 @@ namespace starspeed::games::ui {
 enum class box_align { left, centre, right };
 
 /// Draws a scroll arrow (a solid triangle) in the middle of `area`, up or down.
-void draw_arrow(render::renderer& r, const render::rect& area, bool up, render::color_index colour);
+void draw_arrow(render::renderer& r, const render::rect& area, bool up, render::ink colour);
 
 /// Whether (x, y) lies inside `r`.
 inline bool inside(const render::rect& r, int x, int y) {

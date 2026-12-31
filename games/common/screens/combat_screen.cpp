@@ -94,8 +94,7 @@ void silence_flying(controls::flight_orders& o) {
     o.hoist = false;
 }
 
-void draw_text(screen_context& ctx, int x, int y, std::string_view text,
-               render::color_index color) {
+void draw_text(screen_context& ctx, int x, int y, std::string_view text, render::ink color) {
     render::text_style st;
     st.fg = color;
     ctx.renderer.draw_text({}, ctx.font, st, x, y, text);
@@ -2220,8 +2219,7 @@ void combat_screen::draw_hoist_pointed(screen_context& ctx) {
     if (x < a.x || x >= a.x + a.w || y < a.y || y >= a.y + a.h)
         return;
     auto& r = ctx.renderer;
-    ui::draw_frame(r, {}, {a.x - 2, a.y - 2, a.w + 4, a.h + 4},
-                   static_cast<render::color_index>(l.message.colour));
+    ui::draw_frame(r, {}, {a.x - 2, a.y - 2, a.w + 4, a.h + 4}, render::ink(l.message.colour));
     const auto& font = assets_.message_font.glyphs.empty() ? ctx.font : assets_.message_font;
     const auto& words = assets_.hoist_words.name;
     // (In the view beside it, or on its other side where the picture ends there.)
@@ -2232,7 +2230,7 @@ void combat_screen::draw_hoist_pointed(screen_context& ctx) {
     r.fill_rect({}, {0, render::color_op::replace},
                 {left - 4, top - 2, r.text_width(font, words) + 8, font.height + 4});
     render::text_style st;
-    st.fg = static_cast<render::color_index>(l.message.colour);
+    st.fg = render::ink(l.message.colour);
     r.draw_text({}, font, st, left, top, words);
 }
 
@@ -3501,7 +3499,7 @@ void combat_screen::draw_call(screen_context& ctx) {
         const int x = left >= 0 ? left : right - width - 18;
         veil(r, {x, y, width + 12, high + 8}, {0, 0, 0}, 200);
         render::text_style words;
-        words.fg = static_cast<render::color_index>(252); // (the toolkit's highlight)
+        words.fg = render::ink(252); // (the toolkit's highlight)
         r.draw_text({}, small, words, x + 6, y + 4, ringing_->light);
     };
     // (Over the free camera, at the top left: the view's name has the top right.)

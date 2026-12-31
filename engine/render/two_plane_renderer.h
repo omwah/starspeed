@@ -95,7 +95,7 @@ public:
 
     page_id create_page() override;
     void destroy_page(page_id page) override;
-    void clear(page_id page, color_index color) override;
+    void clear(page_id page, const ink& color) override;
     void show(page_id page) override;
     void swap_with_screen(page_id page) override;
 
@@ -113,11 +113,11 @@ public:
                     double strength = 1) override;
     void smooth_picture(const view& v, const content::image& picture, double x, double y, double w,
                         double h, double strength = 1) override;
-    void fill_spans(const view& v, color_index color, int y0, int y1,
+    void fill_spans(const view& v, const ink& color, int y0, int y1,
                     std::span<const std::uint16_t> left,
                     std::span<const std::uint16_t> right) override;
     void fill_rect(const view& v, const pen& p, const rect& r) override;
-    void replace_color(const view& v, const rect& r, color_index from, color_index to) override;
+    void replace_color(const view& v, const rect& r, const ink& from, const ink& to) override;
     void copy_rect(const view& src, int sx, int sy, int w, int h, const view& dst, int dx,
                    int dy) override;
     /// Moves the planes' rows where they are; of a frame kept in layers, each layer, its brushes
@@ -164,6 +164,10 @@ public:
                      int shift_x = 0, int shift_y = 0) override;
 
     bool draws_full_colour() const override { return true; }
+    bool draws_own_colours() const override { return own_colours_; }
+    /// Told false for a game of 256 colours that has pictures in full colour: its words and shapes
+    /// keep to the palette.
+    void set_draws_own_colours(bool on) { own_colours_ = on; }
 
     /// The screen composited: an RGBA picture of the space times `pixels_per_unit`.
     const content::image& screen_image() override;
@@ -251,6 +255,7 @@ private:
     int k_ = 1;
     unit_rule rule_;
     bool soft_text_ = true;
+    bool own_colours_ = true;
     int width_, height_;
     std::vector<std::unique_ptr<page_data>> pages_; // null = destroyed; index 0 is the screen
     content::palette palette_{};

@@ -423,6 +423,8 @@ TEST(frame, random_drawing_over_kept_layers_comes_out_as_drawn_at_once) {
             // (Everything random is taken before drawing, so that both are given the same.)
             const auto shade = colour();
             const int now = pick(8), then = pick(8), seldom = pick(30);
+            // (A third of the words and shapes are in colours of their own.)
+            const ink drawn = shade[1] % 3 == 0 ? ink(content::rgb{shade[0], c, shade[2]}) : ink(c);
             if (what == 0) {
                 // A layer of a few pixels, opaque and not.
                 std::vector<std::array<int, 2>> at;
@@ -465,16 +467,16 @@ TEST(frame, random_drawing_over_kept_layers_comes_out_as_drawn_at_once) {
                 v.origin_x = area.x, v.origin_y = area.y;
                 v.max_x = area.w, v.max_y = area.h;
                 v.clip_lines = true;
-                if (kept.keep_effect(v, {c}, 1, 1, x1, y1, line, shift, 0))
+                if (kept.keep_effect(v, {drawn}, 1, 1, x1, y1, line, shift, 0))
                     ++effects;
                 else if (line)
-                    kept.line(v, {c}, 1, 1, x1, y1);
+                    kept.line(v, {drawn}, 1, 1, x1, y1);
                 else
-                    kept.plot(v, {c}, 1, 1);
+                    kept.plot(v, {drawn}, 1, 1);
                 if (line)
-                    at_once.line(v, {c}, 1, 1, x1, y1);
+                    at_once.line(v, {drawn}, 1, 1, x1, y1);
                 else
-                    at_once.plot(v, {c}, 1, 1);
+                    at_once.plot(v, {drawn}, 1, 1);
             };
             if (what == 14 || (what == 0 && now < 4)) {
                 const int x1 = pick(w) - area.x, y1 = pick(h) - area.y, shift = pick(256) - 128;
@@ -484,13 +486,13 @@ TEST(frame, random_drawing_over_kept_layers_comes_out_as_drawn_at_once) {
             for (auto* r : {&kept, &at_once}) {
                 switch (what) {
                 case 1:
-                    r->fill_rect({}, {c}, area);
+                    r->fill_rect({}, {drawn}, area);
                     break;
                 case 2:
-                    r->plot({}, {c}, area.x, area.y);
+                    r->plot({}, {drawn}, area.x, area.y);
                     break;
                 case 3:
-                    r->line({}, {c}, area.x, area.y, area.x + area.w, area.y + area.h);
+                    r->line({}, {drawn}, area.x, area.y, area.x + area.w, area.y + area.h);
                     break;
                 case 4: {
                     content::image sprite;
@@ -511,7 +513,10 @@ TEST(frame, random_drawing_over_kept_layers_comes_out_as_drawn_at_once) {
                         rgba_picture(area.w * per_unit, area.h * per_unit, shade));
                     break;
                 case 8:
-                    r->replace_color({}, area, c, static_cast<color_index>(c + 1));
+                    if (now < 4)
+                        r->replace_color({}, area, drawn, static_cast<color_index>(c + 1));
+                    else
+                        r->replace_color({}, area, static_cast<color_index>(c + 1), drawn);
                     break;
                 case 9:
                     r->copy_rect({other}, area.x, area.y, area.w, area.h, {}, area.y, area.x);
@@ -530,7 +535,7 @@ TEST(frame, random_drawing_over_kept_layers_comes_out_as_drawn_at_once) {
                     break;
                 case 12:
                     if (seldom == 0)
-                        r->clear(0, c);
+                        r->clear(0, drawn);
                     break;
                 default:
                     break;
@@ -559,7 +564,8 @@ TEST(frame, random_drawing_over_kept_layers_comes_out_as_drawn_at_once) {
         }
         EXPECT_GT(compared, 100);
         EXPECT_GT(layers, 50);
-        EXPECT_GT(worlds, 20);
+        // (A world is kept only over units nothing in a colour of its own was drawn on.)
+        EXPECT_GT(worlds, 10);
         EXPECT_GT(effects, 5);
         EXPECT_GT(shifts, 30);
     }

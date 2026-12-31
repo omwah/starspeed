@@ -201,7 +201,7 @@ public:
     void begin_frame(const core::layout_space& space) override { inner.begin_frame(space); }
     render::page_id create_page() override { return inner.create_page(); }
     void destroy_page(render::page_id page) override { inner.destroy_page(page); }
-    void clear(render::page_id page, render::color_index color) override {
+    void clear(render::page_id page, const render::ink& color) override {
         inner.clear(page, color);
     }
     void show(render::page_id page) override { inner.show(page); }
@@ -214,25 +214,25 @@ public:
         return inner.get_pixel(page, x, y);
     }
     void plot(const render::view& v, const render::pen& p, int x, int y) override {
-        plots.push_back({x, y, p.color});
+        plots.push_back({x, y, p.color.entry()});
         inner.plot(v, p, x, y);
     }
     void line(const render::view& v, const render::pen& p, int x0, int y0, int x1,
               int y1) override {
-        lines.push_back({x0, y0, x1, y1, p.color});
+        lines.push_back({x0, y0, x1, y1, p.color.entry()});
         inner.line(v, p, x0, y0, x1, y1);
     }
-    void fill_spans(const render::view& v, render::color_index color, int y0, int y1,
+    void fill_spans(const render::view& v, const render::ink& color, int y0, int y1,
                     std::span<const std::uint16_t> left,
                     std::span<const std::uint16_t> right) override {
         inner.fill_spans(v, color, y0, y1, left, right);
     }
     void fill_rect(const render::view& v, const render::pen& p, const render::rect& r) override {
-        rects.push_back({r, p.color});
+        rects.push_back({r, p.color.entry()});
         inner.fill_rect(v, p, r);
     }
-    void replace_color(const render::view& v, const render::rect& r, render::color_index from,
-                       render::color_index to) override {
+    void replace_color(const render::view& v, const render::rect& r, const render::ink& from,
+                       const render::ink& to) override {
         inner.replace_color(v, r, from, to);
     }
     void copy_rect(const render::view& src, int sx, int sy, int w, int h, const render::view& dst,
@@ -250,7 +250,7 @@ public:
     }
     int draw_text(const render::view& v, const content::font& font, render::text_style& style,
                   int x, int y, std::string_view words, unsigned clipping) override {
-        texts.push_back({x, y, std::string(words), style.fg});
+        texts.push_back({x, y, std::string(words), style.fg.entry()});
         return inner.draw_text(v, font, style, x, y, words, clipping);
     }
     int text_width(const content::font& font, std::string_view words) const override {

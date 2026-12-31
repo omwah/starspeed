@@ -20,9 +20,9 @@ content::image window_backdrop(const window_pages_layout& layout, cockpit_panel*
                                const std::shared_ptr<const content::image>& backdrop);
 
 /// Puts the colours of `layout` that are no entries in entries of `palette` that nothing on the
-/// page uses, and the entries in the layout. `also` are entries the page draws in beside the
-/// cockpit or the backdrop; `planet`: it shows the status page's planet, whose colours are written
-/// over the palette.
+/// page uses, and the entries in the layout (a layout drawn in full colour keeps them). `also` are
+/// entries the page draws in beside the cockpit or the backdrop; `planet`: it shows the status
+/// page's planet, whose colours are written over the palette.
 struct window_places {
     std::bitset<256> entries; ///< those the colours are in
     /// Whether the menu's `green`, which comes up from black in some pages, was one of the colours,
@@ -34,6 +34,10 @@ window_places place_window_colours(window_pages_layout& layout, content::palette
                                    cockpit_panel* panel, const instrument_readings& readings,
                                    const std::shared_ptr<const content::image>& backdrop,
                                    const std::bitset<256>& also = {}, bool planet = false);
+
+/// Clears the page, before its picture is drawn, to the layout's colour behind everything.
+void clear_window(render::renderer& r, const window_pages_layout& layout,
+                  const content::image* backdrop);
 
 /// Draws `picture`, as `window_backdrop` made it: over the cockpit's picture in full colour where
 /// the page is in the cockpit `panel` has, and that has one.
@@ -55,7 +59,7 @@ std::unique_ptr<cockpit_panel> window_panel(const window_pages_layout& layout,
 /// they are the toolkit's where the page has its colours, and else left out.
 inline ui::scroll_bar_look bar_colours(const window_pages_layout& l, const ui::theme& toolkit,
                                        int bright, int faint, int words) {
-    return {bright, faint != words ? faint : l.over_cockpit() ? -1 : toolkit.dim};
+    return {bright, faint != words ? faint : l.over_cockpit() ? -1 : toolkit.dim.number()};
 }
 
 } // namespace starspeed::games::screens

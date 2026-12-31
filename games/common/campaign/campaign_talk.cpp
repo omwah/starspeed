@@ -1066,6 +1066,7 @@ std::unique_ptr<ui::screen> campaign::make_trade(int species, std::span<const st
     if (trade_part().trade_ui) {
         if (!trade_part().trade_page) {
             auto page = *trade_part().trade_ui;
+            page.in_full_colour = draws_own_colours();
             // (A display of 256 colours shows the pictures in the nearest of the page's.)
             if (!draws_full_colour())
                 for (auto* const picture : {&page.sheet, &page.backdrop})
@@ -1170,8 +1171,9 @@ campaign::engine_room_screen_over(combat::ship_model& ship, std::function<void()
                                 });
         if (coloured && !draws_full_colour())
             load_engine_room(false);
-        ship_part().engine_room =
-            std::make_shared<const screens::engine_room>(*ship_part().engine_ui);
+        auto parts = *ship_part().engine_ui;
+        parts.in_full_colour = draws_own_colours();
+        ship_part().engine_room = std::make_shared<const screens::engine_room>(std::move(parts));
     }
     return std::make_unique<screens::engine_room_screen>(ship_part().engine_room, ship,
                                                          std::move(on_leave));

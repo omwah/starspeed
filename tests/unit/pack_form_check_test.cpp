@@ -201,6 +201,9 @@ TEST(pack_own_colours, check_tells_of_one_that_gets_no_entry_and_of_an_older_for
             [used](int x, int y) { return (y * 20 + x) % used; });
     };
     picture(256);
+    // (In true colour it needs none.)
+    EXPECT_FALSE(told("sequences/tinted.json", "gold"));
+    change(pack / "game.toml", "truecolour = true", "truecolour = false");
     EXPECT_TRUE(told("sequences/tinted.json", "gold"));
     picture(200);
     EXPECT_FALSE(told("sequences/tinted.json", "gold"));
@@ -253,6 +256,8 @@ TEST(pack_own_colours, check_tells_of_those_of_the_layouts_of_the_games_pages) {
     };
     picture(256);
     text(R"("gold")");
+    EXPECT_FALSE(told("gold"));
+    change(pack / "game.toml", "truecolour = true", "truecolour = false");
     EXPECT_TRUE(told("gold"));
     picture(200);
     EXPECT_FALSE(told("gold"));

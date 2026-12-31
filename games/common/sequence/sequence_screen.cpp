@@ -17,7 +17,7 @@ void draw_item(ui::screen_context& ctx, const page_item& item) {
         return;
     }
     render::text_style style;
-    style.fg = static_cast<render::color_index>(item.colour);
+    style.fg = render::ink(item.colour);
     int x = item.x;
     if (item.place != align::left) {
         const int width = r.text_width(ctx.font, item.words);
@@ -130,14 +130,15 @@ void sequence_screen::draw(ui::screen_context& ctx) {
     // (Once one has been, the palette is told from what the pictures brought, not from the
     // renderer's, which has it in an entry a later picture may be drawn in.)
     // (A display of 256 colours shows a picture in full colour in the nearest of them, which are
-    // known once every picture has put its own up.)
+    // known once every picture has put its own up. One in full colour draws all as it is.)
     const auto in_full = [](const page_item& item) {
         return item.picture && item.picture->format == content::pixel_format::rgba8;
     };
     const bool nearest = !r.draws_full_colour() && std::ranges::any_of(shown_, in_full);
-    if (!nearest && !found_palette_ && !ui::is_own_colour(background_) &&
-        std::ranges::none_of(shown_, own)) {
-        r.clear(0, static_cast<render::color_index>(background_));
+    if (r.draws_own_colours() ||
+        (!nearest && !found_palette_ && !ui::is_own_colour(background_) &&
+         std::ranges::none_of(shown_, own))) {
+        r.clear(0, render::ink(background_));
         for (const auto& item : shown_)
             draw_item(ctx, item);
         ui::install_ui_palette(r); // (240-255 stay the toolkit's, whatever a picture brings)
@@ -175,7 +176,7 @@ void sequence_screen::draw(ui::screen_context& ctx) {
             }
     auto& places = places_.in(under, used, std::move(colours));
     places.show(r);
-    r.clear(0, static_cast<render::color_index>(places.entry(background_)));
+    r.clear(0, render::ink(places.entry(background_)));
     for (auto item : shown_) {
         item.colour = places.entry(item.colour);
         item.colours = false; // (they are up)

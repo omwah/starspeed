@@ -21,7 +21,7 @@ content::image window_backdrop(const window_pages_layout& layout, cockpit_panel*
     picture.width = layout.space.width, picture.height = layout.space.height;
     picture.pixels.assign(static_cast<std::size_t>(picture.width) *
                               static_cast<std::size_t>(picture.height),
-                          static_cast<std::uint8_t>(layout.clear));
+                          render::ink(layout.clear).entry());
     if (!backdrop || layout.over_cockpit())
         return picture;
     const int w = std::min(backdrop->width, picture.width),
@@ -37,8 +37,11 @@ window_places place_window_colours(window_pages_layout& layout, content::palette
                                    const std::shared_ptr<const content::image>& backdrop,
                                    const std::bitset<256>& also, bool planet) {
     window_places placed;
+    placed.menu_own = ui::is_own_colour(layout.menu.green);
+    placed.page_own = ui::is_own_colour(layout.page.green);
     const auto colours = window_colours(layout);
-    if (std::ranges::none_of(colours, [](const int* c) { return ui::is_own_colour(*c); }))
+    if (layout.in_full_colour ||
+        std::ranges::none_of(colours, [](const int* c) { return ui::is_own_colour(*c); }))
         return placed;
     ui::colour_places places(palette);
     places.keep(also);
@@ -53,8 +56,6 @@ window_places place_window_colours(window_pages_layout& layout, content::palette
     }
     for (int i = 0; planet && i < 32; ++i)
         places.leave(layout.status.planet_colour + i);
-    placed.menu_own = ui::is_own_colour(layout.menu.green);
-    placed.page_own = ui::is_own_colour(layout.page.green);
     if (placed.menu_own) {
         for (const int* const colour : colours)
             places.keep(*colour);
@@ -66,6 +67,16 @@ window_places place_window_colours(window_pages_layout& layout, content::palette
     for (const auto& [entry, colour] : places.placed())
         placed.entries.set(static_cast<std::size_t>(entry));
     return placed;
+}
+
+void clear_window(render::renderer& r, const window_pages_layout& layout,
+                  const content::image* backdrop) {
+    r.clear(0, 0);
+    if (layout.over_cockpit() || !render::ink(layout.clear).is_own())
+        return;
+    r.clear(0, render::ink(layout.clear));
+    if (backdrop) // (what the picture leaves clear shows entry 0, as in 256 colours)
+        r.fill_rect({}, {0}, {0, 0, backdrop->width, backdrop->height});
 }
 
 void draw_window_backdrop(render::renderer& r, const content::image& picture,

@@ -530,6 +530,7 @@ public:
         auto drawn = std::make_unique<render::two_plane_renderer>(1);
         // (Soft fonts are drawn in whole pixels, as in every game of 256 colours.)
         drawn->set_soft_text(false);
+        drawn->set_draws_own_colours(false);
         return drawn;
     }
     int pixels_per_unit(const core::layout_space& /*space*/) const override { return 1; }
@@ -538,6 +539,7 @@ public:
     }
     bool wants_gpu() const override { return below_->wants_gpu(); }
     bool draws_full_colour() const override { return true; }
+    bool draws_own_colours() const override { return false; }
     bool draws_meshes() const override { return below_->draws_meshes(); }
     bool meshes_on_gpu() const override { return below_->meshes_on_gpu(); }
     void show_surface_detail(std::optional<bool> shown) override {

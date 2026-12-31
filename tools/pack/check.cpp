@@ -2707,6 +2707,11 @@ private:
         return parts;
     }
 
+    /// Whether the pack is drawn in true colour, where the colours of its layouts need no entries.
+    bool draws_own_colours() const {
+        return manifest_ && manifest_->display && manifest_->display->truecolour;
+    }
+
     /// Notes the colours no entry of a page's palette was left for.
     void warn_left_out(const std::string& file, const std::string& place,
                        const std::vector<content::rgb>& colours) {
@@ -2758,6 +2763,8 @@ private:
                             std::optional<content::palette> palette) {
         if (!palette)
             return; // (what it is drawn in is known only as the game is played)
+        if (draws_own_colours())
+            return; // (each is drawn as it is)
         std::ranges::copy(games::ui::toolkit_colours(), palette->colors.begin() + 240);
         games::ui::colour_places places(*palette);
         places.keep(used);
@@ -3599,7 +3606,7 @@ private:
                 core::tr("check.colours_file_needs_format",
                          {games::supply::colours_file, std::to_string(gp::colours_format)}));
         const auto* const names = colour_names();
-        if (!names || names->empty())
+        if (!names || names->empty() || draws_own_colours())
             return;
         // (With a palette picture behind the menus a colour may have to be put in an entry that the
         // picture leaves free; with none, those that got one are known.)
