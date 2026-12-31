@@ -1427,6 +1427,27 @@ bool rect_drawn(const std::vector<call>& all, const render::rect& r) {
 
 } // namespace
 
+TEST(default_pages_arrangement, the_talk_page_is_in_the_toolkits_colours_whatever_was_shown_before) {
+    // (A narrow page has no scene, and one with no picture has none to bring colours.)
+    for (const auto& frame : {std::pair{1920, 1080}, std::pair{320, 200}}) {
+        talk_page t("talk_colours", nullptr, frame);
+        ASSERT_NE(t.talk, nullptr);
+        render::indexed_renderer r;
+        ui::install_ui_palette(r);
+        const auto meant = r.palette().colors;
+        r.set_palette(0, std::vector<content::rgb>(256, {200, 10, 10})); // (a cockpit's, say)
+        input::bindings keys = ui::default_bindings();
+        input::input_state in(keys);
+        ui::theme theme;
+        ui::screen_context ctx{r, in, t.run.game->font(), theme, 9};
+        ctx.layout = t.m.space;
+        r.begin_frame(t.m.space);
+        t.talk->draw(ctx);
+        for (std::size_t entry = 240; entry < 256; ++entry)
+            EXPECT_EQ(r.palette().colors[entry], meant[entry]) << entry;
+    }
+}
+
 TEST(default_pages_arrangement, the_talk_page_shows_the_speakers_name_in_its_scene_where_there_is_no_picture) {
     talk_page t("talk_name");
     ASSERT_NE(t.talk, nullptr);

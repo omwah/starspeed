@@ -282,7 +282,7 @@ fs::path rooms_pack(const std::string& name, bool full, bool truecolour, content
         const std::string says = "truecolour = true";
         const auto at = toml.find(says);
         EXPECT_NE(at, std::string::npos);
-        toml.erase(at, says.size());
+        toml.replace(at, says.size(), "truecolour = false");
         std::ofstream(pack / "game.toml", std::ios::binary) << toml;
     }
     return pack;
@@ -314,7 +314,7 @@ content::image played(const fs::path& pack, const std::string& room) {
 
 } // namespace
 
-TEST(room_full_colour, a_game_that_does_not_say_truecolour_shows_it_and_all_else_as_before) {
+TEST(room_full_colour, a_game_of_256_colours_shows_it_and_all_else_as_before) {
     content::image painted;
     const auto before = rooms_pack("full_colour_before", false, false, painted);
     const auto after = rooms_pack("full_colour_after", true, false, painted);

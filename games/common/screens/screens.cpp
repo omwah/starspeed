@@ -1481,6 +1481,9 @@ void conversation_screen::draw_default(screen_context& ctx) {
     auto& r = ctx.renderer;
     const auto& m = *metrics_;
     const int W = m.space.width, mg = m.margin, pd = m.pad, row = m.row;
+    // (The page's colours are the toolkit's, whatever was shown before it, and whether or not
+    // there is a picture that brings them.)
+    ui::install_ui_palette(r);
     auto page = default_talk_page_for(m, r, ctx.font, answers_);
     const auto& g = page.places;
     const auto& c = ctx.colors;
