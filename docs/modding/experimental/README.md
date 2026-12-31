@@ -221,7 +221,9 @@ ss.register_action("mod.my-mod.bag", { "key:i" }, "chart", "bag")
 ```
 
 Over a fight what was asked for waits until the fight has ended, as every request does, and from the line of a menu until
-the menu has been left. A page opened from another page goes back to that one. In a room a key is heard
+the menu has been left. A fight is on from the first shot, or from where the ships there have made up their minds to
+attack. Before that, with ships near or on the ship's heels, the room opens at once: the cockpit stands still behind it,
+and all goes on from there as the room is left. A page opened from another page goes back to that one. In a room a key is heard
 [by the room's script](rooms.md#keys-of-the-scripts-own) instead.
 
 A page that fails, or returns something that is not one, switches its mod off like any other error.
