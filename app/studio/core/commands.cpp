@@ -565,7 +565,7 @@ result check(const project& pack) {
     if (!room.made())
         return std::unexpected(room.made().error());
     const fs::path to = room.dir() / "pack";
-    if (auto ok = pack.copy_to(to); !ok)
+    if (auto ok = pack.copy_to(to, project::copied::to_be_read); !ok)
         return std::unexpected(ok.error());
     return json{{"problems", problems_of(tools::pack::check_pack(to))}};
 }

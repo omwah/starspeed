@@ -481,8 +481,10 @@ core::result<std::optional<std::string>> read_text(const fs::path& path) {
                           tr("project.studio_did_not_read_because",
                              {utf8(path), std::to_string(size), std::to_string(largest_file)}));
     std::ifstream in(path, std::ios::binary);
-    std::string text{std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>()};
-    if (!in || text.size() != size)
+    std::string text(static_cast<std::size_t>(size), '\0');
+    in.read(text.data(), static_cast<std::streamsize>(text.size()));
+    // (Shorter, or longer, than it said it was: it is being written.)
+    if (!in || in.peek() != std::ifstream::traits_type::eof())
         return core::fail(core::errc::io, tr("project.studio_cannot_read_check_you", {utf8(path)}));
     return std::optional(std::move(text));
 }
@@ -878,7 +880,7 @@ std::vector<std::string> project::earlier_texts(const std::string& path) const {
     return out;
 }
 
-core::result<void> project::copy_to(const fs::path& to) const {
+core::result<void> project::copy_to(const fs::path& to, copied as) const {
     // (Folders and plain files only: what a link leads to is not copied.)
     std::error_code error;
     fs::create_directories(to, error);
@@ -888,9 +890,15 @@ core::result<void> project::copy_to(const fs::path& to) const {
         const fs::path at = to / it->path().lexically_relative(dir_);
         if (type == fs::file_type::directory)
             fs::create_directory(at, error);
-        else if (type == fs::file_type::regular)
-            fs::copy_file(it->path(), at, error);
-        else
+        else if (type == fs::file_type::regular) {
+            // (A change held is written over a link as a new file: see `write_whole`.)
+            if (as == copied::to_be_read)
+                fs::create_hard_link(it->path(), at, error);
+            if (as == copied::to_be_used || error) {
+                error.clear();
+                fs::copy_file(it->path(), at, error);
+            }
+        } else
             it.disable_recursion_pending();
         if (error)
             break;

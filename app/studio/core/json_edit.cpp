@@ -6,8 +6,11 @@
 #include <algorithm>
 #include <charconv>
 #include <cstddef>
+#include <memory>
 #include <optional>
 #include <set>
+#include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -101,7 +104,7 @@ private:
     }
 };
 
-core::result<node> scan(std::string_view text) {
+core::result<node> scan_anew(std::string_view text) {
     // (Judged as JSON first: the scanner then has only to find where its values lie. Its depth
     // is counted before, as the parser goes down a level a call.)
     if (nests_too_deep(text))
@@ -110,6 +113,30 @@ core::result<node> scan(std::string_view text) {
         return core::fail(core::errc::bad_format,
                           tr("json_edit.not_json", {core::json_fault_note(text)}));
     return scanner(text).value(0);
+}
+
+/// The same, taken again for a text of the last few: the panels ask one file for value after value,
+/// and some of them at every picture.
+core::result<std::shared_ptr<const node>> scan(std::string_view text) {
+    struct scanned {
+        std::string text;
+        std::shared_ptr<const node> root;
+    };
+    constexpr std::size_t most_kept = 8;
+    thread_local std::vector<scanned> kept; // (the latest asked for first)
+    const auto found =
+        std::ranges::find_if(kept, [&](const scanned& one) { return one.text == text; });
+    if (found != kept.end()) {
+        std::rotate(kept.begin(), found, found + 1);
+        return kept.front().root;
+    }
+    auto made = scan_anew(text);
+    if (!made)
+        return std::unexpected(made.error());
+    if (kept.size() == most_kept)
+        kept.pop_back();
+    kept.insert(kept.begin(), {std::string(text), std::make_shared<const node>(std::move(*made))});
+    return kept.front().root;
 }
 
 /// The index in `list` that `part` names: a number, or the `id` or `name` of one of its objects.
@@ -275,7 +302,7 @@ core::result<json> json_at(std::string_view text, std::string_view at) {
     if (!root)
         return std::unexpected(root.error());
     const auto parts = place_parts(at);
-    const node* const found = walk(text, *root, parts, parts.size());
+    const node* const found = walk(text, **root, parts, parts.size());
     if (!found)
         return std::unexpected(no_place(at));
     return json::parse(text.substr(found->begin, found->end - found->begin));
@@ -286,7 +313,7 @@ core::result<std::string> json_spelled_at(std::string_view text, std::string_vie
     if (!root)
         return std::unexpected(root.error());
     const auto parts = place_parts(at);
-    const node* const found = walk(text, *root, parts, parts.size());
+    const node* const found = walk(text, **root, parts, parts.size());
     if (!found)
         return std::unexpected(no_place(at));
     return std::string(text.substr(found->begin, found->end - found->begin));
@@ -298,7 +325,7 @@ core::result<std::string> json_spell(std::string_view text, std::string_view at,
     if (!root)
         return std::unexpected(root.error());
     const auto parts = place_parts(at);
-    const node* const found = walk(text, *root, parts, parts.size());
+    const node* const found = walk(text, **root, parts, parts.size());
     if (!found)
         return std::unexpected(no_place(at));
     return std::string(text).replace(found->begin, found->end - found->begin, spelled);
@@ -311,7 +338,7 @@ core::result<std::string> json_set(std::string_view text, std::string_view at, c
     const auto parts = place_parts(at);
     if (parts.empty())
         return core::fail(core::errc::invalid, tr("json_edit.name_place_file_not_whole"));
-    const node* const parent = walk(text, *root, parts, parts.size() - 1);
+    const node* const parent = walk(text, **root, parts, parts.size() - 1);
     if (!parent || parent->kind == 's')
         return std::unexpected(no_place(at));
     const std::string& last = parts.back();
@@ -345,7 +372,7 @@ core::result<std::string> json_append_alike(std::string_view text, std::string_v
     if (!root)
         return std::unexpected(root.error());
     const auto parts = place_parts(list);
-    const node* const held = walk(text, *root, parts, parts.size());
+    const node* const held = walk(text, **root, parts, parts.size());
     if (!held || held->kind != '[')
         return core::fail(core::errc::not_found,
                           tr("json_edit.there_no_list", {std::string(list)}));
@@ -394,7 +421,7 @@ core::result<std::string> json_replace(std::string_view text, std::string_view l
     if (!root)
         return std::unexpected(root.error());
     const auto parts = place_parts(list);
-    const node* const held = walk(text, *root, parts, parts.size());
+    const node* const held = walk(text, **root, parts, parts.size());
     if (!held || held->kind != '[' || count == 0 || values.empty() ||
         first + count > held->children.size())
         return core::fail(core::errc::not_found,
@@ -418,7 +445,7 @@ core::result<std::string> json_remove(std::string_view text, std::string_view at
     const auto parts = place_parts(at);
     if (parts.empty())
         return core::fail(core::errc::invalid, tr("json_edit.name_place_file_not_whole"));
-    const node* const parent = walk(text, *root, parts, parts.size() - 1);
+    const node* const parent = walk(text, **root, parts, parts.size() - 1);
     const auto found = parent ? child_of(text, *parent, parts.back()) : std::nullopt;
     if (!found)
         return std::unexpected(no_place(at));

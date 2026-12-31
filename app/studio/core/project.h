@@ -24,6 +24,7 @@
 #include "core/error.h"
 
 #include <cstddef>
+#include <cstdint>
 #include <filesystem>
 #include <map>
 #include <optional>
@@ -103,8 +104,12 @@ public:
     /// (none where the history cannot be read).
     std::vector<std::string> earlier_texts(const std::string& path) const;
 
+    /// What a copy of the pack is for. One only to be read has its files linked to the pack's own
+    /// where the system can, which takes no time and no room: nothing may be written into them.
+    enum class copied : std::uint8_t { to_be_used, to_be_read };
     /// Writes the pack as it is with the changes held into `to`, which must not be there.
-    core::result<void> copy_to(const std::filesystem::path& to) const;
+    core::result<void> copy_to(const std::filesystem::path& to,
+                               copied as = copied::to_be_used) const;
 
 private:
     std::filesystem::path dir_, state_;
