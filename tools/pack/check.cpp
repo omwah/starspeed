@@ -300,7 +300,9 @@ private:
         std::map<std::string, std::optional<picture_facts>> pictures;
     };
     std::map<std::string, known_sprite> sprites_; ///< by name (`known`)
-    std::set<std::string> sprite_files_; ///< the files the last sprite was read from ("": an .ase)
+    /// The files the last sprite was read from ("": an .ase), each by its hash from before it was
+    /// read: one written over in the meantime is then not taken for what was read.
+    std::map<std::string, std::optional<std::pair<std::size_t, std::size_t>>> sprite_files_;
     /// MIDI files for the MT-32 that were checked, with how long each plays once in nanoseconds
     /// (none for one that cannot be read)
     std::map<std::string, std::optional<std::uint64_t>> songs_told_;
@@ -2554,11 +2556,10 @@ private:
         return facts_.at(path);
     }
 
-    /// Keeps what `image`, the picture at `path`, is, for `facts_of`.
+    /// Keeps what `image`, the picture at `path`, is, for `facts_of` (the latest read of it).
     void note_facts(const std::string& path, const content::image& image) {
-        if (!facts_.contains(path))
-            facts_.emplace(path, picture_facts{kind_of(image), image.width, image.height, image.pal,
-                                               toolkit_entries_used(image)});
+        facts_.insert_or_assign(path, picture_facts{kind_of(image), image.width, image.height,
+                                                    image.pal, toolkit_entries_used(image)});
     }
 
     /// `path` (a picture of the pack) decoded, for a check that needs its pixels: none if it is not
@@ -4382,7 +4383,7 @@ private:
     /// The sprite `sprites/<name>.ase` (an Aseprite file) read as the game reads it.
     core::result<std::shared_ptr<const games::animation::sprite_sheet>>
     read_drawn_sprite(const std::string& name) {
-        sprite_files_.insert(std::string());
+        sprite_files_.emplace(std::string(), std::nullopt);
         const std::string path = std::string(games::supply::sprites_folder) + name + ".ase";
         const auto bytes = files_.read(path);
         if (!bytes)
@@ -4399,7 +4400,7 @@ private:
     core::result<std::shared_ptr<const games::animation::sprite_sheet>>
     read_sprite_file(const std::string& name, bool layers) {
         const std::string path = std::string(games::supply::sprites_folder) + name + ".json";
-        sprite_files_.insert(path);
+        sprite_files_.try_emplace(path, hash_of(path));
         const auto text = read_text(dir_ / path);
         if (!text) {
             if (has(std::string(games::supply::sprites_folder) + name + ".ase"))
@@ -4411,7 +4412,7 @@ private:
             *text, path,
             [this](const std::string& file) -> core::result<content::image> {
                 const auto picture = std::string(games::supply::sprites_folder) + file;
-                sprite_files_.insert(picture);
+                sprite_files_.try_emplace(picture, hash_of(picture));
                 if (auto image = decode_picture(picture))
                     return std::move(*image);
                 return core::fail(core::errc::invalid,
@@ -4452,8 +4453,7 @@ private:
         // (An Aseprite file is read with the game's palette too, and is not remembered.)
         if (read && !sprite_files_.contains(std::string())) {
             remembered_sprite kept{made, {}, {}};
-            for (const auto& path : sprite_files_) {
-                const auto hash = hash_of(path);
+            for (const auto& [path, hash] : sprite_files_) {
                 if (!hash)
                     return made;
                 kept.files.emplace_back(path, *hash);
