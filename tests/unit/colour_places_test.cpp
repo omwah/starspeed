@@ -3,6 +3,7 @@
 // drawn in them with their pictures as they were.
 #include "full_colour_room.h"
 #include "games/common/screens/form_json.h"
+#include "games/common/screens/form_view.h"
 #include "games/common/screens/window_backdrop.h"
 #include "games/common/sequence/front_json.h"
 #include "games/common/sequence/menu_screen.h"
@@ -10,6 +11,7 @@
 #include "games/common/sequence/sequence.h"
 #include "games/common/sequence/sequence_screen.h"
 #include "games/common/ui/colour_places.h"
+#include "games/common/ui/control_schemes.h"
 #include "games/common/ui/ui.h"
 #include "games/wide/pack/window_layout_json.h"
 #include "games/wide/supply/boxes_layout_json.h"
@@ -420,6 +422,61 @@ TEST(own_colours, a_form_puts_them_where_neither_its_skin_nor_its_items_are_draw
         for (const auto p : part.pixels)
             ++got[pal[p]];
     EXPECT_TRUE(got == want);
+}
+
+/// (The skin's pictures leave no entry to put a colour in.)
+TEST(own_colours, a_form_in_true_colour_draws_them_and_its_scheme_with_its_palette_as_it_was) {
+    const auto sheet = shades(16, 16, 255);
+    screens::form_sources from;
+    from.pictures = [&](std::string_view) { return sheet; };
+    from.names = std::make_shared<const ui::colour_names>(names);
+    from.space = {160, 100};
+    const auto form = nlohmann::json::parse(
+        R"({"kind": "form", "palette": "p", "scheme": "ember", "area": [0, 0, 160, 100],
+            "theme": {"background": "gold"},
+            "skin": {"looks": {
+                "button": {"normal": {"picture": "p", "cut": [0, 0, 16, 16], "border": 4,
+                                      "tint": {"7": [151, 71, 41], "8": -1, "9": 12}}},
+                "tab": {"normal": {"picture": "p", "cut": [0, 0, 16, 16], "border": 4}},
+                "words": {"normal": {"text": [1, 2, 250]}}}},
+            "items": [{"words": "Hello"}, {"button": "Go", "at": [20, 40, 16, 16]}]})");
+    const input::bindings bindings;
+    const input::input_state input(bindings);
+    const auto font = letters();
+    const ui::theme colours;
+    for (const bool full : {true, false}) {
+        from.in_full_colour = full;
+        screens::form_view view(from);
+        const auto shown = view.show(form);
+        ASSERT_TRUE(shown) << shown.error().message;
+        const auto& look = view.look();
+        EXPECT_TRUE(look.own_colours);
+        EXPECT_EQ(look.left_out.empty(), full);
+        if (full) {
+            EXPECT_EQ(look.palette, sheet);
+            EXPECT_EQ(look.look.looks.look("panel", "", ui::control_state::normal).fill,
+                      ui::theme_as_it_is({.name = "ember"}).at("panel"));
+        }
+        render::two_plane_renderer r(1, {160, 100});
+        r.set_draws_own_colours(full);
+        ui::install_ui_palette(r);
+        ui::screen_context ctx{r, input, font, colours};
+        view.settle(ctx);
+        view.draw(ctx);
+        const auto& frame = r.screen_image();
+        EXPECT_EQ(count_of(frame, gold) > 0, full);
+        EXPECT_EQ(count_of(frame, {1, 2, 250}) > 0, full);
+        if (!full)
+            continue;
+        // (The button's picture is at its own size; its words are in the middle of it.)
+        for (int x = 0; x < 16; ++x) {
+            const int entry = sheet->pixels[static_cast<std::size_t>(x)];
+            const auto want = entry == 7   ? rust
+                              : entry == 8 ? gold
+                                           : sheet->pal->colors[entry == 9 ? 12 : entry];
+            EXPECT_EQ(seen(frame, 20 + x, 40), want) << entry;
+        }
+    }
 }
 
 TEST(own_colours, a_form_with_none_keeps_its_palette_and_one_with_a_wrong_name_is_refused) {

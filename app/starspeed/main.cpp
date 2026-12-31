@@ -1749,7 +1749,8 @@ int launch(int argc, char** argv) {
         const auto own = games::supply::game_palette_in(files);
         auto setup = games::screens::read_controls_test(
             read, pictures, names ? &*names : nullptr,
-            own && *own ? (*own)->colours : games::supply::built_in_palette());
+            own && *own ? (*own)->colours : games::supply::built_in_palette(),
+            drawing->draws_own_colours());
         if (!setup) {
             std::fputs(core::tr("main.ui_test", {setup.error().message}).c_str(), stderr);
             return 1;

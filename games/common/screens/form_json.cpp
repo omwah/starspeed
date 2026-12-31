@@ -595,10 +595,13 @@ bool read_colours(sequence::json_reader& in, const json& keys, const form_source
     }
     look_places places;
     colours.places = &places;
+    if (from.in_full_colour)
+        places.draw_as_they_are(*out.palette);
     const auto pictures = once_each(from.pictures);
     if (!read_controls_look(in, pictures, skin, colours, out.look, where, false))
         return false;
-    if (!places.any())
+    out.own_colours = places.any();
+    if (!places.any() || places.seen)
         return true;
     // (Again, with its colours in entries of a palette of its own.)
     places.used |= kept;

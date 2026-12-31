@@ -90,6 +90,7 @@ struct form_look {
     /// nothing else on the page may be drawn in, and those of the colours no entry was left for.
     std::bitset<256> placed;
     std::vector<content::rgb> left_out;
+    bool own_colours = false; ///< it was given colours that are no entries, wherever they are drawn
 };
 
 /// What a form is read from.
@@ -101,6 +102,9 @@ struct form_sources {
     core::layout_space space{640, 360, core::layout_space::pixel_shape::square};
     /// The colours the pack gives names to (null: none).
     std::shared_ptr<const ui::colour_names> names;
+    /// The display draws a look's colours as they are, and its scheme's: none is put in the
+    /// palette.
+    bool in_full_colour = false;
 };
 
 /// Where the look `name` of a form has its file: `layouts/controls/<name>.json`.

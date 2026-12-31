@@ -1490,11 +1490,11 @@ A key that names a **run** of entries still takes numbers alone, as it says what
 `star_colours` and the `colours` of its planets, the ending's `glow` and the `colours` of its `fades`, the `first` of a
 terrain's `turns`.
 
-**A game in true colour** (every one that does not [say otherwise](#the-window-and-the-picture-display)) draws `[red, green, blue]` and names in that very
-colour, however many a screen has and whatever its pictures use. So are the colours of a scheme of controls. Two
-places still put them in entries: a form with its skin, and the cockpit and the fights (below 192, as above).
+**A game in true colour** (every one that does not [say otherwise](#the-window-and-the-picture-display)) draws
+`[red, green, blue]` and names in that very colour, however many a screen has and whatever its pictures use. So are the
+colours of a scheme of controls. One place still puts them in entries: the cockpit and the fights (below 192, as above).
 
-**In 256 colours**, and in those two places, the game draws in palette entries all the same. A colour the screen's
+**In 256 colours**, and in that one place, the game draws in palette entries all the same. A colour the screen's
 palette already has is drawn in the entry it has there; any other is put, while the screen is up, in an entry below 240
 that no picture or number on the screen uses. Where none is left it is drawn in the nearest colour there is, and `check`
 warns of it where it can tell before the game is played (menus, sequences, the window's pages, forms, a room's backdrop,

@@ -23,7 +23,8 @@ constexpr const char* file_name = "layouts/controls_test.json";
 core::result<controls_test_setup> read_controls_test(const controls_test_files& files,
                                                      const sequence::picture_source& pictures,
                                                      const ui::colour_names* names,
-                                                     const content::palette& game) {
+                                                     const content::palette& game,
+                                                     bool in_full_colour) {
     const auto from = once_each(pictures);
     const auto bytes = files(file_name);
     if (!bytes)
@@ -103,6 +104,8 @@ core::result<controls_test_setup> read_controls_test(const controls_test_files& 
         look_places places;
         if (colours.palette)
             colours.places = &places;
+        if (out.palette && in_full_colour)
+            places.draw_as_they_are(*out.palette);
         const std::string scheme_asked = colours.scheme;
         const auto read_each = [&] {
             colours.scheme = scheme_asked;
@@ -120,7 +123,7 @@ core::result<controls_test_setup> read_controls_test(const controls_test_files& 
         };
         if (!read_each())
             return false;
-        if (places.any()) {
+        if (places.any() && !places.seen) {
             if (out.icon)
                 places.used |= ui::entries_used(*out.icon);
             places.put(*out.palette);

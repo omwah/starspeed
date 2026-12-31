@@ -40,10 +40,13 @@ struct controls_test_setup {
 
 /// Reads `layouts/controls_test.json` and the pictures it names. Where its `palette` names a
 /// picture in full colour, which has none, the page is in `game`, the game's palette.
+/// `in_full_colour`: for a display that draws the colours of the skins and schemes as they are,
+/// with none put in the palette.
 core::result<controls_test_setup> read_controls_test(const controls_test_files& files,
                                                      const sequence::picture_source& pictures,
                                                      const ui::colour_names* names = nullptr,
-                                                     const content::palette& game = {});
+                                                     const content::palette& game = {},
+                                                     bool in_full_colour = false);
 
 /// The values the page's controls show.
 struct controls_test_values {

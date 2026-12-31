@@ -44,7 +44,7 @@
     },
     "full_colour": {
       "type": "string",
-      "description": "pictures/<full_colour>.png, an RGB or RGBA picture drawn over the backdrop as large as the page, in a game drawn in full colour. The page's colours are still its palette's; with no backdrop it is the backdrop. Pack format 11 brought it."
+      "description": "pictures/<full_colour>.png, an RGB or RGBA picture drawn over the backdrop as large as the page, in a game drawn in full colour. With no backdrop it is the backdrop. Pack format 11 brought it."
     },
     "tint": {
       "$ref": "#/$defs/tint"

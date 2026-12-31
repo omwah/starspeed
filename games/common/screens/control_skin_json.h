@@ -44,14 +44,20 @@ struct controls_look {
 /// Where the colours of a look are put that are no entries of the page's palette. The look is read
 /// once to find out what it is drawn in; where that has such colours (`any`), `put` gives each an
 /// entry nothing else is drawn in, and the look is read again, in the palette of `found`.
+/// On a display in full colour (`draw_as_they_are`) nothing is put anywhere: the look is read once,
+/// with each such colour, and those of its scheme, as they are.
 struct look_places {
     std::vector<int> wanted;                ///< the colours, as a layout holds them
     std::bitset<256> used;                  ///< the entries that are drawn in
     std::optional<ui::colour_places> found; ///< (none while it is read the first time)
+    /// The colours the page's entries are seen in, where the others are drawn as they are.
+    std::optional<content::palette> seen;
 
     bool any() const { return !wanted.empty(); }
+    void draw_as_they_are(const content::image& palette);
     void put(const content::image& palette);
-    /// The entry of `colour` (0 while it is read the first time); a number is its own.
+    /// The entry of `colour` (0 while it is read the first time), or itself where it is drawn as it
+    /// is; a number is its own.
     int entry(int colour);
 };
 
