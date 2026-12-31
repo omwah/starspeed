@@ -336,6 +336,7 @@ core::result<void> gpu_frame_executor::size_planes(int width, int height) {
         release_planes();
         return std::unexpected(why);
     }
+    settle_targets(device_, {picture_, world_, effects_});
     width_ = width;
     height_ = height;
     meshes_sent_at_ = {};

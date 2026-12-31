@@ -392,7 +392,10 @@ the same arithmetic), for the executor in the frame's command buffer, and for a 
 `gpu_surface::draw_samples`, which reads one picture back; a layer of one sample is drawn by it too, so that its glows
 have the pass's depth to be hidden by. Everything a layer needs is made on the device before any of it is recorded
 (`gpu_layer_drawer::ready`): making a texture submits a command buffer of SDL's own, at which SDL may move textures in
-memory, and before SDL 3.4.24 what an open command buffer had drawn on one so moved was lost. A device that
+memory, and before SDL 3.4.24 what an open command buffer had drawn on one so moved was lost. A new target is cleared
+once, and that waited for, before anything is drawn on it (`settle_targets`, engine/platform/gpu_parts.h): Intel's Vulkan
+driver on Windows now and then gets the first drawing on a new texture wrong, blocks of four by four pixels at a time.
+A device that
 cannot blend on half floats has each sample of several read back and the mean made on the processor, and there, as where
 a layer has a pass the processor draws, the glows are laid with no look at the depth.
 

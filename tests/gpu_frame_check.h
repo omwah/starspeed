@@ -6,6 +6,7 @@
 
 #include "content/content.h"
 #include "platform/gpu_frames.h"
+#include "platform/gpu_parts.h"
 #include "platform/sdl_gpu.h"
 #include "render/frame.h"
 
@@ -450,6 +451,8 @@ public:
             info.layer_count_or_depth = 1;
             info.num_levels = 1;
             target_ = SDL_CreateGPUTexture(device, &info);
+            if (target_) // (a window's own pictures are not made here: see settle_targets)
+                platform::settle_targets(device, {target_});
             target_w_ = width;
             target_h_ = height;
         }

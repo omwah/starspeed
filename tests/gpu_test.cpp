@@ -1143,6 +1143,19 @@ TEST_F(gpu, pictures_drawn_on_fresh_textures_are_counted_by_the_way_they_are_dra
     }
 }
 
+TEST_F(gpu, what_is_drawn_on_a_new_target_settled_first_is_never_wrong) {
+    // The program's targets are cleared once when they are made (`platform::settle_targets`), for a
+    // driver whose first drawing on a new texture comes out wrong now and then (one in ten and
+    // more, where it does). The other ways are drawn in turn with it, so that the memory is let go
+    // of and taken anew as it was there, and are counted in what is told and not judged.
+    auto* surface = platform::sdl_surface_of(*device);
+    ASSERT_NE(surface, nullptr);
+    const auto fresh = test::fresh_targets::run(surface->device(), 0, 200);
+    EXPECT_EQ(fresh.error, "");
+    EXPECT_EQ(fresh.wrong[test::fresh_targets::settled], 0u)
+        << "on " << device->name() << ", " << device->driver_version() << ": " << fresh.told();
+}
+
 TEST_F(gpu, the_layer_laid_from_the_read_back_memory_is_the_layer_read_back_and_copied) {
     // A textured, lit square over a canvas that holds pixels already, odd sizes, two pixels a unit
     // too: the painter's layer laid over from where the device read it back, against the layer

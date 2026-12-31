@@ -329,6 +329,7 @@ core::result<void> gpu_layer_drawer::size_layer(int width, int height) {
     }
     if (!layer_ || (meshes_ && (!depth_ || !colours_)))
         return std::unexpected(failed("the layer's targets"));
+    settle_targets(device_, {layer_});
     layer_w_ = width;
     layer_h_ = height;
     return {};
@@ -348,6 +349,7 @@ core::result<void> gpu_layer_drawer::size_sums(int width, int height) {
     average_ = make_texture(device_, SDL_GPU_TEXTUREFORMAT_R8G8B8A8_UNORM, usage, width, height);
     if (!sums_ || !average_)
         return std::unexpected(failed("the samples' targets"));
+    settle_targets(device_, {sums_, average_});
     sums_w_ = width;
     sums_h_ = height;
     return {};
@@ -388,6 +390,7 @@ bool gpu_layer_drawer::ready_particles(int width, int height, bool laid_here) {
                                   width, height);
         if (!particles_)
             return false;
+        settle_targets(device_, {particles_});
         particles_w_ = width;
         particles_h_ = height;
     }
@@ -404,9 +407,11 @@ bool gpu_layer_drawer::ready_particles(int width, int height, bool laid_here) {
             if (shader)
                 SDL_ReleaseGPUShader(device_, shader);
     }
-    if (!laid_)
+    if (!laid_) {
         laid_ = make_texture(device_, SDL_GPU_TEXTUREFORMAT_R8G8B8A8_UNORM,
                              SDL_GPU_TEXTUREUSAGE_COLOR_TARGET, particles_w_, particles_h_);
+        settle_targets(device_, {laid_});
+    }
     no_particles_ = !lay_ || !laid_;
     return !no_particles_;
 }

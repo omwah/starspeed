@@ -7,6 +7,7 @@
 #include <SDL3/SDL.h>
 #include <algorithm>
 #include <cstdint>
+#include <initializer_list>
 #include <span>
 
 namespace starspeed::platform {
@@ -37,6 +38,32 @@ inline SDL_GPUTexture* make_texture(SDL_GPUDevice* device, SDL_GPUTextureFormat 
     info.layer_count_or_depth = 1;
     info.num_levels = 1;
     return SDL_CreateGPUTexture(device, &info);
+}
+
+/// Clears the colour targets `made` (null ones are left out), textures nothing has drawn on, and
+/// waits until that is done. To be called for each target when it is made, before the drawing it is
+/// for. On Intel's driver for Windows (seen on a UHD 630) the first drawing on a new texture now
+/// and then came out as blocks of 4 x 4 pixels of compressed bytes, or of nothing, and stayed so
+/// until the texture was cleared and drawn on again; nothing drawn on it later was seen to. So the
+/// first is one that nobody sees. Where it fails, what is drawn next tells of it.
+inline void settle_targets(SDL_GPUDevice* device, std::initializer_list<SDL_GPUTexture*> made) {
+    SDL_GPUCommandBuffer* const cmd = SDL_AcquireGPUCommandBuffer(device);
+    if (!cmd)
+        return;
+    for (auto* texture : made) {
+        if (!texture)
+            continue;
+        SDL_GPUColorTargetInfo target{};
+        target.texture = texture;
+        target.load_op = SDL_GPU_LOADOP_CLEAR;
+        target.store_op = SDL_GPU_STOREOP_STORE;
+        if (auto* pass = SDL_BeginGPURenderPass(cmd, &target, 1, nullptr))
+            SDL_EndGPURenderPass(pass);
+    }
+    if (SDL_GPUFence* const fence = SDL_SubmitGPUCommandBufferAndAcquireFence(cmd)) {
+        SDL_WaitForGPUFences(device, true, &fence, 1);
+        SDL_ReleaseGPUFence(device, fence);
+    }
 }
 
 /// The pixels of a target `width` x `height` inside `r` (none: an empty one).

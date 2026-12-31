@@ -121,8 +121,8 @@ inline std::string told_of_laid(platform::sdl_gpu_surface& surface, const conten
 }
 
 /// Pictures drawn on textures made for each and read back, in turn in each way below, for `seconds`
-/// (at least one of each). `wrong` counts those that came back wrong of `rounds` of each way, and
-/// `later` those of them that were right when read a second time.
+/// (at least `least` of each). `wrong` counts those that came back wrong of `rounds` of each way,
+/// and `later` those of them that were right when read a second time.
 struct fresh_targets {
     enum way : std::size_t {
         as_drawn,   ///< drawn and read in one command buffer, as the program does
@@ -130,8 +130,10 @@ struct fresh_targets {
         read_apart, ///< read in a command buffer of its own, the drawing waited for
         storage,    ///< on a texture a compute shader may write (some drivers compress none)
         laid, ///< a box of it drawn, not cleared first, and copied over another, as particles are
-        laid_cleared, ///< the same, cleared first
-        laid_apart,   ///< the same, not cleared, copied and read in command buffers of their own
+        laid_cleared,  ///< the same, cleared first
+        laid_apart,    ///< the same, not cleared, copied and read in command buffers of their own
+        after_waiting, ///< as the first, once the device has done all it was given to make it
+        settled, ///< as the first, cleared and waited for before, as the program's targets are
         ways
     };
     static constexpr std::array<const char*, ways> names{
@@ -141,7 +143,9 @@ struct fresh_targets {
         "on a texture for storage too",
         "a box laid and copied",
         "a box laid and copied, cleared first",
-        "a box laid and copied apart, after waiting"};
+        "a box laid and copied apart, after waiting",
+        "drawn once its making was waited for",
+        "cleared and waited for first (settle_targets)"};
 
     std::size_t rounds = 0;
     std::array<std::size_t, ways> wrong{}, later{};
@@ -196,7 +200,7 @@ struct fresh_targets {
         return p;
     }
 
-    static fresh_targets run(SDL_GPUDevice* device, double seconds) {
+    static fresh_targets run(SDL_GPUDevice* device, double seconds, std::size_t least = 1) {
         fresh_targets out;
         const std::array<content::image, 2> pictures{pattern(false), pattern(true)};
         // (Let go of at the end, whatever became of them; the device keeps what it still uses.)
@@ -278,7 +282,7 @@ struct fresh_targets {
         const auto until = SDL_GetTicksNS() + static_cast<Uint64>(std::max(0.0, seconds) * 1e9);
         do {
             for (std::size_t n = 0; n < ways; ++n) {
-                const bool lays = n >= laid;
+                const bool lays = n >= laid && n <= laid_apart;
                 const std::size_t which = (out.rounds + n) % 2; // (the other one is laid on it)
                 auto wanted = pictures[which];
                 for (int y = box.y; lays && y < box.y + box.h; ++y) {
@@ -298,6 +302,10 @@ struct fresh_targets {
                     lays ? platform::make_texture(device, format, SDL_GPU_TEXTUREUSAGE_COLOR_TARGET,
                                                   width, height)
                          : nullptr;
+                if (on && n == after_waiting)
+                    SDL_WaitForGPUIdle(device);
+                if (on && n == settled)
+                    platform::settle_targets(device, {on});
                 SDL_GPUCommandBuffer* cmd = on && (over || !lays) ? begin() : nullptr;
                 content::image got;
                 if (cmd) {
@@ -342,7 +350,7 @@ struct fresh_targets {
                     return out;
             }
             ++out.rounds;
-        } while (SDL_GetTicksNS() < until);
+        } while (out.rounds < least || SDL_GetTicksNS() < until);
         return out;
     }
 

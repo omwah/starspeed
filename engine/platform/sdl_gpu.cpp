@@ -953,6 +953,7 @@ core::result<void> sdl_gpu_surface::size_layer(int width, int height) {
         release_layer();
         return std::unexpected(why);
     }
+    settle_targets(device_, {colour_});
     layer_w_ = width;
     layer_h_ = height;
     return {};
