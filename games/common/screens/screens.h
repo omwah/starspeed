@@ -1741,6 +1741,8 @@ public:
     std::uint64_t run_hash() const override { return sim_->hash(); }
     /// Whether it is a practice fight.
     bool practice() const { return practice_; }
+    /// Whether no game is saved or loaded now, as there is fighting.
+    bool save_refused() const;
     screen_action open_page(screen_context& ctx, std::unique_ptr<screen> page) override;
     /// The engine room of the ship in this cockpit, as the room's key opens it (null: not now, or
     /// the game has none). It goes over the cockpit, or over what is over that.
@@ -2007,7 +2009,6 @@ protected:
     static int in_power(long long speed, int percent);
     void recharge_weapons(int ticks);
     void probe_arrives();
-    bool save_refused() const;  ///< no saving or loading once there is fighting
     bool underway() const;      ///< in the drive, going into it or coming out of it
     bool craft_out() const;     ///< a craft is flown or a probe is out
     bool probe_flying_ = false; ///< a probe has left and has not yet arrived

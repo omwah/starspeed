@@ -539,6 +539,9 @@ TEST(lua_form, a_form_that_holds_keeps_escape_for_the_pause_menu) {
         }
         ASSERT_EQ(s.screens().top()->name(), "pause_menu");
         EXPECT_EQ(s.screens().size(), depth + 1);
+        EXPECT_FALSE(
+            dynamic_cast<screens::cockpit_menu_screen&>(*s.screens().top()).items().at(2).dim)
+            << "a game may be loaded";
         s.tap("key:escape");
         s.tick();
         ASSERT_TRUE(p.form()) << "the menu closed, the page is as it was";
@@ -560,6 +563,41 @@ TEST(lua_form, a_form_that_holds_keeps_escape_for_the_pause_menu) {
         s.tap("key:u");
         EXPECT_EQ(s.screens().size(), depth - 1);
     }
+}
+
+TEST(lua_form, the_pause_menu_over_a_form_opened_in_a_fight_loads_no_game) {
+    // (A page's key works in a fight too, where the cockpit's own menu refuses to load.)
+    const auto dir = test_files::temp_root() / "lua_form_hold_in_a_fight";
+    fs::remove_all(dir);
+    fs::copy(fs::path(STARSPEED_SOURCE_DIR) / "packs/examples/small-flight", dir,
+             fs::copy_options::recursive);
+    std::ofstream(dir / "scripts/raiders.lua", std::ios::app) << R"(
+starspeed.page("t", function() return {kind = "form", hold = true, items = {{button = "Go"}}} end)
+starspeed.register_action("mod.small-flight.t", {"key:u"}, "chart", "t")
+)";
+    auto recording = text_of(dir / "recordings/fight.input");
+    recording.erase(recording.find("1200 down"));
+    played p(dir, "hold_in_a_fight", recording + "1200 end\n");
+    ASSERT_TRUE(p.walk);
+    auto& s = *p.run.session;
+    const auto* const cockpit = dynamic_cast<screens::combat_screen*>(s.screens().top());
+    ASSERT_TRUE(cockpit) << p.walk->screen_name();
+    ASSERT_TRUE(cockpit->holds_a_fight());
+    s.tap("key:u");
+    s.tick();
+    ASSERT_TRUE(p.form());
+    s.tap("key:escape");
+    s.tick();
+    const auto* const menu = dynamic_cast<screens::cockpit_menu_screen*>(s.screens().top());
+    ASSERT_TRUE(menu);
+    EXPECT_EQ(menu->items().at(2).label, "Load game");
+    EXPECT_TRUE(menu->items().at(2).dim);
+    s.tap("key:down");
+    s.tap("key:down");
+    s.tap("key:return");
+    s.tick();
+    EXPECT_EQ(s.screens().top(), menu) << "no dialog opens";
+    EXPECT_FALSE(menu->note().empty());
 }
 
 TEST(lua_form, what_does_not_fit_on_the_page_is_told) {

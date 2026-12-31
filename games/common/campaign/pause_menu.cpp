@@ -48,7 +48,7 @@ campaign::make_pause_menu(std::shared_ptr<screens::combat_screen::assets::pause_
               std::pair{core::tr("pause_menu.load_game"), choice::load}}) {
             // (Loading is refused only in a battle; saving also where the game declares that it
             // may not be saved.)
-            if (asked->over_room && what == choice::load) {
+            if (!no_save && asked->over_room && what == choice::load) {
                 add(label, load_from_here);
                 continue;
             }

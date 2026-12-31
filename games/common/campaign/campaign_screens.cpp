@@ -1829,7 +1829,8 @@ std::unique_ptr<ui::screen> campaign::make_mod_page(screens::page_source source)
             auto asked = std::make_shared<screens::pause_request>();
             asked->over_room = true; // (nothing under the page carries out what is chosen)
             asked->may_save = false;
-            return pause_page(std::move(asked), false, false);
+            // (A page's key works in a fight too: no game is loaded there, as from the cockpit.)
+            return pause_page(std::move(asked), false, cockpit && cockpit->save_refused());
         };
     return std::make_unique<screens::mod_page_screen>(std::move(a), std::move(source),
                                                       std::move(forms));
