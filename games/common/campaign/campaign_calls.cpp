@@ -168,8 +168,8 @@ bool campaign::say_notice_now(std::string_view line) {
 }
 
 bool campaign::leave_notice(std::string_view line) {
-    const auto shown = cockpits().cockpit_shown().lock();
-    if (practising_ || (shown && *shown && (*shown)->practice())) {
+    const auto* const cockpit = cockpit_in_hand();
+    if (practising_ || (cockpit && cockpit->practice())) {
         if (practice_notices_.size() >= most_notices)
             return false;
         practice_notices_.emplace_back(line);

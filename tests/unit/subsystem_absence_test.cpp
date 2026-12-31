@@ -203,8 +203,11 @@ TEST(subsystem_absence, the_registry_leaves_out_what_it_is_told_and_keeps_it_as_
     // cockpit shown, no journey.
     EXPECT_TRUE(g.game()->subsystems().get<games::common::trade_subsystem>().prices().empty());
     EXPECT_FALSE(g.game()->subsystems().get<games::common::travel_subsystem>().journey().active);
-    EXPECT_TRUE(
-        g.game()->subsystems().get<games::common::fights_subsystem>().cockpit_shown().expired());
+    EXPECT_TRUE(g.game()
+                    ->subsystems()
+                    .get<games::common::fights_subsystem>()
+                    .cockpit_pages_show()
+                    .expired());
     // The needs of the ones that are there are met.
     EXPECT_TRUE(parts.unmet_needs().empty());
 }

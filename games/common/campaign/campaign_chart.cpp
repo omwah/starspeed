@@ -620,7 +620,9 @@ screens::instrument_readings campaign::instruments() {
                                                           : static_cast<int>(kinds.size()),
                                             now.missiles);
     }
-    if (const auto shown = cockpits().cockpit_shown().lock()) {
+    // (These are drawn, and so not those of the cockpit the drive has led to in the original
+    // games.)
+    if (const auto shown = cockpits().cockpit_pages_show().lock()) {
         const int fuel = now.fuel;
         now = (*shown)->instruments();
         now.fuel = fuel;
@@ -2316,7 +2318,7 @@ std::unique_ptr<ui::screen> campaign::put_ship_at(entt::entity to) {
         cockpit->give_way();
     // (It is no more the one there is: a handler of what follows that docks the ship, or says a
     // line, means the one to come.)
-    cockpits().cockpit_shown().reset();
+    cockpits().cockpit_pages_show().reset();
     cockpits().cockpit_come_to().reset();
     held_at_.reset();
     berth_ahead_.reset();

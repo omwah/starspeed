@@ -658,7 +658,7 @@ std::unique_ptr<ui::screen> campaign::make_combat(int species, int level, bool a
                 // games' pages are drawn as they were without it.)
                 if (const auto* const there = dynamic_cast<screens::combat_screen*>(next->get()))
                     (data().fight_world.world == combat::fight_world::kind::wide
-                         ? cockpits().cockpit_shown()
+                         ? cockpits().cockpit_pages_show()
                          : cockpits().cockpit_come_to()) = there->watch();
                 return std::move(*next);
             };
@@ -1191,7 +1191,7 @@ std::unique_ptr<ui::screen> campaign::make_combat(int species, int level, bool a
         };
     }
     auto cockpit = ext::service_ref<screens::cockpit_maker>(*services_)->make(std::move(a), rng_);
-    cockpits().cockpit_shown() = cockpit->watch();
+    cockpits().cockpit_pages_show() = cockpit->watch();
     if (const auto saved = std::exchange(saved_call_, std::nullopt);
         saved && system != entt::null && system == saved->system && holds_live_calls())
         cockpit->hold_call(make_live_call(system, *cockpit, &*saved));
@@ -1881,8 +1881,9 @@ campaign::make_file_dialog(bool saving, std::shared_ptr<std::unique_ptr<ui::scre
     a.backdrop = menu.backdrop;
     a.view = menu.view;
     a.font = menu.layout.over_cockpit() ? message_font_ : menu.font;
-    // (From the first menu there is no cockpit under the dialog: it shows what that menu does.)
-    a.instruments = cockpits().cockpit_shown().expired() ? menu.instruments : instruments();
+    // (From the first menu there is no cockpit under the dialog: it shows what that menu does. So
+    // it does over the cockpit the drive has led to in the original games.)
+    a.instruments = cockpits().cockpit_pages_show().expired() ? menu.instruments : instruments();
     // (A game that has a pilot shows each saved game's pilot beside it.)
     if (const auto page = content_->pilot())
         a.note = [this, page](const std::string& name) { return saved_pilot(name); };

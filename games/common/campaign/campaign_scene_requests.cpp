@@ -94,10 +94,9 @@ std::string campaign::room_save_refusal() const {
     // fleet near or closing, the drive's rush. A load would come back without them.)
     if (travelling().journey().active)
         return no();
-    if (const auto shown = cockpits().cockpit_shown().lock())
-        if (const auto* const cockpit = *shown;
-            cockpit && (cockpit->may_fight() || cockpit->driving() || cockpit->coming_in()))
-            return no();
+    if (const auto* const cockpit = cockpit_in_hand();
+        cockpit && (cockpit->may_fight() || cockpit->driving() || cockpit->coming_in()))
+        return no();
     return {};
 }
 

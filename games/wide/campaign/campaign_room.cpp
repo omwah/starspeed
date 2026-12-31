@@ -117,10 +117,10 @@ std::optional<content::image> wide_campaign_scenes::outside_of(campaign& game,
     const bool elsewhere = !window.system.empty() && lower(window.system) != lower(here);
     // The flight that waits under the room, as it stands.
     if (!elsewhere)
-        if (const auto shown = self->cockpits().cockpit_shown().lock(); shown && *shown)
-            if (auto* const flight = dynamic_cast<screens::wide_combat_screen*>(*shown))
-                if (auto made = flight->outside_picture(window.on, place))
-                    return made;
+        if (auto* const flight =
+                dynamic_cast<screens::wide_combat_screen*>(self->cockpit_in_hand()))
+            if (auto made = flight->outside_picture(window.on, place))
+                return made;
     // With no flight, or none there: the system with nobody in it, the ship at the port that
     // holds it or else where a ship arrives.
     if (elsewhere && window.on == "ship")
@@ -516,8 +516,8 @@ std::unique_ptr<ui::screen> wide_campaign_scenes::room_screen_of(campaign& game,
                 if (!refusal.empty())
                     return nullptr;
                 // (Over a cockpit, the ship is saved as that has it now, as a save there does.)
-                if (const auto shown = self->cockpits().cockpit_shown().lock(); shown && *shown)
-                    self->take_ship_of(**shown);
+                if (const auto* const cockpit = self->cockpit_in_hand())
+                    self->take_ship_of(*cockpit);
                 hooks::screen_args at;
                 at.system = self->ship_system();
                 // (Member by member: MSVC does not take the braced form here.)

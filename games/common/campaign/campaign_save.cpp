@@ -126,10 +126,9 @@ std::string campaign::docked_port_name() {
     if (held_at_) {
         if (held_at_->system == here)
             port = held_at_->port;
-    } else if (const auto shown = cockpits().cockpit_shown().lock()) {
-        if (const auto* const cockpit = *shown)
-            if (const auto held = cockpit->docked_at())
-                port = held->port;
+    } else if (const auto* const cockpit = cockpit_in_hand()) {
+        if (const auto held = cockpit->docked_at())
+            port = held->port;
     }
     if (port.empty())
         return {};
@@ -189,15 +188,14 @@ bool campaign::dock_ship(std::string_view port_name, std::string& why) {
                        {printable(std::string(port_name))});
         return false;
     }
-    if (const auto shown = cockpits().cockpit_shown().lock())
-        if (auto* const cockpit = *shown) {
-            if (cockpit->may_fight() || cockpit->driving()) {
-                why = core::tr("campaign_save.ship_not_docked_because_fight");
-                return false;
-            }
-            if (cockpit->dock_now({port->body, port->port}))
-                return true;
+    if (auto* const cockpit = cockpit_in_hand()) {
+        if (cockpit->may_fight() || cockpit->driving()) {
+            why = core::tr("campaign_save.ship_not_docked_because_fight");
+            return false;
         }
+        if (cockpit->dock_now({port->body, port->port}))
+            return true;
+    }
     hold_next_at(*port, port_name);
     return true;
 }
@@ -334,7 +332,7 @@ void campaign::make_autosave() {
 bool campaign::autosave_over(ui::screen& shown, std::string& why) {
     autosaved_.reset();
     // (A cockpit under a page or a room: what it has sent out would be kept as spent.)
-    if (const auto below = cockpits().cockpit_shown().lock(); below && *below && (*below)->away())
+    if (const auto* const below = cockpit_in_hand(); below && below->away())
         return false;
     autosaving_ = true;
     shown.ask_to_save();
@@ -884,7 +882,7 @@ campaign::load_saved_game(const std::filesystem::path& file) {
         std::string why;
         // (A game loaded over a cockpit has no cockpit above the engine room it resumes in: the
         // old one goes with the game it was in.)
-        cockpits().cockpit_shown().reset();
+        cockpits().cockpit_pages_show().reset();
         cockpits().cockpit_come_to().reset();
         // (A room that is a checkpoint itself has nothing under it. One that is not entered again
         // leaves the game where a new one starts, with what the saved game holds.)

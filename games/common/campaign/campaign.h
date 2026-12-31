@@ -880,8 +880,10 @@ private:
     ship_access& ships() const { return ship_part(); }
     cockpit_access& cockpits() const { return fights_part(); }
     /// The cockpit that has the ship in hand, the one the drive has led to among them (null: none).
+    /// The one to ask but for what a page draws (see `cockpit_access::cockpit_pages_show`).
     screens::combat_screen* cockpit_in_hand() const {
-        for (const auto* const known : {&cockpits().cockpit_shown(), &cockpits().cockpit_come_to()})
+        for (const auto* const known :
+             {&cockpits().cockpit_pages_show(), &cockpits().cockpit_come_to()})
             if (const auto there = known->lock())
                 return *there;
         return nullptr;

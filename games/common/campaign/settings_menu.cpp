@@ -191,7 +191,8 @@ std::unique_ptr<ui::screen> campaign::make_settings_page(const std::string& titl
     screens::cockpit_menu_screen::assets a;
     if (!preferences_ || !menu_assets(a))
         return nullptr;
-    if (!cockpits().cockpit_shown().expired())
+    // (Drawn as the menu's own over the cockpit the drive has led to in the original games.)
+    if (!cockpits().cockpit_pages_show().expired())
         a.instruments = instruments();
     const auto shared = std::make_shared<std::vector<settings_line>>(std::move(lines));
     const auto kept = preferences_;
@@ -257,7 +258,8 @@ std::unique_ptr<ui::screen> campaign::make_keys_page(const std::string& title,
     screens::cockpit_menu_screen::assets a;
     if (!preferences_ || !menu_assets(a))
         return nullptr;
-    if (!cockpits().cockpit_shown().expired())
+    // (As in `make_settings_page`.)
+    if (!cockpits().cockpit_pages_show().expired())
         a.instruments = instruments();
     // (The window, hold, assist, thruster and Ctrl keys are offered only where the game has them.)
     const auto& world = data().fight_world;

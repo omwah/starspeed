@@ -33,8 +33,8 @@ public:
     std::vector<std::string_view> needs() const override { return {subsystem_names::ship}; }
 
     // The service the others use (see `cockpit_access`).
-    std::weak_ptr<screens::combat_screen* const>& cockpit_shown() override {
-        return cockpit_shown_;
+    std::weak_ptr<screens::combat_screen* const>& cockpit_pages_show() override {
+        return cockpit_pages_show_;
     }
     std::weak_ptr<screens::combat_screen* const>& cockpit_come_to() override {
         return cockpit_come_to_;
@@ -75,7 +75,7 @@ public:
 
 private:
     std::weak_ptr<screens::combat_screen* const>
-        cockpit_shown_; ///< the cockpit there is, while there is one
+        cockpit_pages_show_; ///< the one pages draw (see `cockpit_access`)
     std::weak_ptr<screens::combat_screen* const> cockpit_come_to_; ///< (see `cockpit_access`)
 };
 
