@@ -664,7 +664,8 @@ end
   choice, a talk (`r.talk`) and the trade page can be asked for in the room on top as in any.
 - A talk a room shows enters a room the same way, by its action `room:<name>`. In that room `r.talk` is an error, as in
   any room entered from a talk: two talks are never open at once.
-- The game is not saved while a room is over a room: the save key and Save game are refused with the game's own words,
+- The game is not saved while a room is over a room: the save key is refused with the game's own words, and so is Save
+  game, which the Pause menu shows greyed,
   and an automatic save waits, as in a page over a room. Loading a game works.
 - A room that cannot be entered ends the first with an error that says why. At most 8 rooms are open one over another.
 

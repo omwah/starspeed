@@ -850,6 +850,7 @@ ss.room("outer", { set = false }, function(r, args)
 end)
 ss.room("inner", { set = false }, function(r, args)
   r.set_var("given", args.n)
+  r.hold()
 end)
 ss.room("next", { set = false }, function(r, args) end)
 ss.room("deep", { set = false }, function(r, args)
@@ -872,6 +873,22 @@ end)
     EXPECT_EQ(w.variable("room.outer.after"), 0);
     EXPECT_FALSE(outer->at_rest());
     EXPECT_FALSE(w.run.game->room_save_refusal().empty()) << "no save in a room over a room";
+    // The Pause menu there shows Save game greyed, and says why where it is chosen all the same.
+    ASSERT_TRUE(w.to_rest());
+    ASSERT_TRUE(long_ebb_tests::press(*w.walk, "key:escape"));
+    const auto* const menu =
+        dynamic_cast<const games::screens::cockpit_menu_screen*>(screens.at(screens.size() - 1));
+    ASSERT_NE(menu, nullptr) << w.walk->screen_name();
+    ASSERT_GE(menu->items().size(), 3u);
+    EXPECT_EQ(menu->items()[1].label, "Save game");
+    EXPECT_TRUE(menu->items()[1].dim);
+    EXPECT_FALSE(menu->items()[2].dim) << "a game may be loaded";
+    ASSERT_TRUE(long_ebb_tests::press(*w.walk, "key:down"));
+    ASSERT_TRUE(long_ebb_tests::press(*w.walk, "key:return"));
+    ASSERT_EQ(w.walk->screen_name(), "pause_menu");
+    EXPECT_EQ(menu->note(), w.run.game->room_save_refusal());
+    ASSERT_TRUE(long_ebb_tests::press(*w.walk, "key:escape"));
+    ASSERT_EQ(w.walk->screen_name(), "room.inner");
     // Gone on to another from there, that one takes its place; left, the first goes on.
     w.room()->room().go_to({"next", {}, {}});
     ASSERT_TRUE(w.walk->run_ticks(3));

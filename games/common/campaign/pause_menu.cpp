@@ -59,8 +59,11 @@ campaign::make_pause_menu(std::shared_ptr<screens::combat_screen::assets::pause_
             }
             // (Not while there is a battle: the original's line says so. Nor where the game
             // declares that it may not be saved: its own words, else the same line.)
+            // (In a room, what its save key says there.)
+            const std::string refused_room = asked->over_room ? room_save_refusal() : std::string();
             const std::string refusal =
-                !no_save && !data().saving.refusal.empty()
+                !refused_room.empty() ? refused_room
+                : !no_save && !data().saving.refusal.empty()
                     ? data().saving.refusal
                     : (dialog_words_.size() > 3 ? dialog_words_[3] : std::string());
             add(

@@ -138,6 +138,9 @@ public:
                                                   std::shared_ptr<std::unique_ptr<ui::screen>> sink,
                                                   std::string& refusal)>
             files;
+        /// Whether the game may be saved in the room as it stands, for the Pause menu's Save game
+        /// (none: wherever it is at rest).
+        std::function<bool()> may_save;
         /// Makes the Pause menu over the room (or over a talk's page in it), which the leave key
         /// opens where the player is held in the room: it says in `asked` what was chosen as it
         /// closes. Null where the game has none (none: the key does nothing).

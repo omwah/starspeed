@@ -1720,7 +1720,7 @@ ui::screen_action screen::open_pause() {
         return ui::screen_action::none();
     paused_ = std::make_shared<screens::pause_request>();
     paused_->over_room = true;
-    paused_->may_save = at_rest();
+    paused_->may_save = at_rest() && (!assets_.may_save || assets_.may_save());
     if (auto menu = assets_.pause(paused_))
         return ui::screen_action::push(std::move(menu));
     paused_.reset();
