@@ -2194,6 +2194,20 @@ TEST(lightspeed_slice, a_script_opens_the_engine_room_of_the_cockpit_the_drive_l
         << "the room was that of the ship flown";
 }
 
+TEST(lightspeed_slice,
+     no_engine_room_of_the_games_own_copy_opens_over_the_cockpit_the_drive_led_to) {
+    // (As a talk's action opens it, `{open = "engine_room"}`: what was moved there would be lost as
+    // the cockpit gives its ship back.)
+    const auto dir = lightspeed_dir();
+    if (dir.empty())
+        GTEST_SKIP() << "STARSPEED_DATA has no Lightspeed directory";
+    flown_there there;
+    ASSERT_NO_FATAL_FAILURE(there.fly(dir, "starspeed_named_room_after_drive_test"));
+    EXPECT_EQ(there.game->make_named("engine_room", {}), nullptr);
+    there.session->screens().pop();
+    EXPECT_NE(there.game->make_named("engine_room", {}), nullptr) << "with no cockpit it opens";
+}
+
 TEST(lightspeed_slice, a_ship_a_script_moves_is_the_one_the_cockpit_the_drive_led_to_has) {
     const auto dir = lightspeed_dir();
     if (dir.empty())

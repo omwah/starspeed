@@ -170,7 +170,7 @@ std::unique_ptr<ui::screen> campaign::make_named(std::string_view name,
                                 data().one_table_offers.contains(table->second), table->second);
     }
     if (name == "engine_room") {
-        if (!cockpits().cockpit_shown().expired())
+        if (cockpit_in_hand())
             return nullptr; // (a cockpit has the ship in hand, and opens its own engine room)
         auto room = make_engine_room(*ships().player_model(), [this] {
             spares_into_hold();
