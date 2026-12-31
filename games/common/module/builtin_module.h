@@ -46,6 +46,12 @@ inline constexpr std::string_view common_module_id = "starspeed.common";
 /// The module a pack runs on when it names the common one (the wide side's: pack/pack_module.h).
 inline constexpr std::string_view pack_module_id = "starspeed.pack";
 
+/// The modules of the original games. A game that runs on one shows that game's own models, which
+/// true colour does not, so it stays on its palette unless it asks. (games/builtin_modules.cpp
+/// holds the names to the modules'.)
+inline constexpr std::string_view original_module_ids[] = {"starspeed.lightspeed",
+                                                           "starspeed.hyperspeed"};
+
 namespace common {
 /// The common module: the default rules, with `drawing` as the game's presentation and `makers` as
 /// what makes the cockpits of its fights and the other parts each side of the program makes.

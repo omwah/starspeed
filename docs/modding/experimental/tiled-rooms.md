@@ -83,7 +83,7 @@ A backdrop is drawn in full colour: `pictures/shop.png` is written as an RGB pic
   it: a layer with an Opacity under 100, a Tint Color or a Blend Mode is refused there.
 - No palette need be known.
 
-The game shows the picture in its own colours, whether or not its `game.toml` says `truecolour`; see
+The game shows the picture in its own colours, even where its `game.toml` says `truecolour = false`; see
 [a backdrop in full colour](rooms.md#a-backdrop-in-full-colour) for what the sprites and words are drawn in. The
 picture's file may be at most 64 MiB.
 

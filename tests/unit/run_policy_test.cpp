@@ -62,6 +62,16 @@ TEST(run_policy, a_pack_keeps_its_saved_games_apart_and_names_its_window) {
     EXPECT_EQ(policy->running_modules(nothing, {"a"}),
               (std::vector<std::string>{std::string(games::common_module_id),
                                         std::string(games::pack_module_id)}));
+    // (As one with no [display] is read: in true colour, and still in that window.)
+    manifest.display = games::pack::pack_display{};
+    manifest.display->truecolour = true;
+    manifest.display->own_size = false;
+    policy = games::host::make_pack_run_policy(manifest);
+    EXPECT_FALSE(policy->picture());
+    // (A benchmark gives it a size, which is then its own.)
+    EXPECT_TRUE(policy->set_picture_size(1280, 720));
+    ASSERT_TRUE(policy->picture());
+    EXPECT_EQ(policy->picture()->width, 1280);
     manifest.display = games::pack::pack_display{};
     manifest.display->width = 640;
     manifest.display->height = 360;

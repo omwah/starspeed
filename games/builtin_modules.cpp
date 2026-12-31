@@ -125,6 +125,9 @@ std::span<const script::lua_world* const> builtin_script_worlds() {
 #endif
 }
 
+static_assert(original_module_ids[0] == lightspeed::module_id &&
+              original_module_ids[1] == hyperspeed::module_id);
+
 std::span<const builtin_module> builtin_modules() {
     static const builtin_module modules[] = {
         {common_module_id, load_common_module, false, common_scripts},

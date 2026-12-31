@@ -176,12 +176,16 @@ core::result<pack_manifest> read_pack_manifest(std::string_view text,
     const auto* api = table.get("api");
     if (!api || !api->is_integer() || api->as_integer()->get() != 1)
         return core::fail(core::errc::invalid, core::tr("pack_manifest.game_toml_api_must_1"));
-    // A game of the common module is in true colour from this format on, unless it says it is not.
-    // (One on an original game's module shows that game's own models, which true colour does not.)
+    // A game is in true colour, whatever its format, unless it says it is not. (One on an original
+    // game's module shows that game's own models, which true colour does not: it is where it asks.)
     const bool full_colour =
-        out.format >= full_colour_default_format && out.runs_on == common_module_id;
-    if (full_colour)
-        out.display.emplace().truecolour = true;
+        std::ranges::find(original_module_ids, std::string_view(out.runs_on)) ==
+        std::end(original_module_ids);
+    if (full_colour) {
+        auto& unsaid = out.display.emplace();
+        unsaid.truecolour = true;
+        unsaid.own_size = false;
+    }
     if (const auto* shown = table.get("display")) {
         const auto* t = shown->as_table();
         if (!t)

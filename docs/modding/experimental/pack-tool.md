@@ -113,7 +113,7 @@ is clean has none. It reads and judges:
   picture is a problem too, and one of another shape than the palette picture or coarser than it is a warning.
   A part of a form's skin, or the `sheet` of `rules/fight_effects.json`, that is in full colour in a pack that does not
   say `format = 11` or later is a problem (one of the cockpit's needs `format = 12`), and so is a picture of [the ending](layouts-ending.md#an-ending-in-full-colour).
-  In a game without `truecolour = true`, and with no room or sprite in full colour, such an ending is a warning: it is
+  In a game that says `truecolour = false`, and with no room or sprite in full colour, such an ending is a warning: it is
   shown in the nearest colours. So is a
   `pictures/ending.png` in full colour in a pack that has no palette for the colour numbers of its layout. A
   `pictures/ending_glow.png` that is not in full colour or not as large as `pictures/ending.png`, and a scene an outcome

@@ -815,7 +815,8 @@ TEST(pack_manifest, reads_how_the_game_is_shown_and_refuses_what_is_wrong_with_i
     const std::string head = "id = \"x\"\nname = \"x\"\napi = 1\n";
     const auto none = games::pack::read_pack_manifest(head);
     ASSERT_TRUE(none) << none.error().message;
-    EXPECT_FALSE(none->display) << "the original games' window unless the game says";
+    ASSERT_TRUE(none->display);
+    EXPECT_FALSE(none->display->own_size) << "the original games' window unless the game says";
 
     const auto shown = games::pack::read_pack_manifest(
         head +
@@ -829,12 +830,13 @@ TEST(pack_manifest, reads_how_the_game_is_shown_and_refuses_what_is_wrong_with_i
     EXPECT_EQ(shown->options.find("display"), std::string::npos);
     EXPECT_NE(shown->options.find("save_layout"), std::string::npos);
 
-    // What is left out is the original games' picture, in the original games' colours.
+    // What is left out is the original games' size, in true colour.
     const auto part = games::pack::read_pack_manifest(head + "[display]\nwidth = 640\n");
     ASSERT_TRUE(part) << part.error().message;
     EXPECT_EQ(part->display->width, 640);
     EXPECT_EQ(part->display->height, 200);
-    EXPECT_FALSE(part->display->truecolour);
+    EXPECT_TRUE(part->display->truecolour);
+    EXPECT_TRUE(part->display->own_size);
 
     // Soft text is on and the window's smoothing off unless the game says.
     EXPECT_TRUE(shown->display->soft_text);

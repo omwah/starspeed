@@ -372,7 +372,7 @@ leave, it takes the default). Nothing else of the room is pointed at meanwhile.
 are as large as the words on the game's [default pages](packs.md#the-pages-a-pack-gets-by-default), however fine the room's
 units are (to the nearest quarter of the font's size): in a 1280 by 720 game a room of 1280 by 720 units has letters as many pixels high as one of 640 by 360. So a room
 finer than the pages has its letters take more of its units: count on that for a caption's place and a box's `w`. A room as coarse as
-the pages, or coarser, has them as the font is cut. So have a game without `truecolour`,
+the pages, or coarser, has them as the font is cut. So have a game with `truecolour = false` or with no `[display]`,
 a game that runs on a module of its own, which has no default pages, and words in a `font` that the room's set file, a box or a caption names: it is drawn as cut, its measures in the room's units.
 
 **The boxes.** The words are in the default talk page's words box: a panel with a frame, the speaker's name on its
@@ -1036,10 +1036,10 @@ colour they have. Nothing is said in the set file: the picture `pictures/<backdr
 pixel is shown in its own colour, by a graphics card and without one, and everything of the room is drawn over it as
 over any other backdrop: windows, actors, walk-behinds, particles, words and photo mode.
 
-- **The game need not say `truecolour`** (under `[display]` in `game.toml`, see [the
-  display](packs.md#the-window-and-the-picture-display)). One that does not shows the backdrop in its own colours all the
+- **A game may say `truecolour = false`** (under `[display]` in `game.toml`, see [the
+  display](packs.md#the-window-and-the-picture-display)). It shows the backdrop in its own colours all the
   same, a pixel to a unit, and is drawn as before everywhere else: its pages, its letters and its rooms on the palette
-  do not change. It still has none of what `truecolour` brings, such as [particles](#particles).
+  do not change. It has none of what true colour brings, such as [particles](#particles).
 - **The palette of the rest** is the game's (that of [the colours file](packs.md#the-colours-file-coloursjson) and of the picture behind the menus): the sprites, the room's `colour` and
   the words are drawn in it. Where the colours file is all there is, the entries it does not give are those of the first
   object's sprite that has a palette. A sprite may be [in full colour](sprites.md#a-sprite-in-full-colour) too, with a soft shadow of
