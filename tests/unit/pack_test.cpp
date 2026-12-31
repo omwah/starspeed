@@ -894,6 +894,32 @@ TEST(pack_manifest,
     EXPECT_EQ(services.chain<games::present::presentation>().size(), 1u);
 }
 
+// (What asks the presentation leaves the pictures in full colour where it says so; what draws asks
+// the renderer.)
+TEST(pack_manifest, a_presentation_says_full_colour_where_its_renderer_draws_it) {
+    for (const bool truecolour : {false, true})
+        for (const bool full_sprite : {false, true}) {
+            auto source = std::make_unique<vfs::memory_source>();
+            if (full_sprite) {
+                std::vector<std::uint8_t> png(26);
+                png[25] = 6; // (an RGBA picture's kind, where its header has it)
+                source->add("sprites/warden.json", R"({"sheet": "warden.png"})");
+                source->add("sprites/warden.png", png);
+            }
+            vfs::vfs files;
+            files.mount("pack", std::move(source));
+            ext::registry services;
+            services.provide<games::present::presentation>(
+                "starspeed.common", games::present::make_original_presentation());
+            games::pack::pack_manifest manifest;
+            manifest.display = games::pack::pack_display{640, 360, truecolour};
+            games::pack::apply_display(services, manifest, &files);
+            const ext::service_ref<games::present::presentation> drawing(services);
+            EXPECT_EQ(drawing->draws_full_colour(), truecolour || full_sprite);
+            EXPECT_EQ(drawing->draws_full_colour(), drawing->make_renderer()->draws_full_colour());
+        }
+}
+
 namespace starspeed::games::common {
 void load_module(hooks::mod_host& host);
 }

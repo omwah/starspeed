@@ -3,6 +3,7 @@
 
 #include "core/error.h"
 #include "games/common/screens/cockpit_layout.h"
+#include "games/common/ui/colour_places.h"
 
 #include <string>
 #include <string_view>
@@ -13,7 +14,8 @@ namespace starspeed::games::screens {
 /// original games' value; a key it does not know, a value of the wrong kind or a number out of its
 /// range is refused, and so is a record any of whose places does not lie inside its space (see
 /// `docs/modding/experimental/layouts-cockpit.md`).
-core::result<cockpit_layout> read_cockpit_layout(std::string_view text, std::string_view file);
+core::result<cockpit_layout> read_cockpit_layout(std::string_view text, std::string_view file,
+                                                 const ui::own_colours& own = {});
 
 /// Why `layout` cannot be drawn (a place outside its space), or empty if it can.
 std::string cockpit_layout_problem(const cockpit_layout& layout);

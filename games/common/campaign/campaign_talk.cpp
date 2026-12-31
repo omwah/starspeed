@@ -6,6 +6,7 @@
 #include "games/common/campaign/world_vars.h"
 #include "games/common/hooks/game_data.h"
 #include "games/common/hooks/species_layout.h"
+#include "games/common/screens/page_draw.h"
 #include "games/common/world/species_ids.h"
 
 #include <algorithm>
@@ -1063,9 +1064,16 @@ std::unique_ptr<ui::screen> campaign::make_trade(int species, std::span<const st
     };
     // The original's page when the program has it; otherwise the slice's own.
     if (trade_part().trade_ui) {
-        if (!trade_part().trade_page)
-            trade_part().trade_page =
-                std::make_shared<const screens::trade_page>(*trade_part().trade_ui);
+        if (!trade_part().trade_page) {
+            auto page = *trade_part().trade_ui;
+            // (A display of 256 colours shows the pictures in the nearest of the page's.)
+            if (!draws_full_colour())
+                for (auto* const picture : {&page.sheet, &page.backdrop})
+                    if ((*picture)->format == content::pixel_format::rgba8)
+                        *picture = std::make_shared<const content::image>(
+                            screens::entries_nearest(**picture, page.palette, {}));
+            trade_part().trade_page = std::make_shared<const screens::trade_page>(std::move(page));
+        }
         // The species whose values the ship knows: those it has traded with (the original marks a
         // species' record as the page opens), and those a conversation has told it of.
         constexpr unsigned values_known = 12; // the byte of a species' record that says so
@@ -1150,9 +1158,21 @@ campaign::engine_room_screen_over(combat::ship_model& ship, std::function<void()
             ? !data().ship_layout || !ship_part().engine_ui->fits(*data().ship_layout).empty()
             : !ship.systems())
         return nullptr;
-    if (!ship_part().engine_room)
+    if (!ship_part().engine_room) {
+        // (What the display draws is known only now: the pictures were read before it was, and
+        // those in full colour are read again for a display of 256 colours.)
+        const auto& room = *ship_part().engine_ui;
+        const bool coloured =
+            room.view ||
+            std::ranges::any_of(std::array{room.sheet_a, room.sheet_b, room.fan_sheet},
+                                [](const auto& sheet) {
+                                    return sheet && sheet->format == content::pixel_format::rgba8;
+                                });
+        if (coloured && !draws_full_colour())
+            load_engine_room(false);
         ship_part().engine_room =
             std::make_shared<const screens::engine_room>(*ship_part().engine_ui);
+    }
     return std::make_unique<screens::engine_room_screen>(ship_part().engine_room, ship,
                                                          std::move(on_leave));
 }

@@ -269,7 +269,13 @@ void controls_test_screen::draw(ui::screen_context& ctx) {
     r.clear(0, static_cast<render::color_index>(skin().clear));
     if (skin().backdrop)
         r.draw_sprite({}, 0, 0, *skin().backdrop);
-    draw_view_over(r, kept_, skin().view.get(), {0, 0, setup_.space.width, setup_.space.height});
+    // (With nothing under it, a display of 256 colours shows it too, in the nearest.)
+    if (skin().view && !skin().backdrop)
+        kept_.draw(r, *skin().view, {0, 0, setup_.space.width, setup_.space.height},
+                   {.how = picture_look::fit::stretch});
+    else
+        draw_view_over(r, kept_, skin().view.get(),
+                       {0, 0, setup_.space.width, setup_.space.height});
     set_.draw(r, ctx.font, skin().looks);
 }
 

@@ -1,5 +1,7 @@
 #include "games/common/screens/cockpit_layout.h"
 
+#include "games/common/flight/palette_cycle.h"
+
 #include <algorithm>
 #include <cstddef>
 #include <cstdint>
@@ -55,6 +57,19 @@ const cockpit_layout& original_cockpit_layout() {
     // (The record's own values are the original games'.)
     static const cockpit_layout original{};
     return original;
+}
+
+std::bitset<256> changing_entries(const cockpit_layout& layout) {
+    std::bitset<256> out;
+    for (int i = 0; i < flight::palette_cycle::length; ++i)
+        out.set(static_cast<std::size_t>(layout.glow_first + i));
+    for (const int entry : layout.blink)
+        out.set(static_cast<std::size_t>(entry));
+    for (const auto& own : layout.own)
+        out.set(static_cast<std::size_t>(own.entry));
+    for (std::size_t i = first_ship_entry; i < out.size(); ++i)
+        out.set(i);
+    return out;
 }
 
 /// The palette entry nearest to the same colour at 55 per cent, among those darker than `entry`

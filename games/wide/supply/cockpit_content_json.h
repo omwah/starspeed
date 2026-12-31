@@ -4,6 +4,7 @@
 
 #include "core/error.h"
 #include "games/common/supply/cockpit_content.h"
+#include "games/common/ui/colour_places.h"
 
 #include <string>
 #include <string_view>
@@ -27,9 +28,12 @@ namespace starspeed::games::supply {
 ///    ASCII, none longer than 32 characters;
 ///  - `glow_shades`: at most six palette entries.
 ///
+/// A colour may be given as red, green and blue or by name too: `own` says how it is read.
+///
 /// A key not named here, a value of the wrong kind or out of range, or a list of the wrong length
 /// is refused, naming `where` and the place.
 core::result<cockpit_content> read_cockpit_content_json(std::string_view text,
-                                                        const std::string& where);
+                                                        const std::string& where,
+                                                        const ui::own_colours& own = {});
 
 } // namespace starspeed::games::supply

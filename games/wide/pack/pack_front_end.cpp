@@ -53,6 +53,13 @@ sequence::picture_source pictures_of(common::campaign& game) {
     return [&game](std::string_view name) { return game.content_of_game().picture(name); };
 }
 
+/// The game's colours, for a page whose picture brings none. (Ones that cannot be read have stopped
+/// the game already.)
+std::optional<content::palette> colours_of(common::campaign& game) {
+    const auto colours = game.content_of_game().game_colours();
+    return colours ? *colours : std::nullopt;
+}
+
 /// The screen of the 3D scene `name`, played with no arguments, as a menu line or a sequence's step
 /// plays it (null where it cannot be: the error stream says why).
 std::unique_ptr<ui::screen> scene3d_named(common::campaign& game, std::string_view name) {
@@ -159,8 +166,8 @@ std::unique_ptr<ui::screen> make_load_list(common::campaign& game, sequence::men
         }
         return out;
     };
-    return std::make_unique<sequence::menu_screen>(std::move(page), std::move(lines),
-                                                   pictures_of(game), game.menu_scheme());
+    return std::make_unique<sequence::menu_screen>(
+        std::move(page), std::move(lines), pictures_of(game), game.menu_scheme(), colours_of(game));
 }
 
 /// What choosing a line of a page does.
@@ -266,7 +273,7 @@ std::unique_ptr<ui::screen> make_page(const std::shared_ptr<front_state>& state,
                                       const sequence::menu_page& page) {
     return std::make_unique<sequence::menu_screen>(
         page, [state, page] { return lines_of(state, page); }, pictures_of(*state->campaign()),
-        state->campaign()->menu_scheme());
+        state->campaign()->menu_scheme(), colours_of(*state->campaign()));
 }
 
 class pack_front_end final : public common::port_front_end {

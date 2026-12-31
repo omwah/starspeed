@@ -484,6 +484,9 @@ void system_screen::draw(screen_context& ctx) {
         ui::install_image_palette(r, *picture_);
         if (L.picture->fitted)
             ui::install_ui_palette(r); // (the default page's colours are the toolkit's)
+    } else if (L.picture && picture_ && colours_) {
+        r.set_palette(0, colours_->colors);
+        ui::install_ui_palette(r);
     }
     std::vector<int> given;
     for (const int* const colour : system_view_colours(layout_))
@@ -506,9 +509,12 @@ void system_screen::draw(screen_context& ctx) {
     }
     // (A picture is drawn first, so that nothing the layout puts over it is hidden; a system the
     // ship has not been to has none.)
-    if (known && L.picture && !L.picture->fitted && picture_ &&
-        picture_->format == content::pixel_format::indexed8)
-        r.draw_sprite({}, L.picture->area.x, L.picture->area.y, *picture_);
+    if (known && L.picture && !L.picture->fitted && picture_) {
+        if (picture_->format == content::pixel_format::indexed8)
+            r.draw_sprite({}, L.picture->area.x, L.picture->area.y, *picture_);
+        else // (one in full colour has its own size, and is made to fit the area)
+            kept_picture_.draw(r, *picture_, L.picture->area);
+    }
     const int name_w = r.text_width(font, s.name);
     draw_in(std::max(L.title.x, L.title.x + (L.title.width - name_w) / 2), L.title.y, s.name,
             c.highlight);

@@ -143,4 +143,25 @@ struct fight_effects {
     friend bool operator==(const fight_effects&, const fight_effects&) = default;
 };
 
+/// Puts what `entry_of` gives for each colour of `effects` in its place.
+template <typename Entry> void replace_colours(fight_effects& effects, const Entry& entry_of) {
+    const auto each = [&](std::vector<int>& colours) {
+        for (int& colour : colours)
+            colour = entry_of(colour);
+    };
+    for (auto* const side : {&effects.dealt, &effects.taken})
+        for (auto& by_result : *side)
+            for (auto& look : by_result)
+                each(look.colours);
+    for (auto& look : effects.destroyed) {
+        for (auto* const colours :
+             {&look.flash_colours, &look.shell_colours, &look.ember_colours, &look.spark_colours})
+            each(*colours);
+        look.piece_colour = entry_of(look.piece_colour);
+    }
+    for (int* const colour : {&effects.viewport.flash_colour, &effects.viewport.scorch_colour,
+                              &effects.viewport.crack_colour})
+        *colour = entry_of(*colour);
+}
+
 } // namespace starspeed::games::combat

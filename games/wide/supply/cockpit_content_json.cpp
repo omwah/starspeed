@@ -2,6 +2,7 @@
 
 #include "core/json_fault.h"
 #include "core/words.h"
+#include "games/common/sequence/front_json.h"
 #include "games/wide/supply/hit_boxes_json.h"
 
 #include <algorithm>
@@ -26,7 +27,7 @@ using nlohmann::json;
 /// Notes the first thing wrong in a file, as a message naming the file and the place.
 class reader {
 public:
-    explicit reader(const std::string& where) : where_(where) {}
+    reader(const std::string& where, const ui::own_colours& own) : where_(where), own_(own) {}
 
     bool failed() const { return !error_.empty(); }
     core::error error() const { return {core::errc::invalid, where_ + ": " + error_}; }
@@ -58,6 +59,20 @@ public:
             return fail(place, core::tr("cockpit_content_json.must_whole_number_from",
                                         {std::to_string(low), std::to_string(high)}));
         out = v.get<long long>();
+        return true;
+    }
+    /// A colour: a palette entry, or one that is put in one.
+    bool colour(const json& v, int& out, const std::string& place) {
+        std::string why;
+        // (Told of by its key: the last name in quotes of the place.)
+        const auto end = place.rfind('\''), start = end ? place.rfind('\'', end - 1) : end;
+        const auto key = start == std::string::npos || end == std::string::npos
+                             ? std::string("colour")
+                             : place.substr(start + 1, end - start - 1);
+        const auto read = sequence::colour_of(v, key, 0, own_.names, why);
+        if (!read)
+            return fail(place, why);
+        out = !ui::is_own_colour(*read) ? *read : (own_.entry ? own_.entry(*read) : 0);
         return true;
     }
     /// A plain name: letters, digits, '.', '-' and '_', not beginning with '.'.
@@ -102,6 +117,7 @@ public:
 
 private:
     std::string where_, error_;
+    const ui::own_colours& own_;
 };
 
 /// A list at `key` of `in`, if there is one: its elements, or null.
@@ -311,9 +327,8 @@ bool read_scenery_models(reader& r, const json& v, cockpit_content& out) {
             const auto* a = list_at(body, key);
             if (!a)
                 continue;
-            if (!r.whole(*a, 0, 255, n, where + " '" + key + "'"))
+            if (!r.colour(*a, *to, where + " '" + key + "'"))
                 return false;
-            *to = static_cast<int>(n);
         }
         // (A system is named in lower case: a name in capitals is read as that name.)
         if (!models.places.emplace(lower_case(name), std::move(place)).second)
@@ -522,9 +537,9 @@ bool read_scenery_second(reader& r, const json& v, cockpit_content& out) {
             place.turned = static_cast<int>(n);
         }
         if (const auto* a = list_at(body, "radar_colour")) {
-            if (!r.whole(*a, 0, 255, n, core::tr("cockpit_content_json.radar_colour", {where})))
+            if (!r.colour(*a, place.radar_colour,
+                          core::tr("cockpit_content_json.radar_colour", {where})))
                 return false;
-            place.radar_colour = static_cast<int>(n);
         }
         if (const auto* a = list_at(body, "body_mass")) {
             if (!r.whole(*a, 0, 2147483647, n, core::tr("cockpit_content_json.body_mass", {where})))
@@ -686,9 +701,9 @@ bool read_scenery_sky(reader& r, const json& v, cockpit_content& out) {
                 body.mass_shift = static_cast<int>(n);
             }
             if (const auto* a = list_at(*b, "radar_colour")) {
-                if (!r.whole(*a, 0, 255, n, core::tr("cockpit_content_json.radar_colour", {here})))
+                if (!r.colour(*a, body.radar_colour,
+                              core::tr("cockpit_content_json.radar_colour", {here})))
                     return false;
-                body.radar_colour = static_cast<int>(n);
             }
             const bool is_world = std::string_view(which) == "world";
             if (!is_world && !s.sun.present)
@@ -734,10 +749,18 @@ bool read_stars(reader& r, const json& v, cockpit_content& out) {
     if (!r.keys(v, {"colours", "speeds", "vga_ramp"}, "'stars'"))
         return false;
     flight::starfield::tables t;
-    if (const auto* c = list_at(v, "colours");
-        c && !r.numbers(*c, t.colours.size(), 0, 255, t.colours.data(),
-                        core::tr("cockpit_content_json.stars_colours")))
-        return false;
+    if (const auto* c = list_at(v, "colours")) {
+        const auto place = core::tr("cockpit_content_json.stars_colours");
+        if (!c->is_array() || c->size() != t.colours.size())
+            return r.fail(place, core::tr("cockpit_content_json.must_list_drawn_colours",
+                                          {std::to_string(t.colours.size())}));
+        for (std::size_t i = 0; i < t.colours.size(); ++i) {
+            int entry = 0;
+            if (!r.colour((*c)[i], entry, place + " " + std::to_string(i)))
+                return false;
+            t.colours[i] = static_cast<std::uint8_t>(entry);
+        }
+    }
     if (const auto* s = list_at(v, "speeds");
         s && !r.numbers(*s, t.speeds.size(), -32768, 32767, t.speeds.data(),
                         core::tr("cockpit_content_json.stars_speeds")))
@@ -753,7 +776,7 @@ bool read_stars(reader& r, const json& v, cockpit_content& out) {
 }
 
 bool read_radar(reader& r, const json& v, cockpit_content& out) {
-    if (!r.keys(v, {"range", "box_width", "box_height", "mark_bodies"}, "'radar'"))
+    if (!r.keys(v, {"range", "box_width", "box_height", "mark_bodies", "colours"}, "'radar'"))
         return false;
     flight::radar::tables t;
     if (const auto* a = list_at(v, "range");
@@ -776,6 +799,19 @@ bool read_radar(reader& r, const json& v, cockpit_content& out) {
         if (!r.whole(*a, 0, 1, n, core::tr("cockpit_content_json.radar_mark_bodies")))
             return false;
         t.mark_bodies = static_cast<int>(n);
+    }
+    if (const auto* a = list_at(v, "colours")) {
+        auto& c = t.colours;
+        const std::string place = "'radar' 'colours'";
+        if (!r.keys(*a, {"rings", "near", "far", "friend", "missile", "ship"}, place))
+            return false;
+        for (const auto& [key, to] :
+             {std::pair{"rings", &c.rings}, std::pair{"near", &c.near_mark},
+              std::pair{"far", &c.far_mark}, std::pair{"friend", &c.friendly},
+              std::pair{"missile", &c.missile}, std::pair{"ship", &c.ship}})
+            if (const auto* one = list_at(*a, key);
+                one && !r.colour(*one, *to, place + " '" + key + "'"))
+                return false;
     }
     out.radar = t;
     return true;
@@ -832,8 +868,9 @@ bool read_lights(reader& r, const json& v, cockpit_content& out) {
 } // namespace
 
 core::result<cockpit_content> read_cockpit_content_json(std::string_view text,
-                                                        const std::string& where) {
-    reader r(where);
+                                                        const std::string& where,
+                                                        const ui::own_colours& own) {
+    reader r(where, own);
     const auto in = json::parse(text, nullptr, false);
     if (in.is_discarded())
         return std::unexpected(
@@ -854,6 +891,9 @@ core::result<cockpit_content> read_cockpit_content_json(std::string_view text,
     if (const auto* v = list_at(in, "full_colour");
         v && !r.plain_name(*v, out.full_colour, "'full_colour'"))
         return done();
+    // (A cockpit in full colour alone may be named by either key.)
+    if (out.picture.empty())
+        out.picture = std::exchange(out.full_colour, {});
     if (const auto* v = list_at(in, "bracket_picture");
         v && !r.plain_name(*v, out.bracket_picture, "'bracket_picture'"))
         return done();
@@ -913,11 +953,11 @@ core::result<cockpit_content> read_cockpit_content_json(std::string_view text,
             return done();
         }
         for (std::size_t i = 0; i < v->size(); ++i) {
-            long long n = 0;
-            if (!r.whole((*v)[i], 0, 255, n,
-                         core::tr("cockpit_content_json.glow_shades", {std::to_string(i)})))
+            int entry = 0;
+            if (!r.colour((*v)[i], entry,
+                          core::tr("cockpit_content_json.glow_shades", {std::to_string(i)})))
                 return done();
-            out.glow_shades.push_back(static_cast<int>(n));
+            out.glow_shades.push_back(entry);
         }
     }
     return done();

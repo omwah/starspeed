@@ -148,12 +148,16 @@ core::result<layout> read(const json& in, const std::string& file, bool own_ship
     const auto* pictures =
         object("pictures", {"backdrop", "full_colour", "sheet_a", "sheet_b", "fans"});
     if (!pictures ||
-        !r.words(*pictures, "backdrop", out.pictures.backdrop, "pictures", true, true) ||
+        !r.words(*pictures, "backdrop", out.pictures.backdrop, "pictures",
+                 !pictures->contains("full_colour"), true) ||
         !r.words(*pictures, "sheet_a", out.pictures.sheet_a, "pictures", true, true) ||
         !r.words(*pictures, "sheet_b", out.pictures.sheet_b, "pictures", true, true) ||
         !r.words(*pictures, "fans", out.pictures.fans, "pictures", false, true) ||
         !r.words(*pictures, "full_colour", out.pictures.full_colour, "pictures", false, true))
         return failed();
+    // (One in full colour with nothing under it is the backdrop itself.)
+    if (out.pictures.backdrop.empty())
+        out.pictures.backdrop = std::exchange(out.pictures.full_colour, {});
     const auto* font = object("font", {"name", "index"});
     if (!font || !r.words(*font, "name", out.text_font.name, "font", true, true) ||
         !r.number(*font, "index", 0, 15, out.text_font.index, "font"))

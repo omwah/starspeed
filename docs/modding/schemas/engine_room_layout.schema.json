@@ -12,7 +12,8 @@
       "description": "The pictures by name (pictures/<name>.png): the backdrop, whose palette is the room's, the two sheets the others are cut from and, in a record with 'fans', the picture their frames are cut from.",
       "type": "object",
       "additionalProperties": false,
-      "required": ["backdrop", "sheet_a", "sheet_b"],
+      "required": ["sheet_a", "sheet_b"],
+      "anyOf": [{"required": ["backdrop"]}, {"required": ["full_colour"]}],
       "properties": {
         "backdrop": {"$ref": "#/$defs/name"},
         "full_colour": {"description": "pictures/<full_colour>.png, an RGB or RGBA picture drawn over the backdrop and as large as it, in a game drawn in full colour. Pack format 11 brought it.", "$ref": "#/$defs/name"},

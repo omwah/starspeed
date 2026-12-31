@@ -1,7 +1,6 @@
 #pragma once
-// The pictures of a pack that the game can draw only as palette pictures, and those given in full
-// colour all the same: the pixels of a dial or a craft's panel are taken as colour numbers, so one
-// of red, green and blue would be drawn as noise.
+// The pictures of a pack that the game cannot draw; and the pictures a cockpit's layout names, for
+// what judges them.
 
 #include "core/error.h"
 #include "games/common/screens/cockpit_layout.h"
@@ -20,22 +19,20 @@ struct picture_fault {
     core::error error() const;
 };
 
-/// The faults of the cockpit's pictures (its own, the missile's panel with the target's bracket,
-/// the dials' and the crafts' panels) and of the trading page's, as `content` names them and
-/// `files` has them. A picture that is not there or cannot be read is told of elsewhere. Only the
-/// files' headers are looked at, so this takes no time to speak of.
+/// The faults of the trading page's pictures, as `content` names them and `files` has them. A
+/// picture that is not there or cannot be read is told of elsewhere. Only the files' headers are
+/// looked at, so this takes no time to speak of.
 std::vector<picture_fault> palette_picture_faults(const vfs::vfs& files,
                                                   const supply::content_source& content);
 
-/// The same of the dials of the cockpit layout `layout`, read from `file`.
-std::vector<picture_fault> dial_picture_faults(const vfs::vfs& files,
-                                               const screens::cockpit_layout& layout,
-                                               const std::string& file);
-
-/// The same of a picture (`pictures/<name>.png`) that a 3D scene's cockpit names at `place` of
-/// `file` to be drawn around its instruments.
-std::vector<picture_fault> cockpit_picture_faults(const vfs::vfs& files, const std::string& name,
-                                                  const std::string& file,
-                                                  const std::string& place);
+/// A picture a layout names, with the file and the place in it.
+struct named_picture {
+    std::string file, place, name;
+    enum class part { whole, dial, glow } what = part::whole; ///< (whole: as large as the space)
+};
+/// The pictures the cockpit layout `layout`, read from `file`, names: its dials', its glows' and
+/// its crafts'.
+std::vector<named_picture> cockpit_pictures(const screens::cockpit_layout& layout,
+                                            const std::string& file);
 
 } // namespace starspeed::games::pack

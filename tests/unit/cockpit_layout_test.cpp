@@ -185,8 +185,8 @@ TEST(cockpit_layout,
               "layouts/cockpit.json: missile: there is nothing called 'flash'");
     EXPECT_EQ(refused(R"({"window": {"x": "left"}})"),
               "layouts/cockpit.json: window: 'x' must be a whole number from 0 to 4096");
-    EXPECT_EQ(refused(R"({"sight_colour": 256})"),
-              "layouts/cockpit.json: 'sight_colour' must be a whole number from 0 to 255");
+    EXPECT_TRUE(refused(R"({"sight_colour": 256})")
+                    .starts_with("layouts/cockpit.json: 'sight_colour' must be a colour"));
     EXPECT_EQ(refused(R"({"star_field": [512, 100]})"),
               "layouts/cockpit.json: 'star_field' must be two whole numbers, each from 1 to 511");
     EXPECT_EQ(refused(R"({"window": {"x": 100}})"),
@@ -246,6 +246,7 @@ TEST(cockpit_layout, the_schema_names_exactly_the_keys_a_record_has) {
     moved.missile.show_charge = false, moved.missile.show_bars = false,
     moved.missile.show_name = false; // (and what a craft's panel shows)
     moved.crafts.push_back({2, moved.missile, "panel", "frame"});
+    moved.glows = {{"spot", {1, 2, 3, 4}, games::screens::cockpit_glow::kind::run, 2}};
     const auto written = nlohmann::json::parse(games::screens::write_cockpit_layout(moved));
     // Every object the record writes has the keys its schema's object names, and no other.
     const std::function<void(const nlohmann::json&, const nlohmann::json&, const std::string&)>

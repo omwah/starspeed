@@ -1303,8 +1303,13 @@ void screen::draw_craft_hud(ui::screen_context& ctx, const cockpit_record& cockp
     const auto& place = craft_place(cockpit);
     const int w = window.right + 1, h = window.bottom + 1;
     // The frame of a craft that has one (a canopy's struts) is over the view.
-    if (const auto* art = craft_art(cockpit); art && art->frame)
-        r.draw_sprite({}, 0, 0, *art->frame);
+    if (const auto* art = craft_art(cockpit); art && art->frame) {
+        if (art->frame->format == content::pixel_format::rgba8)
+            frames_kept_.draw(r, *art->frame, {0, 0, l.space.width, l.space.height},
+                              {.how = screens::picture_look::fit::stretch});
+        else
+            r.draw_sprite({}, 0, 0, *art->frame);
+    }
     screens::draw_sight(r, {}, (w + 1) / 2, (h + 1) / 2, false, frames_, l.sight_colour);
     if (place.show_radar) {
         flight::radar radar(screens::with_layout_ranges(l, assets_.cockpit.radar));
@@ -1734,8 +1739,21 @@ void screen::draw(ui::screen_context& ctx) {
     const auto* craft_panel = craft_pictures && craft_pictures->panel ? craft_pictures->panel.get()
                               : craft ? assets_.cockpit.missile_panel.get()
                                       : nullptr;
-    if (craft_panel)
-        compositor_.start_missile_panel(craft_panel->pixels, false, &craft_place(*record));
+    screens::cockpit_view* under = panel ? &panel->panel->view() : nullptr;
+    if (craft_panel) {
+        const auto& place = craft_place(*record);
+        const auto [made_view, fresh] = craft_views_.try_emplace(cockpit);
+        if (fresh)
+            made_view->second = screens::cockpit_view(
+                craft_pictures && craft_pictures->panel ? craft_pictures->view
+                                                        : assets_.cockpit.missile_view,
+                craft_pictures && craft_pictures->panel ? craft_pictures->panel
+                                                        : assets_.cockpit.missile_panel,
+                {0, 0, l.space.width, place.view_h}, {});
+        under = &made_view->second;
+        under->begin();
+        compositor_.start_missile_panel(craft_panel->pixels, false, &place, under->alone());
+    }
     const bool looked_out = record && eye >= 0;
     const space3d::view_window window{left,
                                       top,
@@ -1778,7 +1796,7 @@ void screen::draw(ui::screen_context& ctx) {
     view3d.window = window;
     if (record && eye < 0) {
         // (The body looked out of has been taken out: nothing is seen but the sky.)
-        compositor_.show(r, panel ? &panel->panel->view() : nullptr);
+        compositor_.show(r, under);
         world.end();
     } else {
         const int from = eye >= 0 ? eye : 0;
@@ -1881,9 +1899,9 @@ void screen::draw(ui::screen_context& ctx) {
             pieces.hull_rise = std::clamp(readings->hull.value_or(100), 0, 100) * rise / 100;
             pieces.speed_rise = static_cast<int>(std::min<long long>(speed * rise / whole, 0x7FFF));
             pieces.charge_rise = std::clamp(readings->charge, 0, 100) * rise / 100;
-            compositor_.missile_gauges(*craft_panel, dark, pieces, &place);
+            compositor_.missile_gauges(*craft_panel, dark, pieces, &place, under);
         }
-        compositor_.show(r, panel ? &panel->panel->view() : nullptr);
+        compositor_.show(r, under);
         world.end();
         if (layered) {
             const core::stage_scope blending(core::stage::layer_blend);

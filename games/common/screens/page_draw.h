@@ -3,12 +3,15 @@
 // and the lines of ornament, and words in the colours of the game's scheme.
 
 #include "content/content.h"
+#include "core/layout.h"
 #include "games/common/ui/control_schemes.h"
 #include "render/renderer.h"
 
+#include <bitset>
 #include <cstdint>
 #include <functional>
 #include <map>
+#include <memory>
 #include <optional>
 #include <span>
 #include <string>
@@ -79,6 +82,32 @@ void draw_view_over(render::renderer& r, kept_pictures& kept, const content::ima
 /// `picture` in full colour, made from its palette's colours where it has one; entry 0 is as the
 /// palette has it, or (`clear_first`) clear.
 content::image in_full_colour(const content::image& picture, bool clear_first = false);
+
+/// `picture` (in full colour) in the entries of `colours` nearest to it, but for those of
+/// `changing` (`changing_entries`, for one that is seen in the cockpit) and the toolkit's, from
+/// 240.
+content::image entries_nearest(const content::image& picture, const content::palette& colours,
+                               const std::bitset<256>& changing);
+
+/// A picture as large as `space` in entries of `colours`, for what is put together byte by byte
+/// over `full`, a picture in full colour that has no palette picture: `full` in the entries
+/// nearest to it, for a display of 256 colours (no entry of `changing` is taken: their colours
+/// change). Where `unseen`, because the display draws full colour and `full` hides it, it is all
+/// entry 0, which leaves every other entry free.
+std::shared_ptr<const content::image>
+palette_companion(const content::image& full, const core::layout_space& space,
+                  const content::palette& colours, const std::bitset<256>& changing, bool unseen);
+
+/// A picture that a page is drawn over, as its two kinds: `entries` in a palette's, which the page
+/// is put together on, and `full` in full colour, seen in its place (null: none).
+struct laid_picture {
+    std::shared_ptr<const content::image> entries, full;
+};
+/// `picture` as a page of `space` takes it: a palette picture as it is, and one in full colour with
+/// its `palette_companion`.
+laid_picture lay_picture(std::shared_ptr<const content::image> picture,
+                         const core::layout_space& space, const content::palette& colours,
+                         bool unseen, const std::bitset<256>& changing = {});
 
 /// `part` of `picture` (in full colour) laid in a picture of `w` by `h` pixels, smoothed; `tall` is
 /// how many hundredths of its height a pixel of the page stands for (120 on the original games'

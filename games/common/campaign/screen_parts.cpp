@@ -2,7 +2,7 @@
 
 #include "core/words.h"
 #include "games/common/campaign/ending_text.h"
-#include "games/common/supply/picture_words.h"
+#include "games/common/screens/page_draw.h"
 
 #include <algorithm>
 #include <array>
@@ -13,32 +13,50 @@
 
 namespace starspeed::games::common {
 
-core::result<screens::engine_room::assets>
-engine_room_parts(const supply::content_source& content) {
+core::result<screens::engine_room::assets> engine_room_parts(const supply::content_source& content,
+                                                             bool full_colour) {
     const auto& from = content.engine_room();
     if (!from)
         return core::fail(core::errc::not_found, core::tr("screen_parts.there_no_engine_room"));
     screens::engine_room::assets a;
     static_cast<screens::engine_room_layout&>(a) = from->layout;
+    // (Colours that cannot be read have stopped the game already.)
+    const auto game = content.game_colours();
+    const auto colours = game && *game ? **game : content::palette{};
     const auto load = [&](const std::string& name) {
-        return name.empty() ? nullptr : content.picture(name);
+        auto read = name.empty() ? nullptr : content.picture(name);
+        if (read && !full_colour && read->format == content::pixel_format::rgba8)
+            read = std::make_shared<const content::image>(
+                screens::entries_nearest(*read, colours, {}));
+        return read;
     };
     for (auto [picture, name] :
-         {std::pair{&a.backdrop, &a.pictures.backdrop}, std::pair{&a.sheet_a, &a.pictures.sheet_a},
-          std::pair{&a.sheet_b, &a.pictures.sheet_b}})
+         {std::pair{&a.sheet_a, &a.pictures.sheet_a}, std::pair{&a.sheet_b, &a.pictures.sheet_b}})
         if (!(*picture = load(*name)))
             return core::fail(core::errc::invalid,
                               core::tr("screen_parts.picture_not_there_cannot_read", {*name}));
+    // (A backdrop in full colour is as large as the rest of the page, right and down of its place.)
+    auto laid = screens::lay_picture(
+        content.picture(a.pictures.backdrop),
+        {a.space.width - a.backdrop_at.x, a.space.height - a.backdrop_at.y, a.space.shape}, colours,
+        full_colour);
+    if (!laid.entries)
+        return core::fail(
+            core::errc::invalid,
+            core::tr("screen_parts.picture_not_there_cannot_read", {a.pictures.backdrop}));
+    a.backdrop = std::move(laid.entries);
     if (!a.pictures.fans.empty() && !(a.fan_sheet = load(a.pictures.fans)))
         return core::fail(
             core::errc::invalid,
             core::tr("screen_parts.picture_not_there_cannot_read", {a.pictures.fans}));
-    a.view = load(a.pictures.full_colour); // (without it the backdrop is seen)
+    // (Without either the backdrop is seen.)
+    a.view = a.pictures.full_colour.empty() ? nullptr : content.picture(a.pictures.full_colour);
+    if (!a.view)
+        a.view = std::move(laid.full);
     if (!a.backdrop->pal)
-        return core::fail(core::errc::invalid,
-                          core::tr("screen_parts.backdrop_pictures_png_room_takes",
-                                   {a.pictures.backdrop, supply::not_palette_words(*a.backdrop),
-                                    core::tr(supply::make_palette_words)}));
+        return core::fail(
+            core::errc::invalid,
+            core::tr("screen_parts.backdrop_pictures_png_room_takes", {a.pictures.backdrop}));
     const auto fonts = content.fonts(a.text_font.name);
     if (!fonts)
         return core::fail(core::errc::invalid, core::tr("screen_parts.font_cannot_read",

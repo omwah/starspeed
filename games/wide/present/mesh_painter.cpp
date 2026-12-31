@@ -2838,6 +2838,7 @@ public:
         return std::make_unique<chosen_painter>(meshes_, gpu_, detail_, glass_);
     }
     bool wants_gpu() const override { return true; }
+    bool draws_full_colour() const override { return true; }
     bool draws_meshes() const override { return static_cast<bool>(meshes_); }
     void use_gpu(std::shared_ptr<render::gpu_surface> gpu) override { *gpu_ = std::move(gpu); }
     void show_surface_detail(std::optional<bool> shown) override { *detail_ = as_choice(shown); }

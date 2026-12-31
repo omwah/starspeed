@@ -58,6 +58,9 @@ cockpit_panel::cockpit_panel(assets a, const content::palette& palette)
     if (assets_.view)
         view_ =
             cockpit_view(assets_.view, assets_.picture, assets_.layout.window, written_entries());
+    view_.keep_from(changing_entries(assets_.layout));
+    if (!assets_.layout.glows.empty())
+        view_.set_glows(assets_.layout, std::move(assets_.glow_pictures));
 }
 
 void cockpit_panel::refresh_lights(const combat::ship_model& ship) {
@@ -72,7 +75,8 @@ void cockpit_panel::refresh_lights(const combat::ship_model& ship) {
                                     : state == 1 ? assets_.light_colours[shown.item == 0 ? 1 : 2]
                                                  : assets_.light_colours[3];
         const auto& rect = assets_.lights[static_cast<std::size_t>(light)];
-        if (assets_.layout.lights.fill) {
+        // (A picture in full colour has no cells of an unlit colour to find.)
+        if (assets_.layout.lights.fill || view_.alone()) {
             compositor_.fill_light(panel_, rect.x, rect.y, rect.w, rect.h, colour);
             continue;
         }
@@ -90,6 +94,8 @@ const std::vector<std::uint8_t>& cockpit_panel::compose(const instrument_reading
 
 const std::vector<std::uint8_t>& cockpit_panel::compose(const instrument_readings& readings,
                                                         const shown_instead& instead) {
+    view_.begin();
+    view_.set_glow_levels(glow_levels(assets_.layout, glow_, blink_));
     compositor_.compose_panel(panel_, *assets_.picture,
                               {.gun_wait = readings.gun_wait,
                                .missiles = readings.missiles,
@@ -98,7 +104,7 @@ const std::vector<std::uint8_t>& cockpit_panel::compose(const instrument_reading
                                .gun_delay = readings.gun_delay,
                                .true_speed = readings.true_speed,
                                .throttle = readings.throttle},
-                              assets_.light_colours);
+                              assets_.light_colours, &view_);
     if (assets_.layout.bar_count > 0 && readings.model) {
         std::vector<int> overs;
         bar_overs(assets_.layout, *readings.model, overs);
@@ -123,7 +129,7 @@ const std::vector<std::uint8_t>& cockpit_panel::compose(const instrument_reading
             if (const auto& dial = assets_.layout.dials[i];
                 dial.what != cockpit_dial::kind::compass)
                 states[i].reading = instead.reading(dial.source, dial.full, states[i].reading);
-        compositor_.draw_dials(assets_.dial_sheets, states);
+        compositor_.draw_dials(assets_.dial_sheets, states, &view_);
     }
     return compositor_.picture();
 }
@@ -149,16 +155,20 @@ void cockpit_panel::apply_colours(render::renderer& r) const {
         const content::rgb colour = content::palette::from_vga6(c[0], c[1], c[2]);
         r.set_palette(entry, std::span<const content::rgb>(&colour, 1));
     }
+    show_own_colours(r, assets_.layout);
 }
 
 void cockpit_panel::show(render::renderer& r, const content::image& picture, int x, int y) {
-    if (!view_.seen_on(r)) {
+    if (view_.plain()) {
         r.draw_sprite({}, x, y, picture);
         return;
     }
+    // (A page may be shown again and again as it was composed once: the glows go on.)
+    view_.set_glow_levels(glow_levels(assets_.layout, glow_, blink_));
     shown_ = picture;
     view_.lay_under(r, shown_, x, y);
     r.draw_sprite({}, x, y, shown_);
+    view_.lay_over(r, x, y);
 }
 
 std::bitset<256> cockpit_panel::entries_drawn() const {

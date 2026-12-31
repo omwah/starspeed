@@ -18,8 +18,8 @@ player points into, `packs/examples/small-rooms` has every part (section 14).
     cp -r packs/examples/small-trade mygame     # or packs/examples/small-flight, if it flies
 
 Open `mygame/game.toml`; change `id` (lower case letters, digits, `-`, `_`) and `name`. Keep
-its `format` (6 for small-trade). Then `starspeed-pack check mygame` prints nothing and exits 0:
-the pack is good.
+its `format` (11 for small-trade; 12 once a screen has a full-colour picture alone). Then
+`starspeed-pack check mygame` prints nothing and exits 0: the pack is good.
 
 ## 3. The loop
 
@@ -62,18 +62,21 @@ lists every file.
 
 ## 5. Pictures and the palette
 
-Most screens draw in one 256-colour palette ([the game's palette](packs.md#the-games-palette)): a
-screen puts up the palette of the picture it shows, and every colour number in `menus.json` and the
-layouts is an entry of it. So the menu's `background`, `pictures/systems/*`, the chart's map, the
-engine room's backdrop, `pictures/ending.png` and every picture a `scenes/2d/*.json` names must be
-**8-bit palette PNGs carrying the same 256 entries**. A full-colour one (RGB or RGBA) is not drawn:
-the system page and the map are left out, and a menu's words come out in the wrong colours. (The
-backdrop of a room is the exception: it [may be in full
-colour](rooms.md#a-backdrop-in-full-colour).)
+Every picture may be an RGB or RGBA PNG in full colour, and that is the plain way: the menu's
+`background`, `pictures/systems/*`, the chart's map, the engine room, the trade page, a room's
+backdrop. The colours of words and lines are given as `[red, green, blue]` or by a name of
+[`colours.json`](packs.md#the-colours-file-coloursjson).
 
-An image generator gives full-colour pictures, far larger than the screen. Scale each to its place
-(640 by 360 for a background) and put it on the palette (the example's scenic colours are entries
-1-63 and 96-215; 216-255 are its drawn parts):
+An image generator gives pictures far larger than the screen. Scale each to its place, or to twice
+its place for a window that large (1280 by 720 for a background of 640 by 360; the trade page's
+pictures are drawn a pixel to a unit, so they stay at its size):
+
+    starspeed-pack picture art/title.png mygame/pictures/title.png --size 1280x720
+
+A pack may also keep its art on one palette of 256 colours, as `small-trade` does ([the game's
+palette](packs.md#the-games-palette)): each picture is then an 8-bit palette PNG with the same 256
+entries, and a colour may be the number of an entry. The example's scenic colours are entries 1-63
+and 96-215; 216-255 are its drawn parts:
 
     starspeed-pack picture art/title.png mygame/pictures/title.png \
         --palette mygame/pictures/chart_table.png --size 640x360 --entries 1-63,96-215
@@ -147,8 +150,7 @@ do](packs.md#what-a-game-outside-the-program-can-and-cannot-do).
 | `a species needs a "number" from 2 and a "name"` | number from 2 |
 | `the system page looks for the picture pictures/systems/` | add that picture (`--walk` too) |
 | `this game cannot show the settings` after another line | fix the other line first |
-| `is a full-colour picture` | convert it on the pack's palette (section 5) |
-| `palette differs`, `toolkit's own colours` | `starspeed-pack picture` again (section 5) |
+| `palette differs`, `toolkit's own colours` | `picture --palette` again (section 5) |
 
 ## 11. Draw a font so that no letter is cut
 
@@ -198,11 +200,8 @@ A room is a picture the player points into, its objects run by a short Lua scrip
 
 1. In `game.toml`: `format = 6`. A pack with a script already (small-trade's is
    `scripts/wheel.lua`) adds the room to it; one with none says `script = "scripts/rooms.lua"`.
-2. A backdrop: a 640 by 360 palette picture, `pictures/shop.png`, on the pack's palette and in
-   entries 1 to 239 (a room gives 240 to 255 to the toolkit's colours). Bring a picture there with
-   `starspeed-pack picture art/shop.png mygame/pictures/shop.png --palette
-   mygame/pictures/title.png --size 640x360 --entries 1-239` (section 5). Or leave it in full
-   colour as it is, scaled to 640 by 360: a backdrop may be.
+2. A backdrop, `pictures/shop.png`, 640 by 360 pixels:
+   `starspeed-pack picture art/shop.png mygame/pictures/shop.png --size 640x360` (section 5).
 3. Its set file, `rooms/shop.json`: the room's space, its backdrop and a hotspot (a box and a
    name). Or draw it in the Tiled editor and `starspeed-pack room import rooms/shop.tmj`
    ([Tiled](tiled-rooms.md)).

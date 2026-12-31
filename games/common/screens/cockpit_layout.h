@@ -10,6 +10,7 @@
 #include "games/common/screens/port_readout_layout.h"
 
 #include <array>
+#include <bitset>
 #include <cstddef>
 #include <cstdint>
 #include <optional>
@@ -231,6 +232,23 @@ struct cockpit_dial {
     /// The plate's idle words.
     std::string_view idle_words() const { return std::string_view(plate.idle.data()); }
     friend constexpr bool operator==(const cockpit_dial&, const cockpit_dial&) = default;
+};
+
+/// A light of the cockpit in full colour that glows or blinks: a picture of the pack's laid over
+/// the cockpit's own, as strongly as one of the colours that change on a palette cockpit is bright.
+struct cockpit_glow {
+    enum class kind : std::uint8_t {
+        run,   ///< the glow that runs along the panels, at `step` of its five places
+        flash, ///< the alarm's flash
+        pulse,
+        amber,
+        blue,
+    };
+    std::string picture; ///< a plain name
+    cockpit_rect at{};   ///< with no size, the picture's own, a pixel to a unit
+    kind light = kind::run;
+    int step = 0;
+    friend bool operator==(const cockpit_glow&, const cockpit_glow&) = default;
 };
 
 /// How many seconds the forward view's label stays before it fades (the layout's `fore_fade_seconds`).
@@ -482,6 +500,17 @@ struct cockpit_layout {
     /// Dials on the panel, the first `dial_count` of them; none in the original games' cockpit.
     std::array<cockpit_dial, cockpit_dial::most> dials{};
     int dial_count = 0;
+    /// The entries that a pack's own colours (red, green and blue, or by name) are drawn in, each
+    /// with its colour: put up while the cockpit is shown.
+    struct own_entry {
+        int entry = 0;
+        std::array<std::uint8_t, 3> rgb{};
+        friend constexpr bool operator==(const own_entry&, const own_entry&) = default;
+    };
+    std::vector<own_entry> own;
+    /// The lights in full colour that glow and blink, drawn in their order (none in the original
+    /// games' cockpit, which changes colours of its palette instead).
+    std::vector<cockpit_glow> glows;
     /// The first of the five palette entries of the red glow along the panels.
     int glow_first = 26;
     /// The sight's colour.
@@ -618,6 +647,12 @@ flight::radar::tables with_layout_ranges(const cockpit_layout& layout,
 
 /// The original games' cockpit.
 const cockpit_layout& original_cockpit_layout();
+
+/// The first of the entries that the ships of a fight bring their own colours for.
+inline constexpr std::size_t first_ship_entry = 192;
+/// The entries of the cockpit's palette a picture is not drawn in, as their colours are not the
+/// palette's: the glow's, the blinking lights', those of the pack's own colours and the ships'.
+std::bitset<256> changing_entries(const cockpit_layout& layout);
 
 /// The palette entry nearest to the same colour at 55 per cent, among those darker than `entry`
 /// (the glow's entries, from `glow_from` up to `glow_to`, and the blinking lights' entries, which

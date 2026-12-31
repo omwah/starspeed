@@ -24,6 +24,11 @@ public:
 
     const std::array<colour, length>& entries() const { return entries_; }
 
+    /// How bright place `place` of the line is now, in per cent of the brightest shade: what an
+    /// overlay in full colour is drawn by in place of the entry. Where the shades are all as
+    /// bright as one another (a game that gives none) a pulse runs down the line of itself.
+    int level(int place) const;
+
 private:
     std::array<colour, length> entries_{};
     std::array<colour, loop> shades_{};
@@ -63,6 +68,11 @@ public:
     /// The colour an entry has now (6-bit), and whether it has been set yet.
     bool has(int entry) const;
     colour at(int entry) const;
+
+    /// How bright light `light` is now (0 to 3, in the order of `entries`), in per cent of full:
+    /// what an overlay in full colour is drawn by. A light whose table is all black (a game that
+    /// gives none) comes and goes of itself, at the pace its table would have.
+    int level(int light) const;
 
     /// Shakes the screen for `ticks` ticks of the clock: each tick the picture is moved left by
     /// 0 to 3 steps of four pixels, picked by the same generator that flashes colour 13.

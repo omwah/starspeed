@@ -10,6 +10,7 @@
 #include "render/renderer.h"
 
 #include <bitset>
+#include <functional>
 #include <initializer_list>
 #include <map>
 #include <optional>
@@ -40,6 +41,13 @@ constexpr content::rgb rgb_of_own(int colour) {
 
 /// The entries a palette picture's pixels name (none of one in full colour).
 std::bitset<256> entries_used(const content::image& picture);
+
+/// What the colours of a record that are no palette entries are read with.
+struct own_colours {
+    const colour_names* names = nullptr; ///< the names the pack gives (null: any is taken)
+    /// The entry a colour (`own_colour`) is drawn in.
+    std::function<int(int)> entry;
+};
 
 /// Finds the entries a screen's colours are drawn in. The screen says which entries must stay as
 /// they are (`keep`: those of its pictures, and every number it draws in), and then asks for each

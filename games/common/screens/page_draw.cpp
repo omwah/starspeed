@@ -29,6 +29,64 @@ content::image in_full_colour(const content::image& picture, bool clear_first) {
 
 namespace {
 
+/// The entries a picture in full colour may take on a display of 256 colours: neither 0, which is
+/// clear, nor those from 240, which are the toolkit's.
+constexpr std::size_t first_toolkit_entry = 240;
+
+} // namespace
+
+content::image entries_nearest(const content::image& picture, const content::palette& colours,
+                               const std::bitset<256>& changing) {
+    const auto allowed = [&](std::size_t entry) {
+        return entry < first_toolkit_entry && !changing.test(entry);
+    };
+    std::size_t first = 1;
+    while (first + 1 < first_toolkit_entry && !allowed(first))
+        ++first;
+    // (An entry that may not be taken is given the colour of one that may, and is then that one.)
+    auto from = colours;
+    for (std::size_t i = 1; i < from.colors.size(); ++i)
+        if (!allowed(i))
+            from.colors[i] = colours.colors[first];
+    auto out = render::in_nearest_entries(picture, from);
+    for (auto& entry : out.pixels)
+        if (entry != 0 && !allowed(entry))
+            entry = static_cast<std::uint8_t>(first);
+    out.pal = colours;
+    return out;
+}
+
+std::shared_ptr<const content::image>
+palette_companion(const content::image& full, const core::layout_space& space,
+                  const content::palette& colours, const std::bitset<256>& changing, bool unseen) {
+    auto out = std::make_shared<content::image>();
+    if (unseen || !full.valid() || full.format != content::pixel_format::rgba8) {
+        out->width = std::max(space.width, 0), out->height = std::max(space.height, 0);
+        out->pixels.assign(static_cast<std::size_t>(out->width) *
+                               static_cast<std::size_t>(out->height),
+                           std::uint8_t{0});
+        out->pal = colours;
+        return out;
+    }
+    const auto fitted = full.width == space.width && full.height == space.height
+                            ? std::optional<content::image>()
+                            : scaled_picture(full, {0, 0, full.width, full.height}, space.width,
+                                             space.height, picture_look::fit::stretch);
+    *out = entries_nearest(fitted ? *fitted : full, colours, changing);
+    return out;
+}
+
+laid_picture lay_picture(std::shared_ptr<const content::image> picture,
+                         const core::layout_space& space, const content::palette& colours,
+                         bool unseen, const std::bitset<256>& changing) {
+    if (!picture || picture->format != content::pixel_format::rgba8)
+        return {std::move(picture), nullptr};
+    auto entries = palette_companion(*picture, space, colours, changing, unseen);
+    return {std::move(entries), std::move(picture)};
+}
+
+namespace {
+
 /// What the pixels of one axis of a scaled picture are made of.
 struct axis_part {
     int first = 0;

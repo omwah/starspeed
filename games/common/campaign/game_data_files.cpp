@@ -4,6 +4,7 @@
 #include "games/common/campaign/built_behaviours_json.h"
 #include "games/common/combat/placed_ship.h"
 #include "games/common/json_whole.h"
+#include "games/common/sequence/front_json.h"
 #include "games/common/world/world_fields.h"
 
 #include <algorithm>
@@ -978,8 +979,18 @@ std::vector<std::string> read_particle_names(const json& entry, const std::strin
     return out;
 }
 
+/// A colour of `rules/fight_effects.json` at `key`, as a layout holds one (ui/colour_places.h).
+int effect_colour(const json& value, const char* key, const ui::colour_names* names) {
+    std::string why;
+    const auto read = sequence::colour_of(value, key, 0, names, why);
+    if (!read)
+        throw std::runtime_error(why);
+    return *read;
+}
+
 /// Reads one effect (`rules/fight_effects.json`): a flash and the sparks it throws.
-combat::hit_look read_hit_look(const json& entry, const std::string& where) {
+combat::hit_look read_hit_look(const json& entry, const std::string& where,
+                               const ui::colour_names* names) {
     fields_of(entry, where.c_str(), {"colours", "life"},
               {"size", "sparks", "reach", "picture", "disc", "particles"});
     combat::hit_look look;
@@ -987,7 +998,7 @@ combat::hit_look read_hit_look(const json& entry, const std::string& where) {
     if (!list.is_array() || list.empty() || list.size() > 8)
         throw std::runtime_error(core::tr("game_data_files.colours_must_list_one_eight", {where}));
     for (const auto& c : list)
-        look.colours.push_back(whole(c, "colours", 0, 255));
+        look.colours.push_back(effect_colour(c, "colours", names));
     look.life = whole(entry.at("life"), "life", 1, 600);
     if (entry.contains("size"))
         look.size = whole(entry.at("size"), "size", 0, 4000);
@@ -1010,7 +1021,8 @@ combat::hit_look read_hit_look(const json& entry, const std::string& where) {
 
 /// Reads what a destroyed body of one size shows (an entry of `destroyed` in
 /// `rules/fight_effects.json`).
-combat::burst_look read_burst_look(const json& entry, const std::string& where) {
+combat::burst_look read_burst_look(const json& entry, const std::string& where,
+                                   const ui::colour_names* names) {
     fields_of(entry, where.c_str(), {"life"},
               {"radius_to", "before", "flash", "shell", "pieces", "embers", "sparks", "pops",
                "particles"});
@@ -1028,7 +1040,7 @@ combat::burst_look read_burst_look(const json& entry, const std::string& where) 
             throw std::runtime_error(core::tr("game_data_files.colours_must_list_one_eight", {of}));
         std::vector<int> out;
         for (const auto& c : list)
-            out.push_back(whole(c, "colours", 0, 255));
+            out.push_back(effect_colour(c, "colours", names));
         return out;
     };
     const auto part_of = [&](const char* name,
@@ -1052,11 +1064,11 @@ combat::burst_look read_burst_look(const json& entry, const std::string& where) 
         look.shell_dots = whole(p->at("dots"), "dots", 0, 512);
     }
     if (const auto* p = part_of("pieces", {"pictures", "count", "speed", "size", "colour"})) {
-        const auto& names = p->at("pictures");
-        if (!names.is_array() || names.empty() || names.size() > 8)
+        const auto& listed = p->at("pictures");
+        if (!listed.is_array() || listed.empty() || listed.size() > 8)
             throw std::runtime_error(
                 core::tr("game_data_files.pieces_pictures_must_list_one", {where}));
-        for (const auto& name : names) {
+        for (const auto& name : listed) {
             look.pieces.push_back(strip_name(name, "pictures"));
             if (look.pieces.back().empty())
                 throw std::runtime_error(
@@ -1065,7 +1077,7 @@ combat::burst_look read_burst_look(const json& entry, const std::string& where) 
         look.piece_count = whole(p->at("count"), "count", 0, 64);
         look.piece_speed = whole(p->at("speed"), "speed", 0, 5000);
         look.piece_size = whole(p->at("size"), "size", 1, 20000);
-        look.piece_colour = whole(p->at("colour"), "colour", 0, 255);
+        look.piece_colour = effect_colour(p->at("colour"), "colour", names);
     }
     if (const auto* p =
             part_of("embers", {"picture", "colours", "count", "speed", "size", "frames"})) {
@@ -1096,7 +1108,8 @@ combat::burst_look read_burst_look(const json& entry, const std::string& where) 
 
 /// Sets what the wide fights show where a blow strikes and on the window
 /// (`rules/fight_effects.json`).
-void read_fight_effects(const json& entry, combat::fight_effects& effects) {
+void read_fight_effects(const json& entry, combat::fight_effects& effects,
+                        const ui::colour_names* names) {
     fields_of(entry, core::tr("game_data_files.file").c_str(), {},
               {"dealt", "taken", "viewport", "destroyed", "sheet"});
     static constexpr const char* weapons[] = {"bolt", "missile", "ram", "beam", "ray"};
@@ -1116,7 +1129,8 @@ void read_fight_effects(const json& entry, combat::fight_effects& effects) {
             fields_of(by_result, where.c_str(), {}, {"hull", "shield", "turned"});
             for (std::size_t r = 0; r < 3; ++r)
                 if (by_result.contains(results[r]))
-                    table[w][r] = read_hit_look(by_result.at(results[r]), where + "." + results[r]);
+                    table[w][r] =
+                        read_hit_look(by_result.at(results[r]), where + "." + results[r], names);
         }
     }
     if (entry.contains("viewport")) {
@@ -1137,10 +1151,13 @@ void read_fight_effects(const json& entry, combat::fight_effects& effects) {
         opt("life_frames", out.life_frames, 1, 100000);
         opt("cabin_box", out.cabin_box, -1, 63);
         opt("other_per_mille", out.other_per_mille, 0, 1000);
-        opt("flash_colour", out.flash_colour, 0, 255);
+        if (v.contains("flash_colour"))
+            out.flash_colour = effect_colour(v.at("flash_colour"), "flash_colour", names);
         opt("flash_frames", out.flash_frames, 0, 600);
-        opt("scorch_colour", out.scorch_colour, 0, 255);
-        opt("crack_colour", out.crack_colour, 0, 255);
+        if (v.contains("scorch_colour"))
+            out.scorch_colour = effect_colour(v.at("scorch_colour"), "scorch_colour", names);
+        if (v.contains("crack_colour"))
+            out.crack_colour = effect_colour(v.at("crack_colour"), "crack_colour", names);
         opt("fade_frames", out.fade_frames, 0, 100000);
         if (v.contains("picture"))
             out.picture = name_or_none(v.at("picture"), "picture");
@@ -1150,7 +1167,8 @@ void read_fight_effects(const json& entry, combat::fight_effects& effects) {
         if (!list.is_array() || list.size() > 8)
             throw std::runtime_error(core::tr("game_data_files.destroyed_must_list_most_eight"));
         for (std::size_t k = 0; k < list.size(); ++k) {
-            made.destroyed.push_back(read_burst_look(list[k], "destroyed " + std::to_string(k)));
+            made.destroyed.push_back(
+                read_burst_look(list[k], "destroyed " + std::to_string(k), names));
             // (A body takes the first that holds it: the list runs from the smallest.)
             if (k > 0 && (made.destroyed[k - 1].radius_to == 0 ||
                           (made.destroyed[k].radius_to != 0 &&
@@ -1896,7 +1914,7 @@ core::result<void> add_mod_data(hooks::game_data& data, std::string_view file,
 }
 
 core::result<void> add_game_data(hooks::game_data& data, std::string_view file,
-                                 std::string_view json_text) {
+                                 std::string_view json_text, const ui::colour_names* names) {
     try {
         hooks::game_data changed = data;
         // (The files with a size of their own are measured before they are parsed.)
@@ -2016,7 +2034,7 @@ core::result<void> add_game_data(hooks::game_data& data, std::string_view file,
         } else if (file == fight_world_file) {
             read_fight_world(parsed, changed.fight_world);
         } else if (file == fight_effects_file) {
-            read_fight_effects(parsed, changed.fight_effects);
+            read_fight_effects(parsed, changed.fight_effects, names);
         } else if (file == fleet_ships_file) {
             read_fleet_ships(parsed, changed.fleet_ships);
         } else if (file == ship_file) {

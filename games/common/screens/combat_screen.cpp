@@ -208,7 +208,9 @@ void combat_screen::start() {
                 art.panel.reset();
             else
                 craft_panels_[i] = art.panel->pixels;
-            if (!fits(art.frame))
+            // (A frame in full colour is drawn as large as the space, whatever its size.)
+            if (!fits(art.frame) &&
+                !(art.frame && art.frame->format == content::pixel_format::rgba8))
                 art.frame.reset();
         }
         auto at = [&](int entry) {
@@ -231,6 +233,25 @@ void combat_screen::start() {
                 changing.push_back(assets_.layout.glow_first + i);
             cockpit_full_ = cockpit_view(assets_.cockpit_view, assets_.cockpit,
                                          assets_.layout.window, changing);
+        }
+        cockpit_full_.keep_from(changing_entries(assets_.layout));
+        if (!assets_.layout.glows.empty())
+            cockpit_full_.set_glows(assets_.layout, assets_.glow_pictures);
+        // (A craft's panel has its view across the top.)
+        const auto under_view = [&](const std::shared_ptr<cockpit_picture>& view,
+                                    const std::shared_ptr<const content::image>& panel, int rows) {
+            return cockpit_view(view, panel, {0, 0, assets_.layout.space.width, rows}, {});
+        };
+        if (assets_.missile_panel && assets_.missile_view)
+            missile_full_ = under_view(assets_.missile_view, assets_.missile_panel,
+                                       assets_.layout.missile.view_h);
+        craft_full_.clear();
+        for (std::size_t i = 0; i < assets_.craft_art.size(); ++i) {
+            // (One without a panel of its own has the missile's, under its own view.)
+            const auto& art = assets_.craft_art[i];
+            craft_full_.push_back(under_view(art.panel ? art.view : assets_.missile_view,
+                                             art.panel ? art.panel : assets_.missile_panel,
+                                             assets_.layout.crafts[i].place.view_h));
         }
         // (A layout may name the colours of its lights.)
         if (assets_.layout.lights.colours)
@@ -2837,8 +2858,9 @@ void combat_screen::refresh_lights() {
                                     : state == 1 ? assets_.light_colours[shown.item == 0 ? 1 : 2]
                                                  : assets_.light_colours[3];
         const auto& rect = assets_.lights[static_cast<std::size_t>(light)];
-        if (assets_.layout.lights.fill) {
-            // (A light whose place is filled is painted whole each time: it has no cells to find.)
+        if (assets_.layout.lights.fill || cockpit_full_.alone()) {
+            // (A light whose place is filled is painted whole each time: it has no cells to find,
+            // and nor has a picture in full colour.)
             compositor_.fill_light(panel_, rect.x, rect.y, rect.w, rect.h, colour);
             continue;
         }
@@ -3258,7 +3280,8 @@ int combat_screen::craft_slot() const {
     return place ? static_cast<int>(place - assets_.layout.crafts.data()) : -1;
 }
 
-void combat_screen::draw_missile_gauges(const cockpit_layout::missile_place& place, int slot) {
+void combat_screen::draw_missile_gauges(const cockpit_layout::missile_place& place, int slot,
+                                        cockpit_view* full) {
     std::vector<cockpit_compositor::dark_place> dark;
     for (const auto& bar : dark_bars(assets_.gauge_bars, *ship_))
         dark.push_back({bar.x, bar.y, bar.w, bar.h});
@@ -3284,7 +3307,7 @@ void combat_screen::draw_missile_gauges(const cockpit_layout::missile_place& pla
     craft.charge_rise = m.weapons != 0 ? charge_rows(blaster_charge_, rise) : 0;
     // (A craft's own panel is where its pieces are cut from, where it has one.)
     const auto& art = slot >= 0 ? assets_.craft_art[static_cast<std::size_t>(slot)].panel : nullptr;
-    compositor_.missile_gauges(art ? *art : *assets_.missile_panel, dark, craft, &place);
+    compositor_.missile_gauges(art ? *art : *assets_.missile_panel, dark, craft, &place, full);
 }
 
 void combat_screen::draw_missile_scene(screen_context& ctx) {
@@ -3300,11 +3323,16 @@ void combat_screen::draw_missile_scene(screen_context& ctx) {
     const auto& place = slot >= 0 ? l.crafts[static_cast<std::size_t>(slot)].place : l.missile;
     const int view_h = turret ? l.space.height : place.view_h;
     const int across = l.space.width;
+    cockpit_view* const full = turret      ? nullptr
+                               : slot >= 0 ? &craft_full_[static_cast<std::size_t>(slot)]
+                                           : &missile_full_;
+    if (full)
+        full->begin();
     compositor_.start_missile_panel(
         slot >= 0 && !craft_panels_[static_cast<std::size_t>(slot)].empty()
             ? std::span<const std::uint8_t>(craft_panels_[static_cast<std::size_t>(slot)])
             : std::span<const std::uint8_t>(missile_panel_),
-        turret, &place);
+        turret, &place, full && full->alone());
     const bool flying = sim_->viewpoint() != 0;
     // (While the escape pod makes its way home only the stars are in its view: no ships, no sight.)
     const bool leaving = pod_phase_ >= 0;
@@ -3330,9 +3358,9 @@ void combat_screen::draw_missile_scene(screen_context& ctx) {
         scene_view_.window = cockpit_window;
     }
     if (!turret)
-        draw_missile_gauges(place, slot);
+        draw_missile_gauges(place, slot, full);
     split_after_models();
-    compositor_.show(r);
+    compositor_.show(r, full);
     world.end();
     // The meshes of the view go over the picture, under the sight, as they do in the cockpit: a
     // craft that looks back at its ship sees the ship's own mesh among them.
@@ -3349,8 +3377,13 @@ void combat_screen::draw_missile_scene(screen_context& ctx) {
     // The frame of a craft that has one (a canopy's struts, a shell's plates) is over the view, and
     // so over all that is seen in it.
     if (slot >= 0)
-        if (const auto& frame = assets_.craft_art[static_cast<std::size_t>(slot)].frame; frame)
-            r.draw_sprite({}, 0, 0, *frame);
+        if (const auto& frame = assets_.craft_art[static_cast<std::size_t>(slot)].frame; frame) {
+            if (frame->format == content::pixel_format::rgba8)
+                frames_kept_.draw(r, *frame, {0, 0, l.space.width, l.space.height},
+                                  {.how = picture_look::fit::stretch});
+            else
+                r.draw_sprite({}, 0, 0, *frame);
+        }
     if (!turret && !leaving && place.show_name && system_name_clock_ > 0 &&
         ship_->last_hit() >= 0 && ship_->last_hit() < static_cast<int>(assets_.system_names.size()))
         draw_system_name(r, {},
@@ -3551,6 +3584,7 @@ void combat_screen::apply_palettes(screen_context& ctx) {
             const content::rgb colour = content::palette::from_vga6(c[0], c[1], c[2]);
             r.set_palette(entry, std::span<const content::rgb>(&colour, 1));
         }
+        show_own_colours(r, assets_.layout);
         apply_sky_colours(r);
         if (const auto& f = assets_.layout.flight_path; f.shown && f.has_rgb) {
             const content::rgb colour{f.rgb[0], f.rgb[1], f.rgb[2]};
@@ -3572,6 +3606,20 @@ void combat_screen::draw_doors() {
         return;
     const int tick = static_cast<int>((arrival_updates_ - 1) * 182065LL / 700000);
     compositor_.doors(*assets_.doors, tick);
+    if (const auto& full = assets_.doors_full) {
+        const auto& l = assets_.layout;
+        for (const auto& panel : bay_door_panels(tick)) {
+            const int columns = panel.columns > 0 ? std::min(panel.columns, full->width)
+                                                  : full->width - panel.first;
+            if (columns > 0)
+                cockpit_full_.lay_piece({.from = full,
+                                         .cut = {panel.first, 0, columns, full->height},
+                                         .at = {l.doors_x + panel.first + panel.shift, l.doors_y,
+                                                columns, full->height},
+                                         .within = l.window,
+                                         .over = true});
+        }
+    }
     if (after_models_kept_) {
         // (Drawn on the turned-over picture alike, to know which pixels they took.)
         std::swap(compositor_.picture(), after_models_turned_);
@@ -3603,7 +3651,10 @@ void combat_screen::draw_flown_view(screen_context& ctx) {
     const auto& w = l.window;
     if (assets_.cockpit) {
         const auto readings = panel_readings();
-        compositor_.compose_panel(panel_, *assets_.cockpit, readings, assets_.light_colours);
+        cockpit_full_.begin();
+        cockpit_full_.set_glow_levels(glow_levels(assets_.layout, glow_, blink_));
+        compositor_.compose_panel(panel_, *assets_.cockpit, readings, assets_.light_colours,
+                                  &cockpit_full_);
         // The bars of the ship's power, shields, plating and stores, where the layout has them.
         if (assets_.layout.bar_count > 0) {
             bar_readings(assets_.layout, *ship_, readings.fuel, bar_values_, readings.speed,
@@ -3622,7 +3673,8 @@ void combat_screen::draw_flown_view(screen_context& ctx) {
             compositor_.draw_dials(assets_.dial_sheets,
                                    dial_states(assets_.layout, &*ship_, readings.fuel,
                                                readings.speed, compass_reading_now(), clock_now(),
-                                               thrust_needle(), assets_.variable));
+                                               thrust_needle(), assets_.variable),
+                                   &cockpit_full_);
         // The stars, before the ships.
         if (sky_on())
             draw_sky(attitude_, dust_, w.x, w.y, w.w, w.h, view_focal());

@@ -411,6 +411,12 @@ void campaign::load_trade_page() {
     const content::image* coloured = a.backdrop && a.backdrop->pal ? a.backdrop.get()
                                      : a.sheet && a.sheet->pal     ? a.sheet.get()
                                                                    : nullptr;
+    // (With both in full colour the page's colours are the game's. Colours that cannot be read have
+    // stopped the game already.)
+    content::image of_game;
+    if (!coloured)
+        if (const auto colours = content_->game_colours(); colours && *colours)
+            of_game.pal = **colours, coloured = &of_game;
     if (!a.sheet || !a.backdrop || !coloured) {
         if (std::getenv("STARSPEED_DEBUG"))
             std::fputs(
@@ -464,8 +470,8 @@ void campaign::load_talk_tables() {
 
 /// The engine room: its layout record, with the pictures and the font it names (a backdrop with its
 /// own colours is needed). The room is left out when one of them is not there.
-void campaign::load_engine_room() {
-    auto parts = engine_room_parts(*content_);
+void campaign::load_engine_room(bool full_colour) {
+    auto parts = engine_room_parts(*content_, full_colour);
     if (!parts)
         return;
     auto& a = *parts;
