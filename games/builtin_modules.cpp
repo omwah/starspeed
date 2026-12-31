@@ -1,4 +1,3 @@
-#include "games/wide/combat/wide_alliance.h"
 #include "games/builtin_modules.h"
 
 #include "games/dos16/campaign/original_campaign.h"
@@ -11,8 +10,10 @@
 #include "games/hyperspeed/hyperspeed_module.h"
 #include "games/lightspeed/lightspeed_module.h"
 #include "games/long_ebb/long_ebb_module.h"
+#include "games/original_module_ids.h"
 #include "games/wide/campaign/wide_campaign.h"
 #include "games/wide/combat/damage_unit.h"
+#include "games/wide/combat/wide_alliance.h"
 #include "games/wide/host/pack_run.h"
 #include "games/wide/pack/pack_game.h"
 #include "games/wide/pack/pack_module.h"

@@ -2,6 +2,7 @@
 
 #include "core/words.h"
 #include "games/common/module/builtin_module.h"
+#include "games/original_module_ids.h"
 #include "settings/settings.h"
 
 #include <algorithm>
