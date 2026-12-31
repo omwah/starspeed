@@ -7,6 +7,7 @@
 #include "games/common/flight/projection.h"
 #include "games/common/screens/cockpit_instruments.h"
 #include "games/common/space3d/view.h"
+#include "games/common/ui/colour_places.h"
 #include "games/wide/combat/wide_math.h"
 #include "games/wide/screens/cinematic_camera.h"
 #include "games/wide/screens/dust_between.h"
@@ -375,6 +376,8 @@ screen::box_base screen::base_of(const content::font& font, const ui::theme&) co
 
 void screen::place_colours(render::renderer& r) {
     places_now_ = nullptr;
+    if (r.draws_own_colours()) // (which draws them as they are)
+        return;
     const auto& scene = *assets_.scene;
     std::vector<int> colours;
     const auto take = [&](ui::box_record look) {
@@ -443,9 +446,9 @@ ui::words_box_look screen::words_look(const saying& said, const content::font& f
     ui::words_box_look look;
     look.area = b.words;
     look.pad = b.pad, look.row = b.row, look.text = b.text;
-    look.colour = colours.text, look.speaker_colour = colours.highlight;
-    look.pages_colour = colours.dim;
-    look.panel = colours.panel, look.frame = colours.frame;
+    look.colour = colours.text.number(), look.speaker_colour = colours.highlight.number();
+    look.pages_colour = colours.dim.number();
+    look.panel = colours.panel.number(), look.frame = colours.frame.number();
     // (A line for the speaker's name only where there is one.)
     look.speaker = !said.speaker.empty();
     return ui::apply(look, in_picture(said.look));
@@ -464,9 +467,10 @@ ui::answer_list_look screen::answers_look(const choice_up& choice, const content
     look.rows = std::clamp(static_cast<int>(choice.answers.size()), 1, 4);
     look.button_h = b.button_h, look.step = b.step, look.pad = b.pad, look.text = b.text;
     look.row = b.row, look.inset = std::max(2, b.pad / 2);
-    look.colour = colours.text, look.dim = colours.dim;
-    look.highlight = colours.highlight, look.highlight_text = colours.highlight_text;
-    look.button = colours.button, look.frame = colours.frame;
+    look.colour = colours.text.number(), look.dim = colours.dim.number();
+    look.highlight = colours.highlight.number(),
+    look.highlight_text = colours.highlight_text.number();
+    look.button = colours.button.number(), look.frame = colours.frame.number();
     look.foot = words.y - b.margin;
     // (As many rows as there is room for over the words, the others scrolled to.)
     look.most_h = std::max(1, words.y - 2 * b.margin);
@@ -748,14 +752,15 @@ void screen::draw_boxes(ui::screen_context& ctx) {
                                                         std::min(count, w.first + w.rows)));
         shown.select(menu_list_.selected() - w.first);
         shown.draw(ctx.renderer, font, w.look);
-        menu_bar(w, count).draw(ctx.renderer, {w.look.colours.highlight, w.look.colours.dim});
+        menu_bar(w, count).draw(ctx.renderer,
+                                {w.look.colours.highlight.number(), w.look.colours.dim.number()});
     } else {
         // (As the interface's controls are drawn, in the game's scheme; the box's own colours over
         // it.)
         auto at = answers_placed(ctx.renderer, *up, font, ctx.colors);
         const auto& palette = ctx.renderer.palette();
-        at.look = ui::recoloured(ui::dressed(at.look, scheme_.in(palette)), in_picture(up->look),
-                                 palette);
+        at.look = ui::recoloured(ui::dressed(at.look, scheme_.in(ctx.renderer)),
+                                 in_picture(up->look), palette);
         answer_list_.draw(ctx.renderer, font, at);
     }
 }
@@ -1153,8 +1158,7 @@ void screen::draw_glows(render::renderer& r, int eye, const space3d::view_window
                 const int left = std::max(window.left, p.x - half);
                 const int right = std::min(window.right, p.x + half);
                 if (left <= right)
-                    r.fill_rect({}, {static_cast<render::color_index>(g.colour & 0xFF)},
-                                {left, y, right - left + 1, 1});
+                    r.fill_rect({}, {render::ink(g.colour)}, {left, y, right - left + 1, 1});
             }
         }
     }
@@ -1165,7 +1169,7 @@ const present::mesh_model* screen::burn_of(int level, int phase, const content::
     std::vector<std::array<std::uint8_t, 3>> colours;
     colours.reserve(glows.size());
     for (const auto& g : glows) {
-        const auto& c = palette.colors[static_cast<std::size_t>(g.colour & 0xFF)];
+        const auto& c = ui::rgb_in(palette, g.colour);
         colours.push_back({c.r, c.g, c.b});
     }
     auto& made = burns_[{level, phase}];
@@ -1289,7 +1293,7 @@ void screen::draw_view_label(ui::screen_context& ctx, const screens::cockpit_lay
                                                     l.glow_first + flight::palette_cycle::length,
                                                     l.blink);
     render::text_style st;
-    st.fg = static_cast<std::uint8_t>(shown);
+    st.fg = render::ink(shown);
     const auto& small = ctx.cockpit_font ? *ctx.cockpit_font : ctx.font;
     ctx.renderer.draw_text({}, l.view_label.font == 1 ? ctx.font : small, st, x, y, readings.label);
 }
@@ -1528,7 +1532,7 @@ std::vector<render::lamp> screen::lamps_of_scene(int eye, const content::palette
         }
         for (auto& part : middle)
             part /= static_cast<double>(glows.size());
-        const auto& c = palette.colors[static_cast<std::size_t>(glows.front().colour & 0xFF)];
+        const auto& c = ui::rgb_in(palette, glows.front().colour);
         const float share = static_cast<float>(burn) / 100.0f;
         lamps.add(screens::point_of(b, middle[0], middle[1] - 3 * radius, middle[2]),
                   {c.r, c.g, c.b},
@@ -1682,9 +1686,7 @@ void screen::draw(ui::screen_context& ctx) {
     if (faded && faded->colour == fade::to::white)
         toward = {255, 255, 255};
     else if (faded && faded->colour == fade::to::entry)
-        toward = ui::is_own_colour(faded->entry)
-                     ? ui::rgb_of_own(faded->entry)
-                     : r.palette().colors[static_cast<std::size_t>(faded->entry & 0xFF)];
+        toward = ui::rgb_in(r.palette(), faded->entry);
     const bool layered = assets_.presentation && assets_.presentation->draws_meshes();
 
     // Where the world is seen from, and through what part of the picture: a camera's view fills
@@ -1942,7 +1944,7 @@ void screen::draw(ui::screen_context& ctx) {
     };
     if (photo_) {
         if (picture_per_unit_ == 0)
-            screens::draw_name(ctx, photo_banner_, assets_.views->banner, ctx.colors.text);
+            screens::draw_name(ctx, photo_banner_, assets_.views->banner, ctx.colors.text.number());
         return;
     }
     place_colours(r);
@@ -1952,7 +1954,7 @@ void screen::draw(ui::screen_context& ctx) {
             const auto& font =
                 o->font == "small" && ctx.cockpit_font ? *ctx.cockpit_font : ctx.font;
             render::text_style style;
-            style.fg = static_cast<render::color_index>(entry_of(o->colour) & 0xFF);
+            style.fg = render::ink(entry_of(o->colour));
             int x = sx(o->x);
             const int width = r.text_width(font, o->text);
             if (o->align == 1)
@@ -1968,7 +1970,7 @@ void screen::draw(ui::screen_context& ctx) {
             break;
         case overlay::kind::rect:
             r.fill_rect(
-                {}, {static_cast<render::color_index>(entry_of(o->colour) & 0xFF)},
+                {}, {render::ink(entry_of(o->colour))},
                 {sx(o->x), sy(o->y), sx(o->x + o->w) - sx(o->x), sy(o->y + o->h) - sy(o->y)});
             break;
         }
@@ -1977,12 +1979,12 @@ void screen::draw(ui::screen_context& ctx) {
     // The words and the choice, over all of it.
     draw_boxes(ctx);
 
-    // The fade: a cover of the colour as clear as the fade is far from it; on a picture of the
-    // palette's colours alone (no meshes, nothing clear, no cockpit in full colour), the palette
-    // itself, toward the colour.
+    // The fade: a cover of the colour as clear as the fade is far from it; on a picture
+    // of the palette's colours alone (no meshes, nothing clear, no cockpit in full colour, no words
+    // in colours of their own), the palette itself, toward the colour.
     if (amount <= 0)
         return;
-    if (layered || (panel && panel->panel->view().seen_on(r))) {
+    if (layered || r.draws_own_colours() || (panel && panel->panel->view().seen_on(r))) {
         // (A layer of its own, laid over the whole frame as it stands: the meshes' too.)
         const int per_unit = std::max(1, r.pixels_per_unit());
         fade_layer_.start(across * per_unit, down * per_unit);

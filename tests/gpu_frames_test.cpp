@@ -408,6 +408,8 @@ TEST_F(gpu_frame, random_drawing_over_kept_layers_comes_out_as_the_software_exec
             const rect area{pick(w) - 1, pick(h) - 1, 1 + pick(8), 1 + pick(6)};
             const auto c = static_cast<color_index>(pick(256));
             const auto shade = colour();
+            // (A third of the words and shapes are in colours of their own.)
+            const ink drawn = shade[1] % 3 == 0 ? ink(content::rgb{shade[0], c, shade[2]}) : ink(c);
             switch (what) {
             case 0: {
                 std::vector<std::array<int, 2>> at;
@@ -421,10 +423,10 @@ TEST_F(gpu_frame, random_drawing_over_kept_layers_comes_out_as_the_software_exec
                 break;
             }
             case 1:
-                r.fill_rect({}, {c}, area);
+                r.fill_rect({}, {drawn}, area);
                 break;
             case 2:
-                r.line({}, {c}, area.x, area.y, area.x + area.w, area.y + area.h);
+                r.line({}, {drawn}, area.x, area.y, area.x + area.w, area.y + area.h);
                 break;
             case 3: {
                 content::image sprite;
@@ -443,7 +445,7 @@ TEST_F(gpu_frame, random_drawing_over_kept_layers_comes_out_as_the_software_exec
                                      rgba_picture(area.w * k, area.h * k, shade));
                 break;
             case 7:
-                r.replace_color({}, area, c, static_cast<color_index>(c + 1));
+                r.replace_color({}, area, drawn, static_cast<color_index>(c + 1));
                 break;
             case 8:
                 if (pick(6) == 0) {
@@ -453,7 +455,7 @@ TEST_F(gpu_frame, random_drawing_over_kept_layers_comes_out_as_the_software_exec
                 break;
             case 9:
                 if (pick(40) == 0)
-                    r.clear(0, c);
+                    r.clear(0, drawn);
                 break;
             case 10: {
                 // The screen shaken, whatever it holds by then.
@@ -466,8 +468,8 @@ TEST_F(gpu_frame, random_drawing_over_kept_layers_comes_out_as_the_software_exec
                 view v;
                 v.origin_x = area.x, v.origin_y = area.y;
                 v.max_x = area.w, v.max_y = area.h;
-                if (!r.keep_effect(v, {c}, 1, 1, 1, 1, false))
-                    r.plot(v, {c}, 1, 1);
+                if (!r.keep_effect(v, {drawn}, 1, 1, 1, 1, false))
+                    r.plot(v, {drawn}, 1, 1);
                 break;
             }
             default:

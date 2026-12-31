@@ -785,7 +785,7 @@ void menu::draw(render::renderer& r, const render::view& v, const content::font&
 }
 
 void draw_frame(render::renderer& r, const render::view& v, const render::rect& a,
-                render::color_index color) {
+                render::ink color) {
     const render::pen p{color, render::color_op::replace};
     r.line(v, p, a.x, a.y, a.x + a.w - 1, a.y);
     r.line(v, p, a.x, a.y + a.h - 1, a.x + a.w - 1, a.y + a.h - 1);

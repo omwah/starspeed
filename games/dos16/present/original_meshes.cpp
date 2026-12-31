@@ -472,6 +472,7 @@ public:
     std::unique_ptr<render::renderer> make_renderer() override {
         auto drawn = std::make_unique<render::two_plane_renderer>(std::max(1, per_unit_));
         drawn->set_soft_text(false);
+        drawn->set_draws_own_colours(false);
         return drawn;
     }
     int pixels_per_unit(const core::layout_space&) const override { return std::max(1, per_unit_); }

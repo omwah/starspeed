@@ -159,14 +159,10 @@ void draw_sphere(render::renderer& r, const render::view& view, int cx, int cy, 
     auto row = [&](int y, int half) {
         // A row of the sphere: from the middle out to `half` each way.
         for (int k = 0; k <= half; ++k) {
-            r.plot(view,
-                   {static_cast<render::color_index>(shader.colour(-k, y - cy)),
-                    render::color_op::replace},
+            r.plot(view, {render::ink(shader.colour(-k, y - cy)), render::color_op::replace},
                    cx - k, y);
-            r.plot(view,
-                   {static_cast<render::color_index>(shader.colour(k, y - cy)),
-                    render::color_op::replace},
-                   cx + k, y);
+            r.plot(view, {render::ink(shader.colour(k, y - cy)), render::color_op::replace}, cx + k,
+                   y);
         }
     };
     const std::int32_t a = radius, b = radius;

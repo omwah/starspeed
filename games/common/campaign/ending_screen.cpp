@@ -73,7 +73,7 @@ ending_screen::ending_screen(assets a, core::shared_rng chance)
     for (std::size_t i = 0; i < 256; ++i)
         dac_[i] = {u8_of(colours[i].r >> 2), u8_of(colours[i].g >> 2), u8_of(colours[i].b >> 2)};
     place_colours();
-    if (!still_)
+    if (!still_ && !ui::is_own_colour(l.text_colour))
         dac_[static_cast<std::size_t>(l.text_colour)] = {0, 0, 0};
     stars_.scatter(rng_, assets_.star_tables, l.stars.width, l.stars.height);
     planet_y_ = l.planet.start_y;
@@ -86,6 +86,12 @@ void ending_screen::place_colours() {
     const auto colours = ending_colours(l);
     if (std::ranges::none_of(colours, [](const int* c) { return ui::is_own_colour(*c); }))
         return;
+    if (assets_.in_full_colour) {
+        // (They are drawn as they are, the words as far as they have come.)
+        if (ui::is_own_colour(l.text_colour))
+            words_ = ui::rgb_of_own(l.text_colour);
+        return;
+    }
     ui::colour_places places(*scene_->image().pal);
     for (const auto& scene : {assets_.scene, assets_.closing_scene})
         if (scene)
@@ -266,7 +272,7 @@ void ending_screen::compose_full(const ending_canvas::colours& of, bool in_entri
 
 void ending_screen::upload_text_colour(int level) {
     level_ = level;
-    if (still_)
+    if (still_ || ui::is_own_colour(assets_.layout.text_colour))
         return;
     // (The words' colour, faded in steps of a 63rd of it.)
     const auto& shade = assets_.layout.text_shade;
@@ -610,14 +616,14 @@ void ending_screen::draw(ui::screen_context& ctx) {
     if (phase_ != phase::closing_scene) {
         if (ground_)
             colours[static_cast<std::size_t>(l.page_panel->colour)] = *ground_;
-        if (words_)
+        if (words_ && !ui::is_own_colour(l.text_colour))
             colours[static_cast<std::size_t>(l.text_colour)] = {u8_of(words_->r * level_ / 63),
                                                                 u8_of(words_->g * level_ / 63),
                                                                 u8_of(words_->b * level_ / 63)};
     }
     // (Over a picture in full colour the words fade in themselves, not their colour from black.)
     const bool veiled = full_ && r.draws_full_colour();
-    if (veiled && !still_)
+    if (veiled && !still_ && !ui::is_own_colour(l.text_colour))
         colours[static_cast<std::size_t>(l.text_colour)] =
             words_.value_or(content::palette::from_vga6(
                 u8_of(l.text_shade[0]), u8_of(l.text_shade[1]), u8_of(l.text_shade[2])));
@@ -639,7 +645,10 @@ void ending_screen::draw(ui::screen_context& ctx) {
             return;
     }
     render::text_style style;
-    style.fg = static_cast<render::color_index>(l.text_colour);
+    style.fg = render::ink(l.text_colour);
+    if (style.fg.is_own() && !veiled)
+        style.fg = content::rgb{u8_of(words_->r * level_ / 63), u8_of(words_->g * level_ / 63),
+                                u8_of(words_->b * level_ / 63)};
     render::rect inked; // (what the words and their ground take of the picture)
     const auto takes = [&inked](const render::rect& a) {
         if (inked.w == 0) {
@@ -674,8 +683,7 @@ void ending_screen::draw(ui::screen_context& ctx) {
                 height = std::clamp(l.page.at.y + line_y_.back() + assets_.font.rows_in_units() +
                                         g.foot - g.y,
                                     1, g.height);
-            r.fill_rect({}, {static_cast<render::color_index>(g.colour)},
-                        {g.x, g.y, g.width, height});
+            r.fill_rect({}, {render::ink(g.colour)}, {g.x, g.y, g.width, height});
             takes({g.x, g.y, g.width, height});
             const int e = std::min({g.edge, g.width / 2, height / 2});
             if (e > 0) {

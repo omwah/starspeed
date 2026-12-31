@@ -1,6 +1,7 @@
 #include "games/common/screens/cockpit_layout.h"
 
 #include "games/common/flight/palette_cycle.h"
+#include "games/common/ui/colour_places.h"
 
 #include <algorithm>
 #include <cstddef>
@@ -76,6 +77,11 @@ std::bitset<256> changing_entries(const cockpit_layout& layout) {
 /// (the glow's and the blinking lights' entries, which change colour, and entry 0 are left out).
 int nearest_darker_entry(const content::palette& palette, int entry, int glow_from, int glow_to,
                          const std::array<int, 4>& blink) {
+    if (ui::is_own_colour(entry)) { // (one of its own is darkened itself)
+        const auto c = ui::rgb_of_own(entry);
+        const auto dark = [](int part) { return static_cast<std::uint8_t>(part * 55 / 100); };
+        return ui::own_colour({dark(c.r), dark(c.g), dark(c.b)});
+    }
     const auto light = [](const content::rgb& c) { return 299 * c.r + 587 * c.g + 114 * c.b; };
     const auto& base = palette.colors[static_cast<std::size_t>(entry)];
     const int base_light = light(base);

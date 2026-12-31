@@ -18,6 +18,8 @@ constexpr int ticks_per_extra = 7;
 // short, the cockpit's quiet and the end of the tune. The bay's steps (counted from one) at which
 // the arrival's sound turns, and at which it turns back.
 constexpr int bay_turns[] = {101, 160, 221, 280}, bay_turns_back = 341;
+// The first of the entries that run along the cockpit's panels.
+constexpr int glow_first = 26;
 
 } // namespace
 
@@ -102,6 +104,13 @@ void opening_screen::begin_cockpit(bool credits) {
     constexpr int light_off = 73, light_on = 174, door_fill = 0xD9;
     constexpr int view_x = 0x20, view_y = 1, view_w = 0xFF, view_h = 0x6A, width = 320;
     phase_ = credits ? phase::credits : phase::cockpit;
+    if (assets_.cockpit_view) {
+        std::vector<int> changing{flight::palette_blink::flash_entry};
+        for (int i = 0; i < flight::palette_cycle::length; ++i)
+            changing.push_back(glow_first + i);
+        cockpit_full_ = cockpit_view(assets_.cockpit_view, assets_.cockpit,
+                                     {view_x, view_y, view_w, view_h}, changing);
+    }
     content::image picture = *assets_.cockpit;
     for (auto& p : picture.pixels)
         if (p == light_off) // (every light on the panels shows lit)
@@ -129,7 +138,7 @@ void opening_screen::begin_cockpit(bool credits) {
     std::array<flight::palette_cycle::colour, flight::palette_cycle::length> start;
     std::array<flight::palette_cycle::colour, flight::palette_cycle::loop> shades;
     for (int i = 0; i < flight::palette_cycle::length; ++i)
-        start[static_cast<std::size_t>(i)] = at(26 + i);
+        start[static_cast<std::size_t>(i)] = at(glow_first + i);
     for (int i = 0; i < flight::palette_cycle::loop; ++i)
         shades[static_cast<std::size_t>(i)] = at(assets_.glow_shades[static_cast<std::size_t>(i)] & 0xFF);
     glow_ = flight::palette_cycle(start, shades);
@@ -288,7 +297,8 @@ void opening_screen::draw(ui::screen_context& ctx) {
             auto colours = bay_shown_.pal->colors;
             for (int i = 0; i < flight::palette_cycle::length; ++i) {
                 const auto& c = glow_.entries()[static_cast<std::size_t>(i)];
-                colours[static_cast<std::size_t>(26 + i)] = content::palette::from_vga6(c[0], c[1], c[2]);
+                colours[static_cast<std::size_t>(glow_first + i)] =
+                    content::palette::from_vga6(c[0], c[1], c[2]);
             }
             if (blink_.has(flight::palette_blink::flash_entry)) {
                 const auto c = blink_.at(flight::palette_blink::flash_entry);
@@ -297,6 +307,16 @@ void opening_screen::draw(ui::screen_context& ctx) {
             r.set_palette(0, colours);
         }
         r.clear(0, 0);
+        // (Black until the cockpit comes up.)
+        if ((phase_ == phase::cockpit && cockpit_shown_) || phase_ == phase::credits) {
+            if (cockpit_full_.seen_on(r)) {
+                auto shown = bay_shown_;
+                cockpit_full_.lay_under(r, shown);
+                r.draw_sprite({}, 0, 0, shown);
+                cockpit_full_.lay_over(r);
+                return;
+            }
+        }
         r.draw_sprite({}, 0, 0, bay_shown_);
         return;
     }
@@ -343,6 +363,7 @@ public:
         a.title_animation = std::move(parts.title_animation);
         a.bay_animation = std::move(parts.bay_animation);
         a.cockpit = std::move(parts.cockpit);
+        a.cockpit_view = std::move(parts.cockpit_view);
         a.doors_animation = std::move(parts.doors_animation);
         a.credits_animation = std::move(parts.credits_animation);
         a.bay_sounds = parts.bay_sounds;

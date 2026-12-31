@@ -149,7 +149,8 @@ struct menu_controls_layout {
 };
 
 /// The layout of all the pages drawn in the cockpit's window. Its colours (`window_colours`) are as
-/// a layout holds them (ui/colour_places.h): the screens put those that are no entries in some.
+/// a layout holds them (ui/colour_places.h): on a display of 256 colours
+/// the screens put those that are no entries in some.
 struct window_pages_layout {
     /// What is behind the pages: the cockpit (as the original games have it).
     static constexpr std::string_view cockpit = "cockpit";
@@ -162,6 +163,9 @@ struct window_pages_layout {
     /// the game draws full colour (empty: none; never over the cockpit).
     std::string full_colour;
     int clear = 0; ///< the colour behind everything without the cockpit
+    /// Whether the display is in full colour, on which colours that are no entries are drawn as
+    /// they are (told by the game, not by the layout's file).
+    bool in_full_colour = false;
     menu_layout menu;
     menu_controls_layout menu_controls;
     dialog_layout dialog;

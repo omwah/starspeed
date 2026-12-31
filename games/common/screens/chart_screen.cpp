@@ -155,12 +155,13 @@ bool starmap_screen::own_colours(const chart_overlay* overlay) const {
 
 void starmap_screen::place_colours(const screen_context& ctx, std::bitset<256> used,
                                    const std::bitset<256>& left, chart_overlay* overlay) {
-    if (!own_colours(overlay))
+    // (A display in full colour draws them as they are.)
+    if (!own_colours(overlay) || ctx.renderer.draws_own_colours())
         return;
     const auto& c = ctx.colors;
     for (const auto entry :
          {c.text, c.dim, c.highlight, c.highlight_text, c.frame, c.background, c.warning})
-        used.set(entry);
+        used.set(entry.entry());
     auto colours = given_.all();
     if (overlay)
         for (const auto& mark : overlay->marks)
@@ -629,8 +630,7 @@ void starmap_screen::draw_pointer(screen_context& ctx) {
         return; // (the pointer has not been seen yet: no cross in the corner)
     auto& r = ctx.renderer;
     const auto free = layout_.map->pointer.value_or(chart_layout::map_look::free_pointer{});
-    const render::color_index colour =
-        free.colour ? static_cast<render::color_index>(*free.colour) : ctx.colors.highlight;
+    const render::ink colour = free.colour ? render::ink(*free.colour) : ctx.colors.highlight;
     if (hover_) {
         // A ring of four corners round the system the pointer is over.
         const auto at = *shown_at(systems_[*hover_]);
@@ -744,7 +744,7 @@ void starmap_screen::draw_plain(screen_context& ctx) {
         r.draw_text({}, ctx.font, line, plain.list.x, y,
                     (p == position_ ? plain.chosen_mark : plain.other_mark) + s.name);
     }
-    plain_bar(ctx.line_height).draw(r, {ctx.colors.highlight, ctx.colors.dim});
+    plain_bar(ctx.line_height).draw(r, {ctx.colors.highlight.number(), ctx.colors.dim.number()});
     draw_journey_lines(ctx);
     render::text_style help;
     help.fg = ctx.colors.dim;
@@ -764,7 +764,7 @@ void starmap_screen::draw_journey_lines(screen_context& ctx) {
         return;
     auto& r = ctx.renderer;
     auto tell = [&](const std::optional<chart_layout::point>& at, const std::string& words,
-                    int number, render::color_index colour) {
+                    int number, render::ink colour) {
         if (!at)
             return;
         render::text_style style;
@@ -774,9 +774,8 @@ void starmap_screen::draw_journey_lines(screen_context& ctx) {
     // What the journey needs is what the travel asks of the ship (the same sum the chart's map and
     // the drive use); a ship with less is told so in the warning colour.
     const int needed = cost_of_selected(), aboard = st.instruments.fuel;
-    const auto warning = plain.warning_colour
-                             ? static_cast<render::color_index>(*plain.warning_colour)
-                             : ctx.colors.warning;
+    const auto warning =
+        plain.warning_colour ? render::ink(*plain.warning_colour) : ctx.colors.warning;
     if (fuel_cost_)
         tell(plain.fuel_required, journey_words_.fuel_required, needed,
              aboard < needed ? warning : ctx.colors.text);
@@ -840,8 +839,7 @@ void starmap_screen::draw_view(screen_context& ctx, const flight::flight_math& m
     const auto& at = shown[here];
     const auto& chosen = shown[selected_];
     auto line = [&](int x0, int y0, int x1, int y1, int colour) {
-        r.line(v, {static_cast<render::color_index>(colour), render::color_op::replace}, x0, y0, x1,
-               y1);
+        r.line(v, {render::ink(colour), render::color_op::replace}, x0, y0, x1, y1);
     };
     const int h = l.box_half;
     auto box = [&](const chart::point& p, int colour) {
@@ -916,14 +914,13 @@ void starmap_screen::draw_information(screen_context& ctx) {
     const auto& font = assets_->font;
     const auto& page = layout_.information;
     const auto& view = layout_.view;
-    r.fill_rect({},
-                {static_cast<render::color_index>(page.clear_colour), render::color_op::replace},
+    r.fill_rect({}, {render::ink(page.clear_colour), render::color_op::replace},
                 {view.x, view.y, view.width, view.height});
     auto say = [&](chart_layout::point at, const std::string& words) {
         render::text_style style;
-        style.fg = static_cast<render::color_index>(page.shadow_colour);
+        style.fg = render::ink(page.shadow_colour);
         r.draw_text({}, font, style, at.x + page.shadow.x, at.y + page.shadow.y, words);
-        style.fg = static_cast<render::color_index>(page.colour);
+        style.fg = render::ink(page.colour);
         r.draw_text({}, font, style, at.x, at.y, words);
     };
     auto word = [&](std::size_t i) -> const std::string& {
@@ -1030,8 +1027,7 @@ void starmap_screen::draw_tide(screen_context& ctx, int percent) {
         return;
     }
     for (int y = 0; y < height; y += look->spacing)
-        r.line(band, {static_cast<render::color_index>(look->colour), render::color_op::replace}, 0,
-               y, v.width - 1, y);
+        r.line(band, {render::ink(look->colour), render::color_op::replace}, 0, y, v.width - 1, y);
 }
 
 void starmap_screen::draw_dial(screen_context& ctx, int day) {
@@ -1060,7 +1056,7 @@ void starmap_screen::draw_marks(screen_context& ctx, const chart_overlay& overla
         if (!shown || !shown->visible)
             continue;
         const auto& at = *shown;
-        const auto colour = static_cast<render::color_index>(mark.colour);
+        const auto colour = render::ink(mark.colour);
         if (mark.ring > 0) {
             const int h = mark.ring;
             const render::pen pen{colour, render::color_op::replace};
@@ -1092,17 +1088,17 @@ void starmap_screen::draw_map(screen_context& ctx) {
     chart_overlay overlay = overlay_ ? overlay_() : chart_overlay{};
     ui::install_image_palette(r, *m.picture);
     place_colours(ctx, map_entries_, {}, &overlay);
-    r.clear(0, static_cast<render::color_index>(l.clear_colour));
+    r.clear(0, render::ink(l.clear_colour));
     r.draw_sprite({}, look.at.x, look.at.y, *m.picture);
     draw_view_over(r, kept_, m.view.get(),
                    {look.at.x, look.at.y, m.picture->width, m.picture->height});
     draw_dial(ctx, overlay.day);
-    auto text = [&](int x, int y, std::string_view s, render::color_index colour) {
+    auto text = [&](int x, int y, std::string_view s, render::ink colour) {
         render::text_style style;
         style.fg = colour;
         r.draw_text({}, ctx.font, style, x, y, s);
     };
-    auto entry = [](int colour) { return static_cast<render::color_index>(colour); };
+    auto entry = [](int colour) { return render::ink(colour); };
     const auto& plain = l.plain;
     if (!plain.title_words.empty())
         text(plain.title.x, plain.title.y, plain.title_words,
@@ -1202,11 +1198,11 @@ void starmap_screen::draw(screen_context& ctx) {
         const auto [used, left] = cockpit_entries(picture);
         place_colours(ctx, used, left, nullptr);
     }
-    r.clear(0, static_cast<render::color_index>(l.clear_colour));
+    r.clear(0, render::ink(l.clear_colour));
     panel_->show(r, picture, l.cockpit.x, l.cockpit.y);
     auto text = [&](int x, int y, const std::string& s, int colour) {
         render::text_style style;
-        style.fg = static_cast<render::color_index>(colour);
+        style.fg = render::ink(colour);
         r.draw_text({}, a.font, style, x, y, s);
     };
     auto centred_in_bar = [&](const std::string& s, int colour) {

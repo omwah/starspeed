@@ -18,12 +18,12 @@ namespace starspeed::games::screens {
 namespace {
 
 render::pen pen(int colour) {
-    return {static_cast<render::color_index>(colour), render::color_op::replace};
+    return {render::ink(colour), render::color_op::replace};
 }
 
 render::text_style in_colour(int colour) {
     render::text_style st;
-    st.fg = static_cast<render::color_index>(colour);
+    st.fg = render::ink(colour);
     return st;
 }
 
@@ -272,7 +272,7 @@ void conversation_screen::draw_call_frame(render::renderer& r, const render::rec
             write(x, y, look->marks_colour, labels, figure);
             if (caption_page_ + 1 < caption_pages())
                 ui::draw_arrow(r, {x + r.text_width(labels, figure) + 12 / k, y, high, high}, false,
-                               static_cast<render::color_index>(look->marks_colour));
+                               render::ink(look->marks_colour));
         }
     }
 
@@ -396,7 +396,7 @@ void conversation_screen::draw_captions(screen_context& ctx) {
     }
     ui::install_ui_palette(r); // (the captions' colours are the toolkit's, over the scene's)
     place_colours(r, false);
-    r.clear(0, static_cast<render::color_index>(l.clear_colour));
+    r.clear(0, render::ink(l.clear_colour));
     draw_scene(r, {}, look.scene.x, look.scene.y, scene.width, scene.height, false);
     if (speaker_view_) {
         render::view inside;
@@ -466,7 +466,7 @@ void conversation_screen::draw_captions(screen_context& ctx) {
                 ui::draw_arrow(r,
                                {x + r.text_width(tr_->label_font, figure) + 12,
                                 look.bottom - look.line + (look.line - high) / 2, high, high},
-                               false, static_cast<render::color_index>(look.marks_colour));
+                               false, render::ink(look.marks_colour));
         }
     }
 

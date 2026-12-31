@@ -5,6 +5,7 @@
 #include "games/common/audio/cue_names.h"
 #include "games/common/screens/screens.h"
 #include "games/common/screens/sprite_draw.h"
+#include "games/common/ui/colour_places.h"
 #include "games/common/ui/ui.h"
 #include "games/wide/present/particles.h"
 #include "games/wide/room/full_colour.h"
@@ -309,9 +310,9 @@ const screen::shaped& screen::shape_of(const render::renderer& r, const content:
     shaped made;
     auto& look = made.look;
     look.pad = b.pad, look.row = b.row, look.text = b.text;
-    look.colour = colours.text, look.speaker_colour = colours.highlight;
-    look.pages_colour = colours.dim;
-    look.panel = colours.panel, look.frame = colours.frame;
+    look.colour = colours.text.number(), look.speaker_colour = colours.highlight.number();
+    look.pages_colour = colours.dim.number();
+    look.panel = colours.panel.number(), look.frame = colours.frame.number();
     look.speaker = !said.speaker.empty();
     look = ui::apply(look, said.look);
     // (As wide as its longest line needs, up to its `w` or two fifths of the room; as tall as its
@@ -1050,7 +1051,7 @@ void screen::draw_photo(ui::screen_context& ctx) {
         photo_->shown_per_unit = per_unit;
     }
     ctx.renderer.draw_sprite_scaled({}, 0, 0, space.width, space.height, photo_->shown);
-    screens::draw_name(ctx, photo_banner_, assets_.views->banner, ctx.colors.text);
+    screens::draw_name(ctx, photo_banner_, assets_.views->banner, ctx.colors.text.number());
 }
 
 ui::screen_action screen::update(ui::screen_context& ctx) {
@@ -1321,6 +1322,8 @@ std::bitset<256> entries_drawn(const animation::sprite_sheet& sheet) {
 
 void screen::place_colours(render::renderer& r) {
     places_now_ = nullptr;
+    if (r.draws_own_colours()) // (which draws them as they are)
+        return;
     const auto& d = *assets_.room;
     std::vector<int> colours{assets_.colour};
     // (Photo mode's picture has no words.)
@@ -1390,8 +1393,7 @@ const screen::made_ready* screen::ready_for(const render::renderer& r) {
     };
     if (r.draws_full_colour()) {
         make([&](content::image picture) {
-            lay_on(picture,
-                   colours.colors[static_cast<std::size_t>(entry_of(assets_.colour) & 0xFF)]);
+            lay_on(picture, ui::rgb_in(colours, entry_of(assets_.colour)));
             return picture;
         });
     } else {
@@ -1523,7 +1525,7 @@ void screen::draw(ui::screen_context& ctx) {
     if (!found_palette_)
         found_palette_ = r.palette();
     if (!ui::is_own_colour(assets_.colour))
-        r.clear(0, static_cast<render::color_index>(assets_.colour & 0xFF));
+        r.clear(0, render::ink(assets_.colour));
     // The colours: the backdrop's (of one in full colour, which has none, the game's), or else
     // those of the first sprite that has them, as are the entries the game states nothing of; the
     // toolkit's over 240 to 255 (the names and the frame are drawn in them).
@@ -1556,7 +1558,7 @@ void screen::draw(ui::screen_context& ctx) {
         look_out();
     place_colours(r);
     if (ui::is_own_colour(assets_.colour))
-        r.clear(0, static_cast<render::color_index>(entry_of(assets_.colour)));
+        r.clear(0, render::ink(entry_of(assets_.colour)));
     const auto* const ready = ready_for(r);
     if (assets_.backdrop)
         r.draw_sprite({}, 0, 0, ready ? ready->backdrop : *assets_.backdrop);
@@ -1615,7 +1617,7 @@ void screen::draw(ui::screen_context& ctx) {
         return;
     for (const auto& c : d.captions()) {
         render::text_style style;
-        style.fg = static_cast<render::color_index>(entry_of(c.colour) & 0xFF);
+        style.fg = render::ink(entry_of(c.colour));
         int x = c.x;
         const auto& font = font_of(words_font(ctx), c.font);
         const int width = r.text_width(font, c.text);
@@ -1643,7 +1645,7 @@ void screen::draw(ui::screen_context& ctx) {
         auto own = up->look;
         for (int* const colour : ui::colours_of(own))
             *colour = entry_of(*colour);
-        at.look = ui::recoloured(ui::dressed(at.look, scheme_.in(r.palette())), own, r.palette());
+        at.look = ui::recoloured(ui::dressed(at.look, scheme_.in(r)), own, r.palette());
         strip_.draw(r, font, at);
     }
     draw_foot_hint(ctx);

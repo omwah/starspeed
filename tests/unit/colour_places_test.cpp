@@ -251,6 +251,49 @@ TEST(own_colours, a_menu_draws_its_words_in_them_and_its_background_as_it_is) {
             ASSERT_EQ(seen(frame, x, y), seen(*picture, x, y)) << x << ", " << y;
 }
 
+/// (On a display of 256 colours they are the nearest there are.)
+TEST(own_colours, a_game_in_true_colour_draws_them_over_a_picture_that_leaves_no_entry) {
+    const auto picture = shades(160, 100, 239);
+    const auto read = sequence::read_menus(
+        R"({"pages": {"main_menu": {"space": [160, 100], "background": "p",
+             "lines": {"x": 10, "y": 60, "width": 100, "step": 10},
+             "colours": {"text": "gold", "highlight": "rust"},
+             "choices": [{"label": "One", "action": "quit"}, {"label": "Two", "action": "quit"}]}}})",
+        "menus.json", &names);
+    ASSERT_TRUE(read) << read.error().message;
+    const auto lines = [] {
+        std::vector<sequence::live_line> out;
+        for (const char* const words : {"One", "Two"})
+            out.push_back({{words, true}, [] { return ui::screen_action::none(); }});
+        return out;
+    };
+    const input::bindings bindings;
+    const input::input_state input(bindings);
+    const auto font = letters();
+    const ui::theme colours;
+    render::two_plane_renderer full(1, {160, 100}), kept_to_palette(1, {160, 100});
+    kept_to_palette.set_draws_own_colours(false);
+    render::indexed_renderer few({160, 100});
+    std::vector<int> golden;
+    for (render::renderer* const r :
+         {static_cast<render::renderer*>(&full), static_cast<render::renderer*>(&kept_to_palette),
+          static_cast<render::renderer*>(&few)}) {
+        sequence::menu_screen screen(read->pages.at("main_menu"), lines,
+                                     [&](std::string_view) { return picture; });
+        ui::screen_context ctx{*r, input, font, colours};
+        static_cast<void>(screen.update(ctx));
+        screen.draw(ctx);
+        const auto& frame = r->screen_image();
+        golden.push_back(count_of(frame, gold) * count_of(frame, rust));
+        for (int y = 0; y < 40; ++y)
+            for (int x = 0; x < 160; ++x)
+                ASSERT_EQ(seen(frame, x, y), seen(*picture, x, y)) << x << ", " << y;
+    }
+    EXPECT_GT(golden[0], 0);
+    EXPECT_EQ(golden[1], 0);
+    EXPECT_EQ(golden[2], 0);
+}
+
 TEST(own_colours, the_windows_pages_have_them_beside_the_backdrop_and_the_planets_ramp) {
     const auto read = pack::read_window_pages_layout(
         R"({"backdrop": "p", "space": [160, 100], "window": [0, 0, 160, 100], "clear": [1, 2, 3],

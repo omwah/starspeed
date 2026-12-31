@@ -74,8 +74,8 @@ public:
     void begin_frame(const core::layout_space& space) override { below_.begin_frame(space); }
     render::page_id create_page() override { return below_.create_page(); }
     void destroy_page(render::page_id page) override { below_.destroy_page(page); }
-    void clear(render::page_id page, render::color_index color) override {
-        calls.push_back({call::what::clear, 0, 0, 0, 0, color, {}});
+    void clear(render::page_id page, const render::ink& color) override {
+        calls.push_back({call::what::clear, 0, 0, 0, 0, color.entry(), {}});
         below_.clear(page, color);
     }
     void show(render::page_id page) override { below_.show(page); }
@@ -92,20 +92,20 @@ public:
     }
     void line(const render::view& v, const render::pen& p, int x0, int y0, int x1,
               int y1) override {
-        calls.push_back({call::what::line, x0, y0, x1, y1, p.color, {}});
+        calls.push_back({call::what::line, x0, y0, x1, y1, p.color.entry(), {}});
         below_.line(v, p, x0, y0, x1, y1);
     }
-    void fill_spans(const render::view& v, render::color_index color, int y0, int y1,
+    void fill_spans(const render::view& v, const render::ink& color, int y0, int y1,
                     std::span<const std::uint16_t> left,
                     std::span<const std::uint16_t> right) override {
         below_.fill_spans(v, color, y0, y1, left, right);
     }
     void fill_rect(const render::view& v, const render::pen& p, const render::rect& r) override {
-        calls.push_back({call::what::rect, r.x, r.y, r.w, r.h, p.color, {}});
+        calls.push_back({call::what::rect, r.x, r.y, r.w, r.h, p.color.entry(), {}});
         below_.fill_rect(v, p, r);
     }
-    void replace_color(const render::view& v, const render::rect& r, render::color_index from,
-                       render::color_index to) override {
+    void replace_color(const render::view& v, const render::rect& r, const render::ink& from,
+                       const render::ink& to) override {
         below_.replace_color(v, r, from, to);
     }
     void copy_rect(const render::view& src, int sx, int sy, int w, int h, const render::view& dst,
@@ -123,7 +123,8 @@ public:
     }
     int draw_text(const render::view& v, const content::font& font, render::text_style& style,
                   int x, int y, std::string_view text, unsigned clipping) override {
-        calls.push_back({call::what::text, x, y, 0, 0, style.fg, std::string(text), font.height});
+        calls.push_back(
+            {call::what::text, x, y, 0, 0, style.fg.entry(), std::string(text), font.height});
         return below_.draw_text(v, font, style, x, y, text, clipping);
     }
     int text_width(const content::font& font, std::string_view text) const override {
@@ -597,7 +598,7 @@ TEST(system_view_layout, writes_the_description_wrapped_and_cut_to_its_lines) {
         made->set_description(text);
         const auto r = drawn(*made, font);
         for (std::size_t i = 0; i < want.size(); ++i)
-            expect_text(r, want[i], 20, 100 + 11 * static_cast<int>(i), ui::theme{}.text);
+            expect_text(r, want[i], 20, 100 + 11 * static_cast<int>(i), ui::theme{}.text.entry());
         EXPECT_EQ(r.text("eee fff") != nullptr, lines == 3) << "cut after its lines";
     }
     // Without a description place, or without the game's line, nothing is written.
@@ -616,7 +617,7 @@ TEST(system_view_layout, writes_the_description_wrapped_and_cut_to_its_lines) {
     auto made = w.page();
     made->set_layout(l);
     made->set_description(text);
-    expect_text(drawn(*made, font), "ccc ddd", 20, 109, ui::theme{}.text);
+    expect_text(drawn(*made, font), "ccc ddd", 20, 109, ui::theme{}.text.entry());
 }
 
 TEST(system_view_layout, the_small_font_sets_the_whole_page_in_the_cockpits_lettering) {

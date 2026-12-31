@@ -60,7 +60,7 @@ void view_banner::draw(render::renderer& r, const content::font& font, int acros
     }
     const auto put = [&](int dx, int dy, int entry) {
         render::text_style style;
-        style.fg = static_cast<render::color_index>(entry);
+        style.fg = render::ink(entry);
         r.draw_text({}, font, style, x + dx, y + dy, text);
     };
     if (look.outline >= 0) {

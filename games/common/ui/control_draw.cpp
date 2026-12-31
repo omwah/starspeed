@@ -132,7 +132,7 @@ state_look control_skin::look(std::string_view part, std::string_view variant,
 namespace {
 
 render::pen pen_of(int colour) {
-    return {static_cast<render::color_index>(colour), render::color_op::replace};
+    return {render::ink(colour), render::color_op::replace};
 }
 
 /// The box of a look: its picture, or its fill and frame.
@@ -144,7 +144,7 @@ void draw_box(render::renderer& r, const state_look& look, const render::rect& a
     if (look.fill && *look.fill >= 0)
         r.fill_rect({}, pen_of(*look.fill), area);
     if (look.frame && *look.frame >= 0)
-        draw_frame(r, {}, area, static_cast<render::color_index>(*look.frame));
+        draw_frame(r, {}, area, render::ink(*look.frame));
 }
 
 /// `words`, cut short where they are wider than `room`: "..." stands for what is left out, at the
@@ -178,7 +178,7 @@ void put(render::renderer& r, const content::font& font, int x, int y, std::stri
     if (look.text.value_or(15) < 0)
         return;
     render::text_style style;
-    style.fg = static_cast<render::color_index>(look.text.value_or(15));
+    style.fg = render::ink(look.text.value_or(15));
     r.draw_text({}, font, style, x, y, words);
 }
 
@@ -304,7 +304,7 @@ void control_set::draw(render::renderer& r, const content::font& font,
             const auto edged = [&](const render::rect& box) { // (two units thick)
                 if (ink < 0)
                     return;
-                const auto colour = static_cast<render::color_index>(ink);
+                const auto colour = render::ink(ink);
                 draw_frame(r, {}, box, colour);
                 draw_frame(r, {}, {box.x + 1, box.y + 1, box.w - 2, box.h - 2}, colour);
             };

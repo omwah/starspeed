@@ -720,8 +720,8 @@ public:
 
     render::page_id create_page() override { return 1; }
     void destroy_page(render::page_id) override {}
-    void clear(render::page_id, render::color_index c) override {
-        calls.push_back({'c', 0, 0, 0, 0, c, {}});
+    void clear(render::page_id, const render::ink& c) override {
+        calls.push_back({'c', 0, 0, 0, 0, c.entry(), {}});
     }
     void show(render::page_id) override {}
     void swap_with_screen(render::page_id) override {}
@@ -729,18 +729,18 @@ public:
     const content::palette& palette() const override { return palette_; }
     render::color_index get_pixel(render::page_id, int, int) const override { return 0; }
     void plot(const render::view&, const render::pen& p, int x, int y) override {
-        calls.push_back({'p', x, y, 0, 0, p.color, {}});
+        calls.push_back({'p', x, y, 0, 0, p.color.entry(), {}});
     }
     void line(const render::view&, const render::pen& p, int x0, int y0, int x1, int y1) override {
-        calls.push_back({'l', x0, y0, x1, y1, p.color, {}});
+        calls.push_back({'l', x0, y0, x1, y1, p.color.entry(), {}});
     }
-    void fill_spans(const render::view&, render::color_index, int, int,
+    void fill_spans(const render::view&, const render::ink&, int, int,
                     std::span<const std::uint16_t>, std::span<const std::uint16_t>) override {}
     void fill_rect(const render::view&, const render::pen& p, const render::rect& r) override {
-        calls.push_back({'r', r.x, r.y, r.w, r.h, p.color, {}});
+        calls.push_back({'r', r.x, r.y, r.w, r.h, p.color.entry(), {}});
     }
-    void replace_color(const render::view&, const render::rect&, render::color_index,
-                       render::color_index) override {}
+    void replace_color(const render::view&, const render::rect&, const render::ink&,
+                       const render::ink&) override {}
     void copy_rect(const render::view&, int, int, int, int, const render::view&, int,
                    int) override {}
     std::optional<render::rect> draw_sprite(const render::view&, int x, int y,
@@ -755,7 +755,7 @@ public:
     }
     int draw_text(const render::view&, const content::font& font, render::text_style& style, int x,
                   int y, std::string_view text, unsigned) override {
-        calls.push_back({'t', x, y, 0, 0, style.fg, std::string(text)});
+        calls.push_back({'t', x, y, 0, 0, style.fg.entry(), std::string(text)});
         return x + text_width(font, text);
     }
     int text_width(const content::font&, std::string_view text) const override {

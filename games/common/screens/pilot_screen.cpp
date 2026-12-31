@@ -414,19 +414,19 @@ void pilot_screen::draw(ui::screen_context& ctx) {
     }
     r.set_palette(swatches_first, swatches);
 
-    const auto fill = [&](const box& b, render::color_index colour) {
+    const auto fill = [&](const box& b, render::ink colour) {
         r.fill_rect({}, {colour, render::color_op::replace}, {b.x, b.y, b.w, b.h});
     };
-    const auto text = [&](int x, int y, std::string_view said, render::color_index colour) {
+    const auto text = [&](int x, int y, std::string_view said, render::ink colour) {
         render::text_style style;
         style.fg = colour;
         r.draw_text({}, ctx.font, style, x, y, said);
     };
-    const auto middle = [&](const box& b, std::string_view said, render::color_index colour) {
+    const auto middle = [&](const box& b, std::string_view said, render::ink colour) {
         text(b.x + (b.w - r.text_width(ctx.font, said)) / 2,
              b.y + (b.h - ctx.font.rows_in_units()) / 2, said, colour);
     };
-    const auto frame = [&](const box& b, render::color_index colour, int thick) {
+    const auto frame = [&](const box& b, render::ink colour, int thick) {
         fill({b.x - thick, b.y - thick, b.w + 2 * thick, thick}, colour);
         fill({b.x - thick, b.y + b.h, b.w + 2 * thick, thick}, colour);
         fill({b.x - thick, b.y, thick, b.h}, colour);
@@ -484,9 +484,9 @@ void pilot_screen::draw(ui::screen_context& ctx) {
     text(rows_x, colours_y - 30, words.colours, focus_ == part::colours ? colors.text : colors.dim);
     for (std::size_t i = 0; i < shown; ++i) {
         const auto b = colour_box(i);
-        fill({b.x, b.y, b.w, 29}, static_cast<render::color_index>(swatches_first + 2 * i));
+        fill({b.x, b.y, b.w, 29}, render::ink(static_cast<int>(swatches_first + 2 * i)));
         fill({b.x, b.y + 29, b.w, b.h - 29},
-             static_cast<render::color_index>(swatches_first + 2 * i + 1));
+             render::ink(static_cast<int>(swatches_first + 2 * i + 1)));
         if (i == choice_.scheme)
             frame(b, focus_ == part::colours ? colors.text : colors.highlight, 3);
     }

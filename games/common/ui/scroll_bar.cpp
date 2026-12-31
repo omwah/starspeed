@@ -9,7 +9,7 @@ namespace {
 constexpr int narrowest = 5, widest = 15;
 
 render::pen pen_of(int colour) {
-    return {static_cast<render::color_index>(colour), render::color_op::replace};
+    return {render::ink(colour), render::color_op::replace};
 }
 
 /// An arrow's head as wide as `box`, in the middle of its height.

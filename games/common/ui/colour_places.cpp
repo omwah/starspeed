@@ -22,7 +22,8 @@ std::bitset<256> entries_used(const content::image& picture) {
     return used;
 }
 
-colour_places::colour_places(const content::palette& shown) : palette_(shown) {
+colour_places::colour_places(const content::palette& shown, bool as_they_are)
+    : palette_(shown), as_they_are_(as_they_are) {
     kept_.set(0);
     for (std::size_t i = toolkit_first; i < kept_.size(); ++i)
         kept_.set(i);
@@ -40,7 +41,7 @@ void colour_places::leave(int entry) {
 }
 
 int colour_places::entry(int colour) {
-    if (!is_own_colour(colour))
+    if (!is_own_colour(colour) || as_they_are_)
         return colour;
     if (const auto at = found_.find(colour); at != found_.end())
         return at->second;
@@ -71,6 +72,8 @@ int colour_places::entry(int colour) {
 }
 
 std::optional<int> colour_places::entry_alone(int colour) {
+    if (as_they_are_)
+        return std::nullopt;
     for (std::size_t i = toolkit_first; i-- > 1;)
         if (!kept_.test(i)) {
             const auto wanted = rgb_of_own(colour);

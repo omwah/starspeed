@@ -24,9 +24,7 @@ int pad_of(const content::font& font) {
 }
 } // namespace
 
-void cockpit_menu_screen::dress() {
-    if (std::exchange(dressed_, true))
-        return;
+ui::control_theme cockpit_menu_screen::theme_in_entries() {
     // The scheme's own colours, in entries the picture does not use; the theme then finds the
     // nearest entry to each, which is the colour itself wherever there was room.
     bool used[256] = {};
@@ -55,8 +53,16 @@ void cockpit_menu_screen::dress() {
     for (const int entry : ui::put_scheme_colours(asked.scheme, asked.colours, used, looked))
         assets_.palette.colors[static_cast<std::size_t>(entry)] =
             looked.colors[static_cast<std::size_t>(entry)];
-    auto theme =
-        scheme ? ui::scheme_theme(*scheme, looked) : ui::scheme_theme(ui::default_scheme, looked);
+    return scheme ? ui::scheme_theme(*scheme, looked)
+                  : ui::scheme_theme(ui::default_scheme, looked);
+}
+
+void cockpit_menu_screen::dress() {
+    if (std::exchange(dressed_, true))
+        return;
+    const auto& asked = assets_.layout.menu_controls;
+    auto theme = assets_.layout.in_full_colour ? ui::theme_as_it_is({asked.scheme, asked.colours})
+                                               : theme_in_entries();
     for (const auto& [name, own] : asked.theme)
         theme[name] = own;
     skin_ = ui::themed_skin(theme);

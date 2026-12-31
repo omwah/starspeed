@@ -19,15 +19,15 @@ namespace starspeed::games::ui {
 /// Colours the toolkit draws with (palette indices). The default palette in
 /// `ui_palette` puts them at the top of the 256-colour range.
 struct theme {
-    render::color_index text = 250;
-    render::color_index dim = 247;
-    render::color_index highlight = 252;
-    render::color_index highlight_text = 240;
-    render::color_index frame = 246;
-    render::color_index background = 241;
-    render::color_index panel = 242;  ///< the fill of a panel (the default pages)
-    render::color_index button = 243; ///< the fill of a button that is not chosen (the default pages)
-    render::color_index warning = 251; ///< what is wrong and will not do (a journey that cannot be paid)
+    render::ink text = 250;
+    render::ink dim = 247;
+    render::ink highlight = 252;
+    render::ink highlight_text = 240;
+    render::ink frame = 246;
+    render::ink background = 241;
+    render::ink panel = 242;   ///< the fill of a panel (the default pages)
+    render::ink button = 243;  ///< the fill of a button that is not chosen (the default pages)
+    render::ink warning = 251; ///< what is wrong and will not do (a journey that cannot be paid)
 };
 
 /// The bindings the toolkit's actions use by default: arrows and Enter/Escape on the keyboard,
@@ -202,6 +202,6 @@ private:
 
 /// Draws a one-pixel frame.
 void draw_frame(render::renderer& r, const render::view& v, const render::rect& area,
-                render::color_index color);
+                render::ink color);
 
 } // namespace starspeed::games::ui

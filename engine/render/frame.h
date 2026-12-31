@@ -208,9 +208,9 @@ struct plane_refs {
 
 /// A stroke of a brush a GPU draws: the units from the one whose middle is at (`x0`, `y0`) to the
 /// one whose middle is at (`x1`, `y1`), one unit thick and both ends included (a dot where the two
-/// are the same), in palette entry `colour` (the low eight bits). The places are told in the
-/// screen's units and may lie between them: a GPU draws the stroke there, at its own pixels, each
-/// pixel covered by as much of it as falls on the pixel.
+/// are the same), in `colour` (`ink::number`: a palette entry, or a colour of its own). The places
+/// are told in the screen's units and may lie between them: a GPU draws the stroke there, at its
+/// own pixels, each pixel covered by as much of it as falls on the pixel.
 struct brush_stroke {
     float x0 = 0, y0 = 0, x1 = 0, y1 = 0;
     std::uint32_t colour = 0;
@@ -337,6 +337,34 @@ struct frame {
 /// then shows its colour.
 void blend_into(std::uint8_t& index, std::uint8_t& mark, std::uint8_t* rgba, const std::uint8_t* c,
                 const content::palette& pal);
+
+/// Draws a pixel of planes with `p`: by its entry the pixel then shows its index, by a colour of
+/// its own that colour.
+inline void pen_into(std::uint8_t& index, std::uint8_t& mark, std::uint8_t* rgba, const pen& p) {
+    if (p.color.is_own()) {
+        const auto c = p.color.own();
+        rgba[0] = c.r, rgba[1] = c.g, rgba[2] = c.b, rgba[3] = 255;
+        index = 0;
+        mark = 0;
+        return;
+    }
+    const auto entry = p.color.entry();
+    switch (p.op) {
+    case color_op::replace:
+        index = entry;
+        break;
+    case color_op::bit_and:
+        index &= entry;
+        break;
+    case color_op::bit_or:
+        index |= entry;
+        break;
+    case color_op::bit_xor:
+        index ^= entry;
+        break;
+    }
+    mark = 1;
+}
 
 /// The place of a layer `layer_w` x `layer_h` pixels drawn with its top-left at pixel (`x`, `y`)
 /// of the window `fine` (told in pixels: its origin, and its extent from there; sized), on a page

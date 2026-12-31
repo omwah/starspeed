@@ -101,9 +101,9 @@ ui::words_box_look default_talk_geometry::words_look(const default_metrics& m,
     ui::words_box_look look;
     look.area = words;
     look.pad = m.pad, look.row = m.row, look.text = m.text;
-    look.colour = colours.text, look.speaker_colour = colours.highlight;
-    look.pages_colour = colours.dim;
-    look.panel = colours.panel, look.frame = colours.frame;
+    look.colour = colours.text.number(), look.speaker_colour = colours.highlight.number();
+    look.pages_colour = colours.dim.number();
+    look.panel = colours.panel.number(), look.frame = colours.frame.number();
     look.speaker = wide;
     return look;
 }

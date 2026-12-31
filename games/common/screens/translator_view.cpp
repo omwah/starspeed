@@ -5,6 +5,7 @@
 #include "games/common/screens/drawn_entries.h"
 #include "games/common/screens/picture_slice.h"
 #include "games/common/screens/screens.h"
+#include "games/common/ui/colour_places.h"
 #include "games/common/ui/ui.h"
 
 #include <algorithm>
@@ -91,7 +92,7 @@ void conversation_screen::set_translator(translator t, int terrain) {
 }
 
 void conversation_screen::place_colours(render::renderer& r, bool over) {
-    if (!given_.any_own())
+    if (!given_.any_own() || r.draws_own_colours()) // (which draws them as they are)
         return;
     const auto used = over ? scene_entries_ | r.entries_shown() : scene_entries_;
     auto& places = places_.in(r.palette(), used, given_.all(), turning_entries_);
@@ -297,7 +298,7 @@ void conversation_screen::draw_translator(screen_context& ctx) {
         r.set_palette(0, cycled_colours(colours));
     }
     place_colours(r, false);
-    r.clear(0, static_cast<render::color_index>(l.clear_colour));
+    r.clear(0, render::ink(l.clear_colour));
     draw_scene(r, {}, l.scene.x, l.scene.y, scene.width, scene.height, false);
     if (speaker_view_) {
         // (A speaker that is a sprite is drawn over the scene, inside it.)
@@ -316,7 +317,7 @@ void conversation_screen::draw_translator(screen_context& ctx) {
 
     // The bar under the window is drawn afresh with the node's choices.
     const auto pen = [](int colour) {
-        return render::pen{static_cast<render::color_index>(colour), render::color_op::replace};
+        return render::pen{render::ink(colour), render::color_op::replace};
     };
     r.fill_rect({}, pen(l.bar.colour), l.bar.area);
     r.fill_rect({}, pen(l.button_area.colour), l.button_area.area);
@@ -328,10 +329,8 @@ void conversation_screen::draw_translator(screen_context& ctx) {
                                      const render::rect& area, int from, int to) {
         if (picture.format != content::pixel_format::rgba8)
             return;
-        const auto& entries = r.palette().colors;
         auto part = recoloured_part(picture, {area.x - at.x, area.y - at.y, area.w, area.h},
-                                    entries[static_cast<std::uint8_t>(from)],
-                                    entries[static_cast<std::uint8_t>(to)]);
+                                    ui::rgb_in(r.palette(), from), ui::rgb_in(r.palette(), to));
         // (In 256 colours too: the nearest entry need not be `from`, where two are one colour.)
         if (!r.draws_full_colour())
             part = render::in_nearest_entries(part, r.palette());
@@ -352,7 +351,7 @@ void conversation_screen::draw_translator(screen_context& ctx) {
     {
         std::string text = said(static_cast<std::size_t>(node));
         render::text_style st;
-        st.fg = static_cast<render::color_index>(l.text_colour);
+        st.fg = render::ink(l.text_colour);
         render::view window;
         window.origin_y = l.window.y;
         window.max_x = l.window.x + l.window.w - 1;
@@ -400,8 +399,8 @@ void conversation_screen::draw_translator(screen_context& ctx) {
     // The choices: the left list in two columns, the right-hand buttons under each other.
     auto label = [&](int x, int y, const std::string& text) {
         render::text_style shadow, lit;
-        shadow.fg = static_cast<render::color_index>(l.label_shadow);
-        lit.fg = static_cast<render::color_index>(l.label_colour);
+        shadow.fg = render::ink(l.label_shadow);
+        lit.fg = render::ink(l.label_colour);
         r.draw_text({}, tr_->label_font, shadow, x + l.shadow.x, y + l.shadow.y, text);
         r.draw_text({}, tr_->label_font, lit, x, y, text);
     };
@@ -452,14 +451,12 @@ void conversation_screen::draw_translator(screen_context& ctx) {
                       inserted(bin_->text_at(n.left[static_cast<std::size_t>(e)])));
         }
         if (flashes && red)
-            r.replace_color({}, flash, static_cast<render::color_index>(from),
-                            static_cast<render::color_index>(to));
+            r.replace_color({}, flash, render::ink(from), render::ink(to));
     }
     // Scrolling arrows light when there are more words that way.
     const auto light = [&](const talk_layout::swap& s, const talk_layout::point& at,
                            const content::image& button) {
-        r.replace_color({}, s.area, static_cast<render::color_index>(s.from),
-                        static_cast<render::color_index>(s.to));
+        r.replace_color({}, s.area, render::ink(s.from), render::ink(s.to));
         recolour_button(at, button, s.area, s.from, s.to);
     };
     if (more_above && place_ != 1 && red)

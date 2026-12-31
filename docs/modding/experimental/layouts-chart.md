@@ -157,7 +157,7 @@ The file changes the drawing only: not where a ship may go, nor how far it is. T
   `"which": "none"` draws none. In a cluster of many systems `near` can be hundreds of lines. A line to a system that the
   game being played does not have is left out.
 - **Colours** are red, green and blue, 0 to 255. A game shown in [true colour](packs.md) draws them as they are; another
-  draws the nearest of the 256 colours of the chart's picture. Words are always drawn in the nearest one.
+  draws the nearest of the 256 colours of the chart's picture. So are the systems' names.
   `starspeed-pack check` names a colour that has none near it.
 
 `starspeed-pack check` also reports a system the pack does not have, a line given twice, a picture that is missing, a

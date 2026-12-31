@@ -121,14 +121,14 @@ struct system {
     std::string_view name;
     render::ink colour = 15;              ///< its dot's
     double radius = 4;                    ///< its dot's, at the place looked at
-    render::color_index name_colour = 15; ///< its name's
+    render::ink name_colour = 15;         ///< its name's
     /// The RGBA picture drawn for its dot, twice the radius wide (none: a dot in `colour`).
     std::shared_ptr<const content::image> picture = nullptr;
     double strength = 1; ///< how strongly it is drawn (less than 1: dimmed)
     /// The least strength it is drawn with through what lies over the map (`draw_over`).
     double least_through = 0;
     std::string note{}; ///< words under its name (a warning)
-    render::color_index note_colour = 15;
+    render::ink note_colour = 15;
 };
 /// A line between two places, `width` units wide.
 struct link {
@@ -164,7 +164,7 @@ std::vector<dust::light> dust_behind(int count);
 /// A box round a place, at least `half` units each way from it.
 struct box {
     vec3 at;
-    render::color_index colour = 15;
+    render::ink colour = 15;
     double half = 6;
     bool cross = false; ///< a cross twice as wide in place of the box
 };

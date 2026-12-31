@@ -390,7 +390,7 @@ void form_view::draw(ui::screen_context& ctx) {
     // or not it is drawn.)
     auto& r = ctx.renderer;
     ui::install_image_palette(r, *look_.palette);
-    r.clear(0, static_cast<render::color_index>(look_.look.clear));
+    r.clear(0, render::ink(look_.look.clear));
     if (look_.look.backdrop)
         r.draw_sprite({}, 0, 0, *look_.look.backdrop);
     // (With nothing under it, a display of 256 colours shows it too, in the nearest.)

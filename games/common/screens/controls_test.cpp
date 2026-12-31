@@ -266,7 +266,7 @@ void controls_test_screen::draw(ui::screen_context& ctx) {
         lay_out(ctx);
     if (setup_.palette)
         ui::install_image_palette(r, *setup_.palette);
-    r.clear(0, static_cast<render::color_index>(skin().clear));
+    r.clear(0, render::ink(skin().clear));
     if (skin().backdrop)
         r.draw_sprite({}, 0, 0, *skin().backdrop);
     // (With nothing under it, a display of 256 colours shows it too, in the nearest.)

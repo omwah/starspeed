@@ -811,7 +811,7 @@ private:
 /// exit.
 struct ship_palette {
     std::vector<content::rgb> saved;
-    render::color_index text = 0, dim = 0, highlight = 0, frame = 0;
+    render::ink text = 0, dim = 0, highlight = 0, frame = 0;
     bool active = false;
 
     static int nearest(const content::palette& p, const content::rgb& want);

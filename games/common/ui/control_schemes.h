@@ -7,6 +7,7 @@
 
 #include "content/content.h"
 #include "games/common/ui/control_skin.h"
+#include "render/renderer.h"
 
 #include <map>
 #include <optional>
@@ -94,6 +95,10 @@ struct page_scheme {
 /// its panel; one of the scheme's own single colours that could not be read there is left out.)
 control_theme theme_in(const page_scheme& scheme, const content::palette& palette);
 
+/// The same on a display in full colour: every colour of the theme as it is (`own_colour`), with no
+/// palette between. (Where one could not be read on another it is another of the scheme's.)
+control_theme theme_as_it_is(const page_scheme& scheme);
+
 /// Puts the colours of the scheme `name` (or `own`, in its place) into `palette`, each in an entry
 /// that is not `used`, from the last down as far as there are any, and gives those entries: over a
 /// picture that leaves entries free a theme is then of the scheme's very colours.
@@ -105,11 +110,14 @@ class scheme_finder {
 public:
     explicit scheme_finder(page_scheme scheme = {}) : scheme_(std::move(scheme)) {}
     const control_theme& in(const content::palette& palette);
+    /// The theme `r` draws: in its palette, or as it is where it draws full colour.
+    const control_theme& in(const render::renderer& r);
 
 private:
     page_scheme scheme_;
     std::optional<content::palette> of_;
     control_theme theme_;
+    std::optional<control_theme> as_it_is_;
 };
 
 /// How far apart two colours are in lightness, in hundredths: 100 (the same) to 2100 (black and
@@ -120,7 +128,8 @@ int contrast(const content::rgb& a, const content::rgb& b);
 /// the line it runs on, which is only to be seen beside it.
 inline constexpr int words_apart = 450, marks_apart = 300, track_apart = 150;
 /// The entry of `palette` nearest in colour to `wanted` of those at least `least` from the entry
-/// `against` (with none that far, the one that comes furthest).
+/// `against` (with none that far, the one that comes furthest). A `wanted` that is no entry gives a
+/// colour that is none either: itself, or as near it as can be read on `against`.
 int legible_entry(const content::palette& palette, int wanted, int against, int least);
 
 /// A colour of a theme that must be told from another it is drawn on, and how far apart they are

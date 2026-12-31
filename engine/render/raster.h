@@ -316,7 +316,7 @@ int fine_text(const view& v, const content::font& font, text_style& style, int x
         return std::pair{at + n * k / detail, at + (n + 1) * k / detail};
     };
     const bool blend = soft && font.soft();
-    const auto fill = [&](int gx, int gy, color_index colour, int shade_of) {
+    const auto fill = [&](int gx, int gy, const ink& colour, int shade_of) {
         const auto [fx0, fx1] = span(x0, gx);
         const auto [fy0, fy1] = span(y0, gy);
         for (int fy = std::max(fy0, top); fy < std::min(fy1, bottom); ++fy)
@@ -328,7 +328,7 @@ int fine_text(const view& v, const content::font& font, text_style& style, int x
     };
     const int rows = font.height + (style.descender_rows ? font.descender : 0);
     int pen_x = 0;
-    int fg = style.fg;
+    ink fg = style.fg;
     for (const char ch : text) {
         const auto c = static_cast<unsigned char>(ch);
         if (c & 0x80) {
@@ -356,18 +356,18 @@ int fine_text(const view& v, const content::font& font, text_style& style, int x
                     }
                 }
                 if (on) {
-                    fill(pen_x + col, r, static_cast<color_index>(fg), 0);
+                    fill(pen_x + col, r, fg, 0);
                 } else {
                     if (style.opaque)
                         fill(pen_x + col, r, style.background, 0);
                     if (shade_of > 0)
-                        fill(pen_x + col, r, static_cast<color_index>(fg), shade_of);
+                        fill(pen_x + col, r, fg, shade_of);
                 }
             }
         }
         pen_x += advance;
     }
-    style.fg = static_cast<color_index>(fg);
+    style.fg = fg;
     return x + units_of(pen_x, detail);
 }
 
@@ -378,7 +378,7 @@ int fine_text(const view& v, const content::font& font, text_style& style, int x
               Put&& put) {
     return fine_text(
         v, font, style, x, y, text, clipping, per_unit, page_w, page_h, static_cast<Put&&>(put),
-        [](int, int, color_index, int) {}, false);
+        [](int, int, const ink&, int) {}, false);
 }
 
 /// A line of text as the original's driver draws it, each pixel told to `put(page_x, page_y,
@@ -462,8 +462,8 @@ int text(const view& v, const content::font& font, text_style& style, int x, int
 
     t_x += v.origin_x;
     t_y += v.origin_y;
-    int fg = style.fg;
-    const int bg = style.background;
+    ink fg = style.fg;
+    const ink bg = style.background;
     for (std::size_t i = start; i < str.size(); ++i) {
         const auto c = static_cast<unsigned char>(str[i]);
         const bool last_char = i + 1 >= str.size();
@@ -495,16 +495,16 @@ int text(const view& v, const content::font& font, text_style& style, int x, int
                 const bool on = bits & 0x8000;
                 bits = (bits << 1) & 0xFFFF;
                 if (on)
-                    put(t_x + k, t_y + r, static_cast<color_index>(fg));
+                    put(t_x + k, t_y + r, fg);
                 else if (style.opaque)
-                    put(t_x + k, t_y + r, static_cast<color_index>(bg));
+                    put(t_x + k, t_y + r, bg);
             }
             g += ff.stride;
         }
         skip = 0;
         t_x += adv;
     }
-    style.fg = static_cast<color_index>(fg);
+    style.fg = fg;
     return t_x - v.origin_x;
 }
 

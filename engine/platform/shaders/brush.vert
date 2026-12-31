@@ -4,10 +4,10 @@
 // (`size.z` to a unit) where the ends may fall between them. The rectangle about it, along and
 // across it and a pixel more each way, is drawn; brush.frag works out how much of each pixel the
 // stroke covers.
-// Its colour is the palette entry's in the frame's palette.
+// Its colour is the palette entry's in the frame's palette, or its own (render::ink).
 
 layout(location = 0) in vec4 ends;   // x0, y0, x1, y1: the end units' middles, in units
-layout(location = 1) in uint colour; // the palette entry (the low eight bits)
+layout(location = 1) in uint colour; // the palette entry, or 1 << 24 and red, green and blue below it
 
 layout(set = 0, binding = 0) uniform usampler2D palettes; // 256 x 2: the frame's in row 0
 
@@ -25,7 +25,10 @@ void main() {
     const float h = 0.5 * k;
     out_ends = vec4(a, b);
     out_half = h;
-    out_colour = vec3(texelFetch(palettes, ivec2(int(colour & 255u), 0), 0).rgb) / 255.0;
+    const uvec3 shade = (colour >> 24u) != 0u
+                            ? uvec3(colour >> 16u, colour >> 8u, colour) & 255u
+                            : texelFetch(palettes, ivec2(int(colour & 255u), 0), 0).rgb;
+    out_colour = vec3(shade) / 255.0;
     // The rectangle about the stroke, along it and across it, a pixel more each way than the
     // stroke reaches (half its width past each end and to each side): a slanting streak covers no
     // more pixels than it is long and wide. (A dot is the square about it.) Two triangles: corners

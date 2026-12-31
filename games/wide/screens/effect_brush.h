@@ -53,7 +53,7 @@ struct brush {
     void dot(int x, int y, int colour) {
         if (measures)
             return measure(x, y, 1, 1);
-        const render::pen p{static_cast<render::color_index>(colour), render::color_op::replace};
+        const render::pen p{render::ink(colour), render::color_op::replace};
         if (const int hidden = by_.depths ? hidden_of(x, y, 1, 1) : 0; hidden > 0) {
             if (hidden < by_.per_unit * by_.per_unit)
                 r.plot_behind(v, p, x - left, y - top, by_);
@@ -71,7 +71,7 @@ struct brush {
             render::raster::line(x0, y0, x1, y1, [&](int x, int y) { dot(x, y, colour); });
             return;
         }
-        const render::pen p{static_cast<render::color_index>(colour), render::color_op::replace};
+        const render::pen p{render::ink(colour), render::color_op::replace};
         if (!r.keep_effect(v, p, x0 - left, y0 - top, x1 - left, y1 - top, true, shift_x, shift_y))
             r.line(v, p, x0 - left, y0 - top, x1 - left, y1 - top);
     }

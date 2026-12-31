@@ -551,7 +551,7 @@ void briefing_screen::draw(ui::screen_context& ctx) {
             if (static_cast<std::size_t>(item.string) >= assets_.pages.size())
                 continue;
             render::text_style style;
-            style.fg = static_cast<render::color_index>(item.colour);
+            style.fg = render::ink(item.colour);
             int y = item.y;
             const std::string& text = assets_.pages[static_cast<std::size_t>(item.string)];
             std::size_t from = 0;

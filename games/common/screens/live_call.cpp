@@ -3,6 +3,7 @@
 
 #include "games/common/audio/cue_names.h"
 #include "games/common/screens/screens.h"
+#include "games/common/ui/colour_places.h"
 #include "games/common/ui/ui.h"
 
 #include <algorithm>
@@ -27,12 +28,12 @@ constexpr int waiting_every = 5 * ticks_per_second;
 constexpr int warning_every = 2 * ticks_per_second;
 
 render::pen pen(int colour) {
-    return {static_cast<render::color_index>(colour), render::color_op::replace};
+    return {render::ink(colour), render::color_op::replace};
 }
 
 /// Words with a shadow under them, to be read over any picture.
-void write(render::renderer& r, const content::font& font, int x, int y, render::color_index colour,
-           render::color_index ground, const std::string& text) {
+void write(render::renderer& r, const content::font& font, int x, int y, render::ink colour,
+           render::ink ground, const std::string& text) {
     render::text_style under, over;
     under.fg = ground;
     over.fg = colour;
@@ -377,7 +378,7 @@ void live_call::draw_alert(ui::screen_context& ctx, int x, int y) {
     int at = x + 6;
     for (const auto& [text, colour] : words) {
         render::text_style st;
-        st.fg = static_cast<render::color_index>(colour);
+        st.fg = render::ink(colour);
         r.draw_text({}, small, st, at, y + 4, text);
         at += r.text_width(small, text) + gap;
     }
@@ -439,7 +440,7 @@ void live_call::draw_over(ui::screen_context& ctx, const render::rect& window,
         const int x = window.x + window.w - width - 18;
         veil(r, {x, window.y + 6, width + 12, high + 8}, {0, 0, 0}, 200);
         render::text_style words;
-        words.fg = static_cast<render::color_index>(252); // (the toolkit's highlight)
+        words.fg = render::ink(252); // (the toolkit's highlight)
         r.draw_text({}, small, words, x + 6, window.y + 10, look_.answer_words);
     }
 }
@@ -458,7 +459,7 @@ void live_call::draw_full(ui::screen_context& ctx) {
     const auto& font = shown_in->label_font;
     const int high = font.rows_in_units(), y = (look.bezel_top - high) / 2;
     render::text_style words;
-    words.fg = static_cast<render::color_index>(look.marks_colour);
+    words.fg = render::ink(look.marks_colour);
     const std::string keys =
         tapped_ > 0 ? look_.tap_words : look_.hang_up_words + "     " + look_.pause_words;
     const int right = look.review_button.x - 32;
@@ -473,8 +474,8 @@ void live_call::draw_full(ui::screen_context& ctx) {
         r.fill_rect({}, pen(look.bezel_line), box);
         r.fill_rect({}, pen(look.light_colour),
                     {box.x, box.y, width * held_ / std::max(1, look_.hold_ticks), box.h});
-        write(r, font, box.x + 12, y, static_cast<render::color_index>(look.name_colour),
-              static_cast<render::color_index>(look.bezel_colour), look_.holding_words);
+        write(r, font, box.x + 12, y, render::ink(look.name_colour), render::ink(look.bezel_colour),
+              look_.holding_words);
     }
     // (The replies and the keys come up once the picture has the screen, and go before it
     // leaves.)
@@ -483,7 +484,7 @@ void live_call::draw_full(ui::screen_context& ctx) {
     const int hidden = 255 - 255 * shows / words_fade_ticks;
     veil(r, conversation->replies_area(), conversation->page_ground(), hidden);
     veil(r, {x - 4, 1, shown_in->layout.space.width - look.bezel_edge - x + 4, look.bezel_top - 2},
-         r.palette().colors[static_cast<std::size_t>(look.bezel_colour)], hidden);
+         ui::rgb_in(r.palette(), look.bezel_colour), hidden);
 }
 
 } // namespace starspeed::games::screens

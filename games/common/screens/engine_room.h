@@ -32,6 +32,9 @@ public:
         std::shared_ptr<const content::image> view; ///< in full colour, over the backdrop, or none
         std::shared_ptr<const content::image> fan_sheet; ///< none in a record without fans
         content::palette palette;
+        /// Whether the display is in full colour, on which colours that are no entries are drawn as
+        /// they are.
+        bool in_full_colour = false;
         content::font font; ///< the words are set in this
     };
     static constexpr int spare_columns = engine_room_layout::spare_columns,

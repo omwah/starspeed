@@ -814,6 +814,10 @@ public:
         return services_ && services_->has<present::presentation>() &&
                presentation_service().draws_full_colour();
     }
+    /// Whether it draws words and shapes in colours of their own too, not in palette entries.
+    bool draws_own_colours() const {
+        return draws_full_colour() && presentation_service().draws_own_colours();
+    }
     /// What makes the opening movie and the arrival at the home base (null: the game's rules hold
     /// none).
     const screens::opening_maker* opening_maker() const {

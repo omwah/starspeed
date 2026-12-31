@@ -76,7 +76,7 @@
       }
     },
     "names": {
-      "description": "The colours of the systems' names, in place of those of map.names in layouts/chart.json, which says where they stand. Words are drawn in the nearest of the pack's 256 colours.",
+      "description": "The colours of the systems' names, in place of those of map.names in layouts/chart.json, which says where they stand. A game that is not in true colour draws them in the nearest of its 256 colours.",
       "type": "object",
       "additionalProperties": false,
       "properties": {

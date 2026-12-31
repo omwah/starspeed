@@ -26,6 +26,13 @@ std::size_t at(int x, int y, int width) {
            static_cast<std::size_t>(x);
 }
 
+/// Writes `count` pixels from `to` in `colour`, opaque.
+void fill_colour(std::uint8_t* to, std::size_t count, const content::rgb& colour) {
+    const std::uint8_t c[4] = {colour.r, colour.g, colour.b, 255};
+    for (std::size_t i = 0; i < count; ++i)
+        std::memcpy(to + i * 4, c, sizeof c);
+}
+
 /// Moves strokes and the windows they are cut to by (`dx`, `dy`) units.
 void shift_strokes(brush_strokes& strokes, int dx, int dy) {
     for (auto& s : strokes.strokes) {
@@ -153,14 +160,17 @@ void two_plane_renderer::destroy_page(page_id id) {
     pages_[static_cast<std::size_t>(id)].reset();
 }
 
-void two_plane_renderer::clear(page_id id, color_index color) {
+void two_plane_renderer::clear(page_id id, const ink& color) {
     // (All of the screen is written: what was kept under it is of no more use.)
     if (holding(id))
         discard();
     auto& pg = page(id);
-    std::fill(pg.index.begin(), pg.index.end(), color);
-    std::fill(pg.indexed.begin(), pg.indexed.end(), std::uint8_t{1});
-    std::fill(pg.rgba.begin(), pg.rgba.end(), std::uint8_t{0});
+    std::fill(pg.index.begin(), pg.index.end(), color.entry());
+    std::fill(pg.indexed.begin(), pg.indexed.end(), std::uint8_t{color.is_own() ? 0 : 1});
+    if (color.is_own())
+        fill_colour(pg.rgba.data(), pg.index.size(), color.own());
+    else
+        std::fill(pg.rgba.begin(), pg.rgba.end(), std::uint8_t{0});
 }
 
 void two_plane_renderer::copy_page(const page_data& from, page_data& to) {
@@ -258,13 +268,15 @@ std::bitset<256> two_plane_renderer::entries_shown() const {
             if (over.covers[i] != cover::none && over.covers[i] != cover::blends && over.indexed[i])
                 shown[over.index[i]] = true;
         for (const auto& call : effects_.calls)
-            shown[call.p.color] = true;
+            if (!call.p.color.is_own())
+                shown[call.p.color.entry()] = true;
     }
     if (world_) {
         // (An open pixel shows the brush's colour there, or its own index.)
         const auto& pg = kept_ ? *under_ : page(0);
         for (const auto& stroke : world_brushes_.strokes.strokes)
-            shown[stroke.colour & 0xFF] = true;
+            if (const ink colour = static_cast<int>(stroke.colour); !colour.is_own())
+                shown[colour.entry()] = true;
         for (const auto colour : world_brushes_.colours)
             shown[colour] = true;
         for (std::size_t i = 0; i < pg.index.size(); ++i)
@@ -290,23 +302,14 @@ void two_plane_renderer::put_pixel(page_data& pg, int x, int y, const pen& p) {
     if (x < 0 || x >= pg.width || y < 0 || y >= pg.height)
         return;
     const auto i = at(x, y, pg.width);
-    auto& dst = pg.index[i];
-    switch (p.op) {
-    case color_op::replace:
-        dst = p.color;
-        break;
-    case color_op::bit_and:
-        dst &= p.color;
-        break;
-    case color_op::bit_or:
-        dst |= p.color;
-        break;
-    case color_op::bit_xor:
-        dst ^= p.color;
-        break;
-    }
-    pg.indexed[i] = 1;
-    if (!pg.covers.empty())
+    pen_into(pg.index[i], pg.indexed[i], &pg.rgba[i * 4], p);
+    if (pg.covers.empty())
+        return;
+    // (An entry leaves the colour the pixel holds for what is under it to be blended with; a
+    // colour of its own is all the pixel holds.)
+    if (p.color.is_own())
+        took_whole(pg, i, y);
+    else
         took_index(pg, i, y);
 }
 
@@ -393,11 +396,11 @@ void two_plane_renderer::cover_pixel(page_data& pg, int x, int y, const ink& col
     const int alpha = static_cast<int>(std::lround(std::clamp(cover, 0.0, 1.0) * 255));
     if (alpha <= 0)
         return;
-    if (alpha >= 255 && !colour.own) {
-        put_pixel(pg, x, y, {colour.entry, color_op::replace});
+    if (alpha >= 255 && !colour.is_own()) {
+        put_pixel(pg, x, y, {colour, color_op::replace});
         return;
     }
-    const auto shade = colour.own ? *colour.own : palette_.colors[colour.entry];
+    const auto shade = colour.seen_in(palette_);
     const std::uint8_t rgba[4] = {shade.r, shade.g, shade.b, static_cast<std::uint8_t>(alpha)};
     blend_pixel(pg, x, y, rgba);
 }
@@ -516,7 +519,7 @@ void two_plane_renderer::smooth_picture(const view& given, const content::image&
         }
 }
 
-void two_plane_renderer::fill_spans(const view& v, color_index color, int y0, int y1,
+void two_plane_renderer::fill_spans(const view& v, const ink& color, int y0, int y1,
                                     std::span<const std::uint16_t> left,
                                     std::span<const std::uint16_t> right) {
     if (y0 < 0 || y0 > y1)
@@ -551,9 +554,14 @@ void two_plane_renderer::fill_rect(const view& v, const pen& p, const rect& r) {
         const int top = std::clamp(v.origin_y + r.y, 0, pg.units_h) * k_;
         const int bottom = std::clamp(v.origin_y + r.y + std::max(0, r.h), 0, pg.units_h) * k_;
         for (int y = top; y < bottom && left < right; ++y) {
-            const auto row = static_cast<std::ptrdiff_t>(at(left, y, pg.width));
-            std::fill_n(pg.index.begin() + row, right - left, p.color);
-            std::fill_n(pg.indexed.begin() + row, right - left, std::uint8_t{1});
+            const auto from = at(left, y, pg.width);
+            const auto row = static_cast<std::ptrdiff_t>(from);
+            std::fill_n(pg.index.begin() + row, right - left, p.color.entry());
+            std::fill_n(pg.indexed.begin() + row, right - left,
+                        std::uint8_t{p.color.is_own() ? 0 : 1});
+            if (p.color.is_own())
+                fill_colour(&pg.rgba[from * 4], static_cast<std::size_t>(right - left),
+                            p.color.own());
         }
         return;
     }
@@ -562,8 +570,16 @@ void two_plane_renderer::fill_rect(const view& v, const pen& p, const rect& r) {
             put_unit(pg, v.origin_x + r.x + x, v.origin_y + r.y + y, p);
 }
 
-void two_plane_renderer::replace_color(const view& v, const rect& r, color_index from,
-                                       color_index to) {
+void two_plane_renderer::replace_color(const view& v, const rect& r, const ink& from,
+                                       const ink& to) {
+    // Whether a pixel is drawn in `from`.
+    const auto shows = [&from](const page_data& pg, std::size_t i) {
+        if (!from.is_own())
+            return pg.indexed[i] && pg.index[i] == from.entry();
+        const auto c = from.own();
+        const auto* const has = &pg.rgba[i * 4];
+        return !pg.indexed[i] && has[0] == c.r && has[1] == c.g && has[2] == c.b && has[3] == 255;
+    };
     // Calls `each(i)` for each pixel of the rectangle on the page, until it says to stop.
     const auto pixels = [&](const page_data& pg, auto&& each) {
         for (int uy = 0; uy < r.h; ++uy) {
@@ -588,7 +604,7 @@ void two_plane_renderer::replace_color(const view& v, const rect& r, color_index
         const auto& over = page(0);
         bool under = false;
         pixels(over, [&](std::size_t i) {
-            under = over.covers[i] == cover::none && under_->indexed[i] && under_->index[i] == from;
+            under = over.covers[i] == cover::none && shows(*under_, i);
             return !under;
         });
         if (under)
@@ -600,8 +616,12 @@ void two_plane_renderer::replace_color(const view& v, const rect& r, color_index
         // (A pixel that holds only colours laid over it shows its colour.)
         if (over && (pg.covers[i] == cover::none || pg.covers[i] == cover::blends))
             return true;
-        if (pg.indexed[i] && pg.index[i] == from)
-            pg.index[i] = to;
+        if (shows(pg, i)) {
+            pen_into(pg.index[i], pg.indexed[i], &pg.rgba[i * 4], {to});
+            // (In a colour of its own, or in an entry in place of one, the pixel holds all it is.)
+            if (over && (from.is_own() || to.is_own()))
+                pg.covers[i] = cover::whole;
+        }
         return true;
     });
 }
@@ -970,10 +990,10 @@ int two_plane_renderer::draw_text(const view& given, const content::font& coarse
     if (font.needs_fine_text())
         return raster::fine_text(
             v, font, style, x, y, text, clipping, k_, pg.units_w, pg.units_h,
-            [&](int px, int py, color_index c) { put_pixel(pg, px, py, {c, color_op::replace}); },
-            [&](int px, int py, color_index c, int cover) {
+            [&](int px, int py, const ink& c) { put_pixel(pg, px, py, {c, color_op::replace}); },
+            [&](int px, int py, const ink& c, int cover) {
                 // (laid over what is shown there, as a partly clear picture is)
-                const auto shade = palette_.colors[c];
+                const auto shade = c.seen_in(palette_);
                 const auto alpha =
                     static_cast<std::uint8_t>((cover * 255 + content::font::full_coverage / 2) /
                                               content::font::full_coverage);
@@ -981,7 +1001,7 @@ int two_plane_renderer::draw_text(const view& given, const content::font& coarse
                 blend_pixel(pg, px, py, rgba);
             },
             soft_text_);
-    return raster::text(v, font, style, x, y, text, clipping, [&](int ux, int uy, color_index c) {
+    return raster::text(v, font, style, x, y, text, clipping, [&](int ux, int uy, const ink& c) {
         put_unit(pg, ux, uy, {c, color_op::replace});
     });
 }
@@ -1297,7 +1317,8 @@ bool two_plane_renderer::keep_effect(const view& v, const pen& p, int x0, int y0
     };
     const int ex = line ? x1 : x0, ey = line ? y1 : y0;
     effects_.strokes.add(clip, {place(x0, v.origin_x, dx), place(y0, v.origin_y, dy),
-                                place(ex, v.origin_x, dx), place(ey, v.origin_y, dy), p.color});
+                                place(ex, v.origin_x, dx), place(ey, v.origin_y, dy),
+                                static_cast<std::uint32_t>(p.color.number())});
     return true;
 }
 

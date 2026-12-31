@@ -49,6 +49,9 @@ public:
         ending_page page;
         int variant =
             0; ///< the place in the layout's outcomes (0..2 as `ending_variant` for the originals)
+        /// Whether the display is in full colour, on which colours that are no entries are drawn as
+        /// they are.
+        bool in_full_colour = false;
         bool signed_colour_steps = false; ///< (the second game's gradients divide with the sign)
         ending_layout layout;             ///< where everything goes, the colours and the fades
         std::shared_ptr<const flight::flight_math> math;

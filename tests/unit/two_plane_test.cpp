@@ -167,6 +167,19 @@ void expect_colour(const content::image& rgba, int x, int y, content::rgb colour
     EXPECT_EQ((content::rgb{p[0], p[1], p[2]}), colour) << "at " << x << "," << y;
 }
 
+/// The colour of the screen's pixel (`x`, `y`) as it is shown.
+content::rgb shown_at(two_plane_renderer& r, int x, int y) {
+    const auto& screen = r.screen_image();
+    const auto at = static_cast<std::size_t>(y * screen.width + x) * 4;
+    return {screen.pixels[at], screen.pixels[at + 1], screen.pixels[at + 2]};
+}
+
+/// Colour `n` of 4096, each another one.
+content::rgb one_of_many(int n) {
+    return {static_cast<std::uint8_t>(n % 16 * 17), static_cast<std::uint8_t>(n / 16 % 16 * 17),
+            static_cast<std::uint8_t>(n / 256 * 17)};
+}
+
 } // namespace
 
 TEST(two_plane, at_a_pixel_to_a_unit_its_index_plane_is_the_indexed_renderers_picture) {
@@ -235,7 +248,7 @@ TEST(two_plane, random_drawing_matches_the_indexed_renderer_pixel_for_pixel) {
                     r->draw_text(v, font, style, x, y,
                                  "ABCD\x8A"
                                  "DCBA",
-                                 p.color & 7u);
+                                 p.color.entry() & 7u);
                     break;
                 }
             }
@@ -993,4 +1006,52 @@ TEST(two_plane, what_is_hidden_of_a_picture_or_a_dot_is_left_out_to_the_pixel) {
     for (int x = 0; x < k; ++x)
         EXPECT_EQ(shown.pixels[static_cast<std::size_t>(4 * k * w * k + 5 * k + x) * 4],
                   x == 0 ? 3 : 200);
+}
+
+TEST(own_ink, a_screen_shows_any_number_of_colours_and_the_palette_changes_none_of_them) {
+    two_plane_renderer r(1);
+    r.set_palette(0, ramp());
+    for (int n = 0; n < 4096; ++n)
+        r.fill_rect({}, {one_of_many(n)}, {n % 128 * 2, n / 128 * 2, 2, 2});
+    r.fill_rect({}, {7}, {300, 0, 2, 2});
+    const std::vector<content::rgb> black(256);
+    r.set_palette(0, black);
+    for (int n = 0; n < 4096; ++n)
+        ASSERT_EQ(shown_at(r, n % 128 * 2 + 1, n / 128 * 2 + 1), one_of_many(n)) << n;
+    EXPECT_EQ(shown_at(r, 300, 0), content::rgb{});
+    // (An entry drawn over one follows the palette again.)
+    r.set_palette(0, ramp());
+    r.fill_rect({}, {7}, {0, 0, 2, 2});
+    EXPECT_EQ(shown_at(r, 1, 1), ramp()[7]);
+}
+
+TEST(own_ink,
+     words_lines_points_and_a_cleared_page_are_in_it_and_the_indexed_renderer_takes_the_nearest) {
+    const content::rgb ground{12, 34, 56}, words{200, 100, 1}, line{1, 250, 129}, dot{77, 78, 79};
+    const auto font = small_font(false);
+    const auto draw = [&](renderer& r) {
+        r.set_palette(0, ramp());
+        r.clear(0, ground);
+        text_style style;
+        style.fg = words;
+        r.draw_text({}, font, style, 10, 10, "A");
+        r.line({}, {line}, 30, 30, 40, 30);
+        r.plot({}, {dot}, 50, 50);
+        r.replace_color({}, {50, 50, 1, 1}, dot, words);
+        r.replace_color({}, {35, 30, 1, 1}, line, 9);
+    };
+    two_plane_renderer full(1);
+    draw(full);
+    EXPECT_EQ(shown_at(full, 0, 0), ground);
+    EXPECT_EQ(shown_at(full, 10, 10), words);
+    EXPECT_EQ(shown_at(full, 34, 30), line);
+    EXPECT_EQ(shown_at(full, 35, 30), ramp()[9]);
+    EXPECT_EQ(shown_at(full, 50, 50), words);
+    indexed_renderer indexed;
+    draw(indexed);
+    content::palette colours;
+    std::ranges::copy(ramp(), colours.colors.begin());
+    EXPECT_EQ(indexed.get_pixel(0, 0, 0), nearest_entry(colours, ground));
+    EXPECT_EQ(indexed.get_pixel(0, 10, 10), nearest_entry(colours, words));
+    EXPECT_EQ(indexed.get_pixel(0, 34, 30), nearest_entry(colours, line));
 }

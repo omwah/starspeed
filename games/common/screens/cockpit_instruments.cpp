@@ -18,7 +18,7 @@ radar_field::radar_field(render::renderer& target, int x0, int y0, int drawn_w, 
 }
 
 void radar_field::plot(int x, int y, int colour) {
-    const render::pen op{static_cast<render::color_index>(colour), render::color_op::replace};
+    const render::pen op{render::ink(colour), render::color_op::replace};
     if (!scaled()) {
         r_.plot(view_, op, x, y);
         return;
@@ -30,7 +30,7 @@ void radar_field::plot(int x, int y, int colour) {
 }
 
 void radar_field::line(int x0, int y0, int x1, int y1, int colour) {
-    const render::pen op{static_cast<render::color_index>(colour), render::color_op::replace};
+    const render::pen op{render::ink(colour), render::color_op::replace};
     if (!scaled()) {
         r_.line(view_, op, x0, y0, x1, y1);
         return;
@@ -75,8 +75,7 @@ void draw_hull_bar(render::renderer& r, int hull, int damage_taken,
     if (bar < 0)
         return;
     const auto line = [&](int x0, int x1, int colour) {
-        r.line({}, {static_cast<render::color_index>(colour), render::color_op::replace}, x0,
-               place.y, x1, place.y);
+        r.line({}, {render::ink(colour), render::color_op::replace}, x0, place.y, x1, place.y);
     };
     // (Both run from `whole` or `bar` before the middle to one short of as far after it.)
     line(place.middle - whole, place.middle + whole - 1, place.whole_colour);

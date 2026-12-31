@@ -28,7 +28,7 @@ void credits_screen::open_with(lead_in lead) {
     clock_ = 0;
     if (doors_up_) {
         view_->set_page("", {});
-        view_->set_doors(lead_.doors, 0);
+        view_->set_doors(lead_.doors, 0, lead_.doors_full);
     }
 }
 
@@ -76,7 +76,7 @@ screen_action credits_screen::update(screen_context& ctx) {
                 ctx.play(cue);
         const int tick = static_cast<int>(++clock_ * 182065LL / 700000);
         if (tick < door_ticks) {
-            view_->set_doors(lead_.doors, tick);
+            view_->set_doors(lead_.doors, tick, lead_.doors_full);
             return screen_action::none();
         }
         doors_up_ = false;

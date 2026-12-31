@@ -97,6 +97,9 @@ public:
         std::shared_ptr<const content::image> sheet;    ///< the sheet the pieces are cut from
         std::shared_ptr<const content::image> backdrop; ///< the page's picture
         content::palette palette;
+        /// Whether the display is in full colour, on which colours that are no entries are drawn as
+        /// they are.
+        bool in_full_colour = false;
         content::font label_font, button_font;
         trade_page_layout layout;        ///< where everything goes, and what it is cut from
         std::vector<std::string> labels; ///< the buttons' words: two sets of six

@@ -108,9 +108,11 @@ struct declared_view final : engine_room::ship_view {
 } // namespace
 
 engine_room::engine_room(assets a) : assets_(std::move(a)) {
-    // (Its colours that are no entries go in entries its pictures leave free.)
-    if (const auto colours = engine_room_colours(assets_); std::ranges::any_of(
-            colours, [](const int* colour) { return ui::is_own_colour(*colour); })) {
+    // (Its colours that are no entries go in entries its pictures leave free, on a display of 256.)
+    const auto colours = engine_room_colours(assets_);
+    if (!assets_.in_full_colour && std::ranges::any_of(colours, [](const int* colour) {
+            return ui::is_own_colour(*colour);
+        })) {
         ui::colour_places places(assets_.palette);
         for (const auto* const picture : {assets_.backdrop.get(), assets_.sheet_a.get(),
                                           assets_.sheet_b.get(), assets_.fan_sheet.get()})
@@ -162,7 +164,7 @@ void engine_room::draw_hull(render::renderer& r, const animation& an, bool point
     const auto& h = assets_.hull;
     const auto v = whole_screen();
     const auto pen = [](int colour) {
-        return render::pen{static_cast<render::color_index>(colour), render::color_op::replace};
+        return render::pen{render::ink(colour), render::color_op::replace};
     };
     const int value = std::clamp(an.hull, 0, 100);
     const bool low = value <= h.low;
@@ -184,7 +186,7 @@ void engine_room::draw_hull(render::renderer& r, const animation& an, bool point
     // The number.
     const std::string words = std::to_string(value) + "%";
     render::text_style style;
-    style.fg = static_cast<render::color_index>(low ? h.warn : h.number.colour);
+    style.fg = render::ink(low ? h.warn : h.number.colour);
     r.draw_text(v, assets_.font, style,
                 h.number.x + (h.number.width - r.text_width(assets_.font, words)) / 2, h.number.y,
                 words);
@@ -337,7 +339,7 @@ void engine_room::draw(render::renderer& r, const combat::declared_ship& ship, a
 void engine_room::draw_view(render::renderer& r, const ship_view& ship, animation& an,
                             int pointer_x, int pointer_y) const {
     const auto v = whole_screen();
-    r.clear(0, static_cast<render::color_index>(assets_.clear));
+    r.clear(0, render::ink(assets_.clear));
     if (assets_.backdrop) {
         r.draw_sprite(v, assets_.backdrop_at.x, assets_.backdrop_at.y, *assets_.backdrop);
         draw_view_over(r, kept_, assets_.view.get(),
@@ -454,9 +456,7 @@ void engine_room::draw_view(render::renderer& r, const ship_view& ship, animatio
                      s.at.x, s.at.y);
         }
         if (s.rule)
-            r.line(v,
-                   render::pen{static_cast<render::color_index>(s.rule->colour),
-                               render::color_op::replace},
+            r.line(v, render::pen{render::ink(s.rule->colour), render::color_op::replace},
                    s.rule->x0, s.rule->y, s.rule->x1, s.rule->y);
     }
     // The lights.
@@ -491,7 +491,7 @@ void engine_room::draw_view(render::renderer& r, const ship_view& ship, animatio
     render::text_style style;
     style.fg = 2;
     const auto say = [&](int x, int y, const std::string& text, int colour) {
-        style.fg = static_cast<render::color_index>(colour);
+        style.fg = render::ink(colour);
         r.draw_text(v, assets_.font, style, x, y, text);
     };
     if (racked)
@@ -586,14 +586,14 @@ void engine_room::draw_refit(render::renderer& r, bool lit) const {
     const auto& button = assets_.refit;
     const auto v = whole_screen();
     const auto pen = [](int colour) {
-        return render::pen{static_cast<render::color_index>(colour), render::color_op::replace};
+        return render::pen{render::ink(colour), render::color_op::replace};
     };
     const auto& a = button.area;
     const int w = a.x1 - a.x0 + 1, h = a.y1 - a.y0 + 1, edge = 2;
     r.fill_rect(v, pen(lit ? button.colour : button.frame), {a.x0, a.y0, w, h});
     r.fill_rect(v, pen(button.fill), {a.x0 + edge, a.y0 + edge, w - 2 * edge, h - 2 * edge});
     render::text_style style;
-    style.fg = static_cast<render::color_index>(button.colour);
+    style.fg = render::ink(button.colour);
     const int width = r.text_width(assets_.font, button.label);
     const int height = assets_.font.units(assets_.font.rows());
     r.draw_text(v, assets_.font, style, a.x0 + (w - width) / 2, a.y0 + (h - height) / 2,
@@ -604,7 +604,7 @@ void engine_room::draw_keepsakes(render::renderer& r, const animation& an) const
     const auto& k = assets_.keepsakes;
     const auto v = whole_screen();
     const auto pen_of = [](int colour) {
-        return render::pen{static_cast<render::color_index>(colour), render::color_op::replace};
+        return render::pen{render::ink(colour), render::color_op::replace};
     };
     for (std::size_t i = 0; i < k.slots.size() && i < an.kept.size(); ++i) {
         if (!an.kept[i])
@@ -620,7 +620,7 @@ void engine_room::draw_keepsakes(render::renderer& r, const animation& an) const
         else
             draw_glyph(r, s.glyph, gx, gy, side, k.glyph);
         render::text_style style;
-        style.fg = static_cast<render::color_index>(k.text);
+        style.fg = render::ink(k.text);
         const int text_h = assets_.font.units(assets_.font.rows());
         std::string words = s.name;
         if (s.count && i < an.counts.size())
@@ -647,7 +647,7 @@ void engine_room::draw_rack(render::renderer& r, const ship_view& ship, const an
     const auto& rack = assets_.rack;
     const auto v = whole_screen();
     const auto pen_of = [](int colour) {
-        return render::pen{static_cast<render::color_index>(colour), render::color_op::replace};
+        return render::pen{render::ink(colour), render::color_op::replace};
     };
     for (std::size_t i = 0; i < rack.cells.size(); ++i) {
         const auto at = static_cast<std::size_t>(an.scroll) + i;
@@ -712,17 +712,17 @@ void engine_room::draw_count(render::renderer& r, const engine_room_layout::box&
     const int width = r.text_width(assets_.font, words);
     const int height = assets_.font.units(assets_.font.rows());
     const int x = at.x1 - width - pad - 1, y = at.y1 - height - 1;
-    r.fill_rect(v, {static_cast<render::color_index>(fill), render::color_op::replace},
+    r.fill_rect(v, {render::ink(fill), render::color_op::replace},
                 {x - pad, y, width + 2 * pad, height});
     render::text_style style;
-    style.fg = static_cast<render::color_index>(colour);
+    style.fg = render::ink(colour);
     r.draw_text(v, assets_.font, style, x, y, words);
 }
 
 void engine_room::draw_glyph(render::renderer& r, const std::string& glyph, int x, int y, int side,
                              int colour) const {
     const auto v = whole_screen();
-    const render::pen pen{static_cast<render::color_index>(colour), render::color_op::replace};
+    const render::pen pen{render::ink(colour), render::color_op::replace};
     const auto box = [&](int bx, int by, int bw, int bh) {
         r.fill_rect(v, pen,
                     {x + bx * side / 32, y + by * side / 32, std::max(1, bw * side / 32),
@@ -766,7 +766,7 @@ void engine_room::draw_tip(render::renderer& r, const ship_view& ship, const ani
     const auto& tip = assets_.tip;
     const auto write = [&](int line, const std::string& text, int colour) {
         render::text_style style;
-        style.fg = static_cast<render::color_index>(colour);
+        style.fg = render::ink(colour);
         r.draw_text(whole_screen(), assets_.font, style, tip.x, tip.y + tip.step * line, text);
     };
     std::string about;

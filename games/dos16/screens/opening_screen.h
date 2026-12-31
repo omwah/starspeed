@@ -48,6 +48,8 @@ public:
         /// The cockpit the bay's doors are seen from (a whole screen with its own palette), the
         /// animation of the doors over it (out1.pan), and the cockpit's glow and blinking colours.
         std::shared_ptr<const content::image> cockpit;
+        /// The cockpit in full colour, seen in its place on a display that draws it (null: none).
+        std::shared_ptr<cockpit_picture> cockpit_view;
         std::shared_ptr<const formats::pan_file> doors_animation;
         /// The credits that follow, in the same view with the doors gone (out2.pan); null: none.
         std::shared_ptr<const formats::pan_file> credits_animation;
@@ -104,6 +106,7 @@ private:
     phase phase_ = phase::movie;
     std::unique_ptr<animated_scene> bay_scene_;
     content::image bay_shown_;
+    cockpit_view cockpit_full_; ///< the cockpit of the doors and the credits, in full colour
     dissolve dissolve_;
     int bay_ticks_ = 0;     ///< simulation ticks since the bay's animation began
     int bay_next_step_ = 0; ///< the tick of the 18.2 Hz clock at which the next step is taken
