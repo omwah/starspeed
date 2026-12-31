@@ -1427,7 +1427,8 @@ bool rect_drawn(const std::vector<call>& all, const render::rect& r) {
 
 } // namespace
 
-TEST(default_pages_arrangement, the_talk_page_is_in_the_toolkits_colours_whatever_was_shown_before) {
+TEST(default_pages_arrangement,
+     the_talk_page_is_in_the_toolkits_colours_whatever_was_shown_before) {
     // (A narrow page has no scene, and one with no picture has none to bring colours.)
     for (const auto& frame : {std::pair{1920, 1080}, std::pair{320, 200}}) {
         talk_page t("talk_colours", nullptr, frame);
