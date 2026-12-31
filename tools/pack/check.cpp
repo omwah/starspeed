@@ -6969,13 +6969,13 @@ private:
                          {path, std::to_string(facts->width), std::to_string(facts->height)}));
     }
 
-    /// The colours that are drawn in palette entries (the names' always, the others in a pack that
-    /// is not in true colour): each has one near it.
+    /// The colours of a pack that is not in true colour, which are drawn in palette entries: each
+    /// has one near it.
     void check_star_map_colours(const std::string& file, const games::supply::star_map_look& look,
                                 const games::screens::chart_layout& layout) {
         const auto picture =
             layout.map ? facts_of("pictures/" + layout.map->picture + ".png") : std::nullopt;
-        if (!picture || !picture->pal)
+        if (draws_own_colours() || !picture || !picture->pal)
             return;
         const auto near = [&](const std::string& place, const std::optional<content::rgb>& wanted) {
             if (!wanted)
@@ -6993,8 +6993,6 @@ private:
         };
         near("names.colour", look.names.colour);
         near("names.chosen_colour", look.names.chosen_colour);
-        if (manifest_->display && manifest_->display->truecolour)
-            return;
         near("course.colour", look.course.colour);
         if (look.grid.show)
             near("grid.colour", look.grid.colour);

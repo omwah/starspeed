@@ -48,7 +48,7 @@ Starspeed is not intended to be a general-purpose replacement for a large commer
 | Audio | Recorded sound and music, MIDI with SoundFonts, optional MT-32 synthesis and named audio cues |
 | Development tools | Visual authoring, asset conversion and validation, standalone scene and room previews, input recording, replay, screenshots, video capture and benchmarks |
 
-Packs can use their own display dimensions and full-colour assets in supported screens, or retain an indexed-palette presentation. Some newer asset and scripting capabilities require a recent pack format; consult the [pack reference](docs/modding/experimental/packs.md) and the checker.
+Packs are drawn in true colour, with full-colour pictures on their screens and at display dimensions of their own, unless they ask for an indexed-palette presentation of 256 colours. Some newer asset and scripting capabilities require a recent pack format; consult the [pack reference](docs/modding/experimental/packs.md) and the checker.
 
 ## Try Starspeed
 

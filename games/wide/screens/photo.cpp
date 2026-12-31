@@ -37,6 +37,8 @@ void draw_name(ui::screen_context& ctx, const view_banner& banner, const cinemat
 content::image picture_at(ui::screen_context& ctx, const core::layout_space& space, int per_unit,
                           const std::function<void(ui::screen_context&)>& draw) {
     render::two_plane_renderer big(per_unit, space);
+    // (A game of 256 colours has its colours in the picture where the screen has them.)
+    big.set_draws_own_colours(ctx.renderer.draws_own_colours());
     big.begin_frame(space);
     big.set_palette(0, std::span<const content::rgb>(ctx.renderer.palette().colors.data(), 256));
     ui::screen_context to_file{big,     ctx.input,        ctx.font,   ctx.colors, ctx.line_height,

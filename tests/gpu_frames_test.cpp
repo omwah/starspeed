@@ -1883,6 +1883,38 @@ TEST_F(gpu_frame, the_effects_lie_over_the_meshes_and_under_what_is_drawn_after_
     }
 }
 
+TEST_F(gpu_frame, a_stroke_in_a_colour_of_its_own_comes_out_as_one_in_an_entry_of_that_colour) {
+    // The world's brushes and the effects over a layer, between the units' middles, where the GPU
+    // alone draws them so: the same picture to the byte, and none of it read back.
+    const int k = 3, w = 40, h = 25;
+    const auto picture = [&](bool own) {
+        const auto in = [own](color_index entry) { return own ? ink(ramp()[entry]) : ink(entry); };
+        two_plane_renderer r(k, space_of(w, h));
+        r.set_layers_kept(true);
+        r.set_palette(0, ramp());
+        r.clear(0, 0);
+        keep_world_strokes(
+            r, {0, 0, w, h},
+            {{5.5f, 5.25f, 30.75f, 15.5f, static_cast<std::uint32_t>(in(180).number())}});
+        mesh_layer layer;
+        layer.start(w * k, h * k);
+        layer.add(dots({{4, 4}, {50, 30}}, {255, 0, 0, 255}));
+        r.place_layer({}, 0, 0, w, h, layer);
+        view v;
+        v.max_x = w - 1, v.max_y = h - 1, v.clip_lines = true;
+        EXPECT_TRUE(r.keep_effect(v, {in(140)}, 3, 20, 30, 8, true, 77, 128));
+        EXPECT_TRUE(r.keep_effect(v, {in(0)}, 12, 12, 12, 12, false, 128, 0));
+        core::stages_begin();
+        auto made = g->make(r.describe_frame());
+        EXPECT_EQ(core::stages_end().read_back, 0u);
+        EXPECT_EQ(g->executor().sent().effect_strokes, 2u);
+        return made;
+    };
+    const auto entries = picture(false), own = picture(true);
+    ASSERT_FALSE(entries.pixels.empty()) << g->error;
+    EXPECT_EQ(entries.pixels, own.pixels);
+}
+
 TEST_F(gpu_frame, the_controls_page_of_small_trade_comes_out_as_in_software_in_both_skins) {
     const auto pack = std::filesystem::path(STARSPEED_SOURCE_DIR) / "packs/examples/small-trade";
     const auto read = [&](const std::string& path) -> std::optional<std::vector<std::uint8_t>> {

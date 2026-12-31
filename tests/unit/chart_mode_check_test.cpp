@@ -177,9 +177,9 @@ TEST(chart_mode_check, what_the_star_maps_look_names_is_the_packs) {
     EXPECT_TRUE(told("lines.list[1]: The line between 'gaunt' and 'haven' is given already, by "
                      "lines.list[0]."));
     EXPECT_TRUE(told("systems.skerry.picture: The pack has no picture pictures/suns/none.png."));
-    EXPECT_TRUE(told("names.colour: The colour [255, 0, 255] is drawn as ["));
-    EXPECT_FALSE(told("course.colour")) << "a pack in true colour draws it as it is";
-    EXPECT_EQ(lines.size(), 5u) << joined(lines);
+    EXPECT_FALSE(told("names.colour")) << "a pack in true colour draws it as it is";
+    EXPECT_FALSE(told("course.colour"));
+    EXPECT_EQ(lines.size(), 4u) << joined(lines);
 }
 
 TEST(chart_mode_check, a_room_that_leaves_no_map_and_a_colour_of_the_lights_are_said) {
@@ -203,11 +203,15 @@ TEST(chart_mode_check, a_room_that_leaves_no_map_and_a_colour_of_the_lights_are_
     ASSERT_NE(manifest.find(true_colour), std::string::npos);
     manifest.replace(manifest.find(true_colour), true_colour.size(), "truecolour = false");
     std::ofstream(to / "game.toml") << manifest;
-    std::ofstream(to / "content/star_map.json") << R"({"dust": {"colour": [255, 0, 255]}})";
+    std::ofstream(to / "content/star_map.json")
+        << R"({"dust": {"colour": [255, 0, 255]}, "names": {"colour": [255, 0, 255]}})";
     std::vector<std::string> flat;
     for (const auto& p : tools::pack::check_pack(to))
         flat.push_back(tools::pack::format(p));
     EXPECT_NE(joined(flat).find("dust.colour: The colour [255, 0, 255] is drawn as ["),
+              std::string::npos)
+        << joined(flat);
+    EXPECT_NE(joined(flat).find("names.colour: The colour [255, 0, 255] is drawn as ["),
               std::string::npos)
         << joined(flat);
 }

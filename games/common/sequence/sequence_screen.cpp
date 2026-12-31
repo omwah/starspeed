@@ -135,9 +135,8 @@ void sequence_screen::draw(ui::screen_context& ctx) {
         return item.picture && item.picture->format == content::pixel_format::rgba8;
     };
     const bool nearest = !r.draws_full_colour() && std::ranges::any_of(shown_, in_full);
-    if (r.draws_own_colours() ||
-        (!nearest && !found_palette_ && !ui::is_own_colour(background_) &&
-         std::ranges::none_of(shown_, own))) {
+    if (r.draws_own_colours() || (!nearest && !found_palette_ && !ui::is_own_colour(background_) &&
+                                  std::ranges::none_of(shown_, own))) {
         r.clear(0, render::ink(background_));
         for (const auto& item : shown_)
             draw_item(ctx, item);

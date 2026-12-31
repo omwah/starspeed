@@ -1490,7 +1490,7 @@ A key that names a **run** of entries still takes numbers alone, as it says what
 `star_colours` and the `colours` of its planets, the ending's `glow` and the `colours` of its `fades`, the `first` of a
 terrain's `turns`.
 
-**A game in true colour** (`truecolour = true` under `[display]`) draws `[red, green, blue]` and names in that very
+**A game in true colour** (every one that does not [say otherwise](#the-window-and-the-picture-display)) draws `[red, green, blue]` and names in that very
 colour, however many a screen has and whatever its pictures use. So are the colours of a scheme of controls. Two
 places still put them in entries: a form with its skin, and the cockpit and the fights (below 192, as above).
 

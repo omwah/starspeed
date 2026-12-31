@@ -390,8 +390,10 @@ TEST(frame, clearing_the_screen_drops_the_kept_layer_unpainted) {
 /// compares the pictures (the executor's of the frame, and
 /// the renderer's own every so often) and the planes.
 TEST(frame, random_drawing_over_kept_layers_comes_out_as_drawn_at_once) {
-    for (const int per_unit : {1, 2, 3}) {
-        SCOPED_TRACE(per_unit);
+    // (With words and shapes in entries alone, and with a third of them in colours of their own.)
+    for (const auto& [per_unit, own] :
+         {std::pair{1, false}, {2, false}, {3, false}, {1, true}, {2, true}, {3, true}}) {
+        SCOPED_TRACE(std::to_string(per_unit) + (own ? ", own colours" : ", entries"));
         const int w = 12, h = 9;
         two_plane_renderer kept(per_unit, space_of(w, h)), at_once(per_unit, space_of(w, h));
         kept.set_layers_kept(true);
@@ -423,8 +425,8 @@ TEST(frame, random_drawing_over_kept_layers_comes_out_as_drawn_at_once) {
             // (Everything random is taken before drawing, so that both are given the same.)
             const auto shade = colour();
             const int now = pick(8), then = pick(8), seldom = pick(30);
-            // (A third of the words and shapes are in colours of their own.)
-            const ink drawn = shade[1] % 3 == 0 ? ink(content::rgb{shade[0], c, shade[2]}) : ink(c);
+            const ink drawn =
+                own && shade[1] % 3 == 0 ? ink(content::rgb{shade[0], c, shade[2]}) : ink(c);
             if (what == 0) {
                 // A layer of a few pixels, opaque and not.
                 std::vector<std::array<int, 2>> at;
@@ -564,8 +566,9 @@ TEST(frame, random_drawing_over_kept_layers_comes_out_as_drawn_at_once) {
         }
         EXPECT_GT(compared, 100);
         EXPECT_GT(layers, 50);
-        // (A world is kept only over units nothing in a colour of its own was drawn on.)
-        EXPECT_GT(worlds, 10);
+        // (A world is kept only over units nothing in a colour of its own was drawn on since the
+        // screen was cleared.)
+        EXPECT_GT(worlds, own ? 10 : 20);
         EXPECT_GT(effects, 5);
         EXPECT_GT(shifts, 30);
     }
