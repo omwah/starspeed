@@ -132,6 +132,9 @@ constexpr std::string_view lfs_first_line = "version https://git-lfs.github.com/
 /// The most any one file of a pack is read as text by the checks.
 constexpr std::uintmax_t largest_text = 64u * 1024u * 1024u;
 
+/// The units of the pilot's page.
+constexpr core::layout_space pilot_space{960, 540, core::layout_space::pixel_shape::square};
+
 using texture_look_of = games::supply::texture_look;
 
 /// The text of `path`, none if it cannot be read.
@@ -3721,12 +3724,43 @@ private:
             return;
         if (manifest_ && !(manifest_->display && manifest_->display->truecolour))
             add_warning(file, place, core::tr("check.full_colour_in_nearest", {path}));
+        check_alone_format(file, path);
+        if (space)
+            check_full_colour_size(file, place, path, *space);
+    }
+
+    /// The pack says the format that brought `path`, a picture in full colour that `file` names
+    /// where a palette picture was needed before.
+    void check_alone_format(const std::string& file, const std::string& path) {
         if (manifest_ && manifest_->format < gp::full_colour_alone_format)
             add(std::string(gp::manifest_file), "format",
                 core::tr("check.full_colour_alone_format",
                          {file, path, std::to_string(gp::full_colour_alone_format)}));
-        if (space)
-            check_full_colour_size(file, place, path, *space);
+    }
+
+    /// The `palette` that `keys`, a page of controls or its look in `file`, names: the format, if
+    /// it is in full colour.
+    void check_named_palette(const std::string& file, const json& keys) {
+        if (!keys.is_object() || !keys.contains("palette") || !keys.at("palette").is_string())
+            return;
+        const std::string path = "pictures/" + keys.at("palette").get<std::string>() + ".png";
+        if (const auto f = facts_of(path); f && !is_8_bit(f->kind))
+            check_alone_format(file, path);
+    }
+
+    /// The frames of a speaker's flip-book, where they are in full colour.
+    void check_full_colour_speaker(const std::string& scene) {
+        const auto text = read_text(dir_ / scene);
+        const auto in = text ? json::parse(*text, nullptr, false) : json();
+        if (!in.is_object() || !in.contains("picture") || !in.at("picture").is_string())
+            return;
+        const std::string path = std::string(gp::scenes_2d) + in.at("picture").get<std::string>();
+        const auto f = facts_of(path);
+        if (!f || is_8_bit(f->kind))
+            return;
+        if (manifest_ && !(manifest_->display && manifest_->display->truecolour))
+            add_warning(scene, "picture", core::tr("check.full_colour_in_nearest", {path}));
+        check_alone_format(scene, path);
     }
 
     /// The pictures of the trading page that say no colours for it (the game refuses the pack, in
@@ -4419,6 +4453,9 @@ private:
         // (And the pilot page's suits, which a room's pilot wears too.)
         if (const auto text = read_text(dir_ / "pilot.json")) {
             const auto in = json::parse(*text, nullptr, false);
+            if (in.is_object() && in.contains("background") && in.at("background").is_string())
+                check_full_colour_alone("pilot.json", "background",
+                                        in.at("background").get<std::string>(), &pilot_space);
             if (in.is_object() && in.contains("suits") && in.at("suits").is_array())
                 for (const auto& suit : in.at("suits"))
                     if (suit.is_object() && suit.contains("costume") &&
@@ -4601,8 +4638,19 @@ private:
             }
             reach_x = std::max(reach_x, f[0] + f[2]);
             reach_y = std::max(reach_y, f[1] + f[3]);
-            if (image->format != content::pixel_format::indexed8)
+            if (image->format != content::pixel_format::indexed8) {
+                bool nothing = true;
+                for (int y = f[1]; y < f[1] + f[3] && nothing; ++y)
+                    for (int x = f[0]; x < f[0] + f[2] && nothing; ++x)
+                        nothing = image->pixels[(static_cast<std::size_t>(y) *
+                                                     static_cast<std::size_t>(image->width) +
+                                                 static_cast<std::size_t>(x)) *
+                                                    4 +
+                                                3] == 0;
+                if (nothing)
+                    clear.push_back(static_cast<int>(i));
                 continue;
+            }
             const auto at = [&](int x, int y) {
                 return image
                     ->pixels[static_cast<std::size_t>(y) * static_cast<std::size_t>(image->width) +
@@ -5617,24 +5665,23 @@ private:
                 continue;
             const auto facts = facts_of(path);
             const bool full = facts && !is_8_bit(facts->kind) && facts->kind != picture_kind::grey;
-            const bool any = key == "picture" || key == "backdrop", view = key == "full_colour";
+            const bool view = key == "full_colour";
             if (!has(path))
                 add_warning(file, place, core::tr("check.form_picture_not_there", {key, path}));
             else if (!facts)
                 add_warning(file, place, core::tr("check.form_picture_not_read", {key, path}));
-            else if (facts->kind == picture_kind::grey || (full && !any && !view) ||
-                     (!full && view))
+            else if (facts->kind == picture_kind::grey || (!full && view))
                 add_warning(file, place,
-                            any    ? core::tr("check.form_picture_wrong_kind",
-                                              {key, path, kind_words(facts->kind)})
-                            : view ? core::tr("check.form_view_wrong_kind",
-                                              {key, path, kind_words(facts->kind)})
-                                   : core::tr("check.form_palette_wrong_kind",
-                                              {key, path, kind_words(facts->kind)}));
+                            view ? core::tr("check.form_view_wrong_kind",
+                                            {key, path, kind_words(facts->kind)})
+                                 : core::tr("check.form_picture_wrong_kind",
+                                            {key, path, kind_words(facts->kind)}));
             else if (view)
                 check_full_colour_game(file, place, path);
             else if (full && key == "backdrop")
                 check_full_colour_alone(file, place, name, nullptr);
+            else if (full && key == "palette")
+                check_alone_format(file, path);
             else if (full && manifest_ && manifest_->format < gp::full_colour_views_format)
                 add(std::string(gp::manifest_file), "format",
                     core::tr("check.form_picture_needs_format",
@@ -5648,6 +5695,8 @@ private:
     /// walk opens each.
     void check_forms() {
         namespace sc = games::screens;
+        if (const auto page = read_text(dir_ / "layouts/controls_test.json"))
+            check_named_palette("layouts/controls_test.json", json::parse(*page, nullptr, false));
         std::vector<std::string> files, skins;
         for (const auto& [folder, into] :
              {std::pair{std::string("layouts/controls"), &files},
@@ -5712,6 +5761,7 @@ private:
             asked.what = core::tr("check.look_form").c_str();
             if (asked.keys.is_discarded())
                 continue; // (told as every file that is not JSON is)
+            check_named_palette(path, asked.keys);
             if (const auto read = sc::read_form_look(asked, sources); !read)
                 add(path, "(file)", read.error().message);
             else if (check_look_colours(path, *read);
@@ -6625,8 +6675,11 @@ private:
             return;
         }
         if (terrain ? static_cast<bool>(lazy_->terrain(name))
-                    : static_cast<bool>(lazy_->animation(name)))
+                    : static_cast<bool>(lazy_->animation(name))) {
+            if (!terrain)
+                check_full_colour_speaker(scene);
             return;
+        }
         const auto fault = terrain ? lazy_->terrain_fault(name) : lazy_->animation_fault(name);
         if (frames_told_.contains(scene) &&
             fault.find("is not wholly inside the picture") != std::string::npos)

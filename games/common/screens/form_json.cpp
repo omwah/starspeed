@@ -562,7 +562,8 @@ bool read_colours(sequence::json_reader& in, const json& keys, const form_source
                   const std::bitset<256>& kept, form_look& out) {
     if (!read_control_picture(in, from.pictures, keys, "palette", out.palette, ""))
         return false;
-    if (!out.palette)
+    // (A picture in full colour has no palette: the page is in the game's then.)
+    if (!out.palette || out.palette->format == content::pixel_format::rgba8)
         out.palette = from.palette;
     if (!out.palette || !out.palette->pal)
         return in.fail("", core::tr("form_json.palette_needed_name_picture_pictures"));

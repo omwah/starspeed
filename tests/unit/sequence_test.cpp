@@ -322,6 +322,32 @@ TEST(sequence_screen, draws_its_pictures_in_their_colours_and_its_words_in_its_s
     EXPECT_EQ(at(320, 10), 4);
 }
 
+TEST(sequence_screen, a_picture_in_full_colour_is_seen_in_the_nearest_of_256_colours) {
+    auto session = new_session();
+    const auto red = red_picture();
+    auto full = std::make_shared<content::image>();
+    full->width = 2, full->height = 1, full->format = content::pixel_format::rgba8;
+    full->pixels = {250, 4, 4, 255, 250, 4, 4, 0};
+    session.screens().push(std::make_unique<games::sequence::sequence_screen>(
+        "s",
+        read(R"({"space": [320, 200], "steps": [{"clear": 4}, {"picture": "full", "x": 10, "y": 10},
+              {"picture": "red", "x": 60, "y": 30}, {"input": 0}]})"),
+        [&](std::string_view name) -> std::shared_ptr<const content::image> {
+            return name == "red" ? red : full;
+        }));
+    session.tick();
+    // (Red is the colour of a picture shown after it.)
+    for (int i = 0; i < 2; ++i) {
+        const auto& frame = session.draw();
+        const auto at = [&](int x, int y) {
+            return frame.pixels[static_cast<std::size_t>(y * frame.width + x)];
+        };
+        EXPECT_EQ(at(10, 10), 7);
+        EXPECT_EQ(at(11, 10), 4); // (clear)
+        EXPECT_EQ(at(60, 30), 7);
+    }
+}
+
 namespace {
 
 games::sequence::menus read_menus(const char* text) {

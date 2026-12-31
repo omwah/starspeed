@@ -49,6 +49,7 @@
 #include "games/wide/room/room_screen.h"
 #include "games/wide/scene3d/scene3d_screen.h"
 #include "games/wide/supply/pack_colours.h"
+#include "games/wide/supply/pack_palette.h"
 #include "input/recording.h"
 #include "settings/settings.h"
 #include "settings/settings_file.h"
@@ -1745,7 +1746,10 @@ int launch(int argc, char** argv) {
         };
         // (A file of colours that cannot be read is told of as the game is.)
         const auto names = games::supply::colour_names_in(files);
-        auto setup = games::screens::read_controls_test(read, pictures, names ? &*names : nullptr);
+        const auto own = games::supply::game_palette_in(files);
+        auto setup = games::screens::read_controls_test(
+            read, pictures, names ? &*names : nullptr,
+            own && *own ? (*own)->colours : games::supply::built_in_palette());
         if (!setup) {
             std::fputs(core::tr("main.ui_test", {setup.error().message}).c_str(), stderr);
             return 1;

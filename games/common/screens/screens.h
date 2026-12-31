@@ -35,6 +35,7 @@
 #include "games/common/screens/file_keys.h"
 #include "games/common/screens/instruments.h"
 #include "games/common/screens/live_call.h"
+#include "games/common/screens/page_draw.h"
 #include "games/common/screens/scenery_bodies.h"
 #include "games/common/screens/sprite_draw.h"
 #include "games/common/screens/system_view_layout.h"
@@ -488,6 +489,7 @@ public:
     /// the frame holds the speaker's name.
     void set_scene_picture(std::shared_ptr<const content::image> picture) {
         scene_picture_ = std::move(picture);
+        scene_kept_.clear();
     }
     const content::image* scene_picture() const { return scene_picture_.get(); }
     /// The speaker, where it is a sprite: drawn in the plain page's scene frame (in place of the
@@ -752,6 +754,7 @@ private:
     void place_colours(render::renderer& r, bool over);
     std::optional<default_metrics> metrics_;
     std::shared_ptr<const content::image> scene_picture_;
+    kept_pictures scene_kept_; ///< that picture, where it is in full colour, as drawn
     ui::words_box words_; ///< the plain page's words
     int paged_node_ = -2; ///< the node whose words are shown (a new one starts at their first page)
     std::unique_ptr<animated_scene> scene_;

@@ -2,14 +2,19 @@
 // its own transparency (a soft shadow lies on whatever is behind it) as it is, flipped and at
 // another size, hit where it is solid, dyed by its mask, and shown by a renderer of 256 colours in
 // the nearest of them; what the reader refuses of it.
+#include "formats/modern/png.h"
 #include "games/common/animation/sprite.h"
 #include "games/common/screens/pilot.h"
+#include "games/common/screens/pilot_screen.h"
 #include "games/common/screens/sprite_colour.h"
 #include "games/common/screens/sprite_draw.h"
+#include "games/common/session.h"
+#include "games/common/ui/ui.h"
 #include "games/wide/pack/pilot_json.h"
 #include "games/wide/supply/sprite_json.h"
 #include "render/indexed_renderer.h"
 #include "render/two_plane_renderer.h"
+#include "vfs/vfs.h"
 
 #include <algorithm>
 #include <array>
@@ -339,6 +344,47 @@ TEST(sprite_full_colour, a_suits_cloths_are_read_with_their_colours_or_refused) 
                       "{}"));
     EXPECT_FALSE(
         page(R"({"a": {"mask": [9, 0, 0], "colours": [[1, 2, 3]]}, "b": [16, 3]})", "{}", false));
+}
+
+TEST(sprite_full_colour, the_pilots_page_takes_a_background_in_full_colour) {
+    auto ground = picture(2, 1);
+    put(ground, 0, 0, {200, 90, 60, 255});
+    put(ground, 1, 0, {10, 90, 160, 255});
+    const auto png = formats::encode_png(ground);
+    ASSERT_TRUE(png);
+    vfs::vfs files;
+    auto source = std::make_unique<vfs::memory_source>();
+    source->add("pictures/ground.png", *png);
+    files.mount("pack", std::move(source));
+    const auto page = games::pack::read_pilot_page(
+        R"({"background": "ground", "words": {"title": "T", "suit": "S", "colours": "C",
+            "name": "N", "another": "A", "begin": "B", "back": "K"}, "names": ["Ada"], "suits":
+            [{"id": "s", "name": "S", "costume": "c",
+              "ramps": {"jacket": {"mask": [255, 0, 0], "colours": [[1, 2, 3]]}},
+              "schemes": [{"id": "a", "name": "A", "colours": {}}]}]})",
+        "pilot.json", files,
+        [&](const std::string&) -> core::result<std::shared_ptr<const anim::sprite_sheet>> {
+            auto s = read(R"(, "dye_mask": "m.png")", plain_mask());
+            if (!s)
+                return std::unexpected(s.error());
+            return std::make_shared<const anim::sprite_sheet>(std::move(*s));
+        });
+    ASSERT_TRUE(page) << page.error().message;
+    // (A display of 256 colours shows it in the nearest of them.)
+    content::font font;
+    font.first_char = 32, font.glyph_count = 95, font.height = 1, font.fixed_width = 1;
+    font.glyphs.assign(95, std::vector<std::uint8_t>{0x80});
+    games::session session(font, ui::default_bindings());
+    session.renderer().set_palette(
+        100, std::array<content::rgb, 2>{content::rgb{201, 90, 60}, content::rgb{10, 91, 160}});
+    session.screens().push(std::make_unique<screens::pilot_screen>(
+        std::make_shared<const screens::pilot_page>(*page), nullptr));
+    const auto& frame = session.draw();
+    ASSERT_EQ(frame.format, content::pixel_format::indexed8);
+    EXPECT_EQ(frame.pixels.front(), 100);
+    // (The rest of the first row is the picture's other half.)
+    EXPECT_NE(std::find(frame.pixels.begin(), frame.pixels.begin() + frame.width, 101),
+              frame.pixels.begin() + frame.width);
 }
 
 TEST(sprite_full_colour, a_figure_standing_is_read_from_as_much_of_its_sheet_as_it_needs) {

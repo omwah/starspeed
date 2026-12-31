@@ -185,7 +185,7 @@ give fewer than 256 where the words' colours are to stay the game's.
 A picture made of 256 colours alone shows the nearest colour of that palette for each pixel; it is worked out by the game.
 
 A speaker of either kind is drawn over it: a [sprite](sprites.md), which may be in full colour too, or a flip-book
-(`kind: "speaker"`), whose frames stay a palette picture. A speaker in full colour is a sprite.
+(`kind: "speaker"`), whose frames may be [in full colour](ship-content.md#scenes2dnamejson-a-flip-book-scene) as well.
 
 The colours of such a terrain do not turn (the layout's `terrains`): what moves in it is a sprite.
 

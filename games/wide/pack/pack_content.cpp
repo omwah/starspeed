@@ -1040,15 +1040,6 @@ public:
         return scene || scene.error().code == core::errc::not_found ? std::string()
                                                                     : scene.error().message;
     }
-    std::shared_ptr<const formats::pan_file> ending_scene(std::string_view name) const override {
-        auto scene = read_animation(name, true);
-        return scene ? std::make_shared<const formats::pan_file>(std::move(*scene)) : nullptr;
-    }
-    std::string ending_scene_fault(std::string_view name) const override {
-        const auto scene = read_animation(name, true);
-        return scene || scene.error().code == core::errc::not_found ? std::string()
-                                                                    : scene.error().message;
-    }
     core::result<std::optional<content::palette>> game_colours() const override {
         const auto pal = supply::game_palette_in(files_);
         if (!pal)
@@ -1340,10 +1331,8 @@ private:
         return std::optional<std::string>(text_of(*file));
     }
     /// The flip-book scene `scenes/2d/<name>.json` with the picture it names: not_found if the pack
-    /// has none, the reader's failure (it names the file) if it is bad. The picture may be in full
-    /// colour only where `full_colour`.
-    core::result<formats::pan_file> read_animation(std::string_view name,
-                                                   bool full_colour = false) const {
+    /// has none, the reader's failure (it names the file) if it is bad.
+    core::result<formats::pan_file> read_animation(std::string_view name) const {
         if (!safe(name))
             return core::fail(core::errc::not_found, core::tr("pack_content.not_plain_name"));
         const std::string path = std::string(scenes_2d) + std::string(name) + ".json";
@@ -1354,14 +1343,12 @@ private:
             return core::fail(core::errc::not_found,
                               core::tr("pack_content.there_no_such_file", {path}));
         return supply::read_flipbook_scene(
-            **text, path,
-            [this](const std::string& file) -> core::result<content::image> {
+            **text, path, [this](const std::string& file) -> core::result<content::image> {
                 const auto bytes = files_.read(std::string(scenes_2d) + file);
                 if (!bytes)
                     return std::unexpected(bytes.error());
                 return formats::decode_png(*bytes);
-            },
-            full_colour);
+            });
     }
     /// The sprite `sprites/<name>.json` with its sheet beside it, or else `sprites/<name>.ase`;
     /// with `layers`, the sprites its layers name (which may have none of their own); with

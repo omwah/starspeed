@@ -5,6 +5,7 @@
 #include "games/common/animation/animation_system.h"
 
 #include <memory>
+#include <vector>
 
 namespace starspeed::games::screens {
 
@@ -39,9 +40,18 @@ public:
     bool finished() const { return finished_; }
     /// The scene as it is now.
     const content::image& image() const { return frame_; }
+    /// A sprite as it is shown now, its corner at (`x`, `y`) of the picture.
+    struct placed_sprite {
+        const content::image* sprite;
+        int x, y;
+    };
+    /// The sprites in full colour shown now, in the order they are drawn: for a screen that draws
+    /// them itself, over a picture of the other kind.
+    std::vector<placed_sprite> full_colour_shown() const;
 
 private:
     void redraw();
+    const content::image* sprite_of(const animation::placed_cel& cel) const;
     void draw_cel(content::image& target, const animation::placed_cel& cel) const;
     content::image picture_, frame_;
     std::shared_ptr<const formats::pan_file> pan_;

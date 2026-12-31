@@ -19,6 +19,7 @@
 #include "games/common/screens/cockpit_compositor.h"
 #include "games/common/screens/cockpit_layout.h"
 #include "games/common/screens/cockpit_panel.h"
+#include "games/common/screens/sprite_colour.h"
 #include "games/common/supply/lighting.h"
 #include "games/common/ui/control_schemes.h"
 #include "games/common/ui/screen.h"
@@ -420,6 +421,8 @@ private:
     std::map<int, std::optional<cockpit_panel_of>> panels_;
     /// What is in full colour of the panel of each craft looked out of, by its cockpit.
     std::map<int, screens::cockpit_view> craft_views_;
+    /// The pictures laid over the scene that are in full colour, for a display of 256 colours.
+    screens::sprite_pictures overlays_kept_{16};
     screens::kept_pictures frames_kept_; ///< the crafts' frames in full colour, as drawn
     std::array<std::shared_ptr<const combat::ship_model>, 2> ships_;
     std::array<bool, 2> ships_asked_{};

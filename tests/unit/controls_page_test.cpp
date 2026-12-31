@@ -12,6 +12,7 @@
 #include <fstream>
 #include <gtest/gtest.h>
 #include <iterator>
+#include <nlohmann/json.hpp>
 #include <set>
 #include <string>
 #include <vector>
@@ -93,6 +94,36 @@ struct driven {
 };
 
 } // namespace
+
+TEST(controls_page, a_palette_and_an_icon_in_full_colour_are_taken) {
+    auto layout = nlohmann::json::parse(*file_of("layouts/controls_test.json"));
+    layout["palette"] = "full";
+    layout["icon"] = {{"picture", "full"}, {"cut", {2, 1, 3, 2}}};
+    const auto text = layout.dump();
+    content::palette game;
+    game.colors[40] = {1, 2, 3};
+    const auto setup = screens::read_controls_test(
+        [&](const std::string& path) -> std::optional<std::vector<std::uint8_t>> {
+            if (path == "layouts/controls_test.json")
+                return std::vector<std::uint8_t>(text.begin(), text.end());
+            return file_of(path);
+        },
+        [](std::string_view name) -> std::shared_ptr<const content::image> {
+            if (name != "full")
+                return picture_of(name);
+            auto full = std::make_shared<content::image>();
+            full->width = 8, full->height = 4, full->format = content::pixel_format::rgba8;
+            for (int i = 0; i < 32; ++i)
+                full->pixels.insert(full->pixels.end(), {static_cast<std::uint8_t>(i), 5, 6, 255});
+            return full;
+        },
+        nullptr, game);
+    ASSERT_TRUE(setup) << setup.error().message;
+    EXPECT_EQ(setup->palette->pal->colors[40], game.colors[40]);
+    ASSERT_EQ(setup->icon->pixels.size(), 3u * 2 * 4);
+    EXPECT_EQ(setup->icon->pixels[0], 10);     // (2, 1)
+    EXPECT_EQ(setup->icon->pixels[3 * 4], 18); // (2, 2)
+}
 
 TEST(controls_page, every_control_of_every_tab_is_reached_with_a_pad) {
     for (int tab = 0; tab < 3; ++tab) {

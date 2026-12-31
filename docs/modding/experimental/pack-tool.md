@@ -101,9 +101,9 @@ is clean has none. It reads and judges:
   layout gives no `picture`, is told nothing.
 - **Pictures a screen cannot draw** (see [the game's palette](packs.md#the-games-palette)): one that
   says no colours where a screen needs them is a problem that says what the picture is and what to do: a grey
-  `background` in `menus.json` or `backdrop` of the engine room, and a `picture`, not a palette one, of
-  every flip-book of `scenes/2d/` a conversation of `dialog/` names (`pan`; one that names a scene
-  that is not there, as `pan`, `terrain` or `ship_terrain`, is a problem too). A terrain may be in full colour, in a
+  `background` in `menus.json` or `backdrop` of the engine room. The `picture` of a flip-book of `scenes/2d/` that a
+  conversation of `dialog/` names (`pan`) may be in full colour, in a pack that says `format = 12` or later (a `pan`,
+  `terrain` or `ship_terrain` that names a scene that is not there is a problem too). A terrain may be in full colour, in a
   pack that says `format = 11` or later; a *warning* is given where such a pack has no palette for the talk's words, or
   the terrain gives `turns`, as its colours do not turn. A scene that cannot be read is told in its reader's words,
   naming its file.
@@ -378,7 +378,7 @@ palette picture. For each picture that is not a palette picture it says so (`a f
 picture with alpha` for an RGBA one that is not wholly opaque, `a grey picture without a palette`), and for each palette
 picture on another palette it names the entries in which they differ (`in entries 216-239`). Pictures on the palette
 are not listed; the last line counts all. Exit status 0 whenever it can tell (a picture that is full colour is not an
-error here: every screen takes one, and only the frames of a flip-book speaker and the picture a form takes its `palette` from need a palette picture), 1 if the pack or the reference cannot be
+error here: every screen takes one), 1 if the pack or the reference cannot be
 read.
 
 ## `cuts`

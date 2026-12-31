@@ -603,6 +603,55 @@ TEST(talk_layout, a_terrain_in_full_colour_is_shown_under_the_scenes_actors) {
     }
 }
 
+// A flip-book's frames in full colour are drawn in their own colours, one after another, over a
+// terrain of either kind, and what is clear of them shows it.
+TEST(talk_layout, a_flip_books_frames_in_full_colour_are_shown_in_turn) {
+    const content::rgb ground{201, 33, 77};
+    for (const bool two_plane : {false, true})
+        for (const bool full_terrain : {false, true}) {
+            SCOPED_TRACE(two_plane);
+            SCOPED_TRACE(full_terrain);
+            const auto l = base_layout();
+            talk_run run(l, two_plane, two_plane ? 2 : 1);
+            auto t = translator_for(l);
+            const auto base = scene_palette();
+            if (full_terrain) {
+                auto terrain = std::make_shared<content::image>();
+                terrain->width = 30, terrain->height = 20;
+                terrain->format = content::pixel_format::rgba8;
+                for (int i = 0; i < 600; ++i)
+                    terrain->pixels.insert(terrain->pixels.end(),
+                                           {ground.r, ground.g, ground.b, 255});
+                terrain->pal = base;
+                t.backdrop = terrain;
+            }
+            // (Two frames of two pixels, the second pixel of each clear.)
+            const content::rgb first{11, 222, 33}, second{44, 55, 233};
+            content::image sheet;
+            sheet.width = 4, sheet.height = 1, sheet.format = content::pixel_format::rgba8;
+            for (const auto& c : {first, second})
+                sheet.pixels.insert(sheet.pixels.end(), {c.r, c.g, c.b, 255, c.r, c.g, c.b, 0});
+            const auto pan = games::supply::read_flipbook_scene(
+                R"({"picture": "a.png", "at": [5, 5], "frames": [[0, 0, 2, 1], [2, 0, 2, 1]],
+                    "loop": [0, 1], "ticks_a_frame": 3})",
+                "a.json",
+                [&](const std::string&) -> core::result<content::image> { return sheet; });
+            ASSERT_TRUE(pan) << pan.error().message;
+            t.pan = std::make_shared<formats::pan_file>(*pan);
+            run.talk->set_translator(std::move(t), 0);
+            const auto seen = [&](const content::rgb& c) {
+                return two_plane ? c : base.colors[render::nearest_entry(base, c)];
+            };
+            run.tick();
+            run.draw();
+            const auto under = shown_at(run, l.scene.x + 9, l.scene.y + 5);
+            EXPECT_EQ(shown_at(run, l.scene.x + 6, l.scene.y + 5), under);
+            for (const auto& c : {first, second, first})
+                EXPECT_TRUE(run.until(
+                    [&] { return shown_at(run, l.scene.x + 5, l.scene.y + 5) == seen(c); }));
+        }
+}
+
 // A button in full colour flashes as one in palette entries does, from the inset of its place, and
 // the scroll button's arrow lights, its other pixels as they were.
 TEST(talk_layout, buttons_in_full_colour_flash_and_light) {

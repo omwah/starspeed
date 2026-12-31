@@ -1497,6 +1497,20 @@ TEST(default_pages_arrangement, the_talk_page_shows_the_packs_picture_in_its_sce
     EXPECT_EQ(std::ranges::count_if(words, [](const call& c) { return c.text == "TESTER"; }), 1);
 }
 
+TEST(default_pages_arrangement, a_talk_shows_a_picture_in_full_colour_as_one_with_a_palette) {
+    auto full = std::make_shared<content::image>();
+    full->width = 2, full->height = 1, full->format = content::pixel_format::rgba8;
+    const auto wanted = ui::toolkit_colours()[4];
+    for (int i = 0; i < 2; ++i)
+        full->pixels.insert(full->pixels.end(), {wanted.r, wanted.g, wanted.b, 255});
+    talk_page page("talk_full_colour", full);
+    const auto g = screens::default_talk_geometry_for(page.m, 5).scene;
+    const auto& frame = page.s.draw();
+    const auto i = static_cast<std::size_t>((g.y + g.h / 2) * frame.width + g.x + g.w / 2);
+    ASSERT_TRUE(frame.pal);
+    EXPECT_EQ(frame.pal->colors[frame.pixels[i]], wanted);
+}
+
 TEST(default_pages_arrangement, a_talk_at_a_renamed_system_shows_the_picture_files_have_for_it) {
     const auto dir = flight_of_files("talk_renamed");
     const auto picture_at = [&](const std::string& name) {

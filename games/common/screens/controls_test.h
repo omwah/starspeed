@@ -38,10 +38,12 @@ struct controls_test_setup {
     std::vector<std::vector<controls_test_skin>> schemes;
 };
 
-/// Reads `layouts/controls_test.json` and the pictures it names.
+/// Reads `layouts/controls_test.json` and the pictures it names. Where its `palette` names a
+/// picture in full colour, which has none, the page is in `game`, the game's palette.
 core::result<controls_test_setup> read_controls_test(const controls_test_files& files,
                                                      const sequence::picture_source& pictures,
-                                                     const ui::colour_names* names = nullptr);
+                                                     const ui::colour_names* names = nullptr,
+                                                     const content::palette& game = {});
 
 /// The values the page's controls show.
 struct controls_test_values {
@@ -78,7 +80,7 @@ private:
 
     controls_test_setup setup_;
     controls_test_values values_;
-    kept_pictures kept_; ///< the skins' pictures in full colour, at the size they are drawn
+    mutable kept_pictures kept_; ///< the skins' pictures in full colour, at the size they are drawn
     ui::control_set set_;
 };
 

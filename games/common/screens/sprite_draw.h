@@ -37,6 +37,13 @@ std::optional<render::rect> draw_sprite_frame(render::renderer& r, const render:
                                               sprite_scale scale = {},
                                               sprite_pictures* kept = nullptr);
 
+/// Draws `picture`, one in full colour, with its corner at (`left`, `top`) of a scene, unscaled,
+/// the scene's corner at (`x`, `y`) of `v`: as `draw_sprite_frame` draws a frame in full colour.
+std::optional<render::rect> draw_full_picture(render::renderer& r, const render::view& v, int x,
+                                              int y, int left, int top,
+                                              const content::image& picture, sprite_scale scale,
+                                              sprite_pictures& kept);
+
 /// A sprite as it plays, with its layers (a mouth) following it: the body plays a tag, each layer
 /// the tag the sprite's `tags` names for it there, or one of the same name, or its first frame,
 /// still; a tag the body comes to by `next` is followed by its layers.

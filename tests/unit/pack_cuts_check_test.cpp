@@ -516,7 +516,7 @@ TEST(pack_cuts_check, a_frame_that_is_all_clear_or_one_colour_is_a_warning) {
     const auto lines = lines_of(pack);
     EXPECT_TRUE(
         says(lines, {"warning: scenes/2d/quayfolk.json: frames[3]: frame 3 of quayfolk shows "
-                     "nothing: it is all clear (entry 0)"}))
+                     "nothing: it is all clear"}))
         << joined(lines);
     EXPECT_TRUE(
         says(lines, {"warning: scenes/2d/quayfolk.json: frames[1]: frame 1 of quayfolk is all "
