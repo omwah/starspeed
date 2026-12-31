@@ -2132,6 +2132,24 @@ std::unique_ptr<ui::screen> campaign::make_intro() {
     return std::make_unique<screens::intro_screen>(std::move(pictures));
 }
 
+namespace {
+/// `scene` for the opening, which is put together in entries of `colours`: sprites in full colour
+/// are in the entries nearest to them (it would show nothing of them otherwise).
+std::shared_ptr<const formats::pan_file>
+scene_in_entries(std::shared_ptr<const formats::pan_file> scene, const content::palette& colours) {
+    const auto full = [](const content::image& sprite) {
+        return sprite.format == content::pixel_format::rgba8;
+    };
+    if (!scene || std::ranges::none_of(scene->sprites, full))
+        return scene;
+    auto out = std::make_shared<formats::pan_file>(*scene);
+    for (auto& sprite : out->sprites)
+        if (full(sprite))
+            sprite = screens::entries_nearest(sprite, colours, {});
+    return out;
+}
+} // namespace
+
 std::unique_ptr<ui::screen> campaign::make_opening() {
     if (!ship_part().ship_assets || !fights_part().flight_math)
         return nullptr;
@@ -2146,13 +2164,14 @@ std::unique_ptr<ui::screen> campaign::make_opening() {
     a.math = fights_part().flight_math;
     a.star_tables = fights_part().star_tables;
     a.palette = *logo->pal;
-    a.title_animation = content_->animation("title.scene");
+    a.title_animation = scene_in_entries(content_->animation("title.scene"), a.palette);
     if (auto pan = content_->animation("bay"); pan && pan->background)
         a.bay_animation = std::move(pan);
     a.cockpit = load_cockpit();
     a.cockpit_view = fights_part().cockpit_view;
-    a.doors_animation = content_->animation("title.doors");
-    a.credits_animation = content_->animation("title.credits");
+    const auto& inside = a.cockpit && a.cockpit->pal ? *a.cockpit->pal : a.palette;
+    a.doors_animation = scene_in_entries(content_->animation("title.doors"), inside);
+    a.credits_animation = scene_in_entries(content_->animation("title.credits"), inside);
     a.glow_shades = fights_part().glow_shades;
     a.blink_tables = fights_part().blink_tables;
     a.logo_picture = logo; // (the title is cut from it)
