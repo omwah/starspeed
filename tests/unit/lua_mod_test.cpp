@@ -142,7 +142,9 @@ protected:
         sources.docked_port = [this] { return port_; };
         sources.variables = [this] { return playing_ ? &vars_ : nullptr; };
         sources.texts = [this] { return playing_ ? &texts_ : nullptr; };
-        sources.hold_count = [this](std::string_view item) -> std::optional<long long> {
+        sources.hold_count = [this](std::string_view item,
+                                    std::string& why) -> std::optional<long long> {
+            why = playing_ ? "there is no such item" : "nothing is played";
             const auto it = hold_.find(std::string(item));
             return playing_ && it != hold_.end() ? std::optional<long long>(it->second)
                                                  : std::nullopt;
@@ -311,7 +313,7 @@ TEST_F(lua_mods, read_the_ships_sockets_and_the_hold_but_not_change_them) {
     EXPECT_EQ(log_[0], "m: drive\ttrue\tfalse\tnil\tfalse\ttrue");
     EXPECT_EQ(log_[1], "m: nil\tnil\tnil");
     EXPECT_EQ(log_[2], "m: 12");
-    EXPECT_NE(log_[3].find("gold"), std::string::npos) << log_[3];
+    EXPECT_NE(log_[3].find("'gold', because there is no such item"), std::string::npos) << log_[3];
     EXPECT_EQ(log_[4], "m: true\ttrue\ttrue");
     // With no game being played there is nothing to count.
     log_.clear();

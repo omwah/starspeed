@@ -787,8 +787,13 @@ public:
         bool working = false, hit = false;
     };
     std::optional<socket_look> look_at_socket(std::string_view bay, int index) const;
-    /// How many of an item (by id) the hold carries; nothing if the game has no such item.
-    std::optional<long long> hold_count_of(std::string_view item) const;
+    /// How many of an item (by id) the hold carries; nothing where it cannot be counted, with the
+    /// reason in `why`. In a game without trade, which has no hold, the loose parts of a ship of
+    /// the game's own shape are counted where the ship keeps them.
+    std::optional<long long> hold_count_of(std::string_view item, std::string* why = nullptr) const;
+    /// How many spares of the item `number` the ship keeps itself; nothing where the item is no
+    /// part of a ship of the game's own shape (the money is none).
+    std::optional<long long> ship_spares_of(int number) const;
     /// A mod's page over the game being played (null if it cannot be drawn).
     std::unique_ptr<ui::screen> make_mod_page(screens::page_source source);
     /// The pages of the mods a key or a line of a menu opens, each once, as it opens them.

@@ -293,8 +293,12 @@ core::result<void> game_host::load_modules(std::span<const builtin_module> table
             return std::nullopt;
         return script::lua_sources::socket_view{look->part, look->working, look->hit};
     };
-    sources.hold_count = [this](std::string_view item) -> std::optional<long long> {
-        return campaign_ ? campaign_->hold_count_of(item) : std::nullopt;
+    sources.hold_count = [this](std::string_view item,
+                                std::string& why) -> std::optional<long long> {
+        if (campaign_)
+            return campaign_->hold_count_of(item, &why);
+        why = core::tr("hold_count.no_game");
+        return std::nullopt;
     };
     sources.system_name = [this](int index) -> std::optional<std::string> {
         return campaign_ ? campaign_->system_name_of(index) : std::nullopt;

@@ -423,6 +423,34 @@ struct flight_game {
 
 } // namespace
 
+TEST(subsystem_absence, the_ships_spares_are_counted_without_trade_and_other_items_say_why_not) {
+    flight_game g("starspeed_absence_spares", R"(["chart", "travel", "ship", "fights", "talks"])");
+    ASSERT_NE(g.game(), nullptr) << g.loaded.error().message;
+    std::string why;
+    EXPECT_FALSE(g.game()->hold_count_of("cell", &why));
+    EXPECT_NE(why.find("no game is being played"), std::string::npos) << why;
+    ASSERT_NE(g.game()->begin_new_game(1), nullptr);
+    EXPECT_EQ(g.game()->hold_count_of("cell"), std::optional<long long>(1));
+    EXPECT_EQ(g.game()->hold_count_of("coil"), std::optional<long long>(0));
+    EXPECT_FALSE(g.game()->hold_count_of("no_such_item", &why));
+    EXPECT_NE(why.find("no item of that id"), std::string::npos) << why;
+    const auto& items = *g.game()->data().items;
+    int others = 0;
+    for (int i = 0; items.valid(i); ++i)
+        if (items.at(i).kind != games::trade::item_kind::fitted) {
+            ++others;
+            EXPECT_FALSE(g.game()->hold_count_of(items.at(i).id, &why));
+            EXPECT_NE(why.find("leaves out \"trade\""), std::string::npos) << why;
+        }
+    EXPECT_GT(others, 0);
+    // They are the ship's still in a saved game.
+    const auto file = g.game()->save_path().parent_path() / "spares.json";
+    ASSERT_TRUE(g.game()->save_to(file));
+    ASSERT_NE(g.game()->begin_new_game(1), nullptr);
+    ASSERT_TRUE(g.game()->load_from(file));
+    EXPECT_EQ(g.game()->hold_count_of("cell"), std::optional<long long>(1));
+}
+
 TEST(subsystem_absence, a_game_without_fights_has_no_docking_whatever_it_gives_for_one) {
     // With the fights, what the pack gives makes the docking movie and the arrival at home by it.
     flight_game with("starspeed_absence_docking_with",

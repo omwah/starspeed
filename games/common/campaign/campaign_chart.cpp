@@ -402,15 +402,36 @@ std::optional<campaign::socket_look> campaign::look_at_socket(std::string_view b
     return std::nullopt;
 }
 
-std::optional<long long> campaign::hold_count_of(std::string_view item) const {
-    if (!has_subsystem(subsystem_names::trade))
+std::optional<long long> campaign::ship_spares_of(int number) const {
+    if (!has_subsystem(subsystem_names::ship) || !data().items)
         return std::nullopt;
-    const auto number = data().items->find(std::string(item));
+    const auto& items = *data().items;
+    const auto* const ship = ships().player_model()->declared();
+    if (!ship || !items.valid(number) || items.at(number).kind != trade::item_kind::fitted ||
+        number == items.currency_item() || static_cast<std::size_t>(number) >= ship->spares.size())
+        return std::nullopt;
+    return ship->spares[static_cast<std::size_t>(number)];
+}
+
+std::optional<long long> campaign::hold_count_of(std::string_view item, std::string* why) const {
+    const auto not_counted = [why](const char* reason) {
+        if (why)
+            *why = core::tr(reason);
+        return std::nullopt;
+    };
+    const auto games = world_.view<player_tag, variables>();
+    if (games.begin() == games.end())
+        return not_counted("hold_count.no_game");
+    const auto number = data().items ? data().items->find(std::string(item)) : -1;
     if (number < 0)
-        return std::nullopt;
+        return not_counted("hold_count.no_item");
+    if (!has_subsystem(subsystem_names::trade)) {
+        const auto spares = ship_spares_of(number);
+        return spares ? spares : not_counted("hold_count.no_hold");
+    }
     const auto players = world_.view<player_tag, trade::ship_cargo>();
     if (players.begin() == players.end())
-        return std::nullopt;
+        return not_counted("hold_count.no_game");
     return world_.get<trade::ship_cargo>(*players.begin()).goods.count(number);
 }
 

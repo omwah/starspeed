@@ -102,9 +102,9 @@ struct lua_sources {
         bool working = false, hit = false;
     };
     std::function<std::optional<socket_view>(std::string_view bay, int index)> ship_socket;
-    /// How many of an item the hold carries (`ss.hold.count`); nothing if the game has no such item
-    /// or no game is being played.
-    std::function<std::optional<long long>(std::string_view item)> hold_count;
+    /// How many of an item the hold carries (`ss.hold.count`); nothing, with why, where it cannot
+    /// be counted.
+    std::function<std::optional<long long>(std::string_view item, std::string& why)> hold_count;
     /// The name of the system at a place in the cluster being played (`ss.system_name`; with no
     /// game begun, the cluster a game would begin in): nothing where there is none.
     std::function<std::optional<std::string>(int index)> system_name;

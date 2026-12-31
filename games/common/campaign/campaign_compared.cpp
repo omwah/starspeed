@@ -82,12 +82,16 @@ void campaign::tell_compared(std::string_view why) {
             }
         }
     // The hold, as `ss.hold.count` reads it.
-    if (has_subsystem(subsystem_names::trade))
-        if (const auto* const cargo = world_.try_get<trade::ship_cargo>(player)) {
-            now.items = cargo->goods.shared_items();
-            for (std::size_t i = 0; i < cargo->goods.items().size(); ++i)
-                now.hold.push_back(cargo->goods.count(static_cast<int>(i)));
-        }
+    if (!has_subsystem(subsystem_names::trade)) {
+        // (The loose parts alone, which the ship keeps itself.)
+        now.items = data().items;
+        for (int i = 0; now.items && now.items->valid(i); ++i)
+            now.hold.push_back(ship_spares_of(i).value_or(0));
+    } else if (const auto* const cargo = world_.try_get<trade::ship_cargo>(player)) {
+        now.items = cargo->goods.shared_items();
+        for (std::size_t i = 0; i < cargo->goods.items().size(); ++i)
+            now.hold.push_back(cargo->goods.count(static_cast<int>(i)));
+    }
     // The standings.
     const auto& vars = world_.get<variables>(player).values;
     if (const auto* const standing = data().layout.field("standing")) {

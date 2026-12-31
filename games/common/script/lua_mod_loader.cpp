@@ -783,9 +783,17 @@ void lua_mod_loader::give_functions(lua_mod& mod, const std::shared_ptr<lua_page
     });
     mod.define("hold.count", [this](lua_State* l) {
         const char* const item = luaL_checkstring(l, 1);
-        const auto count = sources_.hold_count ? sources_.hold_count(item) : std::nullopt;
+        std::optional<long long> count;
+        {
+            std::string why = core::tr("hold_count.no_game");
+            if (sources_.hold_count)
+                count = sources_.hold_count(item, why);
+            if (!count)
+                lua_pushlstring(l, why.data(), why.size());
+        }
         if (!count)
-            starspeed::script::lua_fail(l, "lua_mod_loader.hold_cannot_counted_because_no", {item});
+            return starspeed::script::lua_fail(l, "lua_mod_loader.hold_cannot_counted_because_no",
+                                               {item, lua_tostring(l, -1)});
         lua_pushinteger(l, *count);
         return 1;
     });

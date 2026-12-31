@@ -262,7 +262,7 @@ change.
 | `override(rule, function)` | lays the function over one of the game's rules; in the main script only |
 | `on(event, function)` | calls the function when the event happens; in the main script only, at most 16 to an event |
 | `ship.socket(bay, n)` | what the declared ship holds in socket `n` (from 1) of the bay of that name: a table of `part` (an item's id; missing if empty), `working` and `hit`; nil if there is no such socket, or the game's ship is not a declared one. Read only |
-| `hold.count(item)` | how many of the item (by its id) the hold carries; raises an error, which switches the mod off if it is not caught, for an id the game has no item of or when no game is being played. Read only |
+| `hold.count(item)` | how many of the item (by its id) the hold carries, a part's loose spares among them. A game without [`trade`](experimental/subsystems.md) has no hold: there the spare parts of a ship of the game's own shape are counted (the items of kind `fitted`, but for the money), and no other item can be. It raises an error, which says why and switches the mod off if it is not caught, for an item that cannot be counted, for an id the game has no item of, and when no game is being played. Read only |
 | `register_action(name, codes, where)` | adds an action to the player's keys; in the main script only, at most 32 |
 
 The game's variables are there once a game is being played, so a mod reads them in its handlers, not as it loads.

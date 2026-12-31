@@ -458,7 +458,7 @@ its place in the bay from 1.
 | `trade_closed` | `species` | notice: as it leaves the screens |
 | `trade_refused` | `species`, `item`: the item's id (`""` for a deal), `why` | notice: an item put on the table that cannot go there (`why`: `not_traded`, `none_left`, `table_full`, `fuel_unavailable`, `refused`, `invalid_item`), or a deal turned down (`why`: `deal`) |
 | `mining_failed` | `system`, `result`: `not_in_view`, `not_here`, `no_pods`, `not_minable`, `no_deposit` or `already_mined` (the words of a mining rule's answer) | notice: mining was tried and nothing was mined |
-| `hold_changed` | `item`, `delta`: what the count gained (less than 0: lost), `why` | notice: the count `hold.count` reads has changed; once for each change, an item at a time in the order of the game's list |
+| `hold_changed` | `item`, `delta`: what the count gained (less than 0: lost), `why` | notice: the count `hold.count` reads has changed; once for each change, an item at a time in the order of the game's list (in a game without `trade`: the ship's spare parts) |
 | `part_fitted` | `bay`, `socket`, `part` | notice: a part is in a socket that held none or another (a ship of the game's own shape only) |
 | `part_removed` | `bay`, `socket`, `part`: the part that was there | notice: told before the `part_fitted` of the part that takes its place |
 | `standing_changed` | `species`, `old`, `new` | notice: a species' standing has changed |
