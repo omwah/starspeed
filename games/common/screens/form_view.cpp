@@ -15,6 +15,13 @@ namespace starspeed::games::screens {
 
 namespace {
 
+/// A strip of tabs' options, with the colours of its titles.
+ui::control_options strip_options(const form_item& c) {
+    auto options = c.options;
+    options.part_colours = c.part_colours;
+    return options;
+}
+
 void describe_list(const form_item& c, ui::control_page& page) {
     const bool headed = !c.titles.empty();
     auto options = c.options;
@@ -32,6 +39,13 @@ void describe_list(const form_item& c, ui::control_page& page) {
         o.why = c.options.enabled ? row.why : c.options.why;
         o.tip = row.tip.empty() ? c.options.tip : row.tip;
         o.chosen = ++number == c.value;
+        // (A cell's own colour, or its row's, or its column's, or the list's.)
+        o.colour = row.colour >= 0 ? row.colour : c.options.colour;
+        for (std::size_t i = 0; i < row.cells.size(); ++i) {
+            const int cell = i < row.cell_colours.size() ? row.cell_colours[i] : -1;
+            const int column = i < c.part_colours.size() ? c.part_colours[i] : -1;
+            o.part_colours.push_back(cell >= 0 ? cell : row.colour >= 0 ? row.colour : column);
+        }
         page.line(std::to_string(number), row.cells, c.shares, std::move(o));
     }
     page.end();
@@ -77,8 +91,16 @@ void describe_control(const form_item& c, ui::control_page& page, kept_pictures*
         break;
     }
     case form_part::tabs: {
+        // (With nothing under any of them, tabs with a place of their own fill it: what the player
+        // sees of them there is what the pointer takes.)
+        if (c.options.at && std::ranges::all_of(c.children, [](const form_item& tab) {
+                return tab.children.empty();
+            })) {
+            page.tabs(c.options.id, c.names, c.value, strip_options(c));
+            break;
+        }
         page.column({.width = c.options.width, .at = c.options.at});
-        auto options = c.options;
+        auto options = strip_options(c);
         options.width = ui::fill_width;
         options.at.reset();
         page.tabs(c.options.id, c.names, c.value, std::move(options));
@@ -120,6 +142,20 @@ template <class Item, class Each> void for_items(Item& in, const Each& each) {
     for (auto& child : in.children) {
         each(child);
         for_items(child, each);
+    }
+}
+
+/// The entries of the page's palette that an item's words are coloured in.
+void note_colours(const form_item& c, std::bitset<256>& entries) {
+    const auto note = [&entries](int colour) {
+        if (colour >= 0 && colour < 256)
+            entries.set(static_cast<std::size_t>(colour));
+    };
+    note(c.options.colour), note(c.options.value_colour);
+    std::ranges::for_each(c.part_colours, note);
+    for (const auto& row : c.rows) {
+        note(row.colour);
+        std::ranges::for_each(row.cell_colours, note);
     }
 }
 
@@ -183,15 +219,17 @@ core::result<void> form_view::show(const nlohmann::json& form) {
             return std::unexpected(read.error());
         look = std::move(*read);
     }
-    auto items = read_form_items(form, (look ? *look : look_).space, from_.pictures);
+    auto items =
+        read_form_items(form, (look ? *look : look_).space, from_.pictures, from_.names.get());
     if (!items)
         return std::unexpected(items.error());
-    // (The entries of the items' pictures stay theirs: where the look has put a colour of its own
-    // in one, it is read again.)
+    // (The entries of the items' pictures and words stay theirs: where the look has put a colour of
+    // its own in one, it is read again.)
     auto entries = item_entries_;
     for_items(*items, [&entries](const form_item& c) {
         if (c.image)
             entries |= ui::entries_used(*c.image);
+        note_colours(c, entries);
     });
     if (((look ? *look : look_).placed & entries & ~item_entries_).any()) {
         auto read = read_form_look(*asked, from_, entries);

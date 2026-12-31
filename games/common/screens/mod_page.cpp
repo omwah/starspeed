@@ -296,8 +296,15 @@ screen_action mod_page_screen::update_form(screen_context& ctx) {
         if (!refresh(ctx.renderer) || !shows_form())
             return shows_form() ? screen_action::pop() : screen_action::none();
     }
-    if (asked.back)
-        return screen_action::pop();
+    if (asked.back) {
+        auto menu = form_->held() && source_.pause ? source_.pause() : nullptr;
+        if (!menu)
+            return screen_action::pop();
+        ctx.play(cues::stop);
+        covered_ = true;
+        form_->settle(ctx);
+        return screen_action::push(std::move(menu));
+    }
     form_->settle(ctx);
     return screen_action::none();
 }

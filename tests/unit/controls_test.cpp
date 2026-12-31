@@ -840,6 +840,44 @@ TEST(page_controls, the_words_of_a_pair_can_be_read_where_the_switchs_track_is_n
 
 // ---- lines and buttons a page draws itself
 
+TEST(page_controls, words_and_values_have_colours_of_their_own_but_where_greyed) {
+    const auto page = [](bool enabled) {
+        ui::control_page p;
+        p.button("Top");
+        p.words("Aa", {.colour = 71});
+        p.button("Bb", {.enabled = enabled, .colour = 72});
+        p.slider("Cc", 5, 0, 9, 1, {.enabled = enabled, .colour = 73, .value_colour = 74});
+        p.choice("Dd", {"x", "y"}, 0, {.enabled = enabled, .value_colour = 75});
+        p.text_field("Ee", "zz", 9, {.enabled = enabled, .colour = 76, .value_colour = 77});
+        p.toggle("Ff", true, {.enabled = enabled, .colour = 78, .value_colour = 79});
+        p.line("l", {"Gg", "Hh"}, {1, 1},
+               {.enabled = enabled, .colour = 80, .part_colours = {-1, 81}});
+        p.tabs("t", {"Ii", "Jj"}, 0, {.colour = 82, .part_colours = {83, -1}});
+        return p;
+    };
+    // The colours of the picture, with the focus on `focus`.
+    const auto colours = [&](bool enabled, const char* focus) {
+        bench b([&] { return page(enabled); });
+        b.skin = ui::themed_skin(ui::default_theme());
+        b.skin.looks["slider"][1].text = 99; // (a look that writes the focus in its own colour)
+        b.lay_out();
+        b.set.focus_on(focus);
+        b.r.clear(0, 0);
+        b.set.draw(b.r, b.font, b.skin);
+        const auto& drawn = b.r.screen_image();
+        return std::set<int>(drawn.pixels.begin(), drawn.pixels.end());
+    };
+    const auto usual = colours(true, "Top");
+    for (int c = 71; c <= 83; ++c)
+        EXPECT_TRUE(usual.contains(c)) << c;
+    const auto greyed = colours(false, "Top");
+    for (int c = 72; c <= 81; ++c)
+        EXPECT_FALSE(greyed.contains(c)) << c;
+    const auto focused = colours(true, "Cc");
+    EXPECT_TRUE(focused.contains(99));
+    EXPECT_FALSE(focused.contains(73) || focused.contains(74)) << "the look's own for the focus";
+}
+
 TEST(page_controls, a_page_draws_the_inside_of_its_own_lines_and_is_told_which_has_the_focus) {
     std::vector<std::string> drawn;
     bench b([&] {

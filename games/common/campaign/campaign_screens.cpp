@@ -1818,6 +1818,18 @@ std::unique_ptr<ui::screen> campaign::make_mod_page(screens::page_source source)
         // (Another picture may stand in for it: content/stand_ins.json.)
         return read(stood_in(content_->stood_in().pictures, std::string(name)));
     };
+    // (A form may keep Escape for the Pause menu, as a room does: not in a practice fight, whose
+    // menu leaves the fight, which only the cockpit can do.)
+    if (!source.over_menu)
+        source.pause = [this]() -> std::unique_ptr<ui::screen> {
+            if (const auto shown = cockpits().cockpit_shown().lock();
+                shown && *shown && (*shown)->practice())
+                return nullptr;
+            auto asked = std::make_shared<screens::pause_request>();
+            asked->over_room = true; // (nothing under the page carries out what is chosen)
+            asked->may_save = false;
+            return pause_page(std::move(asked), false, false);
+        };
     return std::make_unique<screens::mod_page_screen>(std::move(a), std::move(source),
                                                       std::move(forms));
 }

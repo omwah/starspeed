@@ -59,7 +59,7 @@ A mistake is said in the terminal with the page's name and the item's, and switc
 
 ## What is on a form
 
-The keys of the table are `title` (heads the page), `items`, from the top, and those of [the look](#the-look). An item is
+The keys of the table are `title` (heads the page), `items`, from the top, `hold` ([below](#working-it)), and those of [the look](#the-look). An item is
 a table with one of these keys, which says what it is:
 
 | Item | Its other keys | Its function is given |
@@ -86,7 +86,9 @@ Every item may have:
   what is left;
 - `enabled = false`, to grey what the player works, with `why`, the reason, shown as it is pointed at. A `row`, `column`,
   `grid` or `panel` greys all that is in it, and its `why` stands for each that has none of its own;
-- `tip`, for what the player works: words shown as it is pointed at, or after a while with the focus.
+- `tip`, for what the player works: words shown as it is pointed at, or after a while with the focus;
+- `colour`, for what has words, and `value_colour`, for what has a value beside them: see [colours of single
+  words](#colours-of-single-words).
 
 `false` in place of an item is nothing: `docked and {button = "Undock"} or false`.
 
@@ -97,12 +99,50 @@ end in `...`; those of `words` go on in the next line.
 
 A form has at most 500 items, 16 deep, and a list 1000 rows.
 
+## Colours of single words
+
+The words of a form are in the colours of its [look](#the-look). An item may have its own:
+
+```lua
+{ words = "The hold is on fire.", colour = {255, 90, 60} },
+{ slider = "Sail", min = 0, max = 100, value = sail, colour = "gold", value_colour = sail > 80 and "red" or "gold",
+  change = function(v) sail = v end },
+{ list = {
+    { "Fuel", 4 },
+    { cells = { "Tea", 0 }, colour = {140, 130, 120} },
+    { "Ore", { text = "12", colour = "red" } },
+  }, columns = { { text = "Goods", share = 3 }, { text = "Tons", colour = "gold" } } },
+```
+
+| Key | Of what | What it colours |
+|---|---|---|
+| `colour` | `words`, `button`, `toggle`, `slider`, `choice`, `text_field`, `panel`, `list`, `tabs` | its words, label or title; all the rows of a list; all the titles of tabs |
+| `value_colour` | `toggle`, `slider`, `choice`, `text_field` | the value beside the label: the box, switch or pair, the number, the name, what is typed. Left out, it is as `colour` says (but what is typed, which stays the look's) |
+| `colour` in a column of `columns` | a table | the column's cells (its heading stays the look's) |
+| `colour` in a row `{cells = {...}}` | a list | the row, over its columns |
+| `{text = "12", colour = ...}` in place of a cell | a list | the cell, over all of these |
+| `colour` in a tab `{text = ..., items = {...}}` | `tabs` | the tab's title |
+
+A colour is an entry of the page's palette, `{red, green, blue}` or a name of `colours.json` ([how a colour is
+given](packs.md#how-a-colour-is-given)). In a game in true colour it is drawn as it is, however many a page has; in 256
+colours the last two are drawn in the nearest colour of the page's palette. What is greyed is greyed whatever its
+colour, and where the look writes what has the focus, or is held, in another colour than at rest, it does so here too.
+
 ## Working it
 
 Up and down move, left and right change a slider or a choice and move along a row, and Return works what has the focus.
 With the pointer, a button acts as it is let go: sliding off it first takes the click back. The thumb of a list's scroll
 bar can be dragged. Escape, or a gamepad's East, leaves the page, and so does the key that opened it, but not while a
 text field is typed in.
+
+With `hold = true` in the form's table Escape does not leave the page: it opens the Pause menu over it, as it does in a
+room that [holds the player](rooms.md). The key that opened the page closes it still, and so does an item that returns
+`"close"`: give the player one of the two. The menu's "Save game" is greyed there, as the game is not saved from a page.
+A page opened from a line of the first menus or of Pause, and one over a practice fight, is left by Escape all the same.
+
+Tabs with nothing in any of them (`items = {}`) and a place of their own (`at`) fill that place, so that a page whose
+picture has its tabs drawn in it takes a click on the whole of each: the page then puts what each shows wherever it
+likes, by the `value` it keeps. Other tabs are a strip as tall as a row of the look, with what is in them below it.
 
 ## The look
 

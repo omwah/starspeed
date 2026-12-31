@@ -78,6 +78,12 @@ struct page_source {
     /// The action whose key opened the page, if one did: pressing it again (with no Alt held, as it
     /// opens the page) closes the page, as Escape does.
     std::string close_action;
+    /// The Pause menu to put over a form that keeps the player on it (`hold`), for Escape (null, or
+    /// none made: Escape leaves the page).
+    std::function<std::unique_ptr<screen>()> pause;
+    /// It was opened from a line of the first menus or of Pause: Escape goes back there, whatever a
+    /// form of it asks.
+    bool over_menu = false;
     /// Set once `show` had nothing to show because the script chose so, and not for a fault (null:
     /// not told).
     std::shared_ptr<const bool> closed_by_choice{};
@@ -85,7 +91,8 @@ struct page_source {
 
 /// A page a mod has made: words, a list of choices, a table, words placed on a grid of cells, or a
 /// form of the interface's controls. Words wrap, and the page scrolls up and down. Escape leaves
-/// it, and so does the key that opened it (but not while words are typed in a form).
+/// it, and so does the key that opened it (but not while words are typed in a form). A form may
+/// keep Escape for the Pause menu.
 class mod_page_screen final : public screen {
 public:
     // (The grid's cells and rows, and the view's room, are the layout's: `page_layout`.)

@@ -52,6 +52,8 @@ public:
     /// Does what the player did: the page keeps the value, and the number of the function to run is
     /// given back (-1: there is none), or nothing where the item is not there to be worked now.
     std::optional<int> take(const asked::work& work);
+    /// Whether the script keeps the player on the page: Escape is for the Pause menu.
+    bool held() const { return items_.hold; }
     /// Whether a text field is being typed in.
     bool typing() const { return set_.typing(); }
     void draw(ui::screen_context& ctx);
@@ -66,7 +68,7 @@ private:
     form_sources from_;
     std::string look_of_; ///< the keys `look_` was read from
     form_look look_;
-    std::bitset<256> item_entries_; ///< what the items' palette pictures were drawn in so far
+    std::bitset<256> item_entries_; ///< what the items' pictures and words were drawn in so far
     form_item items_;
     /// What the player gave the items whose value the script does not say, by their ids.
     struct kept {

@@ -603,8 +603,11 @@ function starspeed.has_sound(cue) end
 ---What an item's function returns: nothing (the page is made anew), "close", or another page to open over this one.
 ---@alias starspeed.form_answer nil|"close"|{open: string, arg?: any}
 
+---A cell of a row: words, or words in a colour of their own.
+---@alias starspeed.form_cell string|integer|{text: string|integer, colour?: starspeed.colour}
+
 ---A row of a list: words, a list of words (one for each column), or a table that also says whether it can be taken.
----@alias starspeed.form_row string|integer|(string|integer)[]|{cells: string|integer|(string|integer)[], enabled?: boolean, why?: string, tip?: string}
+---@alias starspeed.form_row string|integer|starspeed.form_cell[]|{cells: string|integer|starspeed.form_cell[], enabled?: boolean, why?: string, tip?: string, colour?: starspeed.colour}
 
 ---An item of a form. One of `words` to `panel` says what it is.
 ---@class starspeed.form_item
@@ -616,7 +619,7 @@ function starspeed.has_sound(cue) end
 ---@field choice? string its label; `choices` are the names, `value` and `change` have which, from 1
 ---@field text_field? string its label; `value` and `change` have the text
 ---@field list? starspeed.form_row[] `choose` has the row taken, from 1; `value` is the row marked as chosen (0: none)
----@field tabs? {text: string, items: (starspeed.form_item|false)[]}[] `value` and `change` have which is on show, from 1
+---@field tabs? {text: string, items: (starspeed.form_item|false)[], colour?: starspeed.colour}[] `value` and `change` have which is on show, from 1
 ---@field picture? string a picture of pictures/ (with a palette, or in full colour), or its `cut`
 ---@field row? (starspeed.form_item|false)[] side by side
 ---@field column? (starspeed.form_item|false)[] one under another
@@ -633,12 +636,14 @@ function starspeed.has_sound(cue) end
 ---@field choices? string[]
 ---@field letters? integer the most a text field takes (default 24)
 ---@field lines? integer how many rows of a list show at once (default 6)
----@field columns? integer|{text: string, share?: integer}[] a grid's number (default 2), or a table's headings
+---@field columns? integer|{text: string, share?: integer, colour?: starspeed.colour}[] a grid's number (default 2), or a table's headings
 ---@field cut? integer[] {x, y, width, height} of the part of the picture shown
 ---@field enabled? boolean false greys it; a row, column, grid or panel greys all in it
 ---@field why? string why it is greyed
 ---@field tip? string shown as it is pointed at
 ---@field look? "danger" of a button
+---@field colour? starspeed.colour of its words, label or title, in place of the look's
+---@field value_colour? starspeed.colour of the value of a toggle, slider, choice or text field (default: as `colour`; what is typed, the look's)
 ---@field width? integer|"fit" directly in a row
 ---@field at? integer[] {x, y, width, height}: an exact place on the page
 
@@ -647,6 +652,7 @@ function starspeed.has_sound(cue) end
 ---@field kind "form"
 ---@field title? string
 ---@field items (starspeed.form_item|false)[] from the top; false is no item
+---@field hold? boolean true: Escape opens the Pause menu over the page and does not leave it (default false)
 ---@field layout? string a file of layouts/controls/ with any of the keys below, which go over the file's
 ---@field palette? string the picture of pictures/ whose palette the page is drawn in
 ---@field skin? string|table a file of layouts/control_skins/, or the skin itself; its `full_colour` is an RGB or RGBA picture over its `backdrop`

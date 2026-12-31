@@ -15,8 +15,8 @@ struct light_rect {
 struct pause_request {
     enum class choice : std::uint8_t { none, leave, save, load, photo };
     choice what = choice::none;
-    /// Asked over a room, or a talk in one, not over a cockpit: the menu opens the load dialog
-    /// itself, and a game read there takes the place of everything on the screens.
+    /// Asked over a room, a talk in one or a form, not over a cockpit: the menu opens the load
+    /// dialog itself, and a game read there takes the place of everything on the screens.
     bool over_room = false;
     /// Over a room: whether the game may be saved as the room stands (else its line is dim).
     bool may_save = true;

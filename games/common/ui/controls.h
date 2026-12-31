@@ -91,6 +91,13 @@ struct control_options {
     int line_height = 0;   ///< a scrolling area: how tall its lines are, one right under the other
                            ///< (0: as a control is, with the skin's gap between them)
     bool headings = false; ///< a scrolling area: a line scrolled to its top keeps the words over it
+    /// Colours of its words in place of the skin's, as a layout holds colours (ui/colour_places.h;
+    /// -1: the skin's). They are the words' at rest, and in every state whose words the skin leaves
+    /// as they are at rest; a greyed control is greyed all the same.
+    int colour = -1;
+    int value_colour = -1; ///< of the value beside them (-1: as the words; of a text field, as the
+                           ///< skin has what is typed)
+    std::vector<int> part_colours{}; ///< a line's cells or a strip's tabs, each over `colour`
 };
 
 /// One control, or a container and what is in it, as a page describes it.

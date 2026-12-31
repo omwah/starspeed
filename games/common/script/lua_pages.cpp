@@ -169,9 +169,9 @@ read_result<void> each_of(lua_State* l, int table, const char* name, std::size_t
 class open_page {
 public:
     open_page(std::shared_ptr<lua_pages> pages, std::string name, int argument,
-              maker_of_pages maker)
+              maker_of_pages maker, bool over_menu)
         : pages_(std::move(pages)), name_(std::move(name)), argument_(argument),
-          maker_(std::move(maker)) {}
+          maker_(std::move(maker)), over_menu_(over_menu) {}
     open_page(const open_page&) = delete;
     open_page& operator=(const open_page&) = delete;
     ~open_page() {
@@ -213,17 +213,19 @@ private:
     std::string name_;
     int argument_; ///< in the registry (`LUA_REFNIL` for none)
     maker_of_pages maker_;
+    bool over_menu_;           ///< (and so are the pages it opens)
     std::vector<int> choices_; ///< of a list's lines or a form's items, in the registry
     std::shared_ptr<bool> closed_ = std::make_shared<bool>(false);
 };
 
 /// The screen's source for a page; `argument` is a reference in the registry, which the page takes
-/// over.
+/// over. `over_menu`: it is opened over the first menus or Pause.
 screens::page_source source_of(std::shared_ptr<lua_pages> pages, std::string name, int argument,
-                               maker_of_pages maker) {
-    const auto page =
-        std::make_shared<open_page>(std::move(pages), std::move(name), argument, std::move(maker));
+                               maker_of_pages maker, bool over_menu = false) {
+    const auto page = std::make_shared<open_page>(std::move(pages), std::move(name), argument,
+                                                  std::move(maker), over_menu);
     screens::page_source source;
+    source.over_menu = over_menu;
     source.name = page->name();
     source.closed_by_choice = page->closed_by_choice();
     source.show = [page] { return page->show(); };
@@ -434,7 +436,8 @@ page_answer open_page::run(std::size_t index, const screens::form_value& value) 
                 return bad(core::tr("lua_pages.choice_opens_which_no_page", {lettering(*open)}));
             field(l, answer, "arg");
             const int argument = luaL_ref(l, LUA_REGISTRYINDEX);
-            auto next = maker_ ? maker_(source_of(pages_, name, argument, maker_)) : nullptr;
+            auto next =
+                maker_ ? maker_(source_of(pages_, name, argument, maker_, over_menu_)) : nullptr;
             if (!next)
                 return done({});
             return done({page_answer::what::open, std::move(next)});
@@ -459,11 +462,13 @@ public:
         auto maker = view.page_maker();
         if (!maker)
             return lines;
-        lines.push_back({{label_, true}, [pages = pages_, page = page_, maker = std::move(maker)] {
-                             auto screen = maker(source_of(pages, page, LUA_REFNIL, maker));
-                             return screen ? ui::screen_action::push(std::move(screen))
-                                           : ui::screen_action::none();
-                         }});
+        const bool over_menu = menu != "system_view"; // (that one is a page of the game itself)
+        lines.push_back(
+            {{label_, true}, [pages = pages_, page = page_, maker = std::move(maker), over_menu] {
+                 auto screen = maker(source_of(pages, page, LUA_REFNIL, maker, over_menu));
+                 return screen ? ui::screen_action::push(std::move(screen))
+                               : ui::screen_action::none();
+             }});
         return lines;
     }
 

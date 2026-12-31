@@ -198,7 +198,8 @@ private:
                 return in_.fail(where, core::tr("form_json.row_either_list_words_table"));
             if (numbered)
                 return in_.fail(where, list_fault(in));
-            if (!known_keys(in_, in, {"cells", "enabled", "why", "tip"}, where) ||
+            if (!known_keys(in_, in, {"cells", "enabled", "why", "tip", "colour"}, where) ||
+                !in_.colour(in, "colour", out.colour, where) ||
                 !in_.flag(in, "enabled", out.enabled, where) ||
                 !words(in, "why", out.why, where, false, true) ||
                 !words(in, "tip", out.tip, where, false, true))
@@ -219,8 +220,17 @@ private:
         } else {
             for (std::size_t c = 0; c < cells->size() && c <= columns; ++c) {
                 out.cells.emplace_back();
-                if (!one_text((*cells)[c], out.cells.back(), where,
-                              "cell " + std::to_string(c + 1)))
+                out.cell_colours.push_back(-1);
+                const std::string what = "cell " + std::to_string(c + 1);
+                const auto& cell = (*cells)[c];
+                // (Words with a colour of their own: {text = "4", colour = "gold"}.)
+                const bool coloured = cell.is_object() && !cell.empty();
+                if (coloured &&
+                    (!known_keys(in_, cell, {"text", "colour"}, where + " " + what) ||
+                     !in_.colour(cell, "colour", out.cell_colours.back(), where + " " + what)))
+                    return false;
+                if (coloured ? !words(cell, "text", out.cells.back(), where + " " + what, true)
+                             : !one_text(cell, out.cells.back(), where, what))
                     return false;
             }
         }
@@ -232,8 +242,8 @@ private:
     }
 
     /// Every key an item of any kind may have.
-    static constexpr std::string_view shared[] = {"id",    "enabled", "why", "tip",
-                                                  "width", "at",      "look"};
+    static constexpr std::string_view shared[] = {"id", "enabled", "why",    "tip",         "width",
+                                                  "at", "look",    "colour", "value_colour"};
 
     bool options(const json& at, form_item& out, const std::string& where, form_part inside) {
         auto& o = out.options;
@@ -251,7 +261,16 @@ private:
             return false;
         if (!o.look.empty() && (o.look != danger || out.part != form_part::button))
             return in_.fail(where, core::tr("form_json.look_can_only_danger_only"));
-        return named(at, out, where) && placed(at, out, where, inside);
+        if (at.contains("colour") && (out.part == form_part::picture ||
+                                      (holds_others(out.part) && out.part != form_part::panel)))
+            return in_.fail(where, core::tr("form_json.colour_only_of_words", {kind}));
+        if (at.contains("value_colour") && out.part != form_part::toggle &&
+            out.part != form_part::slider && out.part != form_part::choice &&
+            out.part != form_part::text_field)
+            return in_.fail(where, core::tr("form_json.value_colour_only_of_value", {kind}));
+        return in_.colour(at, "colour", o.colour, where) &&
+               in_.colour(at, "value_colour", o.value_colour, where) && named(at, out, where) &&
+               placed(at, out, where, inside);
     }
 
     /// What the item is kept by from one description of the page to the next: its `id`, or else its
@@ -487,7 +506,9 @@ private:
                     core::tr("form_json.tab", {where, std::to_string(i + 1)});
                 out.names.emplace_back();
                 out.children.emplace_back().part = form_part::column;
-                if (!known_keys(in_, list[i], {"text", "items"}, tab_where) ||
+                out.part_colours.push_back(-1);
+                if (!known_keys(in_, list[i], {"text", "items", "colour"}, tab_where) ||
+                    !in_.colour(list[i], "colour", out.part_colours.back(), tab_where) ||
                     !words(list[i], "text", out.names.back(), tab_where, true) ||
                     !items(list[i], "items", out.children.back().children, tab_where,
                            form_part::column, depth + 1))
@@ -538,7 +559,9 @@ private:
                     core::tr("form_json.column", {where, std::to_string(i + 1)});
                 out.titles.emplace_back();
                 out.shares.push_back(1);
-                if (!known_keys(in_, (*columns)[i], {"text", "share"}, column_where) ||
+                out.part_colours.push_back(-1);
+                if (!known_keys(in_, (*columns)[i], {"text", "share", "colour"}, column_where) ||
+                    !in_.colour((*columns)[i], "colour", out.part_colours.back(), column_where) ||
                     !words((*columns)[i], "text", out.titles.back(), column_where, true) ||
                     !in_.number((*columns)[i], "share", 1, 100, out.shares.back(), column_where))
                     return false;
@@ -726,8 +749,9 @@ core::result<form_look> read_form_look(const form_look_asked& asked, const form_
 }
 
 core::result<form_item> read_form_items(const json& form, const core::layout_space& space,
-                                        const sequence::picture_source& pictures) {
-    sequence::json_reader in("form");
+                                        const sequence::picture_source& pictures,
+                                        const ui::colour_names* names) {
+    sequence::json_reader in("form", names);
     form_item out;
     out.part = form_part::column;
     const auto read = [&] {
@@ -735,7 +759,7 @@ core::result<form_item> read_form_items(const json& form, const core::layout_spa
             return in.fail("", core::tr("form_json.page_table"));
         for (auto at = form.begin(); at != form.end(); ++at)
             if (at.key() != "kind" && at.key() != "title" && at.key() != "layout" &&
-                at.key() != "items" &&
+                at.key() != "items" && at.key() != "hold" &&
                 std::ranges::find(look_keys, at.key()) == std::end(look_keys))
                 return in.fail("",
                                core::tr("form_json.takes_title_items_layout_palette",
@@ -746,7 +770,7 @@ core::result<form_item> read_form_items(const json& form, const core::layout_spa
                                                          {std::string(entry_number(at.key()))}))}));
         item_reader reader(in, pictures, space);
         std::string title;
-        if (!reader.words(form, "title", title, ""))
+        if (!reader.words(form, "title", title, "") || !in.flag(form, "hold", out.hold, ""))
             return false;
         if (!title.empty()) {
             auto& heading = out.children.emplace_back();

@@ -229,6 +229,20 @@ void control_set::draw(render::renderer& r, const content::font& font,
         const auto part = [&](std::string_view name, control_state s) {
             return skin.look(name, variant, s);
         };
+        // (The look with the control's own colour for its words, unless the state has one of its
+        // own for them, which is what shows it.)
+        const auto worded = [&](state_look look, std::string_view name, int own) {
+            if (own >= 0 && state != control_state::greyed &&
+                look.text == part(name, control_state::normal).text)
+                look.text = own;
+            return look;
+        };
+        const auto& o = n.options;
+        const auto part_colour = [&o](std::size_t i) {
+            return i < o.part_colours.size() && o.part_colours[i] >= 0 ? o.part_colours[i]
+                                                                       : o.colour;
+        };
+        const int value_colour = o.value_colour >= 0 ? o.value_colour : o.colour;
         const auto painted = [&](const state_look& look) {
             if (n.options.paint)
                 n.options.paint({r, font, a, look.text.value_or(15), c.id == focus_, c.enabled});
@@ -236,7 +250,7 @@ void control_set::draw(render::renderer& r, const content::font& font,
         };
         switch (n.kind) {
         case control_kind::words: {
-            const auto look = part("words", state);
+            const auto look = worded(part("words", state), "words", o.colour);
             if (painted(look))
                 break;
             int y = a.y;
@@ -257,7 +271,7 @@ void control_set::draw(render::renderer& r, const content::font& font,
             break;
         }
         case control_kind::panel: {
-            const auto look = part("panel", state);
+            const auto look = worded(part("panel", state), "panel", o.colour);
             draw_box(r, look, a);
             put(r, font, a.x + pad, a.y + pad, cut_to(r, font, n.name, a.w - 2 * pad), look);
             break;
@@ -265,12 +279,12 @@ void control_set::draw(render::renderer& r, const content::font& font,
         case control_kind::heads:
         case control_kind::line: {
             const bool chosen = n.kind == control_kind::line && n.options.chosen;
-            const auto look =
-                part(n.kind == control_kind::heads ? "heads"
-                     : chosen && (state == control_state::normal || state == control_state::greyed)
-                         ? "line_chosen"
-                         : "line",
-                     state);
+            const std::string_view kind =
+                n.kind == control_kind::heads ? "heads"
+                : chosen && (state == control_state::normal || state == control_state::greyed)
+                    ? "line_chosen"
+                    : "line";
+            const auto look = part(kind, state);
             draw_box(r, look, a);
             // (The line that was chosen has a bar at its left, with the focus or without.)
             if (const int bar = part("line_chosen", control_state::normal).mark.value_or(-1);
@@ -280,12 +294,13 @@ void control_set::draw(render::renderer& r, const content::font& font,
                 break;
             for (std::size_t i = 0; i < n.parts.size() && i < n.shares.size(); ++i) {
                 const auto cell = line_cell(n, i, a, pad, skin.gutter);
-                put(r, font, cell.x, ty, cut_to(r, font, n.parts[i], cell.room), look);
+                put(r, font, cell.x, ty, cut_to(r, font, n.parts[i], cell.room),
+                    worded(look, "line", part_colour(i)));
             }
             break;
         }
         case control_kind::button: {
-            const auto look = part("button", state);
+            const auto look = worded(part("button", state), "button", o.colour);
             draw_box(r, look, a);
             if (painted(look))
                 break;
@@ -297,10 +312,13 @@ void control_set::draw(render::renderer& r, const content::font& font,
             const auto look = part("toggle", state);
             draw_box(r, look, a);
             const auto& mark = c.mark;
-            put(r, font, words_x, ty, cut_to(r, font, n.name, mark.x - words_x - pad), look);
-            // (All three are drawn in the colour of the row's words, so that the shape says
-            // whether it is on, and a greyed one is greyed as its words are.)
-            const int ink = look.text.value_or(15);
+            put(r, font, words_x, ty, cut_to(r, font, n.name, mark.x - words_x - pad),
+                worded(look, "toggle", o.colour));
+            // (All three are drawn in the colour of the row's words, or of the value where it has
+            // one, so that the shape says whether it is on, and a greyed one is greyed as its words
+            // are.)
+            const auto value = worded(look, "toggle", value_colour);
+            const int ink = value.text.value_or(15);
             const auto edged = [&](const render::rect& box) { // (two units thick)
                 if (ink < 0)
                     return;
@@ -333,7 +351,7 @@ void control_set::draw(render::renderer& r, const content::font& font,
                 r.fill_rect(
                     {}, pen_of(ink),
                     {n.value ? mark.x + mark.w - knob - 3 : mark.x + 3, mark.y + 3, knob, knob});
-                put(r, font, mark.x + mark.w + pad, ty, n.value ? "On" : "Off", look);
+                put(r, font, mark.x + mark.w + pad, ty, n.value ? "On" : "Off", value);
                 break;
             }
             case toggle_style::pair: {
@@ -346,7 +364,7 @@ void control_set::draw(render::renderer& r, const content::font& font,
                 for (int i = 0; i < 2; ++i) {
                     const render::rect one{mark.x + i * cell, mark.y, cell, mark.h};
                     const std::string_view word = i ? "On" : "Off";
-                    auto written = look;
+                    auto written = value;
                     if (i == (n.value ? 1 : 0)) {
                         if (ink >= 0)
                             r.fill_rect({}, pen_of(ink), one);
@@ -365,8 +383,8 @@ void control_set::draw(render::renderer& r, const content::font& font,
             draw_box(r, look, a);
             // (Words longer than half push the track along.)
             const int start = slider_start(a.w, n.options.label_room, skin.gutter);
-            put(r, font, words_x, ty,
-                cut_to(r, font, n.name, start - skin.gutter - 3 * pad), look);
+            put(r, font, words_x, ty, cut_to(r, font, n.name, start - skin.gutter - 3 * pad),
+                worded(look, "slider", o.colour));
             const int left = a.x + start;
             const int width =
                 std::max(1, a.w - start - std::max(6 * pad, n.options.value_room) - 1);
@@ -375,29 +393,32 @@ void control_set::draw(render::renderer& r, const content::font& font,
                                             (n.high - n.low));
             draw_box(r, part("slider_thumb", state), {left + at - 3, a.y + 2, 7, a.h - 4});
             const auto number = n.options.shows.empty() ? std::to_string(n.value) : n.options.shows;
-            put(r, font, a.x + a.w - pad - r.text_width(font, number), ty, number, look);
+            put(r, font, a.x + a.w - pad - r.text_width(font, number), ty, number,
+                worded(look, "slider", value_colour));
             break;
         }
         case control_kind::choice: {
             const auto look = part("choice", state);
             draw_box(r, look, a);
-            label(look);
+            label(worded(look, "choice", o.colour));
             const int colour = look.mark.value_or(look.text.value_or(15));
             const int y = a.y + a.h / 2;
             draw_head(r, half + pad / 2, y, 4, false, colour);
             draw_head(r, a.x + a.w - pad - 4, y, 4, true, colour);
             const int left = half + 3 * pad, room = a.x + a.w - 2 * pad - 4 - left;
             const auto words = cut_to(r, font, n.parts[static_cast<std::size_t>(n.value)], room);
-            put(r, font, left + (room - r.text_width(font, words)) / 2, ty, words, look);
+            put(r, font, left + (room - r.text_width(font, words)) / 2, ty, words,
+                worded(look, "choice", value_colour));
             break;
         }
         case control_kind::text_field: {
             const auto look = part("text_field", state);
             draw_box(r, look, a);
-            label(look);
+            label(worded(look, "text_field", o.colour));
             const render::rect box{half, a.y + 2, a.x + a.w - pad - half, a.h - 4};
             const bool here = c.id == typing_;
-            const auto inner = part("field_box", here ? control_state::held : state);
+            const auto inner = worded(part("field_box", here ? control_state::held : state),
+                                      "field_box", o.value_colour);
             draw_box(r, inner, box);
             const auto words = cut_to(r, font, n.text, box.w - 2 * pad - 4, here);
             put(r, font, box.x + pad, ty, words, inner);
@@ -411,8 +432,9 @@ void control_set::draw(render::renderer& r, const content::font& font,
             for (int i = 0; i < count; ++i) {
                 const int x0 = a.x + a.w * i / count, x1 = a.x + a.w * (i + 1) / count;
                 const bool current = i == n.value;
-                const auto look =
-                    part(current ? "tab_current" : "tab", current ? state : control_state::normal);
+                const std::string_view kind = current ? "tab_current" : "tab";
+                const auto look = worded(part(kind, current ? state : control_state::normal), kind,
+                                         part_colour(static_cast<std::size_t>(i)));
                 const render::rect tab{x0, a.y, x1 - x0 - (i + 1 < count ? 2 : 0), a.h};
                 draw_box(r, look, tab);
                 const auto words =

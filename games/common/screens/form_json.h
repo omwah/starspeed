@@ -52,6 +52,8 @@ std::string_view form_part_name(form_part part);
 
 struct form_row {
     std::vector<std::string> cells;
+    int colour = -1;               ///< of its words (-1: the list's)
+    std::vector<int> cell_colours; ///< of each cell's (-1, or none: the row's)
     bool enabled = true;
     std::string why, tip;
 };
@@ -72,12 +74,15 @@ struct form_item {
     std::vector<std::string> names;  ///< what a choice offers, the tabs' titles
     std::vector<std::string> titles; ///< a table's
     std::vector<int> shares;         ///< and how its columns share its width
+    /// The colours of a table's columns or of the tabs' titles (-1: the item's own).
+    std::vector<int> part_colours;
     std::vector<form_row> rows;
     /// A picture's: with a palette, the part of it that is shown; in full colour, all of it, of
     /// which `cut` is shown.
     std::shared_ptr<const content::image> image;
     render::rect cut{};
     std::vector<form_item> children; ///< of the tabs: a column for each
+    bool hold = false; ///< of the form itself: Escape opens the Pause menu, and does not leave it
 };
 
 /// Where a form is laid out, and in what colours and pictures.
@@ -129,8 +134,10 @@ core::result<form_look_asked> form_look_of(const nlohmann::json& form, const for
 /// items are drawn in.
 core::result<form_look> read_form_look(const form_look_asked& asked, const form_sources& from,
                                        const std::bitset<256>& kept = {});
-/// Reads what is on a form laid out in `space`: a column of all of it.
+/// Reads what is on a form laid out in `space`: a column of all of it. `names` are the colours the
+/// pack gives names to (null: any name is taken).
 core::result<form_item> read_form_items(const nlohmann::json& form, const core::layout_space& space,
-                                        const sequence::picture_source& pictures);
+                                        const sequence::picture_source& pictures,
+                                        const ui::colour_names* names = nullptr);
 
 } // namespace starspeed::games::screens

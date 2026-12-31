@@ -5,9 +5,11 @@
 #include "content/content.h"
 #include "formats/modern/png.h"
 #include "games/common/campaign/campaign.h"
+#include "games/common/screens/cockpit_menu.h"
 #include "games/common/screens/form_json.h"
 #include "games/common/screens/form_view.h"
 #include "games/common/screens/mod_page.h"
+#include "games/common/ui/colour_places.h"
 #include "games/common/ui/control_skin.h"
 #include "games/common/ui/controls.h"
 #include "games/common/ui/ui.h"
@@ -449,6 +451,10 @@ TEST(lua_form, the_reader_says_what_is_wrong_and_where_in_whole_sentences) {
              {R"({"button": "x", "at": [0, 0, 0, 5]})", "'at' must be"},
              {R"({"button": "x", "at": [600, 0, 100, 20]})", "'at' reaches outside the page"},
              {R"({"button": "x", "width": 20})", "only for an item directly in a row"},
+             {R"({"row": [], "colour": 5})", "'colour' is the colour of an item's words"},
+             {R"({"button": "x", "value_colour": 5})", "'value_colour' is only for a toggle"},
+             {R"({"words": "x", "colour": 300})", "'colour'"},
+             {R"({"list": [[{"text": "a", "color": 5}]]})", "there is nothing called 'color'"},
              {R"({"row": [{"slider": "x", "min": 0, "max": 1, "width": "fit"}]})",
               "only for words, a button and a picture"}}) {
         const auto said = wrong_with(items);
@@ -464,6 +470,96 @@ TEST(lua_form, the_reader_says_what_is_wrong_and_where_in_whole_sentences) {
     EXPECT_NE(wrong_with(many).find("more than 500 items"), std::string::npos);
     // (A break in a line's words is a space, and `false` stands for an item that is not there.)
     EXPECT_EQ(wrong_with(R"({"column": {}}, false, {"list": {}}, {"button": "a\nb/c"})"), "");
+}
+
+TEST(lua_form, words_rows_cells_and_tabs_have_colours_of_their_own) {
+    auto p = run_form("colours", form_of(R"(
+  {words = "a", id = "a", colour = {1, 2, 3}},
+  {slider = "s", min = 0, max = 3, colour = 40, value_colour = {4, 5, 6}},
+  {tabs = {{text = "x", items = {}, colour = 41}, {text = "y", items = {}}}, id = "t", colour = 42},
+  {list = {"plain", {cells = {"b", {text = "c", colour = {7, 8, 9}}}, colour = 43}, {"d", 5}},
+   columns = {{text = "One"}, {text = "Two", colour = 44}}, id = "l", colour = 45})"));
+    ASSERT_TRUE(p.form());
+    EXPECT_EQ(item(p, "a").options.colour, ui::own_colour({1, 2, 3}));
+    EXPECT_EQ(item(p, "slider:s").options.value_colour, ui::own_colour({4, 5, 6}));
+    // The most particular colour given is the one laid out.
+    const auto parts = [&](std::string_view id) {
+        const auto* const c = p.form()->controls().find(id);
+        EXPECT_NE(c, nullptr) << id;
+        return c ? c->node->options.part_colours : std::vector<int>{};
+    };
+    EXPECT_EQ(parts("t"), (std::vector<int>{41, -1}));
+    EXPECT_EQ(parts("l/1"), (std::vector<int>{-1, 44}));
+    EXPECT_EQ(parts("l/2"), (std::vector<int>{43, ui::own_colour({7, 8, 9})}));
+    EXPECT_EQ(parts("l/3"), (std::vector<int>{-1, 44}));
+}
+
+TEST(lua_form, tabs_with_a_place_and_nothing_under_them_take_a_click_on_the_whole_of_it) {
+    auto p = run_form("tabs_place", form_of(R"(
+  {tabs = {{text = "", items = {}}, {text = "", items = {}}, {text = "", items = {}}}, id = "t",
+   at = {30, 20, 300, 60}, value = open, change = function(n) open = n end},
+  {words = "page " .. open, id = "w", at = {30, 100, 300, 30}})",
+                                            "local open = 1"));
+    ASSERT_TRUE(p.form());
+    auto& s = *p.run.session;
+    const auto* const strip = p.form()->controls().find("t");
+    ASSERT_NE(strip, nullptr);
+    const auto at = strip->area;
+    EXPECT_EQ(at.w, 300);
+    EXPECT_EQ(at.h, 60);
+    const auto click = [&](int x, int y) {
+        // (From the strip's own corner. The pointer is in pixels, of which this space has two to a
+        // unit.)
+        x = 2 * (at.x + x);
+        y = 2 * (at.y + y);
+        s.feed({input::input_event::kind::pointer, {}, false, x, y});
+        s.tick();
+        s.tap("mouse:left");
+        s.tick();
+        return p.form() ? item(p, "w").text : std::string("(closed)");
+    };
+    EXPECT_EQ(click(250, 57), "page 3") << "near the foot of the last";
+    EXPECT_EQ(click(150, 30), "page 2");
+    EXPECT_EQ(click(50, 61), "page 2") << "below them";
+}
+
+TEST(lua_form, a_form_that_holds_keeps_escape_for_the_pause_menu) {
+    const std::string line = "ss.menu_line('pause_menu', {label = 'Log', opens = 't'})\n";
+    for (const bool holds : {true, false}) {
+        SCOPED_TRACE(holds);
+        auto p =
+            run_form("hold", form_of("{button = 'Go'}", "", holds ? "hold = true," : "") + line);
+        ASSERT_TRUE(p.form());
+        auto& s = *p.run.session;
+        const auto depth = s.screens().size();
+        s.tap("key:escape");
+        if (!holds) {
+            EXPECT_EQ(s.screens().size(), depth - 1);
+            continue;
+        }
+        ASSERT_EQ(s.screens().top()->name(), "pause_menu");
+        EXPECT_EQ(s.screens().size(), depth + 1);
+        s.tap("key:escape");
+        s.tick();
+        ASSERT_TRUE(p.form()) << "the menu closed, the page is as it was";
+        // Opened from the menu's own line it is left by Escape: no second menu over the first.
+        s.tap("key:escape");
+        auto* const menu = dynamic_cast<screens::cockpit_menu_screen*>(s.screens().top());
+        ASSERT_TRUE(menu);
+        s.tap("key:up"); // (round to the last line, which is the script's)
+        ASSERT_EQ(menu->items().at(menu->selected()).label, "Log");
+        s.tap("key:return");
+        s.tick();
+        ASSERT_EQ(s.screens().size(), depth + 2);
+        s.tap("key:escape");
+        EXPECT_EQ(s.screens().top(), menu);
+        // The key that opened the page closes it.
+        s.tap("key:escape");
+        s.tick();
+        ASSERT_TRUE(p.form());
+        s.tap("key:u");
+        EXPECT_EQ(s.screens().size(), depth - 1);
+    }
 }
 
 TEST(lua_form, what_does_not_fit_on_the_page_is_told) {
