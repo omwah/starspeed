@@ -2118,54 +2118,90 @@ TEST(lightspeed_slice, the_spindrive_takes_the_ship_to_the_system_burning_fuel_a
     EXPECT_EQ(session.screens().size(), 2u);
 }
 
+namespace {
+
+/// A game that has flown from home to another system, in the cockpit the drive has led to: the ship
+/// flown has a panel broken, which the game's own count of the ship has not heard of.
+struct flown_there {
+    vfs::vfs files;
+    std::unique_ptr<games::common::campaign> game;
+    std::optional<games::session> session;
+    games::screens::combat_screen* cockpit = nullptr;
+    entt::entity home = entt::null;
+
+    void fly(const std::string& dir, const char* saves) {
+        auto src = vfs::directory_source::open(dir);
+        ASSERT_TRUE(src);
+        files.mount("game", std::move(*src));
+        auto made = test_support::load_original(files, starspeed::test_files::temp_root() / saves);
+        ASSERT_TRUE(made) << made.error().message;
+        game = std::move(*made);
+        session.emplace(game->font(), games::ui::default_bindings());
+        session->screens().push(game->make_title_screen());
+        session->tap("key:return");
+        into_chart(*session, *game);
+        game->seed_random(1); // (a stream on which the journey meets nobody)
+        auto& world = game->world();
+        home = world.get<games::location>(*world.view<games::player_tag>().begin()).system;
+        entt::entity far = entt::null;
+        for (const auto e : world.view<games::star_system_info>())
+            if (e != home)
+                far = e;
+        auto* const chart = dynamic_cast<games::screens::starmap_screen*>(session->screens().top());
+        ASSERT_NE(chart, nullptr);
+        ASSERT_TRUE(chart->select(far));
+        session->tap("key:return");
+        let_the_drive_rush(*session);
+        cockpit = dynamic_cast<games::screens::combat_screen*>(session->screens().top());
+        ASSERT_NE(cockpit, nullptr);
+        ASSERT_FALSE(cockpit->driving());
+        core::msc_lcg rng;
+        const_cast<games::combat::ship_model&>(cockpit->ship_model()).break_panel(rng);
+        ASSERT_NE(kept()->panels_broken(), cockpit->ship_model().panels_broken());
+    }
+    /// The ship as the game itself has it.
+    games::combat::ship_holder& kept() {
+        return dynamic_cast<games::common::ship_access&>(*game->subsystem("ship")).player_model();
+    }
+};
+
+} // namespace
+
 TEST(lightspeed_slice, a_script_opens_the_engine_room_of_the_cockpit_the_drive_led_to) {
     const auto dir = lightspeed_dir();
     if (dir.empty())
         GTEST_SKIP() << "STARSPEED_DATA has no Lightspeed directory";
-    vfs::vfs files;
-    auto src = vfs::directory_source::open(dir);
-    ASSERT_TRUE(src);
-    files.mount("game", std::move(*src));
-    auto game = test_support::load_original(files, starspeed::test_files::temp_root() /
-                                                       "starspeed_engine_room_after_drive_test");
-    ASSERT_TRUE(game) << game.error().message;
-    games::session session(game.value()->font(), games::ui::default_bindings());
-    session.screens().push(game.value()->make_title_screen());
-    session.tap("key:return");
-    into_chart(session, *game.value());
-    game.value()->seed_random(1); // (a stream on which the journey meets nobody)
-    auto& world = game.value()->world();
-    const auto home = world.get<games::location>(*world.view<games::player_tag>().begin()).system;
-    entt::entity far = entt::null;
-    for (const auto e : world.view<games::star_system_info>())
-        if (e != home)
-            far = e;
-    auto* const chart = dynamic_cast<games::screens::starmap_screen*>(session.screens().top());
-    ASSERT_NE(chart, nullptr);
-    ASSERT_TRUE(chart->select(far));
-    session.tap("key:return");
-    let_the_drive_rush(session);
-    const auto* const cockpit =
-        dynamic_cast<games::screens::combat_screen*>(session.screens().top());
-    ASSERT_NE(cockpit, nullptr);
-    ASSERT_FALSE(cockpit->driving());
-    // (The ship flown has come to harm that the game's own count of the ship has not heard of.)
-    auto& kept =
-        dynamic_cast<games::common::ship_access&>(*game.value()->subsystem("ship")).player_model();
-    core::msc_lcg rng;
-    const_cast<games::combat::ship_model&>(cockpit->ship_model()).break_panel(rng);
-    ASSERT_NE(kept->panels_broken(), cockpit->ship_model().panels_broken());
+    flown_there there;
+    ASSERT_NO_FATAL_FAILURE(there.fly(dir, "starspeed_engine_room_after_drive_test"));
     games::hooks::script_request asked;
     asked.name = "engine_room";
     std::string why;
-    auto room = game.value()->make_requested(asked, why);
+    auto room = there.game->make_requested(asked, why);
     ASSERT_NE(room, nullptr) << why;
-    session.screens().push(std::move(room));
-    session.tick();
-    session.tap("key:escape");
-    ASSERT_EQ(session.screens().top(), cockpit);
-    EXPECT_EQ(kept->panels_broken(), cockpit->ship_model().panels_broken())
+    there.session->screens().push(std::move(room));
+    there.session->tick();
+    there.session->tap("key:escape");
+    ASSERT_EQ(there.session->screens().top(), there.cockpit);
+    EXPECT_EQ(there.kept()->panels_broken(), there.cockpit->ship_model().panels_broken())
         << "the room was that of the ship flown";
+}
+
+TEST(lightspeed_slice, a_ship_a_script_moves_is_the_one_the_cockpit_the_drive_led_to_has) {
+    const auto dir = lightspeed_dir();
+    if (dir.empty())
+        GTEST_SKIP() << "STARSPEED_DATA has no Lightspeed directory";
+    flown_there there;
+    ASSERT_NO_FATAL_FAILURE(there.fly(dir, "starspeed_ship_move_after_drive_test"));
+    const auto broken = there.cockpit->ship_model().panels_broken();
+    games::hooks::script_request asked;
+    asked.what = games::hooks::script_request::kind::move;
+    asked.system = there.game->world().get<games::star_system_info>(there.home).index;
+    std::string why;
+    auto going = there.game->make_requested(asked, why);
+    ASSERT_NE(going, nullptr) << why;
+    there.session->screens().push(std::move(going));
+    there.session->tick();
+    EXPECT_EQ(there.kept()->panels_broken(), broken) << "the harm the ship came to goes with it";
 }
 
 TEST(lightspeed_slice, the_cockpits_drive_key_goes_where_the_charts_cursor_was_left) {

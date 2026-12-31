@@ -2313,8 +2313,8 @@ std::unique_ptr<ui::screen> campaign::reach_system(entt::entity to) {
 
 std::unique_ptr<ui::screen> campaign::put_ship_at(entt::entity to) {
     // (The cockpit the ship is in gives it back as it does to any screen that takes its place.)
-    if (const auto shown = cockpits().cockpit_shown().lock(); shown && *shown)
-        (*shown)->give_way();
+    if (auto* const cockpit = cockpit_in_hand())
+        cockpit->give_way();
     // (It is no more the one there is: a handler of what follows that docks the ship, or says a
     // line, means the one to come.)
     cockpits().cockpit_shown().reset();
