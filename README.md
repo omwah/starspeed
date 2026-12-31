@@ -15,7 +15,7 @@ Starspeed grew out of a project to reimplement the DOS games *Lightspeed* (1990)
 </tr>
 <tr>
 <td width="50%" align="center"><img src="docs/images/small-rooms.png" alt="small-rooms example pack: a room to walk and talk in"><br><sub>small-rooms example pack: a room to walk and talk in</sub></td>
-<td width="50%" align="center"><img src="docs/images/deep-space-gamble.png" alt="Deep Space Gamble, a game in development"><br><sub>Deep Space Gamble, a game in development</sub></td>
+<td width="50%" align="center"><img src="docs/images/deep-space-gamble.png" alt="Deep Space Gamble"><br><sub>Deep Space Gamble</sub></td>
 </tr>
 <tr>
 <td width="50%" align="center"><img src="docs/images/lightspeed.png" alt="Lightspeed (1990), run from the original files"><br><sub>Lightspeed (1990), run from the original files</sub></td>
