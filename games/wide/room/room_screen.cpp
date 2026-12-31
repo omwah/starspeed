@@ -201,6 +201,7 @@ bool screen::start_talk(ui::screen_context&, const talk_asked& asked,
                 auto asked_there = std::make_shared<screens::pause_request>();
                 asked_there->over_room = true;
                 asked_there->may_save = false;
+                asked_there->over_page = true;
                 return pause(std::move(asked_there));
             });
         talk_page_ = true;

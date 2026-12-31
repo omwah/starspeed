@@ -3153,6 +3153,8 @@
   "pause_menu.load_game": "Load game",
   "pause_menu.photo_mode": "Photo mode",
   "pause_menu.main_menu": "Main menu",
+  "pause_menu.not_saved_from_page": "No game is saved while this page is open.",
+  "pause_menu.not_saved_just_now": "The game cannot be saved at this moment.",
   "pause_menu.return_main_menu_y_n": "RETURN TO THE MAIN MENU?  Y/N",
   "pause_menu.anything_not_saved_lost": "ANYTHING NOT SAVED IS LOST",
   "pause_menu.quit_game": "Quit game",

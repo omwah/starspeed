@@ -20,6 +20,9 @@ struct pause_request {
     bool over_room = false;
     /// Over a room: whether the game may be saved as the room stands (else its line is dim).
     bool may_save = true;
+    /// Asked over a page (a form, a talk on its own page): the game is not saved from it, whatever
+    /// is under it.
+    bool over_page = false;
     /// Over a cockpit that photo mode can be entered from as it stands: the menu offers it.
     bool may_photo = false;
 };

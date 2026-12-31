@@ -666,6 +666,10 @@ public:
     /// a fleet near the cockpit, or a room entered from a talk between ships. In the game's own
     /// words for a place it may not be saved at.
     std::string room_save_refusal() const;
+    /// Whether the game could be saved were it not for the page that is up, or for what goes on in
+    /// the room: the room allows it, or, with none up, the game may be saved at the cockpit, the
+    /// chart or a system's page.
+    bool may_save_under_page() const;
     /// Saved from a room (`room`), `room` is what it keeps (its name, arguments and state).
     core::result<void> save_from(std::string_view screen, const hooks::screen_args& args,
                                  const std::filesystem::path& file,

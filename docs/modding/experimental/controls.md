@@ -137,9 +137,10 @@ text field is typed in.
 
 With `hold = true` in the form's table Escape does not leave the page: it opens the Pause menu over it, as it does in a
 room that [holds the player](rooms.md). The key that opened the page closes it still, and so does an item that returns
-`"close"`: give the player one of the two. The menu's "Save game" is greyed there, as the game is not saved from a page,
-and so is "Load game" in a fight, as in the cockpit's own menu. A page opened from a line of the first menus or of
-Pause, and one over a practice fight, is left by Escape all the same.
+`"close"`: give the player one of the two. The menu's "Save game" is greyed there, as the game is not saved from a page:
+it says so where the line is chosen, or gives the game's own refusal where the game could not be saved without the page
+either. "Load game" is greyed too in a fight, as in the cockpit's own menu. A page opened from a line of the first menus
+or of Pause, and one over a practice fight, is left by Escape all the same.
 
 Tabs with nothing in any of them (`items = {}`) and a place of their own (`at`) fill that place, so that a page whose
 picture has its tabs drawn in it takes a click on the whole of each: the page then puts what each shows wherever it

@@ -634,6 +634,35 @@ TEST(room_speech, talks_as_menus_shows_a_rooms_talk_on_its_own_page_over_the_roo
     EXPECT_EQ(room->room().captions().back().text, "Pell has gone.");
 }
 
+TEST(room_speech, the_pause_menu_over_a_talk_in_a_room_says_why_no_game_is_saved_there) {
+    // (The room could itself be saved: no fleet is near, and the game's own rule allows it.)
+    const auto pack = talking_copy("why");
+    auto script = text_of(pack / "scripts/wheel.lua");
+    const std::string talk = "    r.talk(\"pell\")\n";
+    ASSERT_NE(script.find(talk), std::string::npos);
+    script.insert(script.find(talk), "    r.hold()\n");
+    std::ofstream(pack / "scripts/wheel.lua", std::ios::binary) << script;
+    for (const bool menus : {true, false}) {
+        SCOPED_TRACE(menus);
+        speech_run w("why", pack, "talk.input", 140, menus);
+        ASSERT_TRUE(w.walk);
+        ASSERT_NE(w.enter(), nullptr);
+        w.point(235, 135);
+        w.click();
+        ASSERT_EQ(w.walk->screen_name(), menus ? "talk" : "room.lamp_wheel");
+        EXPECT_EQ(w.run.game->room_save_refusal(), "");
+        ASSERT_TRUE(long_ebb_tests::press(*w.walk, "key:escape"));
+        const auto* const menu =
+            dynamic_cast<screens::cockpit_menu_screen*>(w.run.session->screens().top());
+        ASSERT_NE(menu, nullptr) << w.walk->screen_name();
+        ASSERT_TRUE(menu->items().at(1).dim);
+        ASSERT_TRUE(long_ebb_tests::press(*w.walk, "key:down"));
+        ASSERT_TRUE(long_ebb_tests::press(*w.walk, "key:return"));
+        EXPECT_EQ(menu->note(), menus ? "No game is saved while this page is open."
+                                      : "The game cannot be saved at this moment.");
+    }
+}
+
 TEST(room_speech, a_room_entered_from_a_talk_opens_no_talk_over_it) {
     const auto pack = talking_copy("nested");
     speech_run w("nested", pack, "wheel.input", 300);

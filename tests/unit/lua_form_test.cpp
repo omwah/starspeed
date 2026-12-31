@@ -600,6 +600,65 @@ starspeed.register_action("mod.small-flight.t", {"key:u"}, "chart", "t")
     EXPECT_FALSE(menu->note().empty());
 }
 
+namespace {
+
+/// What the Pause menu says of its greyed "Save game", chosen all the same (it is on top).
+std::string why_not_saved(games::session& s) {
+    const auto* const menu = dynamic_cast<screens::cockpit_menu_screen*>(s.screens().top());
+    if (!menu || menu->items().size() < 2 || menu->items()[1].label != "Save game" ||
+        !menu->items()[1].dim)
+        return "(no greyed line)";
+    s.tap("key:down");
+    s.tap("key:return");
+    s.tick();
+    return s.screens().top() == menu ? menu->note() : "(gone)";
+}
+
+} // namespace
+
+TEST(lua_form, the_pause_menu_over_a_form_says_why_no_game_is_saved_there) {
+    const std::string page = "No game is saved while this page is open.";
+    // (small-trade is saved on the chart; the second is saved in rooms alone, which is its own
+    // rule.)
+    for (const bool chart : {true, false}) {
+        SCOPED_TRACE(chart);
+        const auto dir = pack_with(chart ? "why_page" : "why_rule",
+                                   form_of("{button = 'Go'}", "", "hold = true,"));
+        if (!chart)
+            std::ofstream(dir / "rules/saving.json") << R"({"checkpoints": ["room"]})";
+        played p(dir, chart ? "why_page" : "why_rule", keys({"key:u"}));
+        ASSERT_TRUE(p.form());
+        p.run.session->tap("key:escape");
+        EXPECT_EQ(why_not_saved(*p.run.session), chart ? page : "Not while a fleet is closing.");
+    }
+    // Over a room that could itself be saved, and over one that could not.
+    for (const bool saved : {true, false}) {
+        SCOPED_TRACE(saved);
+        const auto dir = pack_with(saved ? "why_room" : "why_no_room",
+                                   form_of("{button = 'Go'}", "", "hold = true,") +
+                                       "ss.room('plain', {set = false}, function(r) end)\n");
+        std::ofstream(dir / "rules/saving.json")
+            << (saved
+                    ? R"({"checkpoints": ["chart"], "inside": {"room": "chart"}, "refusal": "NOT HERE"})"
+                    : R"({"checkpoints": ["chart"], "refusal": "NOT HERE"})");
+        played p(dir, saved ? "why_room" : "why_no_room", keys({}));
+        ASSERT_TRUE(p.walk);
+        std::string why;
+        auto room = p.run.game->make_room("plain", "", why);
+        ASSERT_TRUE(room) << why;
+        auto& s = *p.run.session;
+        s.screens().push(std::move(room));
+        ASSERT_TRUE(p.walk->run_ticks(5));
+        for (auto& made : p.run.game->mod_pages())
+            if (made->name() == "mod.small-trade.t")
+                s.screens().push(std::move(made));
+        s.tick();
+        ASSERT_TRUE(p.form()) << p.walk->screen_name();
+        s.tap("key:escape");
+        EXPECT_EQ(why_not_saved(s), saved ? page : "NOT HERE");
+    }
+}
+
 TEST(lua_form, what_does_not_fit_on_the_page_is_told) {
     const auto beyond = [](const std::string& name, const std::string& items) {
         auto p = run_form(name, form_of(items));

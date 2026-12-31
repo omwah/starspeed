@@ -59,10 +59,14 @@ campaign::make_pause_menu(std::shared_ptr<screens::combat_screen::assets::pause_
             }
             // (Not while there is a battle: the original's line says so. Nor where the game
             // declares that it may not be saved: its own words, else the same line.)
-            // (In a room, what its save key says there.)
+            // (In a room, what its save key says there; but where only the page over it, or what
+            // goes on in the room, is in the way, that is said.)
             const std::string refused_room = asked->over_room ? room_save_refusal() : std::string();
             const std::string refusal =
-                !refused_room.empty() ? refused_room
+                asked->over_room && !no_save && may_save_under_page()
+                    ? (asked->over_page ? core::tr("pause_menu.not_saved_from_page")
+                                        : core::tr("pause_menu.not_saved_just_now"))
+                : !refused_room.empty() ? refused_room
                 : !no_save && !data().saving.refusal.empty()
                     ? data().saving.refusal
                     : (dialog_words_.size() > 3 ? dialog_words_[3] : std::string());
@@ -98,6 +102,17 @@ campaign::make_pause_menu(std::shared_ptr<screens::combat_screen::assets::pause_
         menu->use_controls({});
     add_menu_lines(*menu);
     return menu;
+}
+
+bool campaign::may_save_under_page() const {
+    if (*rooms_open_ != 0)
+        return room_save_refusal().empty();
+    const auto* const cockpit = cockpit_in_hand();
+    // (A game that says where it may be saved saves its cockpit at rest only.)
+    if (cockpit && data().saving.declared && cockpit->away())
+        return false;
+    return (cockpit && may_save_on("cockpit")) || may_save_on("chart") ||
+           may_save_on("system_view") || may_save_on("system_page");
 }
 
 ui::screen_action campaign::leave_for_title() {
