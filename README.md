@@ -6,6 +6,23 @@ Starspeed is a C++23 game engine for building games that combine real-time 3D fl
 
 Starspeed grew out of a project to reimplement the DOS games *Lightspeed* (1990) and *Hyperspeed* (1991). It retains support for those games while providing an independent runtime, authoring tools and a modern rendering path for new games.
 
+## Screenshots
+
+<table>
+<tr>
+<td width="50%" align="center"><img src="docs/images/long-ebb.png" alt="The Long Ebb, the game in this repository"><br><sub>The Long Ebb, the game in this repository</sub></td>
+<td width="50%" align="center"><img src="docs/images/small-flight.png" alt="small-flight example pack: flight outside the ship"><br><sub>small-flight example pack: flight outside the ship</sub></td>
+</tr>
+<tr>
+<td width="50%" align="center"><img src="docs/images/small-rooms.png" alt="small-rooms example pack: a room to walk and talk in"><br><sub>small-rooms example pack: a room to walk and talk in</sub></td>
+<td width="50%" align="center"><img src="docs/images/deep-space-gamble.png" alt="Deep Space Gamble, a game in development"><br><sub>Deep Space Gamble, a game in development</sub></td>
+</tr>
+<tr>
+<td width="50%" align="center"><img src="docs/images/lightspeed.png" alt="Lightspeed (1990), run from the original files"><br><sub>Lightspeed (1990), run from the original files</sub></td>
+<td width="50%" align="center"><img src="docs/images/hyperspeed.png" alt="Hyperspeed (1991), run from the original files"><br><sub>Hyperspeed (1991), run from the original files</sub></td>
+</tr>
+</table>
+
 ## Design philosophy
 
 Starspeed brings together several forms of gameplay that are often treated as separate genres: flying a ship, exploring a star system, managing resources, negotiating with characters and walking through interactive environments. A game can use all of them, or only the parts it needs.
