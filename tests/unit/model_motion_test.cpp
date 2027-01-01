@@ -325,6 +325,27 @@ TEST(model_motion, a_skinned_point_goes_where_its_joints_take_it) {
     }
 }
 
+TEST(model_motion, a_skinned_mesh_that_nothing_moves_is_where_its_joints_have_it) {
+    // The part the mesh is has a hundredth of its skin's size: the format says to heed the skin.
+    auto maker = test::arm_maker();
+    maker.json["nodes"][1]["scale"] = {0.01, 0.01, 0.01};
+    const auto arm = made(maker), plain = made(test::arm_maker());
+    const auto still = [](const present::mesh_model& model) { return model.parts[0].points; };
+    present::model_pose pose;
+    pose.clip = "bend";
+    pose.seconds = 1;
+    present::posed_mesh bent, as_plain;
+    ASSERT_TRUE(present::pose_mesh(arm, nullptr, pose, bent));
+    ASSERT_TRUE(present::pose_mesh(plain, nullptr, pose, as_plain));
+    ASSERT_EQ(still(arm).size(), still(plain).size());
+    for (std::size_t n = 0; n < still(arm).size(); ++n) {
+        EXPECT_NEAR(still(arm)[n].x, still(plain)[n].x, 1e-5);
+        EXPECT_NEAR(still(arm)[n].y, still(plain)[n].y, 1e-5);
+        EXPECT_NEAR(bent.model.parts[0].points[n].x, as_plain.model.parts[0].points[n].x, 1e-5);
+        EXPECT_NEAR(bent.model.parts[0].points[n].y, as_plain.model.parts[0].points[n].y, 1e-5);
+    }
+}
+
 TEST(model_motion, what_is_fixed_to_a_part_is_carried_with_it) {
     const auto gate = made(test::gate_maker(), 10);
     present::model_pose pose;
@@ -538,4 +559,120 @@ TEST(model_motion, clips_made_for_another_skeleton_are_refused_with_what_does_no
     const auto fitted = formats::clips_for(motion_of(no_door), from);
     ASSERT_TRUE(fitted) << fitted.error().message;
     EXPECT_EQ(fitted->lacking, std::vector<std::string>{"door"});
+}
+
+// ---- faces -------------------------------------------------------------------------------------
+
+namespace {
+
+present::model_pose shaped(const std::string& shape, double level) {
+    present::model_pose pose;
+    pose.shapes = {{shape, level}};
+    return pose;
+}
+
+/// The points of `a` and of `b`, which are as many, are in the same places.
+void same_places(const present::mesh_model& a, const present::mesh_model& b) {
+    ASSERT_EQ(a.parts.size(), b.parts.size());
+    for (std::size_t p = 0; p < a.parts.size(); ++p) {
+        ASSERT_EQ(a.parts[p].points.size(), b.parts[p].points.size());
+        for (std::size_t i = 0; i < a.parts[p].points.size(); ++i) {
+            const auto &u = a.parts[p].points[i], &v = b.parts[p].points[i];
+            EXPECT_NEAR(u.x, v.x, 1e-4);
+            EXPECT_NEAR(u.y, v.y, 1e-4);
+            EXPECT_NEAR(u.z, v.z, 1e-4);
+        }
+    }
+}
+
+} // namespace
+
+TEST(model_motion, a_face_given_shapes_is_the_one_whose_file_has_it_so) {
+    const auto plain = made(test::face_maker(), 2);
+    ASSERT_TRUE(plain.rig);
+    EXPECT_EQ(plain.rig->shapes.size(), 2u);
+    auto pose = shaped("mouth_open", 1);
+    pose.shapes.push_back({"smile", 0.5});
+    present::posed_mesh posed;
+    present::pose_mesh(plain, nullptr, pose, posed);
+    same_places(posed.model, made(test::face_maker(1, 0.5f), 2));
+    EXPECT_GT(differing(drawn(plain, nullptr), drawn(plain, &pose)), 50u) << "and is drawn so";
+    // The box it is judged by takes in all of it.
+    const auto box = present::posed_box(plain, nullptr, pose);
+    ASSERT_TRUE(box && posed.model.box);
+    for (std::size_t k = 0; k < 3; ++k) {
+        EXPECT_LE(box->lo[k], posed.model.box->lo[k] + 1e-4f);
+        EXPECT_GE(box->hi[k], posed.model.box->hi[k] - 1e-4f);
+    }
+    // And back: a face that had a shape at rest, with it taken away by a clip that gives none.
+    pose = {};
+    pose.clip = "grin";
+    present::pose_mesh(made(test::face_maker(1, 0.5f), 2), nullptr, pose, posed);
+    same_places(posed.model, plain);
+}
+
+TEST(model_motion, a_clip_moves_the_shapes_and_a_script_adds_to_it_up_to_the_whole) {
+    const auto face = made(test::face_maker());
+    auto pose = shaped("smile", 0.25);
+    pose.clip = "grin";
+    const auto moved = [&](double seconds) {
+        pose.seconds = seconds;
+        present::posed_mesh posed;
+        present::pose_mesh(face, nullptr, pose, posed);
+        // (The game has the model's right to the left of the file's.)
+        return std::abs(static_cast<double>(posed.model.parts[0].points[0].x -
+                                            face.parts[0].points[0].x)) /
+               2;
+    };
+    EXPECT_NEAR(moved(0), 0.25, 1e-5);
+    EXPECT_NEAR(moved(0.5), 0.75, 1e-5);
+    EXPECT_NEAR(moved(1), 1, 1e-5) << "no farther than all of it";
+    pose.shapes = {{"smile", 1.5}};
+    EXPECT_NEAR(moved(0), 1.5, 1e-5) << "but as far as one of them goes alone";
+    pose.shapes = {{"frown", 1}};
+    EXPECT_NEAR(moved(0.5), 0.5, 1e-5) << "a shape it has not does nothing";
+}
+
+TEST(model_motion, damaged_shapes_are_left_out_or_refused_and_never_read_out_of_bounds) {
+    const auto read = [](const test::glb_maker& maker) {
+        auto out = formats::decode_gltf(maker.file());
+        EXPECT_TRUE(out) << (out ? "" : out.error().message);
+        EXPECT_TRUE(!out || !out->meshes.empty());
+        return out ? std::move(*out) : formats::gltf_model{};
+    };
+    EXPECT_TRUE(read(test::face_maker()).ignored.empty());
+    {
+        auto maker = test::face_maker();
+        maker.json["meshes"][0]["primitives"][0]["targets"][0]["POSITION"] =
+            maker.floats({1, 2, 3}, 3);
+        EXPECT_FALSE(formats::decode_gltf(maker.file())) << "a shape of too few points";
+    }
+    {
+        auto maker = test::face_maker();
+        std::vector<float> wrong(24, std::numeric_limits<float>::quiet_NaN());
+        maker.json["meshes"][0]["primitives"][0]["targets"][1]["POSITION"] = maker.floats(wrong, 3);
+        EXPECT_EQ(read(maker).ignored.size(), 1u) << "a shape of no numbers";
+    }
+    {
+        auto maker = test::face_maker();
+        maker.json["animations"][0]["samplers"][0]["output"] = maker.floats({0, 1, 0}, 1);
+        EXPECT_FALSE(formats::decode_gltf(maker.file())) << "a clip of too few levels";
+    }
+    {
+        auto maker = test::face_maker();
+        maker.json["animations"][0]["samplers"][0]["output"] =
+            maker.floats({0, std::numeric_limits<float>::infinity(), 0, 1}, 1);
+        const auto model = read(maker);
+        EXPECT_EQ(model.ignored.size(), 1u) << "a clip of no numbers";
+        ASSERT_TRUE(model.motion);
+        EXPECT_EQ(model.motion->nodes[0].shapes.size(), 2u);
+    }
+    {
+        auto maker = test::face_maker();
+        maker.json["meshes"][0].erase("extras");
+        const auto model = read(maker);
+        ASSERT_TRUE(model.motion);
+        EXPECT_EQ(model.motion->nodes[0].shapes, (std::vector<std::string>{"1", "2"}))
+            << "shapes with no names go by their numbers";
+    }
 }

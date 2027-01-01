@@ -19,6 +19,7 @@ LEDGER = "ASSETS.toml"
 ALLOWED = ["CC0-1.0", "Bitstream-Vera"]
 
 ARMADA = "Pocket Hearth, Space Armada Sampler (https://pocket-heart.itch.io/space-armada-sampler)"
+ADVENTURER = "Dawn to Dusk Games, 3D Anime Female Adventurer (https://dawn-to-dusk-games.itch.io/3d-anime-female-adventurer)"
 SURVIVAL = "Kenney, Survival Kit (https://kenney.nl/assets/survival-kit)"
 IMPACT = "Kenney, Impact Sounds (https://kenney.nl/assets/impact-sounds)"
 SCI_FI = "Kenney, Sci-Fi Sounds (https://kenney.nl/assets/sci-fi-sounds)"
@@ -63,6 +64,9 @@ def shipped():
 
 
 def entry(path):
+    if path == "models/officer.glb":
+        return ("tools/officer.py", "blender -b --factory-startup --python tools/officer.py -- <download>/Model", [],
+                "CC0-1.0", "made from " + ADVENTURER)
     if path.startswith("models/") and path.endswith(".glb"):
         made_from = {"models/hammer.glb": ["tools/survival-kit/tool-hammer.glb", "tools/survival-kit/colormap.png"],
                      "models/crew_moves.glb": ["tools/space-armada/astronaut.glb"]}
@@ -77,8 +81,8 @@ def entry(path):
 def text():
     lines = ["# Every file of this pack, with what made it (\"hand-written\" for what no script made), its SHA-256 and its",
              "# licence. Written by tools/ledger.py; read by `starspeed-pack check packs/examples/small-outpost --provenance",
-             "# packs/examples/small-outpost/ASSETS.toml`. The models are Pocket Hearth's, but for Kenney's hammer, and",
-             "# the sounds are Kenney's, all CC0 1.0; the font atlases are drawn from the DejaVu typefaces.",
+             "# packs/examples/small-outpost/ASSETS.toml`. The models are Pocket Hearth's, but for Kenney's hammer and",
+             "# the officer, who is Dawn to Dusk Games', and the sounds are Kenney's, all CC0 1.0; the font atlases are drawn from the DejaVu typefaces.",
              "", "[ledger]", "version = 1", "allowed = %s" % json.dumps(ALLOWED), ""]
     for path in shipped():
         generator, command, inputs, licence, comment = entry(path)

@@ -19,6 +19,7 @@
 
 #include <algorithm>
 #include <array>
+#include <cstdint>
 #include <map>
 #include <optional>
 #include <string>
@@ -85,15 +86,17 @@ public:
                      std::string_view words);
     /// Draws the panel, the speaker's name (if the look has a line for it) and, if `words` are
     /// given, the page of them shown, with the page count where there is more than one page.
-    /// `hint`, if given, is written beside the count, where there is room.
+    /// `hint`, if given, is written beside the count, where there is room. With `letters`, only so
+    /// many of the words' letters (spaces among them) are there yet, each where it is once all are.
     void draw(render::renderer& r, const content::font& font, const words_box_look& look,
               std::string_view speaker, std::optional<std::string_view> words,
-              const page_hint* hint = nullptr);
+              const page_hint* hint = nullptr, std::optional<std::int64_t> letters = {});
     /// The same with the words wrapped already (as `wrap` wraps them; null: no words), for a
-    /// caller that keeps them from one picture to the next.
+    /// caller that keeps them from one picture to the next. `marks`: how many letters that are no
+    /// spaces are there yet (none given: all).
     void draw_lines(render::renderer& r, const content::font& font, const words_box_look& look,
                     std::string_view speaker, const std::vector<std::string>* lines,
-                    const page_hint* hint = nullptr);
+                    const page_hint* hint = nullptr, std::optional<std::int64_t> marks = {});
     /// The lines `words` take in the box `look`, as `draw` sets them out.
     static std::vector<std::string> wrap(const render::renderer& r, const content::font& font,
                                          const words_box_look& look, std::string_view words);

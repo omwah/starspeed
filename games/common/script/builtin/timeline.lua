@@ -18,6 +18,8 @@
 --   { at = 0, kind = "music", cue = "music.x", beats = 16, fade_in = 2, fade_out = 4 }
 --   { at = 8, kind = "pattern", pattern = "name" }
 --   { at = 0, beats = 4, kind = "words", text = "Cast off.", speaker = "Warden" }
+--                            with body = "warden" its model's mouth moves as the words are said; with
+--                            letters_per_second = 25 they are typed out (a choice's words take both too)
 --   { at = 4, kind = "choice", answers = { "Yes", "No" }, default = 1, words = "Go?", speaker = "Warden",
 --     name = "go", timeout = 8 }
 --   { at = 0, beats = 2, kind = "fade", fade = "in", to = "black" }     or fade = "out", to = "white"
@@ -32,6 +34,8 @@
 --   { at = 0, beats = 8, kind = "animate", body = "crew", clip = "Walk", loop = true, speed = 100 }   the body's
 --     model plays a clip of its own; after `beats` it stands as its file leaves it, unless another clip plays by then.
 --     With blend = 1 it comes to the clip over a beat from how it stood, and goes from it so
+--   { at = 0, beats = 4, kind = "express", body = "crew", expression = "happy", level = 100, blend = 0.5 }   the face of
+--     the body's model comes to an expression over half a beat; after `beats` it goes back so, unless another is set by then
 --   { at = 4, kind = "hold", body = "tool", by = "crew", part = "hand_r", turn = { 0, 90, 0 }, offset = { 0, 2, 0 } }
 --     from then on a named part of the other body's model holds the body, until a movement takes it or another holds it
 --   { at = 0, beats = 4, kind = "drive", level = 100, ease = "out", along = "tug" }   the drive's rush
@@ -200,6 +204,8 @@ function M.play(s, t, args)
   end)
   local glows, lamps, emitters, shown, cameras = {}, {}, {}, {}, 0
   local playing_clip = {} -- by body, the clip its model plays
+  local face = {} -- by body, the clip that gave its face an expression
+  local function body_of(clip) return clip.body and s.body(clip.body) or nil end
 
   -- Calls `set` with `from`..`to` at each tick from `start` for `ticks` (once, with `to`, for none).
   local function ramp(start, ticks, from, to, set)
@@ -260,13 +266,15 @@ function M.play(s, t, args)
       end
     elseif clip.kind == "words" then
       add(from, "move", function()
-        s.say{ text = clip.text, speaker = clip.speaker, ticks = to and to - from or 0 }
+        s.say{ text = clip.text, speaker = clip.speaker, ticks = to and to - from or 0, body = body_of(clip),
+          letters_per_second = clip.letters_per_second }
       end)
     elseif clip.kind == "choice" then
       add(from, "choice", function()
         local before = s.tick()
         s.choice{ answers = clip.answers, default = clip.default, words = clip.words, speaker = clip.speaker,
-          name = clip.name, timeout = clip.timeout and tick(clip.at + clip.timeout) - from or 0 }
+          name = clip.name, timeout = clip.timeout and tick(clip.at + clip.timeout) - from or 0,
+          body = body_of(clip), letters_per_second = clip.letters_per_second }
         held = held + (s.tick() - before)
       end)
     elseif clip.kind == "fade" then
@@ -333,6 +341,17 @@ function M.play(s, t, args)
       if to then
         add(to, "later", function()
           if playing_clip[clip.body] == clip then s.body(clip.body):animate(false, { blend = blend }) end
+        end)
+      end
+    elseif clip.kind == "express" then
+      local blend = clip.blend and tick(clip.at + clip.blend) - from or 0
+      add(from, "move", function()
+        face[clip.body] = clip
+        s.body(clip.body):express(clip.expression, { level = clip.level, ticks = blend, ease = "in_out" })
+      end)
+      if to then
+        add(to, "later", function()
+          if face[clip.body] == clip then s.body(clip.body):express(false, { ticks = blend, ease = "in_out" }) end
         end)
       end
     elseif clip.kind == "hold" then

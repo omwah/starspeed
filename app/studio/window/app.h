@@ -403,12 +403,14 @@ private:
     std::vector<std::string> emitters_of_body(const std::string& body) const;
     /// The clips of the model of a body of the set.
     std::vector<std::string> clips_of_body(const std::string& body) const;
+    /// The expressions its face has.
+    std::vector<std::string> expressions_of_body(const std::string& body) const;
     /// The named parts of a body's model, and the other bodies of the set whose models have any.
     std::vector<std::string> parts_of_body(const std::string& body) const;
     std::vector<std::string> holders_of(const std::string& body) const;
     /// (By the model, each read once.)
     struct moved_names {
-        std::vector<std::string> clips, parts;
+        std::vector<std::string> clips, parts, expressions;
     };
     /// What of a body's model can be moved (null: it has none).
     const moved_names* moves_of_body(const std::string& body) const;

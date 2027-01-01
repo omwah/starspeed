@@ -71,6 +71,37 @@ page_hint page_hint_for(const input::input_state& in) {
     return {line(named("ui.right"), "more"), line(named("ui.left"), "back")};
 }
 
+namespace {
+
+/// Whether `c` begins a letter, of a UTF-8 text.
+bool begins_letter(char c) {
+    return (static_cast<unsigned char>(c) & 0xC0) != 0x80;
+}
+bool begins_mark(char c) {
+    return begins_letter(c) && c != ' ' && c != '\n' && c != '\t' && c != '\r';
+}
+
+/// How many letters of `text` are no spaces.
+std::int64_t marks_in(std::string_view text) {
+    return std::ranges::count_if(text, begins_mark);
+}
+
+/// The start of `text` up to, not with, the letter number `most` of those `counted` tells.
+std::string_view up_to(std::string_view text, std::int64_t most, bool (*counted)(char)) {
+    for (std::size_t i = 0; i < text.size(); ++i)
+        if (counted(text[i]) && most-- <= 0)
+            return text.substr(0, i);
+    return text;
+}
+std::string_view first_letters(std::string_view text, std::int64_t most) {
+    return up_to(text, most, begins_letter);
+}
+std::string_view first_marks(std::string_view text, std::int64_t most) {
+    return up_to(text, most, begins_mark);
+}
+
+} // namespace
+
 void words_box::handle(const input::input_state& in) {
     if (in.pressed("ui.right") || in.code_pressed("key:pagedown"))
         ++page_;
@@ -129,18 +160,23 @@ int words_box::pages(const render::renderer& r, const content::font& font,
 
 void words_box::draw(render::renderer& r, const content::font& font, const words_box_look& look,
                      std::string_view speaker, std::optional<std::string_view> words,
-                     const page_hint* hint) {
+                     const page_hint* hint, std::optional<std::int64_t> letters) {
     if (!words) {
         draw_lines(r, font, look, speaker, nullptr);
         return;
     }
     const auto lines = wrap(r, font, look, *words);
-    draw_lines(r, font, look, speaker, &lines, hint);
+    // (The spaces a line breaks at are in no line: the letters there are counted without any.)
+    std::optional<std::int64_t> marks;
+    if (letters)
+        marks = marks_in(first_letters(*words, *letters));
+    draw_lines(r, font, look, speaker, &lines, hint, marks);
 }
 
 void words_box::draw_lines(render::renderer& r, const content::font& font,
                            const words_box_look& look, std::string_view speaker,
-                           const std::vector<std::string>* wrapped, const page_hint* hint) {
+                           const std::vector<std::string>* wrapped, const page_hint* hint,
+                           std::optional<std::int64_t> marks) {
     const auto& a = look.area;
     if (look.panel >= 0)
         r.fill_rect({}, pen_of(look.panel), a);
@@ -168,11 +204,21 @@ void words_box::draw_lines(render::renderer& r, const content::font& font,
     const int per_page = std::max(1, (a.h - 2 * pd - head) / look.row);
     const int pages = std::max(1, (static_cast<int>(lines.size()) + per_page - 1) / per_page);
     page_ = std::clamp(page_, 0, pages - 1);
+    for (int i = 0; marks && i < page_ * per_page; ++i)
+        *marks -= marks_in(lines[static_cast<std::size_t>(i)]);
     for (int i = 0; i < per_page; ++i) {
         const auto at = static_cast<std::size_t>(page_ * per_page + i);
         if (at >= lines.size())
             break;
-        put_words(r, font, x_of(lines[at]), a.y + pd + head + i * look.row, lines[at], look.colour);
+        std::string_view line = lines[at];
+        if (marks) {
+            const auto all = marks_in(line);
+            if (*marks < all)
+                line = first_marks(line, *marks);
+            *marks -= all;
+        }
+        if (!line.empty())
+            put_words(r, font, x_of(lines[at]), a.y + pd + head + i * look.row, line, look.colour);
     }
     if (pages > 1) {
         const auto where = page_count(page_, pages);

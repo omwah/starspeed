@@ -3994,6 +3994,8 @@ mesh_model::part piece_of(const mesh_model::part& part, const std::vector<std::s
                 made.points.push_back(part.points[index]);
                 if (!part.holds.empty())
                     made.holds.push_back(part.holds[index]);
+                if (!part.shifts.empty())
+                    made.shifts.push_back(part.shifts[index]);
             }
             made.indices.push_back(now);
         }

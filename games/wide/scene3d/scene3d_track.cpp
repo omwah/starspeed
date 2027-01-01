@@ -301,4 +301,9 @@ vec64 slid_by(const part_track& t, std::int64_t now) {
     return {one(t.from.x, t.to.x), one(t.from.y, t.to.y), one(t.from.z, t.to.z)};
 }
 
+std::int64_t shaped_by(const shape_track& t, std::int64_t now) {
+    const auto share = eased(t.how, share_of_time(t.begun, t.ticks, now));
+    return t.from + (t.to - t.from) * share / whole_share;
+}
+
 } // namespace starspeed::games::scene3d

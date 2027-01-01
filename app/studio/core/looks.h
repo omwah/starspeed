@@ -10,6 +10,7 @@
 #include <array>
 #include <cstddef>
 #include <map>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -69,6 +70,16 @@ core::result<games::supply::model_moves> moves_of_model(const project& pack,
 
 /// The format a pack's `game.toml` asks for (0: none).
 int format_of(const project& pack);
+
+/// Where the face of a model is, in its own axes and units (right, ahead, up).
+struct model_face {
+    std::array<double, 3> middle{};
+    double radius = 0; ///< of a ball about the middle that holds all its shapes move
+};
+
+/// The face of the model `model` (`<set>:<mesh>`): the points its shapes move, where its file
+/// leaves them (none: it has no shapes, or its file cannot be read).
+std::optional<model_face> face_of_model(const project& pack, const std::string& model);
 
 /// The bodies of a scene's set file, each with its model as `<set>:<mesh>`.
 std::vector<std::pair<std::string, std::string>> bodies_of_scene(const project& pack,

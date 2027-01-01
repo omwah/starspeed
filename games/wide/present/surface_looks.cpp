@@ -116,6 +116,8 @@ mesh_model::part taken(const mesh_model::part& from, const std::vector<std::size
                 out.points.push_back(from.points[index]);
                 if (!from.holds.empty())
                     out.holds.push_back(from.holds[index]);
+                if (!from.shifts.empty())
+                    out.shifts.push_back(from.shifts[index]);
             }
             out.indices.push_back(at->second);
         }
@@ -327,6 +329,10 @@ private:
                     part.holds.push_back(
                         rig_->between(part.holds[part.indices[t.first + n]],
                                       part.holds[part.indices[t.first + (n + 1) % 3]]));
+                if (!part.shifts.empty() && rig_)
+                    part.shifts.push_back(
+                        rig_->shifted_between(part.shifts[part.indices[t.first + n]],
+                                              part.shifts[part.indices[t.first + (n + 1) % 3]]));
                 const auto j = part.indices[t.first + (n + 1) % 3];
                 const auto k = part.indices[t.first + (n + 2) % 3];
                 const triangle second{t.part, part.indices.size()};
@@ -391,7 +397,7 @@ void lay_on_faces(mesh_model::part& part, const supply::texture_look& look, doub
     const double angle = look.turn * std::numbers::pi / 180;
     const double c = std::cos(angle), s = std::sin(angle);
     std::vector<render::gpu_vertex> points;
-    std::vector<std::uint32_t> holds;
+    std::vector<std::uint32_t> holds, shifts;
     std::vector<std::uint32_t> indices;
     points.reserve(part.indices.size());
     std::map<std::tuple<std::uint32_t, float, float>, std::uint32_t> kept;
@@ -421,12 +427,15 @@ void lay_on_faces(mesh_model::part& part, const supply::texture_look& look, doub
                 points.push_back(p);
                 if (!part.holds.empty())
                     holds.push_back(part.holds[index]);
+                if (!part.shifts.empty())
+                    shifts.push_back(part.shifts[index]);
             }
             indices.push_back(at->second);
         }
     }
     part.points = std::move(points);
     part.holds = std::move(holds);
+    part.shifts = std::move(shifts);
     part.indices = std::move(indices);
 }
 

@@ -755,7 +755,8 @@ void screen::draw_boxes(ui::screen_context& ctx) {
         auto& state = words_shown(*said);
         const auto& font = font_of(ctx, said->look.font);
         state.box.draw(ctx.renderer, font, words_look(*said, font, ctx.colors), said->speaker,
-                       std::string_view(said->text), &hint);
+                       std::string_view(said->text), &hint,
+                       scene.letters_shown(*said, scene.shown_tick()));
     }
     const auto& up = scene.choice();
     if (!up)

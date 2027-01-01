@@ -126,6 +126,62 @@ core::result<void> read_marks(const json& in, mesh_list& out, const std::string&
     return {};
 }
 
+/// The furthest a shape is taken either way, in per cent: a guard alone.
+constexpr long long most_level = 100000;
+
+/// Whether `v` is a whole number from `lo` to `hi`.
+bool whole_in(const json& v, long long lo, long long hi) {
+    return v.is_number_integer() && v.get<double>() >= static_cast<double>(lo) &&
+           v.get<double>() <= static_cast<double>(hi);
+}
+
+/// Reads a mesh's `expressions` into `out`; false where they are not as they must be.
+bool read_expressions(const json& in, std::vector<face_expression>& out) {
+    if (!in.is_object())
+        return false;
+    for (const auto& [name, shapes] : in.items()) {
+        if (name.empty() || !shapes.is_object())
+            return false;
+        auto& made = out.emplace_back(face_expression{name, {}});
+        for (const auto& [shape, level] : shapes.items()) {
+            if (shape.empty() || !whole_in(level, -most_level, most_level))
+                return false;
+            made.shapes.emplace_back(shape, level.get<int>());
+        }
+    }
+    return true;
+}
+
+/// Reads a mesh's `mouth` into `out`; false where it is not as it must be.
+bool read_mouth(const json& in, model_mouth& out) {
+    if (!in.is_object())
+        return false;
+    for (const auto& [key, value] : in.items()) {
+        std::string* const name = key == "open"    ? &out.open
+                                  : key == "wide"  ? &out.wide
+                                  : key == "round" ? &out.round
+                                  : key == "jaw"   ? &out.jaw
+                                                   : nullptr;
+        if (name) {
+            if (!value.is_string() || value.get<std::string>().empty())
+                return false;
+            *name = value.get<std::string>();
+        } else if (key == "turn") {
+            if (!value.is_array() || value.size() != 3 ||
+                !std::ranges::all_of(value, [](const json& v) { return whole_in(v, -360, 360); }))
+                return false;
+            out.turn = value.get<std::array<int, 3>>();
+        } else if (key == "level") {
+            if (!whole_in(value, 0, 1000))
+                return false;
+            out.level = value.get<int>();
+        } else {
+            return false;
+        }
+    }
+    return out.any() && (!in.contains("turn") || !out.jaw.empty());
+}
+
 } // namespace
 
 core::result<mesh_list> read_mesh_list_json(std::string_view text, const std::string& where) {
@@ -158,7 +214,8 @@ core::result<mesh_list> read_mesh_list_json(std::string_view text, const std::st
         for (const auto& [key, value] : entry.items())
             if (key != "name" && key != "file" && key != "scale" && key != "radius" &&
                 key != "decal_gap" && key != "closed" && key != "smooth" && key != "ball" &&
-                key != "ball_night" && key != "levels" && key != "clips")
+                key != "ball_night" && key != "levels" && key != "clips" && key != "expressions" &&
+                key != "mouth")
                 return std::unexpected(
                     bad(where, core::tr("mesh_content.not_key_mesh", {here, key})));
         mesh_entry made;
@@ -234,6 +291,12 @@ core::result<mesh_list> read_mesh_list_json(std::string_view text, const std::st
                 return std::unexpected(bad(where, core::tr("mesh_content.clips_must_be", {here})));
             made.clips = files.get<std::vector<std::string>>();
         }
+        if (entry.contains("expressions") &&
+            !read_expressions(entry.at("expressions"), made.expressions))
+            return std::unexpected(
+                bad(where, core::tr("mesh_content.expressions_must_be", {here})));
+        if (entry.contains("mouth") && !read_mouth(entry.at("mouth"), made.mouth.emplace()))
+            return std::unexpected(bad(where, core::tr("mesh_content.mouth_must_be", {here})));
         out.entries.push_back(std::move(made));
     }
     return out;
@@ -262,7 +325,7 @@ core::result<model_moves> read_model_moves(std::span<const std::uint8_t> file, f
     out.motion = std::move(read->motion);
     if (!out.motion)
         return out;
-    std::set<std::string_view> clips, parts;
+    std::set<std::string_view> clips, parts, shapes;
     for (const auto& clip : out.motion->clips)
         if (clips.insert(clip.name).second)
             out.clips.push_back(
@@ -270,10 +333,73 @@ core::result<model_moves> read_model_moves(std::span<const std::uint8_t> file, f
     for (const auto& node : out.motion->nodes)
         if (!node.name.empty() && parts.insert(node.name).second)
             out.parts.push_back(node.name);
+    for (const auto& node : out.motion->nodes)
+        for (const auto& shape : node.shapes)
+            if (shapes.insert(shape).second)
+                out.shapes.push_back(shape);
+    out.mouth = mouth_by_names(out.shapes, out.parts);
+    return out;
+}
+
+model_mouth mouth_by_names(const std::vector<std::string>& shapes,
+                           const std::vector<std::string>& parts) {
+    const auto find = [](const std::vector<std::string>& in,
+                         std::initializer_list<std::string_view> names) -> std::string {
+        for (const auto wanted : names)
+            for (const auto& name : in) {
+                std::string plain;
+                for (const char c : name)
+                    if (std::isalnum(static_cast<unsigned char>(c)))
+                        plain += static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
+                if (plain == wanted)
+                    return name;
+            }
+        return {};
+    };
+    model_mouth out;
+    out.open = find(shapes, {"mouthopen", "jawopen", "visemeaa"});
+    if (out.open.empty())
+        out.jaw = find(parts, {"jaw"});
+    out.wide = find(shapes, {"mouthwide", "visemee"});
+    out.round = find(shapes, {"mouthround", "visemeo"});
     return out;
 }
 
 namespace {
+
+std::string listed(const std::vector<std::string>& names) {
+    std::string out;
+    for (const auto& name : names)
+        out += (out.empty() ? "'" : ", '") + name + "'";
+    return out.empty() ? core::tr("mesh_content.none_of_any") : out;
+}
+
+/// Gives `out` the looks and the mouth its list gives the model, without the shapes and the part it
+/// has not, which `out` is told of.
+void give_face(const mesh_entry& entry, model_moves& out) {
+    const auto has = [&](const std::string& whose, const std::string& name, bool shape) {
+        if (shape ? out.has_shape(name) : out.has_part(name))
+            return true;
+        out.left_out.push_back(core::tr(
+            shape ? "mesh_content.face_names_no_shape" : "mesh_content.mouth_names_no_part",
+            {whose, entry.name, name, listed(shape ? out.shapes : out.parts)}));
+        return false;
+    };
+    for (const auto& one : entry.expressions) {
+        auto& made = out.expressions.emplace_back(face_expression{one.name, {}});
+        for (const auto& shape : one.shapes)
+            if (has("expressions: '" + one.name + "'", shape.first, true))
+                made.shapes.push_back(shape);
+    }
+    if (!entry.mouth)
+        return;
+    out.mouth = *entry.mouth;
+    for (std::string* const shape : {&out.mouth.open, &out.mouth.wide, &out.mouth.round})
+        if (!shape->empty() && !has("mouth", *shape, true))
+            shape->clear();
+    if (!out.mouth.jaw.empty() && !has("mouth", out.mouth.jaw, false))
+        out.mouth.jaw.clear();
+}
 
 /// Gives the clips of `out` that were read from `file` (empty: the model's own, which is `named`)
 /// their marks. (One that an earlier clip of its name went before is not there to have any.)
@@ -367,6 +493,7 @@ core::result<model_moves> moves_of_mesh(const mesh_list& list, const mesh_entry&
     if (!out->motion)
         return out;
     give_marks(list, "", entry.file, *out->motion, *out);
+    give_face(entry, *out);
     if (entry.clips.empty())
         return out;
     out->motion = with_shared_clips(out->motion, list, entry, read, *out);

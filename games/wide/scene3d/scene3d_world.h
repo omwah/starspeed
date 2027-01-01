@@ -9,6 +9,7 @@
 // fight; body 1 stays empty (the turret's view in a fight); the others are from 2 on.
 
 #include "core/error.h"
+#include "games/common/animation/speech.h"
 #include "games/common/combat/fight_environment.h"
 #include "games/wide/combat/contact.h"
 #include "games/wide/combat/wide_fight.h"
@@ -159,6 +160,25 @@ public:
                    const std::array<std::int64_t, 3>& degrees_a_second, std::int64_t now);
     void slide_part(int slot, const std::string& part, const vec64& to, std::int64_t ticks,
                     ease how, std::int64_t now);
+    /// Gives a shape of its model's face a level, in per cent, from what it has come to; or gives
+    /// the face an expression's: every other shape a level was given goes to none.
+    void set_shape(int slot, const std::string& shape, int level, std::int64_t ticks, ease how,
+                   std::int64_t now);
+    void express(int slot, const supply::face_expression& look, int level, std::int64_t ticks,
+                 ease how, std::int64_t now);
+    const std::vector<shape_track>& shapes_of(int slot) const;
+    /// What a body is saying with the mouth of its model.
+    struct speech {
+        animation::spoken_line line;
+        supply::model_mouth mouth;
+        int saying = 0; ///< tells the line from the others
+    };
+    /// Its mouth moves for a line, in place of the one before; and goes shut for the line `saying`
+    /// (if it is that one it says still).
+    void speak(int slot, speech line);
+    void hush(int slot, int saying, std::int64_t now);
+    /// (Null: it has said nothing.)
+    const speech* speech_of(int slot) const;
     const clip_track& clip_of(int slot) const;
     const std::vector<part_track>& parts_of(int slot) const;
     /// Whether the body's clip, or what was done to its part `part`, is at its end at `now` (a loop
@@ -262,6 +282,8 @@ private:
         clip_track clip;
         std::vector<clip_track> fading; ///< what the clip is being come to from
         std::vector<part_track> parts; ///< of its model, each once
+        std::vector<shape_track> shapes; ///< of its model's face, each once
+        std::optional<speech> says;
         vec64 at;               ///< where it is (fine units, 64 bits: the track's own)
         std::array<angle, 3> angles{}; ///< heading, pitch, roll as last set
     };

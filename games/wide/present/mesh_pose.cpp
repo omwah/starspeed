@@ -52,20 +52,75 @@ std::vector<formats::part_change> changes_of(const formats::model_motion& motion
     return out;
 }
 
-std::vector<affine> places_of(const formats::model_motion& motion,
-                              const formats::model_motion* clips, double scale,
-                              const model_pose& pose) {
-    if (!clips)
-        clips = &motion;
-    const auto clip = [clips](const std::string& name) {
-        return name.empty() ? nullptr : clips->clip(name);
+/// The moments of the clips of a pose, which are `clips`'.
+std::vector<formats::clip_moment> moments_of(const formats::model_motion& clips,
+                                             const model_pose& pose) {
+    const auto clip = [&clips](const std::string& name) {
+        return name.empty() ? nullptr : clips.clip(name);
     };
     std::vector<formats::clip_moment> moments;
     moments.reserve(pose.from.size() + 1);
     for (const auto& one : pose.from)
         moments.push_back({clip(one.clip), one.seconds, one.share});
     moments.push_back({clip(pose.clip), pose.seconds, pose.share});
-    return formats::places_at(motion, moments, changes_of(motion, scale, pose), clips);
+    return moments;
+}
+
+std::vector<affine> places_of(const formats::model_motion& motion,
+                              const formats::model_motion* clips, double scale,
+                              const model_pose& pose) {
+    if (!clips)
+        clips = &motion;
+    return formats::places_at(motion, moments_of(*clips, pose), changes_of(motion, scale, pose),
+                              clips);
+}
+
+/// How much more of each shape of the rig a pose has than the points already have, and whether of
+/// any.
+struct shape_levels {
+    std::vector<float> of;
+    float most = 0; ///< of the farthest from 0
+    bool any() const { return most > 0; }
+};
+
+shape_levels shapes_in(const mesh_rig& rig, const formats::model_motion* clips,
+                       const model_pose& pose) {
+    shape_levels out;
+    if (rig.shapes.empty())
+        return out;
+    const auto& motion = *rig.motion;
+    if (!clips)
+        clips = &motion;
+    const auto levels = formats::shapes_at(motion, moments_of(*clips, pose), clips);
+    out.of.reserve(rig.shapes.size());
+    for (const auto& shape : rig.shapes) {
+        const auto node = static_cast<std::size_t>(shape.node),
+                   number = static_cast<std::size_t>(shape.number);
+        double level = levels[node][number], lo = std::min(level, 0.0), hi = std::max(level, 1.0);
+        for (const auto& more : pose.shapes)
+            if (more.shape == motion.nodes[node].shapes[number] && std::isfinite(more.level)) {
+                level += more.level;
+                lo = std::min(lo, more.level), hi = std::max(hi, more.level);
+            }
+        constexpr double farthest = 1e6; // (as a file's own: what comes of it is a number)
+        const auto past = static_cast<float>(std::clamp(
+            std::clamp(level, lo, hi) - motion.nodes[node].levels[number], -farthest, farthest));
+        out.of.push_back(past);
+        out.most = std::max(out.most, std::abs(past));
+    }
+    return out;
+}
+
+/// The point `p`, whose shapes do `n` to it, and its normal, with so much of each of them.
+render::gpu_vertex in_shapes(render::gpu_vertex p, const mesh_rig& rig, std::uint32_t n,
+                             const shape_levels& levels) {
+    for (auto k = rig.shifts_from[n]; k < rig.shifts_from[n + 1]; ++k) {
+        const auto& shift = rig.shifts[k];
+        const float level = levels.of[shift.shape];
+        p.x += level * shift.by[0], p.y += level * shift.by[1], p.z += level * shift.by[2];
+        p.nx += level * shift.tip[0], p.ny += level * shift.tip[1], p.nz += level * shift.tip[2];
+    }
+    return p;
 }
 
 /// Where a holder takes the points it has, in single precision, and how it turns their normals.
@@ -160,6 +215,64 @@ std::uint32_t mesh_rig::between(std::uint32_t a, std::uint32_t b) {
     return add(held);
 }
 
+std::uint32_t mesh_rig::add_shifts(std::span<const shift> of) {
+    shifts.insert(shifts.end(), of.begin(), of.end());
+    shifts_from.push_back(static_cast<std::uint32_t>(shifts.size()));
+    return static_cast<std::uint32_t>(shifts_from.size() - 2);
+}
+
+std::uint32_t mesh_rig::shifted_between(std::uint32_t a, std::uint32_t b) {
+    if (a == b)
+        return a;
+    std::map<std::uint32_t, shift> both;
+    for (const auto way : {a, b}) {
+        if (way == mesh_model::not_held)
+            continue;
+        for (auto n = shifts_from[way]; n < shifts_from[way + 1]; ++n) {
+            auto& sum = both[shifts[n].shape];
+            sum.shape = shifts[n].shape;
+            for (std::size_t k = 0; k < 3; ++k)
+                sum.by[k] += shifts[n].by[k] / 2, sum.tip[k] += shifts[n].tip[k] / 2;
+        }
+    }
+    std::vector<shift> made;
+    for (const auto& [shape, sum] : both)
+        made.push_back(sum);
+    return add_shifts(made);
+}
+
+namespace {
+
+/// Gives `part` what the shapes of `mesh`, of the part `node`, do to its points. `numbers`: where
+/// the shapes of each node begin in those of the rig.
+void give_shapes(mesh_model::part& part, const formats::gltf_mesh& mesh, float scale,
+                 std::map<int, std::uint32_t>& numbers, mesh_rig& rig) {
+    if (mesh.shifts.empty() || mesh.shifts_from.size() != part.points.size() + 1)
+        return;
+    const auto [at, added] =
+        numbers.try_emplace(mesh.node, static_cast<std::uint32_t>(rig.shapes.size()));
+    if (added) {
+        const auto& named = rig.motion->nodes[static_cast<std::size_t>(mesh.node)].shapes;
+        for (std::size_t n = 0; n < named.size(); ++n)
+            rig.shapes.push_back({mesh.node, static_cast<int>(n)});
+    }
+    part.shifts.reserve(part.points.size());
+    std::vector<mesh_rig::shift> made;
+    for (std::size_t i = 0; i < part.points.size(); ++i) {
+        made.clear();
+        // (As the points and the normals are laid: half a turn about the up axis.)
+        for (auto n = mesh.shifts_from[i]; n < mesh.shifts_from[i + 1]; ++n) {
+            const auto& s = mesh.shifts[n];
+            made.push_back({at->second + s.shape,
+                            {-s.by[0] * scale, s.by[1] * scale, -s.by[2] * scale},
+                            {-s.tip[0], s.tip[1], -s.tip[2]}});
+        }
+        part.shifts.push_back(made.empty() ? mesh_model::not_held : rig.add_shifts(made));
+    }
+}
+
+} // namespace
+
 void give_rig(mesh_model& out, const formats::gltf_model& model, float scale) {
     if (!model.motion || model.motion->nodes.empty() || !(scale > 0))
         return;
@@ -167,8 +280,10 @@ void give_rig(mesh_model& out, const formats::gltf_model& model, float scale) {
     rig->motion = model.motion;
     rig->scale = scale;
     const auto rest = formats::rest_places(*model.motion);
-    std::map<std::array<int, 3>, std::uint32_t> joints; // (the mesh's part, a skin and its joint)
+    std::map<std::array<int, 3>, std::uint32_t>
+        joints; // (the mesh's part, or one laid by itself, a skin and its joint)
     std::map<int, std::uint32_t> own;                   // a part's way of holding its own mesh
+    std::map<int, std::uint32_t> shapes;                // where a part's shapes begin
     std::map<std::vector<mesh_rig::pull>, std::uint32_t> ways;
     for (std::size_t p = 0; p < model.meshes.size() && p < out.parts.size(); ++p) {
         const auto& mesh = model.meshes[p];
@@ -176,12 +291,14 @@ void give_rig(mesh_model& out, const formats::gltf_model& model, float scale) {
         if (mesh.node < 0)
             continue;
         const auto back = formats::inverse(rest[static_cast<std::size_t>(mesh.node)]);
-        if (!back)
+        const auto from = mesh.laid ? formats::inverse(*mesh.laid) : back;
+        if (!back || !from)
             continue;
+        give_shapes(part, mesh, scale, shapes, *rig);
         const auto own_hold = [&] {
             const auto [at, added] = own.try_emplace(mesh.node, 0u);
             if (added) {
-                rig->holders.push_back({mesh.node, *back, false, {}, {}, false});
+                rig->holders.push_back({mesh.node, *back, false, {}, {}, false, {}});
                 const mesh_rig::pull whole{static_cast<std::uint32_t>(rig->holders.size() - 1), 1};
                 at->second = rig->add({&whole, 1});
             }
@@ -199,16 +316,19 @@ void give_rig(mesh_model& out, const formats::gltf_model& model, float scale) {
             for (auto n = mesh.pulls_from[i]; n < mesh.pulls_from[i + 1]; ++n) {
                 const auto& pull = mesh.pulls[n];
                 // (The same joint of two skins is taken to two places: told apart by the skin.)
-                const auto [at, added] = joints.try_emplace(
-                    std::array{mesh.node, mesh.skin, static_cast<int>(pull.joint)}, 0u);
+                const auto [at, added] =
+                    joints.try_emplace(std::array{mesh.laid ? -1 - static_cast<int>(p) : mesh.node,
+                                                  mesh.skin, static_cast<int>(pull.joint)},
+                                       0u);
                 if (added) {
                     at->second = static_cast<std::uint32_t>(rig->holders.size());
                     rig->holders.push_back({skin.joints[pull.joint],
-                                            skin.binds[pull.joint] * *back,
+                                            skin.binds[pull.joint] * *from,
                                             true,
                                             {},
                                             {},
-                                            false});
+                                            false,
+                                            {}});
                 }
                 held.push_back({at->second, pull.weight});
             }
@@ -232,7 +352,7 @@ void bound_rig(mesh_model& model) {
         return;
     auto& rig = *model.rig;
     for (auto& holder : rig.holders)
-        holder.any = false;
+        holder.any = false, holder.shifted = {};
     for (const auto* parts : {&model.parts, &model.panes})
         for (const auto& part : *parts)
             for (std::size_t i = 0; i < part.points.size(); ++i) {
@@ -240,9 +360,17 @@ void bound_rig(mesh_model& model) {
                 if (way == mesh_model::not_held)
                     continue;
                 const auto& p = part.points[i];
+                std::array<float, 3> shifted{};
+                if (!part.shifts.empty() && part.shifts[i] != mesh_model::not_held)
+                    for (auto n = rig.shifts_from[part.shifts[i]];
+                         n < rig.shifts_from[part.shifts[i] + 1]; ++n)
+                        for (std::size_t k = 0; k < 3; ++k)
+                            shifted[k] += std::abs(rig.shifts[n].by[k]);
                 for (auto n = rig.from[way]; n < rig.from[way + 1]; ++n) {
                     auto& holder = rig.holders[rig.pulls[n].holder];
                     grow(holder.lo, holder.hi, holder.any, {p.x, p.y, p.z});
+                    for (std::size_t k = 0; k < 3; ++k)
+                        holder.shifted[k] = std::max(holder.shifted[k], shifted[k]);
                 }
             }
 }
@@ -265,6 +393,7 @@ bool pose_mesh(const mesh_model& of, const formats::model_motion* clips, const m
     out.pose = pose;
     out.model.closed = of.closed;
     const auto held = holders_at(rig, clips, pose);
+    const auto shapes = shapes_in(rig, clips, pose);
     // Where each way of being held takes a point.
     std::vector<mover> ways(rig.from.size() - 1);
     for (std::size_t w = 0; w < ways.size(); ++w) {
@@ -288,21 +417,27 @@ bool pose_mesh(const mesh_model& of, const formats::model_motion* clips, const m
     out.moved.assign(of.parts.size(), false);
     const auto pose_part = [&](const mesh_model::part& from, mesh_model::part& to, bool as_it_was) {
         bool moved = false;
-        if (as_it_was && from.holds.empty() &&
+        const bool shaped = shapes.any() && !from.shifts.empty();
+        if (as_it_was && !shaped && from.holds.empty() &&
             (from.hold == mesh_model::not_held || ways[from.hold].still))
             return false;
         if (to.points.size() != from.points.size())
             to.points = from.points;
         for (std::size_t i = 0; i < from.points.size(); ++i) {
             const auto way = way_held(from, i);
-            const auto& p = from.points[i];
             auto& q = to.points[i];
-            if (way == mesh_model::not_held || ways[way].still) {
-                q = p;
+            const bool shifts = shaped && from.shifts[i] != mesh_model::not_held;
+            const bool still = way == mesh_model::not_held || ways[way].still;
+            if (still && !shifts) {
+                q = from.points[i];
                 continue;
             }
             moved = true;
-            const auto& by = ways[way];
+            const auto p =
+                shifts ? in_shapes(from.points[i], rig, from.shifts[i], shapes) : from.points[i];
+            static constexpr mover as_it_is{{1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0},
+                                            {1, 0, 0, 0, 1, 0, 0, 0, 1}};
+            const auto& by = still ? as_it_is : ways[way];
             const auto at = moved_to(by, {p.x, p.y, p.z});
             q.x = at[0], q.y = at[1], q.z = at[2];
             const auto& n = by.n;
@@ -352,16 +487,19 @@ posed_box(const mesh_model& of, const formats::model_motion* clips, const model_
     mesh_model::mesh_box out;
     bool any = false;
     const auto held = holders_at(*of.rig, clips, pose);
+    const float most = shapes_in(*of.rig, clips, pose).most;
     for (std::size_t h = 0; h < held.size(); ++h) {
         const auto& holder = of.rig->holders[h];
         if (!holder.any)
             continue;
         const auto by = mover_of(held[h].first);
+        const auto reach = [&](int high, std::size_t k) {
+            const float more = most * holder.shifted[k];
+            return high ? holder.hi[k] + more : holder.lo[k] - more;
+        };
         for (int corner = 0; corner < 8; ++corner)
             grow(out.lo, out.hi, any,
-                 moved_to(by, {(corner & 1 ? holder.hi : holder.lo)[0],
-                               (corner & 2 ? holder.hi : holder.lo)[1],
-                               (corner & 4 ? holder.hi : holder.lo)[2]}));
+                 moved_to(by, {reach(corner & 1, 0), reach(corner & 2, 1), reach(corner & 4, 2)}));
     }
     // (What nothing holds is where the file leaves it.)
     for (const auto* parts : {&of.parts, &of.panes})

@@ -313,6 +313,7 @@ A body:
 | `radius` | whole units | the mesh's |
 | `eye` | where a pilot's eye is in it, `[x, y, z]` whole units from its centre along its own axes (right, ahead, up) | the cockpit layout's `eye` for the player's ship, its centre for the others |
 | `animate` | a [clip of its model](#models-that-move) it plays from the scene's start: `{"clip": "Walk", "loop": true, "speed": 100, "start": 0, "blend": 20}`, only `clip` needed (`format = 13`) | none: it stands as its file leaves it |
+| `expression` | the look of its model's [face](#faces) from the scene's start, as `"happy"` (`format = 13`) | none |
 | `held` | the part of another body's model that [holds it](#held-by-a-part-of-a-model) from the scene's start: `{"by": "crew", "part": "hand_r", "offset": [0, 2, 0], "turn": [0, 90, 0]}`, `by` (the other body's id) and `part` needed (`format = 13`). Its `at` and `turn` are not used then | none |
 
 The player's ship (the first ship whose owner is `"player"`) is body 0, as in a fight; the others are from 2 on.
@@ -490,6 +491,8 @@ of it.
 | `b:turn_part(part, {to = {heading, pitch, roll}, ticks = n, ease = e})` | turns the named part about its own origin, the way a body is turned, in whole degrees of the model's axes, from where it has come to. `{0, 0, 0}` is as the file or the clip has it |
 | `b:turn_part(part, {dps = {a, b, c}})` | turns it on by so many degrees a second, until another turn |
 | `b:slide_part(part, {to = {right, ahead, up}, ticks = n, ease = e})` | slides it so many units of the scene from where the file or the clip has it, along the model's axes; parts of a unit are allowed |
+| `b:express(name, {level = 100, ticks = 0, ease = e})` | the face of the body's model comes to an [expression](#faces), or to `level` per cent of it, in `ticks`; `false` in place of the name for none |
+| `b:shape(name, level, {ticks = 0, ease = e})` | one shape of the face comes to `level` per cent and the others stay as they are |
 | `s.wait_part(b, part)` | waits until the part's turn and slide have ended (an error for one that turns on and on) |
 
 ```lua
@@ -593,6 +596,46 @@ out. How a part's axes lie depends on who made the model: try the turns in stars
   (`b:place{at = ...}`), where it is to lie.
 - When the body that holds it goes, it stays where that one was.
 
+#### Faces
+
+A `.glb` model may hold **shapes**: further places for the points of a mesh, a smile, a shut eye, an open mouth. The
+glTF format calls them morph targets, and Blender calls them shape keys. Nothing has to be written for them: a clip that
+moves them plays as any clip does (eyes that blink as a character stands), and `b:shape("smile", 100)` gives one of them
+to the face. What a script gives comes on top of the clip's, and a shape goes no farther than its whole unless the clip
+or the level by itself does.
+
+The list of the models may make **expressions** of the shapes, each in whole per cent, so that scripts need not know how
+a face was made:
+
+```json
+{"meshes": [{"name": "officer", "file": "officer.glb", "scale": 24, "radius": 42,
+             "expressions": {"happy": {"smile": 80, "eyes_smile": 70}, "worried": {"frown": 100, "eyes_wide": 30}},
+             "mouth": {"open": "mouth_open", "round": "mouth_round", "level": 70}}]}
+```
+
+```lua
+officer:express("happy", { ticks = 20, ease = "in_out" })
+s.say{ speaker = "Officer", text = "Good morning!", body = officer, letters_per_second = 24, key = true }
+officer:express(false, { ticks = 20 })
+```
+
+- `b:express` takes the name of an expression, or that of a shape, which then is an expression by itself. An expression
+  takes the place of the one before, and of what `b:shape` gave.
+- **The mouth moves by itself** while the body says a line (`body` in `s.say` and `s.choice`): it opens for the vowels,
+  closes for a pause and for the letters said with the lips, and is shut when the line ends, is taken away, or is shown
+  whole by a key. It goes by the letters as they are typed out or, where the words are there at once, by fifteen letters
+  a second. The same line moves it in the same way every time. It does not listen to a voice.
+- `mouth` says what a model speaks with. `open`, `wide` and `round` name shapes (for "ah", "ee" and "oh"); only one is
+  needed. A model with no such shapes may have a jaw: `{"jaw": "jaw", "turn": [0, -15, 0]}` names a part and how it is
+  turned when the mouth is wide open (heading, pitch and roll). `level` is how far the mouth opens, 0 to 1000 per cent.
+- Without `mouth` it is looked for by name, whatever the case and the signs between: a shape `mouth open`, `jaw open` or
+  `viseme aa` to open it, `mouth wide` or `viseme e`, `mouth round` or `viseme o`, and, where no shape opens it, a part
+  `jaw`. A model that has none of them speaks with its mouth shut.
+- A shape or a part that the list names and the model has not is left out, and `starspeed-pack check` reports it.
+- A mesh and its coarser forms have shapes of their own. A form without them keeps its face still, which is not seen
+  from so far off.
+- Shapes cost only what they move: a face of a thousand points adds little to a model that plays a clip.
+
 ### Movements and timelines
 
 `require("starspeed.movements")` gives the movements a body can be given by name, and
@@ -608,7 +651,7 @@ the scene from a set file's keys, and `camera.pass(records, ticks, ease)` cuts t
 in turn over `ticks`.
 
 `require("starspeed.timeline")` plays a scene written as a table of clips on beats (movements, camera shots, sounds,
-music, [clips of models](#models-that-move) and patterns of them), which is what the studio writes; the module's first
+music, [clips of models](#models-that-move), [expressions](#faces) and patterns of them), which is what the studio writes; the module's first
 lines say the table's form. Its
 times are turned into ticks from the scene's start, so that nothing drifts.
 
@@ -858,9 +901,9 @@ the game keeps depends on them, and with the sound off nothing plays.
 
 | Call | What it does |
 |---|---|
-| `s.say{text, speaker, box, ticks, key}` | puts `text` in a words box, in place of what the box said; `speaker`, a name over the words (none: no line for it); `box`, the box (below); `ticks`, how long they stay (0, the default: until `s.unsay`, or other words in that box); with `key = true` the function waits for a key, and the words go with it (with `ticks` too, it waits that long at most): it gives back `true` where a key came, `false` where the ticks ran out |
+| `s.say{text, speaker, box, ticks, key, body, letters_per_second}` | puts `text` in a words box, in place of what the box said; `speaker`, a name over the words (none: no line for it); `box`, the box (below); `ticks`, how long they stay (0, the default: until `s.unsay`, or other words in that box); with `key = true` the function waits for a key, and the words go with it (with `ticks` too, it waits that long at most): it gives back `true` where a key came, `false` where the ticks ran out. `body`, the body that says it: the [mouth](#faces) of its model moves. `letters_per_second`, 1 to 1000: the words are typed out so fast (0, the default: they are all there at once); a key pressed meanwhile shows them all, and the next goes on. Both need `format = 13` |
 | `s.unsay(box)` | takes away what the box says (`"words"` by default) |
-| `s.choice{words, speaker, box, answers, default, timeout, name}` | puts up the answers and waits for one: it gives back the answer's number in the list (from 1). `words` and `speaker`, a question in the `words` box, taken away with the choice; `answers`, a list of words, or of `{text = ..., shown = true or false}` (an answer not shown is not offered: the numbers are still the list's); `default`, needed, the number of an answer that is shown, taken by Escape and by the timeout (and chosen as the choice comes up); `timeout`, ticks after which the default is taken (0, the default: none, the choice waits for ever); `box`, the box (below); `name`, the choice's name in `scene3d_choice` (1 to 24 lower case letters, digits and `_`; none: its number in the playing) |
+| `s.choice{words, speaker, box, answers, default, timeout, name, body, letters_per_second}` | puts up the answers and waits for one: it gives back the answer's number in the list (from 1). `words` and `speaker`, a question in the `words` box, taken away with the choice; `answers`, a list of words, or of `{text = ..., shown = true or false}` (an answer not shown is not offered: the numbers are still the list's); `default`, needed, the number of an answer that is shown, taken by Escape and by the timeout (and chosen as the choice comes up); `timeout`, ticks after which the default is taken (0, the default: none, the choice waits for ever); `box`, the box (below); `name`, the choice's name in `scene3d_choice` (1 to 24 lower case letters, digits and `_`; none: its number in the playing); `body` and `letters_per_second`, as in `s.say`, for the question |
 | `s.wait_key{ticks}` | waits for a key, `ticks` at most (left out: for ever); gives back `true` where a key came, `false` where the ticks ran out |
 
 The words, the answers and the question are text a script builds as it likes: `("Debt stands at %d"):format(n)`.

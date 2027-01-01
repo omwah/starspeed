@@ -1,6 +1,7 @@
 // starspeed-studio's list of everything a pack has: what is on it, what names what, the stars kept
 // outside the pack, and what is let go on a timeline.
 #include "studio/core/commands.h"
+#include "studio/core/looks.h"
 #include "studio/core/project.h"
 #include "studio/core/resources.h"
 #include "studio/core/timeline_script.h"
@@ -308,6 +309,43 @@ TEST(StudioDrop, WhatATimelineCannotPlayIsRefusedInWords) {
             "Give an earlier time");
     refused(on, "timeline.drop", {{"scene", "ashgate_hail"}, {"name", "sound:" + cue}, {"at", 0}},
             "no timeline");
+}
+
+TEST(StudioResources, AFaceTellsItsShapesAndItsExpressionsAreWritten) {
+    auto on = opened("resources_face", "packs/examples/small-outpost");
+    const json name{{"name", "model:ships:officer"}};
+    json shown = run(on, "resource.show", name);
+    EXPECT_NE(shown["shapes"].dump().find("\"smile\""), std::string::npos) << shown.dump(1);
+    EXPECT_TRUE(shown["expressions"].contains("happy")) << shown.dump(1);
+    EXPECT_EQ(shown["mouth"]["open"], "mouth_open") << shown.dump(1);
+    // (Where a preview of it looks: in front of the middle of the head, 24 units a metre.)
+    const auto face = studio::face_of_model(on.pack, "ships:officer");
+    ASSERT_TRUE(face);
+    EXPECT_NEAR(face->middle[0], 0, 1);
+    EXPECT_GT(face->middle[1], 0) << "the nose is ahead";
+    EXPECT_NEAR(face->middle[2], 35, 5);
+    EXPECT_LT(face->radius, 6);
+    EXPECT_FALSE(studio::face_of_model(on.pack, "ships:crate"));
+    const auto with = [&](json more) {
+        more.update(name);
+        return more;
+    };
+    run(on, "resource.expression", with({{"expression", "sly"}, {"shapes", {{"smile", 40}}}}));
+    run(on, "resource.expression", with({{"expression", "happy"}, {"shapes", nullptr}}));
+    run(on, "resource.mouth", with({{"mouth", {{"open", "grin"}}}}));
+    shown = run(on, "resource.show", name);
+    EXPECT_EQ(shown["expressions"]["sly"]["smile"], 40) << shown.dump(1);
+    EXPECT_FALSE(shown["expressions"].contains("happy")) << shown.dump(1);
+    EXPECT_EQ(shown["mouth"], json({{"open", "grin"}})) << shown.dump(1);
+    const auto says = [&](const std::string& command, json args, const std::string& words) {
+        refused(on, command, with(std::move(args)), words);
+    };
+    says("resource.expression", {{"expression", "sly"}, {"shapes", {{"smirk", 4}}}},
+         "no shape 'smirk'");
+    says("resource.expression", {{"expression", "sad"}, {"shapes", nullptr}},
+         "no expression 'sad'");
+    says("resource.mouth", {{"mouth", {{"jaw", "chin"}}}}, "no part 'chin'");
+    says("resource.mouth", {{"mouth", {{"mouth", "grin"}}}}, "'mouth' must be an object");
 }
 
 TEST(StudioResources, AModelTellsItsClipsAndParts) {

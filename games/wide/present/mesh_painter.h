@@ -75,6 +75,9 @@ struct mesh_model {
         /// or (of a mesh a skin bends) each its own, in `holds`.
         std::uint32_t hold = not_held;
         std::vector<std::uint32_t> holds;
+        /// How the shapes of the model move each of its points, in `rig` (`mesh_rig::shifts_from`),
+        /// or `not_held` for a point that none moves (empty: none moves any).
+        std::vector<std::uint32_t> shifts;
     };
     /// The box about all its points, in model space, and the radius of the sphere about the box's
     /// middle that holds them.

@@ -130,6 +130,7 @@ private:
     void moving_preview(const resource& one);
     void turning_preview(const resource& one);
     void clips_of_model(const resource& one);
+    void face_of_model(const resource& one);
     void sprite_preview(const resource& one);
     sound_player::maker made_of(const resource& one) const;
     void links(const char* heading_key, const std::vector<std::string>& ids);
@@ -161,6 +162,7 @@ private:
     nlohmann::ordered_json frames_;
     nlohmann::ordered_json moves_; ///< a model's clips and parts, as `resource.show` tells them
     double ticks_ = 0;
+    std::string look_name_; ///< the expression shown or to be saved
     sound_player player_; ///< its sound
     // the small pictures
     std::map<std::string, small_picture> small_;

@@ -7,6 +7,7 @@
 #include "games/wide/room/room_set.h"
 #include "games/wide/scene3d/scene3d_set.h"
 #include "games/wide/supply/body_layout_json.h"
+#include "games/wide/supply/mesh_content.h"
 #include "games/wide/supply/place_encounter_json.h"
 #include "studio/core/held_game.h"
 #include "studio/core/hold_slots.h"
@@ -257,6 +258,24 @@ core::result<void> judge(const file_change& change, const std::vector<maker>& ma
                 return refuse(tr("project.game_cannot_read_studio_leaves", {why->message}));
         if (const auto why = unreadable_set(path, *change.after))
             return refuse(tr("project.game_would_not_read", {why->message}));
+        return {};
+    }
+    if (path.starts_with("models/") && path.ends_with(".json")) {
+        // (The models of a set: the studio writes what their faces do, and nothing else.)
+        if (!change.before)
+            return refuse(tr("project.studio_makes_no_model_list"));
+        auto was = parse_json(*change.before), is = parse_json(*change.after);
+        if (!was || !is)
+            return refuse(tr("project.cannot_read_2"));
+        for (auto* const list : {&*was, &*is})
+            if (list->is_object() && list->contains("meshes") && list->at("meshes").is_array())
+                for (auto& mesh : list->at("meshes"))
+                    if (mesh.is_object())
+                        mesh.erase("expressions"), mesh.erase("mouth");
+        if (*was != *is)
+            return refuse(tr("project.studio_changes_only_faces"));
+        if (const auto read = games::supply::read_mesh_list_json(*change.after, path); !read)
+            return refuse(tr("project.game_would_not_read", {read.error().message}));
         return {};
     }
     if (is_data_file(path)) {

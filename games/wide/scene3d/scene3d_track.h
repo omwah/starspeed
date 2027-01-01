@@ -163,6 +163,17 @@ struct part_track {
     bool done(std::int64_t now) const { return turn.done(now) && now >= begun + ticks; }
 };
 
+/// How much more of one shape of its model's face a script gives a body than its clip does. For the
+/// picture alone.
+struct shape_track {
+    std::string shape;
+    std::int64_t from = 0, to = 0; ///< 256 to the per cent
+    std::int64_t begun = 0, ticks = 0;
+    ease how = ease::linear;
+};
+/// How much of it there is at `now` (256 to the per cent).
+std::int64_t shaped_by(const shape_track& t, std::int64_t now);
+
 /// The angles a turn or a spin has reached at `now`.
 std::array<angle, 3> turned_by(const turn_track& t, std::int64_t now, int ticks_per_second);
 /// How far the part has been slid at `now`.

@@ -8,7 +8,7 @@ target_link_libraries(starspeed_game_combat_wide PUBLIC starspeed::game_combat)
 
 # The mesh painters (software and GPU) and the truecolour presentation of the packs' games.
 add_library(starspeed_game_wide_present STATIC present/mesh_painter.cpp present/mesh_pose.cpp present/ball_picture.cpp present/particles.cpp
-    present/surface_looks.cpp)
+    present/surface_looks.cpp present/mouth_pose.cpp)
 add_library(starspeed::game_wide_present ALIAS starspeed_game_wide_present)
 target_include_directories(starspeed_game_wide_present PUBLIC ${PROJECT_SOURCE_DIR})
 target_link_libraries(starspeed_game_wide_present PUBLIC starspeed::game_present starspeed::wide_formats)

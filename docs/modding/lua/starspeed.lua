@@ -120,6 +120,18 @@ function body:turn_part(part, how) end
 ---@param how {to: number[], ticks?: integer, ease?: starspeed.ease}
 function body:slide_part(part, how) end
 
+---The face of its model comes to an expression of the model's list, or to a shape of the model as one by itself, in
+---`ticks`; with false to none. `level` is how much of it, in per cent (100). What `body:shape` gave goes.
+---@param name string|false
+---@param how? {level?: integer, ticks?: integer, ease?: starspeed.ease}
+function body:express(name, how) end
+
+---One shape (morph target) of its model's face comes to `level` per cent in `ticks`, and the others stay as they are.
+---@param name string
+---@param level integer
+---@param how? {ticks?: integer, ease?: starspeed.ease}
+function body:shape(name, level, how) end
+
 ---Turns it to face a body (following it as it moves) or a place, in `ticks`.
 ---@param how {toward: starspeed.body|string|starspeed.place, ticks?: integer}
 function body:face(how) end
@@ -242,7 +254,7 @@ function s.random(n) end
 function s.body(id) end
 
 ---Makes a body with the keys of a body of the set file.
----@param keys {id: string, model: string, kind?: "ship"|"craft"|"missile"|"shot", owner?: string, radius?: integer, at?: starspeed.place, turn?: integer[], shown?: boolean, lights?: integer, eye?: integer[], animate?: {clip: string, loop?: boolean, speed?: integer, start?: integer, blend?: integer}, held?: {by: string, part: string, offset?: number[], turn?: number[]}}
+---@param keys {id: string, model: string, kind?: "ship"|"craft"|"missile"|"shot", owner?: string, radius?: integer, at?: starspeed.place, turn?: integer[], shown?: boolean, lights?: integer, eye?: integer[], animate?: {clip: string, loop?: boolean, speed?: integer, start?: integer, blend?: integer}, expression?: string, held?: {by: string, part: string, offset?: number[], turn?: number[]}}
 ---@return starspeed.body
 function s.spawn(keys) end
 
@@ -395,7 +407,7 @@ function starspeed.register_movement(def) end
 -- Words and choices ------------------------------------------------------------------------------------------------
 
 ---Words in a box. With `key`, waits for a key and gives back whether one came.
----@param keys {text: string, speaker?: string, box?: starspeed.box, ticks?: integer, key?: boolean}
+---@param keys {text: string, speaker?: string, box?: starspeed.box, ticks?: integer, key?: boolean, body?: starspeed.body|string, letters_per_second?: integer}
 ---@return boolean?
 function s.say(keys) end
 
@@ -404,7 +416,7 @@ function s.say(keys) end
 function s.unsay(box) end
 
 ---Puts up a choice and waits for its answer: gives back the answer's number in the list (from 1).
----@param keys {answers: starspeed.answer[], default: integer, words?: string, speaker?: string, box?: starspeed.box, timeout?: integer, name?: string}
+---@param keys {answers: starspeed.answer[], default: integer, words?: string, speaker?: string, box?: starspeed.box, timeout?: integer, name?: string, body?: starspeed.body|string, letters_per_second?: integer}
 ---@return integer
 function s.choice(keys) end
 

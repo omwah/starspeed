@@ -59,7 +59,7 @@ std::string row_of(const json& clip) {
     if (kind == "move")
         return "body:" + clip.value("body", std::string());
     if (kind == "glow" || kind == "light" || kind == "particles" || kind == "blow" ||
-        kind == "animate" || kind == "hold" || kind == "blast" ||
+        kind == "animate" || kind == "express" || kind == "hold" || kind == "blast" ||
         (kind == "values" && clip.contains("body")))
         return "fx:" + clip.value("body", std::string());
     if (kind == "values")
@@ -544,6 +544,17 @@ void app::add_menu(const std::string& row, double beat) {
                     add({{"kind", "animate"}, {"body", body}, {"clip", id}, {"beats", beats}});
             ImGui::EndMenu();
         }
+        if (const auto looks = expressions_of_body(body);
+            !looks.empty() && ImGui::BeginMenu(tr("add.express").c_str())) {
+            for (const auto& id : looks)
+                if (ImGui::MenuItem(id.c_str()))
+                    add({{"kind", "express"},
+                         {"body", body},
+                         {"expression", id},
+                         {"beats", beats},
+                         {"blend", 0.5}});
+            ImGui::EndMenu();
+        }
         // (Held by a part of another body whose model has any.)
         if (const auto holders = holders_of(body);
             !holders.empty() && ImGui::BeginMenu(tr("add.hold").c_str())) {
@@ -885,6 +896,7 @@ void app::timeline_playlist() {
             label = kind == "light"       ? clip.value("light", std::string())
                     : kind == "particles" ? clip.value("emitter", std::string())
                     : kind == "animate"   ? clip.value("clip", std::string())
+                    : kind == "express"   ? clip.value("expression", std::string())
                     : kind == "hold"
                         ? clip.value("by", std::string()) + ": " + clip.value("part", std::string())
                         : tr("label." + kind);
@@ -1130,7 +1142,7 @@ void app::clip_inspector() {
                             &over_time))
             values["beats"] = over_time ? json(1) : json();
     }
-    if (kind == "light" || kind == "animate") {
+    if (kind == "light" || kind == "animate" || kind == "express") {
         bool goes_back = clip.contains("beats");
         if (ImGui::Checkbox(tr("clip.goes_back").c_str(), &goes_back)) {
             // (Long enough for its fade.)
@@ -1438,12 +1450,19 @@ void app::other_clip_fields(const json& clip, json& values) const {
         if (whole_number_field(tr(label).c_str(), now))
             values[key] = now;
     };
+    // Whose mouth moves for the words, and how fast they are typed out.
+    const auto spoken = [&] {
+        pick("body", "clip.spoken_by", ids("bodies"), "", true, "clip.nobody");
+        whole("letters_per_second", "clip.letters_per_second", 0);
+    };
     if (kind == "words") {
         text("text", "clip.words", true, false);
         text("speaker", "clip.speaker", false, true);
+        spoken();
     } else if (kind == "choice") {
         text("words", "clip.question", true, true);
         text("speaker", "clip.speaker", false, true);
+        spoken();
         std::string lines;
         for (const auto& answer : clip.value("answers", json::array()))
             lines += (lines.empty() ? "" : "\n") + answer.get<std::string>();
@@ -1539,6 +1558,28 @@ void app::other_clip_fields(const json& clip, json& values) const {
         if (ImGui::Checkbox(tr("clip.loop").c_str(), &loop))
             values["loop"] = loop ? json(true) : json();
         whole("speed", "clip.speed", 100);
+        json blend = clip.value("blend", 0.0);
+        if (beats_field(tr("clip.blend").c_str(), blend))
+            values["blend"] = blend.get<double>() > 0 ? blend : json();
+    } else if (kind == "express") {
+        // An expression of the face of a body whose model has any.
+        std::vector<std::pair<std::string, std::string>> bodies, looks;
+        for (const auto& [id, words] : ids("bodies"))
+            if (!expressions_of_body(id).empty())
+                bodies.emplace_back(id, words);
+        std::string body = clip.value("body", std::string());
+        for (const auto& id : expressions_of_body(body))
+            looks.emplace_back(id, id);
+        std::string look = clip.value("expression", std::string());
+        if (choice_field(tr("clip.body").c_str(), body, bodies)) {
+            values["body"] = body;
+            const auto there = expressions_of_body(body);
+            if (std::ranges::find(there, look) == there.end())
+                values["expression"] = there.front();
+        }
+        if (choice_field(tr("clip.expression").c_str(), look, looks))
+            values["expression"] = look;
+        whole("level", "clip.level", 100);
         json blend = clip.value("blend", 0.0);
         if (beats_field(tr("clip.blend").c_str(), blend))
             values["blend"] = blend.get<double>() > 0 ? blend : json();

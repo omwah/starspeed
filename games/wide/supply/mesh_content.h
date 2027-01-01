@@ -64,6 +64,10 @@ struct mesh_entry {
     /// Files of clips it plays beside its own (plain names, `.glb`), made for the same skeleton. Of
     /// two clips of a name, its own goes first, and then the file named first.
     std::vector<std::string> clips{};
+    /// The looks of its face, by their names.
+    std::vector<face_expression> expressions{};
+    /// Its mouth (none given: found by the names of its shapes and parts, `mouth_by_names`).
+    std::optional<model_mouth> mouth{};
 };
 
 /// How the lamps of a set's meshes glow: how strongly and how far (`look`), and whether one glow
@@ -93,8 +97,10 @@ struct mesh_list {
 /// `scale` (above 0, at most 1000) may be left out (1); so may a mesh's `decal_gap` (0 to 1, in
 /// the file's own units: 0, the default, raises no face), its `closed` (false), its `ball` and its
 /// `levels` (at most `mesh_levels_most`, each `{"file": "hull_far.glb", "under": 40}` with `under`
-/// 1 to 100000 and less than the one before), and its `clips` (names of `.glb` files). `marks`, by
-/// a
+/// 1 to 100000 and less than the one before), its `clips` (names of `.glb` files), its
+/// `expressions` (`{"happy": {"smile": 100, "brows_up": 40}}`, shapes of the model in per cent) and
+/// its `mouth` (`open`, `wide` and `round`, shapes of the model; `jaw`, a part of it, with `turn`;
+/// `level`, 0 to 1000 per cent). `marks`, by a
 /// `.glb` file and a clip in it, is a list of moments: `at` (seconds from the clip's start), `name`
 /// and, where it is heard, `sound` (a cue). `lamp_glow` may be left out, and each of its keys:
 /// `strength` (0 to 100 per cent of the glow's weight, 100), `reach` (10 to 400 per cent of its
@@ -111,6 +117,12 @@ constexpr double farthest_point = 1e12;
 /// The model in the glTF file `file`, which its list scales by `scale`: refused as `decode_gltf`
 /// refuses it, and where a point then lies past `farthest_point`.
 core::result<formats::gltf_model> read_mesh_file(std::span<const std::uint8_t> file, float scale);
+
+/// The mouth of a model whose list tells of none: of its `shapes`, the first whose name, without
+/// its case and signs, is one that tools give the shapes of speech ("mouthOpen", "jawOpen",
+/// "viseme_aa"), and where it has none to open, a part called "jaw".
+model_mouth mouth_by_names(const std::vector<std::string>& shapes,
+                           const std::vector<std::string>& parts);
 
 /// What of a model can be moved, from its `.glb` file with its points times `scale`: read without
 /// its meshes and pictures.

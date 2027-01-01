@@ -4,6 +4,7 @@
 
 #include "core/sha256.h"
 #include "games/wide/pack/pack_manifest.h"
+#include "games/wide/scene3d/scene3d_director.h"
 #include "games/wide/scene3d/scene3d_hold.h"
 #include "games/wide/scene3d/scene3d_set.h"
 #include "studio/core/command_table.h"
@@ -293,14 +294,17 @@ const std::vector<std::string>* keys_of_kind(const std::string& kind) {
         {"cockpit", {"cockpit", "hud"}},
         {"sound", {"beats", "cue", "fade_in", "fade_out", "row"}},
         {"music", {"beats", "cue", "fade_in", "fade_out", "row"}},
-        {"words", {"beats", "text", "speaker"}},
-        {"choice", {"answers", "default", "words", "speaker", "name", "timeout"}},
+        {"words", {"beats", "text", "speaker", "body", "letters_per_second"}},
+        {"choice",
+         {"answers", "default", "words", "speaker", "name", "timeout", "body",
+          "letters_per_second"}},
         {"fade", {"beats", "fade", "to"}},
         {"values", {"beats", "cockpit", "body", "values"}},
         {"glow", {"beats", "body", "level"}},
         {"light", {"beats", "body", "light", "level", "fade_in", "fade_out"}},
         {"particles", {"beats", "body", "emitter", "level"}},
         {"animate", {"beats", "body", "clip", "loop", "speed", "blend"}},
+        {"express", {"beats", "body", "expression", "level", "blend"}},
         {"hold", {"body", "by", "part", "offset", "turn"}},
         {"end", {}},
         {"drive", {"beats", "level", "ease", "along"}},
@@ -375,7 +379,7 @@ core::result<void> judge_types(const std::string& who, const json& clip) {
         {"cue", "music.title"}, {"from", "tug"},
         {"along", "tug"},       {"light", "work"},
         {"clip", "Walk"},       {"by", "crew"},
-        {"part", "hand_r"}};
+        {"part", "hand_r"},     {"expression", "happy"}};
     for (const auto& [key, example] : texts)
         if (clip.contains(key) && !clip[key].is_string())
             return refuse(tr("timeline.must_text", {who, key, example}));
@@ -570,6 +574,55 @@ core::result<void> judge_animation(const world& w, const std::string& who, const
     return {};
 }
 
+/// The expression of its body's model that an "express" clip gives its face.
+core::result<void> judge_expression(const world& w, const std::string& who, const json& clip) {
+    if (std::ranges::find(w.clips_before, clip) != w.clips_before.end())
+        return {}; // (as an emitter's)
+    if (auto ok = judge_body(w, who, clip, "body"); !ok)
+        return ok;
+    const std::string body = clip["body"].get<std::string>();
+    const auto found =
+        std::ranges::find_if(w.set.bodies, [&](const auto& b) { return b.id == body; });
+    if (found == w.set.bodies.end())
+        return refuse(tr("timeline.system_body_has_no_face", {who, body}));
+    const std::string model = found->set + ":" + found->entry;
+    const auto moves = w.moves.find(model);
+    if (moves == w.moves.end())
+        return {};
+    if (!moves->second)
+        return std::unexpected(moves->second.error());
+    const std::string name = clip.value("expression", std::string());
+    if (!moves->second->has(games::supply::moved_kind::expression, name))
+        return refuse(
+            who + ": " +
+            s3::not_of_model(*moves->second, model, name, games::supply::moved_kind::expression) +
+            ".");
+    if (clip.contains("level"))
+        if (auto ok = judge_whole(who, clip["level"], "level", -100000, 100000); !ok)
+            return ok;
+    if (w.format < games::pack::animation_format)
+        return refuse(
+            tr("timeline.faces_need_format", {who, std::to_string(games::pack::animation_format)}));
+    return {};
+}
+
+/// The body that says a clip's words, and how fast they are typed out.
+core::result<void> judge_spoken(const world& w, const std::string& who, const json& clip) {
+    if (!clip.contains("body") && !clip.contains("letters_per_second"))
+        return {};
+    if (clip.contains("body"))
+        if (auto ok = judge_body(w, who, clip, "body"); !ok)
+            return ok;
+    if (clip.contains("letters_per_second"))
+        if (auto ok = judge_whole(who, clip["letters_per_second"], "letters_per_second", 0, 1000);
+            !ok)
+            return ok;
+    if (w.format < games::pack::animation_format)
+        return refuse(
+            tr("timeline.faces_need_format", {who, std::to_string(games::pack::animation_format)}));
+    return {};
+}
+
 /// Which part of which other body's model a "hold" clip has the body held by.
 core::result<void> judge_hold(const world& w, const std::string& who, const json& clip) {
     if (std::ranges::find(w.clips_before, clip) != w.clips_before.end())
@@ -755,7 +808,9 @@ core::result<void> judge_clip(const world& w, const json& timeline, const json& 
     if (kind == "words") {
         if (auto ok = judge_text(who, clip, "text", true); !ok)
             return ok;
-        return judge_text(who, clip, "speaker", false);
+        if (auto ok = judge_text(who, clip, "speaker", false); !ok)
+            return ok;
+        return judge_spoken(w, who, clip);
     }
     if (kind == "choice") {
         const json answers = clip.value("answers", json::array());
@@ -775,7 +830,7 @@ core::result<void> judge_clip(const world& w, const json& timeline, const json& 
         if (clip.contains("name") &&
             (!clip["name"].is_string() || !s3::scene_name(clip["name"].get<std::string>())))
             return refuse(tr("timeline.name_must_1_24_lower", {who}));
-        return {};
+        return judge_spoken(w, who, clip);
     }
     if (kind == "fade") {
         if (auto ok = judge_word(who, clip, "fade", {"in", "out"}); !ok)
@@ -795,6 +850,8 @@ core::result<void> judge_clip(const world& w, const json& timeline, const json& 
         return judge_emitter(w, who, clip);
     if (kind == "animate")
         return judge_animation(w, who, clip);
+    if (kind == "express")
+        return judge_expression(w, who, clip);
     if (kind == "hold")
         return judge_hold(w, who, clip);
     if (kind == "drive") {
@@ -930,6 +987,8 @@ core::result<void> judge_overlaps(const json& timeline) {
                          {a["emitter"].get<std::string>(), a["body"].get<std::string>()});
             else if (kind == "animate" && a["body"] == b["body"] && together)
                 why = tr("timeline.model_would_play_two_clips", {a["body"].get<std::string>()});
+            else if (kind == "express" && a["body"] == b["body"] && together)
+                why = tr("timeline.face_would_come_to_two", {a["body"].get<std::string>()});
             else if (kind == "hold" && a["body"] == b["body"] && together)
                 why = tr("timeline.body_would_be_held_twice", {a["body"].get<std::string>()});
             else if (kind == "drive" && !begins && (across || together))
@@ -982,6 +1041,7 @@ core::result<world> world_of(const project& pack, const std::string& scene) {
                 for (const auto& clip : clips)
                     if (clip.is_object() && (clip.value("kind", json()) == "particles" ||
                                              clip.value("kind", json()) == "animate" ||
+                                             clip.value("kind", json()) == "express" ||
                                              clip.value("kind", json()) == "hold"))
                         w.clips_before.push_back(clip);
             };
@@ -1091,13 +1151,16 @@ core::result<std::pair<json*, std::size_t>> find_clip(json& timeline, std::int64
 /// A clip as it is written: its keys in one order, whole beats as whole numbers.
 json tidy(const json& clip) {
     json out = json::object();
-    for (const char* key :
-         {"id",      "at",       "beats",   "over",     "kind",   "title",  "note",    "when",
-          "body",    "movement", "version", "params",   "camera", "blend",  "cockpit", "hud",
-          "cue",     "light",    "fade_in", "fade_out", "row",    "text",   "speaker", "words",
-          "answers", "default",  "name",    "timeout",  "fade",   "to",     "values",  "level",
-          "ease",    "along",    "weapon",  "result",   "from",   "damage", "amount",  "pattern",
-          "emitter", "clip",     "loop",    "speed",    "by",     "part",   "offset",  "turn"})
+    for (const char* key : {"id",      "at",     "beats",   "over",       "kind",
+                            "title",   "note",   "when",    "body",       "movement",
+                            "version", "params", "camera",  "blend",      "cockpit",
+                            "hud",     "cue",    "light",   "fade_in",    "fade_out",
+                            "row",     "text",   "speaker", "words",      "answers",
+                            "default", "name",   "timeout", "fade",       "to",
+                            "values",  "level",  "ease",    "along",      "weapon",
+                            "result",  "from",   "damage",  "amount",     "pattern",
+                            "emitter", "clip",   "loop",    "speed",      "by",
+                            "part",    "offset", "turn",    "expression", "letters_per_second"})
         if (clip.contains(key) && !clip[key].is_null()) {
             const json& v = clip[key];
             const std::string_view name = key;

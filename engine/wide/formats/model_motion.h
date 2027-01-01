@@ -1,6 +1,7 @@
 #pragma once
-// What moves in a 3D model: its tree of parts (glTF's nodes), its skins and its clips, and the
-// place of each part at a moment of a clip, or of several mixed.
+// What moves in a 3D model: its tree of parts (glTF's nodes), its skins, the shapes its meshes can
+// take and its clips, and the place and the shapes of each part at a moment of a clip, or of
+// several mixed.
 
 #include "core/error.h"
 
@@ -43,6 +44,10 @@ struct motion_node {
     std::array<double, 3> size{1, 1, 1};
     /// Where the file gives the part's place as a whole matrix, that: a clip cannot move it.
     std::optional<affine> whole;
+    /// The shapes the points of its mesh can take (glTF's morph targets), by their names, and how
+    /// much of each the file leaves it in: 1 is the whole of a shape.
+    std::vector<std::string> shapes;
+    std::vector<double> levels; ///< one to a shape
 };
 
 /// The joints that bend a mesh, and what takes the mesh, as it was bound, to each joint's own
@@ -54,15 +59,17 @@ struct motion_skin {
 
 /// What a clip does to one thing of one part.
 struct motion_channel {
-    enum class of : std::uint8_t { place, turn, size };
+    enum class of : std::uint8_t { place, turn, size, shapes };
     enum class way : std::uint8_t { line, step, curve };
     int node = -1;
     of what = of::place;
     way between = way::line;
     std::vector<float> times; ///< in seconds, never falling
-    /// Three numbers a time (four of a turn), or three times as many of a curve (the slope in, the
-    /// value, the slope out).
+    /// Three numbers a time (four of a turn, one to each of `shapes` of shapes), or three times as
+    /// many of a curve (the slope in, the value, the slope out).
     std::vector<float> values;
+    /// Of shapes: which of the part's (`motion_node::shapes`) each number is of.
+    std::vector<int> shapes;
 };
 
 /// A movement of the model the file names.
@@ -98,7 +105,7 @@ struct part_change {
 struct shared_clips {
     std::vector<motion_clip> clips;
     /// The parts the clips move that the other model has not, each the end of a limb (a finger, the
-    /// place of a tool): nothing is moved for them.
+    /// place of a tool): nothing is moved for them. So too the shapes it has not on that part.
     std::vector<std::string> lacking;
 };
 
@@ -133,5 +140,11 @@ struct clip_moment {
 std::vector<affine> places_at(const model_motion& model, std::span<const clip_moment> moments,
                               std::span<const part_change> changes = {},
                               const model_motion* names = nullptr);
+
+/// How much of each of its shapes each part is in then, mixed the same way (a shape of another
+/// model's clip goes by its part's name and its own).
+std::vector<std::vector<double>> shapes_at(const model_motion& model,
+                                           std::span<const clip_moment> moments,
+                                           const model_motion* names = nullptr);
 
 } // namespace starspeed::formats

@@ -1,6 +1,7 @@
 #pragma once
-/// Posing the meshes of a model: each point is taken from where the file leaves it to where the
-/// parts and joints that hold it are at a moment of a clip. It is done on the processor, for both
+/// Posing the meshes of a model: each point is moved by the shapes its mesh takes, and then taken
+/// from where the file leaves it to where the parts and joints that hold it are at a moment of a
+/// clip. It is done on the processor, for both
 /// painters.
 
 #include "games/common/present/model_pose.h"
@@ -33,6 +34,8 @@ struct mesh_rig {
         /// The box about the points it holds, in the model's own units.
         std::array<float, 3> lo{}, hi{};
         bool any = false;
+        /// The farthest the whole of all the shapes together takes any of them along each axis.
+        std::array<float, 3> shifted{};
     };
     std::vector<holder> holders;
     /// How much of a point a holder has.
@@ -46,10 +49,29 @@ struct mesh_rig {
     std::vector<std::uint32_t> from{0};
     std::vector<pull> pulls;
 
+    /// A shape the points of a part's mesh can take: in `motion_node::shapes` of the part.
+    struct shape {
+        int node = -1, number = -1;
+    };
+    std::vector<shape> shapes;
+    /// How far the whole of a shape moves a point and tips its normal, in the model's own units.
+    struct shift {
+        std::uint32_t shape = 0; ///< in `shapes`
+        std::array<float, 3> by{}, tip{};
+    };
+    /// What the shapes do to the points they move (`mesh_model::part::shifts`): to one of them
+    /// `shifts[shifts_from[n]]` up to, not with, `shifts[shifts_from[n + 1]]`.
+    std::vector<std::uint32_t> shifts_from{0};
+    std::vector<shift> shifts;
+
     /// Adds a way of being held, and returns its number.
     std::uint32_t add(std::span<const pull> held);
     /// The way a point halfway between two held as `a` and `b` is held.
     std::uint32_t between(std::uint32_t a, std::uint32_t b);
+    /// Adds what the shapes do to a point, and returns its number; and to a point halfway between
+    /// two (either may be `not_held`).
+    std::uint32_t add_shifts(std::span<const shift> of);
+    std::uint32_t shifted_between(std::uint32_t a, std::uint32_t b);
 };
 
 /// Gives `out`, made from `model` with each of its meshes a part (the first `out.parts` in order)

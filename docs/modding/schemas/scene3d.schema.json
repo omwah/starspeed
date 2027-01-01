@@ -141,6 +141,7 @@
             "blend": {"description": "How many ticks it takes to go over to the clip from how the model stands at rest (default 0: at once).", "type": "integer", "minimum": 0}
           }
         },
+        "expression": {"description": "The look of its model's face from the scene's start: one of the expressions in the model's list, or a shape of the model. Pack format 13 brought it.", "type": "string", "minLength": 1},
         "held": {
           "description": "The part of another body's model that holds it from the scene's start: it goes and turns with the part. Pack format 13 brought it.",
           "type": "object",

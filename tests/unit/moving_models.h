@@ -130,6 +130,41 @@ inline glb_maker gate_maker() {
     return m;
 }
 
+/// A face: a box from -1 to 1 ("head", three up) with the shapes "mouth_open" (its four lowest
+/// points a unit down) and "smile" (all of it two to the right), each so much of it at rest, a box
+/// below it on the part "jaw", and the clip "grin" (none to the whole of "smile" in one second).
+inline glb_maker face_maker(float open = 0, float smile = 0) {
+    glb_maker m;
+    const auto face = m.box({-1, -1, -1}, {1, 1, 1}), jaw = m.box({-1, -1, 0}, {1, 0, 2});
+    std::vector<float> down, right;
+    for (int i = 0; i < 8; ++i) {
+        down.insert(down.end(), {0, i >> 1 & 1 ? 0.f : -1.f, 0});
+        right.insert(right.end(), {2, 0, 0});
+    }
+    const int fallen = m.floats(down, 3), moved = m.floats(right, 3);
+    m.json["meshes"] = {
+        {{"name", "face"},
+         {"weights", {open, smile}},
+         {"extras", {{"targetNames", {"mouth_open", "smile"}}}},
+         {"primitives",
+          {{{"attributes", {{"POSITION", face.first}}},
+            {"indices", face.second},
+            {"targets", {{{"POSITION", fallen}}, {{"POSITION", moved}}}}}}}},
+        {{"name", "jaw"},
+         {"primitives", {{{"attributes", {{"POSITION", jaw.first}}}, {"indices", jaw.second}}}}}};
+    m.json["nodes"] = nlohmann::json::parse(
+        R"([{"name":"head","mesh":0,"children":[1],"translation":[0,3,0]},
+            {"name":"jaw","mesh":1,"translation":[0,-1,0]}])");
+    m.json["scenes"] = {{{"nodes", {0}}}};
+    m.json["scene"] = 0;
+    const int times = m.floats({0, 1}, 1), levels = m.floats({0, 0, 0, 1}, 1);
+    m.json["animations"] = {
+        {{"name", "grin"},
+         {"samplers", {{{"input", times}, {"output", levels}}}},
+         {"channels", {{{"sampler", 0}, {"target", {{"node", 0}, {"path", "weights"}}}}}}}};
+    return m;
+}
+
 /// An arm: a beam from y = 0 to 8 bent by two joints, "shoulder" at its foot and "elbow" half way
 /// up (the foot is the shoulder's, the top the elbow's, the middle half each), with the clip "bend"
 /// (the elbow a quarter turn about z in one second).
