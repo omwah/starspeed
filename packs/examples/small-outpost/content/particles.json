@@ -1,6 +1,6 @@
 {
-  "weld_sparks": {"shape": "streak", "colours": [[236, 246, 255], [255, 206, 120]], "size": [0.5, 0.3], "length": 5,
-                  "life": 0.35, "speed": [30, 90], "spread": 50, "rate": 40, "gusts": 3},
-  "hammer_sparks": {"shape": "streak", "colours": [[255, 240, 200], [255, 170, 80]], "size": [0.5, 0.3], "length": 4,
-                    "life": 0.3, "speed": [30, 80], "spread": 70, "rate": 120}
+  "weld_sparks": {"shape": "streak", "colours": [[236, 246, 255], [255, 206, 120]], "size": [0.25, 0.15], "length": 2.5,
+                  "life": 0.35, "speed": [15, 45], "spread": 50, "rate": 40, "gusts": 3},
+  "hammer_sparks": {"shape": "streak", "colours": [[255, 240, 200], [255, 170, 80]], "size": [0.25, 0.15], "length": 2,
+                    "life": 0.3, "speed": [15, 40], "spread": 70, "rate": 120}
 }

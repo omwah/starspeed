@@ -35,7 +35,7 @@ RULES = [
     ("audio/LICENSE-impact-sounds.txt", IMPACT, None, [], "CC0-1.0", None),
     ("audio/LICENSE-sci-fi-sounds.txt", SCI_FI, None, [], "CC0-1.0", None),
     ("pictures/title.png", "starspeed", "starspeed --data packs/examples/small-outpost --scene3d outpost "
-     "--video title.png --shot-tick 200", [], "CC0-1.0", "the scene itself, made smaller"),
+     "--video title.png --shot-tick 250", [], "CC0-1.0", "the scene itself, made smaller"),
     ("pictures/hangar.png", "tools/room.py", "python3 tools/room.py", [], "CC0-1.0", None),
     ("pictures/bay.png", "tools/bay.py", "blender -b --factory-startup --python tools/bay.py",
      ["models/base_airlock.glb", "models/cargo_crate.glb", "models/repair_bot.glb"], "CC0-1.0", None),

@@ -18,13 +18,17 @@ TO = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "
 # The shapes that are kept, and what they are called in the game.
 SHAPES = {"Mouth_Open": "mouth_open", "Mouth_Oh": "mouth_round", "Mouth_Smile_01": "smile", "Mouth_Smile_02": "grin",
           "Mouth_Sad_01": "frown", "LeftEye_Close": "blink_left", "RightEye_Close": "blink_right",
-          "Eyes_Surprised_01": "eyes_wide", "Eyes_Smile_01": "eyes_smile", "Eyes_Left": "look_left",
+          "Eyes_Surprised_02": "eyes_wide", "Eyes_Smile_01": "eyes_smile", "Eyes_Left": "look_left",
           "Eyes_Right": "look_right"}
+# The maker's surprised looks make the iris small, which reads as a fright whatever is said. Of these shapes the lids
+# and the skin move as the maker has them, and the eyes stay as they are.
+LIDS_ALONE = ["eyes_wide"]
 # The picture of each material, and how wide and tall it is made.
 PICTURES = {"Body": ("Body_Base.png", 256), "Head": ("Head_Base.png", 512), "Eyes": ("Eye_Base.png", 256),
             "Hair": ("Hair_Base.png", 256), "Outfit_02": ("Outfit_02_Base.png", 512)}
 CLIPS = {"Idle": "Unarmed_Idle.fbx", "HandOnHip": "Unarmed_HandOnHip.fbx"}
 BLINKS = [14, 45]  # the frames of Idle where the eyes are shut
+SHUT = 1.3  # how far the lids come down in a blink: over their whole way, so that wide eyes shut too
 
 
 def load(path):
@@ -97,6 +101,10 @@ for key in list(keys)[1:]:
         key.name = SHAPES[key.name]
     else:
         face.shape_key_remove(key)
+eyes = {v for p in face.data.polygons if face.data.materials[p.material_index].name == "Eyes" for v in p.vertices}
+for key in LIDS_ALONE:
+    for v in eyes:
+        keys[key].data[v].co = keys[0].data[v].co
 
 for clip, path in CLIPS.items():
     added = load("Animations/" + path)
@@ -106,7 +114,8 @@ for clip, path in CLIPS.items():
     strip_of(skeleton, action, clip)
 for frame in BLINKS:
     for key in ("blink_left", "blink_right"):
-        for at, level in ((frame - 3, 0), (frame, 1), (frame + 1, 1), (frame + 4, 0)):
+        keys[key].slider_max = SHUT
+        for at, level in ((frame - 3, 0), (frame, SHUT), (frame + 1, SHUT), (frame + 4, 0)):
             keys[key].value = level
             keys[key].keyframe_insert("value", frame=at)
 strip_of(face.data.shape_keys, face.data.shape_keys.animation_data.action, "Idle")

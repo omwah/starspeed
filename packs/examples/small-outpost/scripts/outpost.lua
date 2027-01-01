@@ -27,13 +27,21 @@ ss.scene3d("outpost", { skip = "escape" }, function(s)
   airlock:animate("Open")
   s.wait_mark(airlock, "open")
 
-  -- The walk clip stays on its spot, and the scene moves the body: 1.6 metres a second, 24 units to a metre. `blend`
-  -- has the limbs go over to a clip from how they were, in so many ticks. Each step is heard at a mark of the clip.
-  crew:animate("Walk", { loop = true, blend = 15 })
-  crew:move({ to = { 0, 40, 24 }, ticks = 70 * 180 // 38 })
-  s.wait(150)
+  -- The walk clip stays on its spot, and the scene moves the body: the crew are small robots with quick steps, 26 units
+  -- a second at half again the clip's speed. `blend` has the limbs go over to a clip from how they were, in so many
+  -- ticks. Each step is heard at a mark of the clip. The way goes over the sill, down two steps and out on the pad.
+  crew:animate("Walk", { loop = true, blend = 15, speed = 150 })
+  local function walk(y, z)
+    local _, from = table.unpack(crew:where())
+    crew:move({ to = { 0, y, z }, ticks = 70 * (y - from) // 26 })
+    s.wait_for(crew)
+  end
+  walk(-86, 36)
+  walk(-83, 30)
+  walk(-75, 30)
+  walk(-72, 24)
   airlock:animate("Open", { speed = -100 })
-  s.wait_for(crew)
+  walk(-10, 24)
 
   -- A named part can be turned too, over what a clip does with it: here the head, and the lamp on it goes with it.
   crew:animate("Idle", { loop = true, blend = 20 })
@@ -161,7 +169,7 @@ ss.room("bay", { talks = { officer = { by = "officer", talk = "officer" } } }, f
     giver:play("wave")
     giver:wait_tag()
     giver:play("stand")
-    hammer:held({ by = taker, part = "item_r", turn = { 0, 75, 0 } })
+    hammer:held({ by = taker, part = "item_r", turn = { 90, 0, 112 } })
     work()
     if was_working then
       officer:express("surprised", { ticks = 6 })

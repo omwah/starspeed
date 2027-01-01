@@ -16,7 +16,7 @@ licence = "CC0-1.0"
 [[file]]
 path = "README.md"
 generator = "hand-written"
-sha256 = "c1e9edd27846084a60788e5bc6225e2faef5f99039d257fdba432b0c75bdee91"
+sha256 = "1dea7586a2f57411bb2db0ccd60fdc30417aff02358bad1e2ad0bb9d41044105"
 licence = "CC0-1.0"
 
 [[file]]
@@ -86,13 +86,13 @@ licence = "CC0-1.0"
 [[file]]
 path = "content/model_looks.json"
 generator = "hand-written"
-sha256 = "860f5c1cb25dd9717859ca5d04ccd8e3ad796a259547a80e0d6dafd72b094a81"
+sha256 = "a4acea913b0f3fd4a50616cfa3426a981b85c97978d5f436f2fb596b1c3a261f"
 licence = "CC0-1.0"
 
 [[file]]
 path = "content/particles.json"
 generator = "hand-written"
-sha256 = "56743b70f24fca4999307f08d5021da2b56738e39c422d9c80cc29c1250fc45b"
+sha256 = "eaba2b6401816f99b7683f46add6e008534e989b5702209a4c70a5e561e4bc78"
 licence = "CC0-1.0"
 
 [[file]]
@@ -241,7 +241,7 @@ licence = "CC0-1.0"
 path = "models/officer.glb"
 generator = "tools/officer.py"
 command = "blender -b --factory-startup --python tools/officer.py -- <download>/Model"
-sha256 = "7a1b1936930272e2620514e9e2ccc2e467aaa95a318874edd827f88bccf3bf22"
+sha256 = "cedf3c4d1a2aca05a6a5aeac7c43543a8d784eaf974872b4d384718273b164b5"
 licence = "CC0-1.0"
 
 [[file]]
@@ -255,7 +255,7 @@ licence = "CC0-1.0"
 [[file]]
 path = "models/ships.json"
 generator = "hand-written"
-sha256 = "a805d23b5835006b64f644f63c5fa2aefa618e9c8d29582d9ac59b5cf7d83b61"
+sha256 = "7de825134ce900cab98df6182228b1db5acb5db13d21eef06197d01364cc74ee"
 licence = "CC0-1.0"
 
 [[file]]
@@ -263,7 +263,7 @@ path = "pictures/bay.png"
 generator = "tools/bay.py"
 command = "blender -b --factory-startup --python tools/bay.py"
 inputs = ["models/base_airlock.glb", "models/cargo_crate.glb", "models/repair_bot.glb"]
-sha256 = "468a27116113e514a3593b8a9ecc3787368ba595fc4c3a2efbdf4210e0524cd2"
+sha256 = "75e2f570ca7e1478d23e16265374972af2ec0372bad66384aa91baeadb124978"
 licence = "CC0-1.0"
 
 [[file]]
@@ -277,14 +277,14 @@ licence = "CC0-1.0"
 [[file]]
 path = "pictures/title.png"
 generator = "starspeed"
-command = "starspeed --data packs/examples/small-outpost --scene3d outpost --video title.png --shot-tick 200"
-sha256 = "b17f5e275319b7407e8f0a98fa9cca9d5877648a37dc6b8d586ea0610e1eb8f9"
+command = "starspeed --data packs/examples/small-outpost --scene3d outpost --video title.png --shot-tick 250"
+sha256 = "4e8d2090dbd7d468eb9a49a6f4ff653bb7a93c7e7b886454190421e717b90834"
 licence = "CC0-1.0"
 
 [[file]]
 path = "rooms/bay.json"
 generator = "hand-written"
-sha256 = "95f8edbef86fb641b53b271fd52400a3c9f18afbba3fa799a7eb10ccad3ff19b"
+sha256 = "b863db88c67fc165379728bea8f1e1d25251889917d6514934797f19e3fbdc80"
 licence = "CC0-1.0"
 
 [[file]]
@@ -314,19 +314,19 @@ licence = "CC0-1.0"
 [[file]]
 path = "scenes/3d/outpost.json"
 generator = "hand-written"
-sha256 = "21eed7741ccd29b46a5c8c7067e6cb31178e918caafd0ffdf0723b08ec135682"
+sha256 = "f6e6fd04d33a0df24cb14174e3cbdc335bc2da80cd2b4ba38bd9bc56c9aa20b6"
 licence = "CC0-1.0"
 
 [[file]]
 path = "scenes/3d/watch.json"
 generator = "hand-written"
-sha256 = "9f9160b86685dd5158dbc2b109dc6599e89fedf264aac82f7b5accb3e7e0dd2b"
+sha256 = "b7662fb89c8325a350dbf7641bb494342794362224c07629f1638a9200e7ca17"
 licence = "CC0-1.0"
 
 [[file]]
 path = "scripts/outpost.lua"
 generator = "hand-written"
-sha256 = "0d534efc5de4369d0770f8a9a9a30f53b36420812709703a30866efbcad9fc2b"
+sha256 = "545f882c71e62c7cac8ed8e43d03dfa8412d138c49cdbeed864278f62cbddf2c"
 licence = "CC0-1.0"
 
 [[file]]
@@ -380,13 +380,13 @@ licence = "CC0-1.0"
 [[file]]
 path = "tools/bay.py"
 generator = "hand-written"
-sha256 = "a8666f9d9c97c498d2d639c8d01496d4b4126a8f2afb5122219cf7defa80022f"
+sha256 = "5378939253465397158e51c94ab868149d34c759ce4462985f4bad75e68c903d"
 licence = "CC0-1.0"
 
 [[file]]
 path = "tools/ledger.py"
 generator = "hand-written"
-sha256 = "40b2c5e313863ba1c3fec4ec95bf5231e09d8dbb78e19f66e5fb694ef79081ff"
+sha256 = "a5500fd8df02d23a0a5d65d70b5bcacf0bcd2e31fc9f6819c440e5d6f8401e76"
 licence = "CC0-1.0"
 
 [[file]]
@@ -398,7 +398,7 @@ licence = "CC0-1.0"
 [[file]]
 path = "tools/officer.py"
 generator = "hand-written"
-sha256 = "57b3152906a73c2328daad43c2c5294969e69d7aa5e060693002415fa451268e"
+sha256 = "a6b75ab36dbfb4beb601683815149215dc0c23b2763e9e701fc48cf93d7ce615"
 licence = "CC0-1.0"
 
 [[file]]

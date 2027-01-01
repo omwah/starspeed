@@ -1,8 +1,8 @@
 {
   "lamps": {
     "astronaut": {"lights": [
-      {"id": "headlamp", "node": "head", "at": [0, 12, 40], "facing": [0, 1, -0.25], "colour": [255, 240, 210],
-       "reach": 260, "cone": 32, "halo": 2}
+      {"id": "headlamp", "node": "head", "at": [0, 5.5, 18], "facing": [0, 1, -0.25], "colour": [255, 240, 210],
+       "reach": 160, "cone": 32, "halo": 1}
     ]},
     "light": {"lights": [
       {"id": "flood", "at": [0, 14, 122], "facing": [0, 0.6, -1], "colour": [255, 226, 180], "reach": 420, "cone": 55}
@@ -10,10 +10,10 @@
   },
   "emitters": {
     "hammer": [
-      {"id": "chips", "effect": "hammer_sparks", "at": [0, -2, 9], "facing": [0, -1, 0.6]}
+      {"id": "chips", "effect": "hammer_sparks", "at": [-1.5, 0, 3.5], "facing": [0.6, 0, 1]}
     ],
     "repair_bot": [
-      {"id": "weld", "node": "arm_r", "effect": "weld_sparks", "at": [10.5, 12, 10], "facing": [0, 1, 0.3],
+      {"id": "weld", "node": "arm_r", "effect": "weld_sparks", "at": [4.8, 5.5, 4.6], "facing": [0, 1, 0.3],
        "from_damage": 100}
     ]
   }

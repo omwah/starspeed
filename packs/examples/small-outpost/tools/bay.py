@@ -22,7 +22,8 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 PACK = os.path.dirname(HERE)
 SIZE = (1280, 720)
 DOWN, WIDE, HIGH = 20, 44, 5.8
-UNIT = 24  # the scale of the models in models/ships.json
+UNIT = 24  # a metre, in the units of the scenes
+ROBOT = 11  # the scale of the robots in models/ships.json: half as tall as the officer
 WALL = 9.5  # how far off the wall at the back is
 
 
@@ -106,7 +107,7 @@ def main():
     crates = []
     for at, turn, size in (((2.9, 5.6, 0), 12, .42), ((3.95, 5.7, 0), -8, .42), ((3.4, 5.6, .66), 30, .34)):
         crates += model("cargo_crate", at, turn, size)
-    model("repair_bot", (-4.1, 6.0, 0), 60, .8)
+    model("repair_bot", (-4.1, 6.0, 0), 60, ROBOT / UNIT)
 
     eye = bpy.data.cameras.new("eye")
     eye.sensor_fit, eye.angle = "HORIZONTAL", math.radians(WIDE)

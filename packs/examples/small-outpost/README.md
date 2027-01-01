@@ -34,7 +34,7 @@ words.
 | Clips played, waited for and played backwards; parts turned | `animate`, `s.wait_clip`, `turn_part`, `s.wait_part` in `scripts/outpost.lua` |
 | One clip that goes over into the next | `blend` in `scripts/outpost.lua` |
 | Moments of a clip with names: steps and doors that are heard, a blow that the script gives sparks | `marks` in `models/ships.json`, `cues.json`; `s.wait_mark` and `s.on_mark` in `scripts/outpost.lua` |
-| A hammer in a hand | `held` in `scenes/3d/outpost.json` |
+| A hammer in a hand, turned so that its face comes down on the chest | `held` and its `turn` in `scenes/3d/outpost.json` |
 | A face with expressions, made of the shapes of its model | `expressions` in `models/ships.json`; `b:express` and `b:shape` in `scripts/outpost.lua` |
 | A mouth that moves while a line is typed out | `mouth` in `models/ships.json`; `body` and `letters_per_second` of `s.say` |
 | Eyes that blink in a clip | the clip `Idle` of `models/officer.glb` |
@@ -63,8 +63,9 @@ starspeed-pack sprite render models/cargo_crate.glb --name crate --still crate -
 ```
 
 The tags `stand_s`, `walk_e` and so on are what a room's actor needs. The same `--scale` keeps the astronaut and the
-robot as large beside each other as they are in the scene. The astronaut's clips are the shared ones of
-`models/crew_moves.glb`, which the command finds through `models/ships.json`, with their marks.
+robot as large beside each other as they are in the scenes. (The hangar is seen from nearer than the bay.) The
+astronaut's clips are the shared ones of `models/crew_moves.glb`, which the command finds through `models/ships.json`,
+with their marks.
 
 ## Files
 
@@ -73,12 +74,16 @@ robot as large beside each other as they are in the scene. The astronaut's clips
 - `models/ships.json` names the models. A set that a game's scenes use may have any name; a game with no ships of its own
   still needs one called `ships`, an (empty) `content/hit_boxes.json` and a `content/cockpit.json` whose picture gives
   the colours, before a 3D scene can be drawn.
+- The `scale` of each model in that list makes the officer 1.8 metres tall (24 units are a metre) and the robots, the crew
+  among them, about half of that, wherever they are seen. So their walk is played at half again its speed: short legs
+  take quick steps. The speed they move at, 26 units a second in the scene and `speed` in the bay, goes with it.
 - `tools/space-armada/` and `tools/survival-kit/` have the models as their makers released them. `tools/models.py`
   writes `models/` from them: it gives each face the plain colour its picture has there, leaves out the clips the pack
   does not want, and puts the crew's in a file of their own, as free packs of characters often come. The marine's rifle
   is left out, for the hand holds the hammer.
 - `tools/officer.py` writes `models/officer.glb` with Blender from the download of its maker, which is too large to keep
   here: it makes the face a mesh of its own, keeps eleven of its shapes, and adds the blink to the clip.
+  The maker's surprised eyes have a small iris: the script keeps the lids of that shape, and leaves the iris as it is.
 - `tools/room.py` draws the hangar, `pictures/hangar.png`, and `tools/bay.py` the bay, `pictures/bay.png`, with Blender
   from the pack's own models.
 - `tools/ledger.py` writes `ASSETS.toml`, the list of every file with its licence and what made it. Run it last.

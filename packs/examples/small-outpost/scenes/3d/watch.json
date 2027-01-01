@@ -12,7 +12,7 @@
     {"id": "officer", "model": "ships:officer", "at": [0, 0, 24], "animate": {"clip": "Idle", "loop": true}}
   ],
   "cameras": {
-    "face": {"at": [-3, 27, 60], "look_at": [0, 0, 55], "fov": 40},
-    "side": {"at": [13, 22, 60], "look_at": [0, 0, 55], "fov": 42}
+    "face": {"at": [-3, 32, 66], "look_at": [0, 0, 60], "fov": 40},
+    "side": {"at": [15, 26, 66], "look_at": [0, 0, 60], "fov": 42}
   }
 }

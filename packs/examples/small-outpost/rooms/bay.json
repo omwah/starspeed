@@ -9,15 +9,17 @@
     {"id": "screen", "name": "The chart of the yard", "area": {"box": [766, 160, 202, 112]}, "walk_to": [900, 440],
      "facing": "n"},
     {"id": "crates", "name": "The crates", "area": {"box": [928, 368, 269, 203]}, "walk_to": [860, 560], "facing": "e"},
-    {"id": "officer", "name": "The watch officer", "sprite": "ships:officer", "height": 205, "tag": "stand",
+    {"id": "officer", "name": "The watch officer", "sprite": "ships:officer", "tag": "stand",
      "at": [690, 440],
      "turn": 20, "scaled": true, "shadow": 100, "walk_to": [600, 480], "facing": "e"},
-    {"id": "hammer", "sprite": "ships:hammer", "held": {"by": "mate", "part": "item_r", "turn": [0, 75, 0]}}
+    {"id": "hammer", "sprite": "ships:hammer", "held": {"by": "mate", "part": "item_r", "turn": [90, 0, 112]}},
+    {"id": "chest", "sprite": "ships:chest", "at": [844, 613], "turn": 8, "scaled": true, "shadow": 100}
   ],
   "walkable": [
     {"outline": [[420, 410], [1180, 410], [1262, 690], [20, 690], [110, 540], [380, 470]],
      "holes": [[[910, 470], [1190, 470], [1206, 580], [900, 580]],
-               [[650, 428], [730, 428], [736, 454], [644, 454]]]}
+               [[650, 428], [730, 428], [736, 454], [644, 454]],
+               [[822, 598], [866, 598], [870, 622], [818, 622]]]}
   ],
   "walk_behinds": [
     {"poly": [[928, 525], [935, 432], [1006, 423], [1011, 383], [1074, 368], [1137, 394], [1134, 424], [1178, 425],
@@ -25,7 +27,7 @@
   ],
   "scale": {"far": [406, 87], "near": [672, 124]},
   "actors": [
-    {"id": "crew", "costume": "ships:astronaut", "at": [420, 560], "facing": "e", "speed": 190, "player": true},
-    {"id": "mate", "name": "A mate with a hammer", "costume": "ships:marine", "at": [840, 600], "facing": "e", "speed": 190}
+    {"id": "crew", "costume": "ships:astronaut", "at": [420, 560], "facing": "e", "speed": 130, "player": true},
+    {"id": "mate", "name": "A mate with a hammer", "costume": "ships:marine", "at": [800, 620], "facing": "e", "speed": 130}
   ]
 }
