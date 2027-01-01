@@ -14,12 +14,25 @@ const std::vector<binding_entry>& binding_table() {
     // Where an action is used: the fight (1), the menus and the trading screens (2), or both; the
     // trading page's own reading of the menu keys (8), which tells a key from a click and the space
     // bar from the other choosing keys; a room (16); a call at full screen (32); a free camera and
-    // photo mode (64); the star map in three dimensions (128).
+    // photo mode (64); the star map in three dimensions (128); a room whose keys play its actor
+    // (256).
     static const std::vector<binding_entry> table{
-        {"ui.up", {"key:up", "pad:dpad_up"}, core::tr("ui.menus_move_up"), 2 | 16},
-        {"ui.down", {"key:down", "pad:dpad_down"}, core::tr("ui.menus_move_down"), 2 | 16},
-        {"ui.left", {"key:left", "pad:dpad_left"}, core::tr("ui.menus_move_left"), 2 | 16},
-        {"ui.right", {"key:right", "pad:dpad_right"}, core::tr("ui.menus_move_right"), 2 | 16},
+        {"ui.up",
+         {"key:up", "pad:dpad_up"},
+         core::tr("ui.menus_move_up"),
+         2 | 16 | used_where_keys_play},
+        {"ui.down",
+         {"key:down", "pad:dpad_down"},
+         core::tr("ui.menus_move_down"),
+         2 | 16 | used_where_keys_play},
+        {"ui.left",
+         {"key:left", "pad:dpad_left"},
+         core::tr("ui.menus_move_left"),
+         2 | 16 | used_where_keys_play},
+        {"ui.right",
+         {"key:right", "pad:dpad_right"},
+         core::tr("ui.menus_move_right"),
+         2 | 16 | used_where_keys_play},
         {"ui.select",
          {"key:return", "key:space", "pad:south", "mouse:left"},
          core::tr("ui.menus_choose"),
@@ -103,13 +116,26 @@ const std::vector<binding_entry>& binding_table() {
         {"room.next",
          {"key:tab", "pad:right_shoulder"},
          core::tr("ui.rooms_point_next_thing_can"),
-         16},
-        {"room.previous", {"pad:left_shoulder"}, core::tr("ui.rooms_point_thing_before"), 16},
+         16 | used_where_keys_play},
+        {"room.previous",
+         {"pad:left_shoulder"},
+         core::tr("ui.rooms_point_thing_before"),
+         16 | used_where_keys_play},
         {"room.act",
          {"key:return", "key:space", "pad:south", "mouse:left"},
          core::tr("ui.rooms_act_on_what_pointed"),
          16},
-        {"room.leave", {"key:escape", "pad:east"}, core::tr("ui.rooms_leave_room_where_room"), 16},
+        // (Where the keys play the room's actor, the space bar is the jump's and not the act key's
+        // while the actor may walk: room_screen.h. So the two share it, and are no clash.)
+        {"room.act_near",
+         {"key:e", "pad:west"},
+         core::tr("ui.rooms_act_on_nearest"),
+         used_where_keys_play},
+        {"room.jump", {"key:space", "pad:north"}, core::tr("ui.rooms_jump"), used_where_keys_play},
+        {"room.leave",
+         {"key:escape", "pad:east"},
+         core::tr("ui.rooms_leave_room_where_room"),
+         16 | used_where_keys_play},
         {"talk.hang_up_hold",
          {"key:escape", "pad:east"},
          core::tr("ui.call_full_screen_held_hang"),
@@ -353,6 +379,7 @@ std::vector<std::string> keys_page_actions(const std::vector<binding_entry>& tab
             continue;
         if ((!offer.windows && a == "flight.window_next") ||
             (!offer.cinematic && a == "flight.cinematic_next") ||
+            (!offer.played_rooms && (a == "room.act_near" || a == "room.jump")) ||
             (!offer.hold && a == "flight.attitude_hold") ||
             (!offer.meetings && a == "flight.hail") || (!offer.undock && a == "flight.undock") ||
             (!offer.board && a == "flight.board") ||
@@ -439,6 +466,8 @@ std::string binding_label(const std::string& action) {
         {"room.next", core::tr("ui.next_thing")},
         {"room.previous", core::tr("ui.thing_before")},
         {"room.act", "Act"},
+        {"room.act_near", core::tr("ui.act_on_nearest")},
+        {"room.jump", core::tr("ui.jump")},
         {"room.leave", "Leave"},
         {"talk.hang_up_hold", core::tr("ui.hang_up_hold")},
         {"talk.hang_up", core::tr("ui.hang_up")},

@@ -6,7 +6,10 @@
 //
 // (Where the set file gives the arrows to walking, they walk the player's actor while they are
 // held, and Tab and a pad's shoulders alone go through the things. Where its script takes
-// the arrows (`r.arrows`), the room does nothing with them, and what is pointed at stays so.)
+// the arrows (`r.arrows`), the room does nothing with them, and what is pointed at stays so.
+// Where the set file gives the keys to playing the actor, one key more acts on the thing nearest to
+// it, which is shown with that key's name, as a click on it would, and one has it jump. The space
+// bar is that one, and the act key's again while words or a choice are up.)
 //
 // The pointer points at what is under it, and a click acts on it (its `on_click`); Tab and the
 // arrows (a pad's shoulders and its pad) go from one thing pointed at to the next, and Return (a
@@ -96,6 +99,8 @@ public:
         /// Whether the arrows walk the player's actor, where the room has one that walks (else they
         /// go from one thing to the next).
         bool arrows_walk = false;
+        /// And whether keys have it jump and act on what is nearest to it.
+        bool keys_play = false;
         /// The font of the room's words, one `font` gives (empty: the game's own).
         std::string words_in;
         /// Told once as the room is entered (before its script first runs), as an object is
@@ -273,6 +278,10 @@ public:
     ui::placed_answers strip_placed(const ui::screen_context& ctx, const choice_up& up) const;
     /// The object to be acted on as the player's actor arrives (-1: none).
     int pending_act() const { return pending_act_; }
+    /// Where keys play the player's actor: the thing that is shown to be what the key for the
+    /// nearest acts on (-1: none is near, the player is asked or told something, or the actor is on
+    /// its way to one).
+    int near_shown() const;
     /// The answer chosen in the strip (from 0).
     int strip_chosen() const { return strip_.selected(); }
     /// The menu of the choice that is up, as it is drawn (none: no choice is up).
@@ -362,6 +371,15 @@ private:
     /// The thing pointed at nearest to the player's actor (-1: nothing is pointed at, or no actor
     /// walks).
     int nearest_thing() const;
+    /// Where keys play the player's actor: the thing near by that the key for the nearest acts on
+    /// now (-1: none is near, or the keys are not the actor's).
+    int near_thing() const;
+    /// Draws the name of the object over it, after the key that acts on it (`with_key`), and a
+    /// frame about it (`framed`) where the room has one.
+    void draw_name(ui::screen_context& ctx, int index, bool framed, bool with_key) const;
+    /// The key or the button of `action`, in words: a pad's where that was used last (empty: it
+    /// has none).
+    static std::string key_words(const ui::screen_context& ctx, const char* action);
     /// The player's actor is sent to (`x`, `y`) of the room, where the room has one that walks.
     void walk_player(int x, int y);
     /// The walk to an object to act on has ended: it is acted on, unless the walk was stopped.
@@ -428,6 +446,8 @@ private:
     void look_out();
     int pointed_ = -1;
     bool by_keys_ = false;
+    /// The arrows held since before the actor was sent to what is nearest walk it nowhere yet.
+    bool arrows_wait_ = false;
     std::map<std::int64_t, audio::voice_id> voices_;
     audio::cue_player* sound_ = nullptr;
     std::optional<content::palette> found_palette_;

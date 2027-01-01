@@ -29,6 +29,11 @@ words.
 The fifth line, **Play as the watch officer**, lets you be the officer, in the bay or in the hangar. In the bay the
 astronaut answers your questions, and the mate stops hammering when you say so, and starts again.
 
+In all four rooms the arrow keys walk the player's figure while they are held, two together aslant, the space bar makes it
+jump, and **E** acts on the nearest person or thing, whose name has an E before it: the figure walks up and talks, looks or
+knocks off the work as a click would have it. A click still works too, Tab goes from one thing to the next, and while words
+or a choice are up the arrows, the space bar and Return belong to those.
+
 | Part | Where |
 |---|---|
 | Two characters bent by joints (a skin) who share their clips: to stand, walk, run, work and wave | `clips` in `models/ships.json`; `models/astronaut.glb`, `models/marine.glb` and the clips, `models/crew_moves.glb` |
@@ -49,6 +54,7 @@ astronaut answers your questions, and the mate stops hammering when you say so, 
 | 3D models in a 2D room, beside a painted picture: they walk, turn to any side and go behind the crates | `rooms/bay.json`, where the hangar's has sprites |
 | The camera of a picture made in Blender, given to the room | `camera` and `scale` in `rooms/bay.json`; `tools/bay.py` prints them |
 | People who walk as fast on the floor whichever way they go, so that their feet stay where they are put down | `"walk": "floor"` in the `camera` of `rooms/bay.json`, `rooms/bay_watch.json` and `rooms/hangar_watch.json` |
+| Keys that walk the player's figure, make it jump and act on what is nearest | `"arrows": "play"` in each file of `rooms/`. None of the models has a clip to jump with, so they jump as they stand |
 | A clip under another name, that goes round | `actions` of the marine in `models/ships.json`; `mate:play("hammer")` |
 | An expression and a mouth in a room | `officer:express` and `r.say` in `scripts/outpost.lua` |
 | A conversation with a look for each thing that is said | `expression` in `dialog/officer.json`; its words in `words/officer.json` |

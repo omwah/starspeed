@@ -1366,6 +1366,7 @@ private:
             return o.contains("height") || o.contains("origin") || o.contains("turn");
         };
         if (doc.contains("camera") || doc.contains("light") ||
+            (doc.contains("arrows") && doc["arrows"] == "play") ||
             std::ranges::any_of(actors, of_models) || std::ranges::any_of(objects, of_models))
             format = rm::models_format;
         doc["format"] = format;

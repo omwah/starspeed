@@ -140,6 +140,7 @@ objects or actors share one, and no two lamps). A **custom property** is the set
   the set file. One that is partly clear (its Alpha not 255), or not set, is refused: a weaker light has a darker colour
   or a lower `strength`.
 - `people_shadow` and `people_light` are the set file's `people`: `{"shadow": 70, "light": 120}`.
+- `arrows` is `walk`, `play` or `things`, as in the [set file](rooms.md#the-set-file).
 - The map's properties that begin with `camera_` and `light_` are the keys of the set file's `camera` and `light`, for a room
   with [3D models](rooms.md#3d-models-in-a-room). What holds a model (`held`) is given by the room's script.
 - An int may be given as a float with nothing after the point (`300.0`), and a string as Tiled's `file` (a path

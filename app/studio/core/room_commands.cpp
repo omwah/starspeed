@@ -174,7 +174,8 @@ int format_needed(const json& set) {
             return false;
         });
     };
-    if (set.contains("camera") || set.contains("light") || of_models("objects") ||
+    if (set.contains("camera") || set.contains("light") ||
+        (set.contains("arrows") && set["arrows"] == "play") || of_models("objects") ||
         of_models("actors"))
         need = rooms::models_format;
     return need;

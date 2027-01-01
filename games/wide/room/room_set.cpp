@@ -1014,11 +1014,16 @@ core::result<room_set> read_set(std::string_view text, const std::string& file,
             return bad();
     }
     if (const auto arrows = doc.find("arrows"); arrows != doc.end()) {
-        if (*arrows != "walk" && *arrows != "things") {
+        if (*arrows != "walk" && *arrows != "things" && *arrows != "play") {
             in.fail("", core::tr("room_set.arrows_must_walk_things"));
             return bad();
         }
-        out.arrows_walk = *arrows == "walk";
+        out.keys_play = *arrows == "play";
+        if (out.keys_play && out.format < models_format) {
+            in.fail("", core::tr("room_set.arrows_play_came_format_7"));
+            return bad();
+        }
+        out.arrows_walk = out.keys_play || *arrows == "walk";
     }
     if (const auto font = doc.find("font"); font != doc.end()) {
         if (!font->is_string() || !sequence::plain_name(font->get<std::string>())) {

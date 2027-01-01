@@ -1,6 +1,7 @@
 {
-  "format": 2,
+  "format": 7,
   "space": [1280, 720],
+  "arrows": "play",
   "backdrop": "hangar",
   "objects": [
     {"id": "door", "name": "The airlock", "area": {"box": [80, 150, 190, 280]}, "walk_to": [175, 470], "facing": "n"},

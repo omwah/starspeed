@@ -262,6 +262,9 @@ public:
         /// down at a scale of 100 percent (0: none).
         int ground_x = 0, ground_y = 0;
         int raised = 0; ///< how far above its feet's place it is drawn (`raise`)
+        /// The tick it jumped at (-1: it stands on the floor), and the tag it has shown since.
+        std::int64_t jumped = -1;
+        std::string jump_tag;
         /// What it has beside that where it is a 3D model and not a sprite (its `sheet` then has
         /// no pictures).
         std::optional<live_state> live;
@@ -318,6 +321,20 @@ public:
     /// Draws the actor `up` units above its place (under it: less than 0), as large, and in the
     /// same order among what is drawn, as it is at its place.
     void raise(int index, int up) { objects_[static_cast<std::size_t>(index)].raised = up; }
+    /// The actor jumps: it is drawn in the air for `jump_ticks`, in its costume's tag `jump_<way>`
+    /// (without one, as it stands), a fifth of its height at the top. That alone: where it is, its
+    /// walk, and what is drawn before it stay as they would be. Nothing, while it is in the air or
+    /// hidden. A saved game does not keep it.
+    void jump(int index);
+    static constexpr int jump_ticks = 36;
+    bool in_the_air(int index) const { return at(index).jumped >= 0; }
+    /// How far above its place the object is drawn: as `raise` has it, and its jump.
+    int up_of(int index) const;
+    /// How tall the actor stands where it is, in the room's units (at least 1).
+    int height_of(int index) const;
+    /// How far a place is from the object's, in 256ths of a unit: on the picture, or, for a model
+    /// that walks on the floor as the room's camera sees it, there.
+    std::int64_t distance_to(int index, int x, int y) const;
     /// Stops the actor where it is (its walk ends, stopped).
     void stop(int index);
     bool moving(int index) const { return at(index).walk != 0; }

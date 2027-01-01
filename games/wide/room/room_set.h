@@ -292,10 +292,13 @@ struct room_set {
     std::vector<lamp_record> lamps;
     /// The arrows walk the player's actor (format 6); else they go from one thing to the next.
     bool arrows_walk = false;
+    /// And other keys have it jump and act on what is nearest to it (format 7).
+    bool keys_play = false;
     /// The set file's format: 2 where it has anything of walking, 3 where it has entries or
     /// exits, 4 where it has windows, 5 where it has emitters, 6 where it says what the arrows do,
     /// what font its words are in or how its people are drawn, or has lamps or an object that is
-    /// `scaled`, 7 where it has 3D models, or a camera and a light for them.
+    /// `scaled`, 7 where it has 3D models, a camera and a light for them, or
+    /// keys that play the player's actor.
     int format = 1;
     camera_record camera;
     figure_light light;

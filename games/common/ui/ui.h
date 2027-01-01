@@ -36,6 +36,8 @@ input::bindings default_bindings();
 
 /// `binding_entry::where` of what a room uses.
 inline constexpr int used_in_rooms = 16;
+/// And of what is used only in a room whose keys play the player's actor ("arrows": "play").
+inline constexpr int used_where_keys_play = 256;
 
 /// One of the actions the game asks the player's input for: its name, the codes it has by default
 /// and what it does. `where` says which screens use it (1 a fight, 2 the menus and trading, 3
@@ -68,6 +70,7 @@ struct keys_offer {
     bool undock = false;    ///< a docking port can hold the ship
     bool board = false;     ///< a docking port can be boarded through
     bool hoist = false;     ///< the cockpit has a hoist to leave the helm by
+    bool played_rooms = false; ///< a room has the keys play the player's actor
 };
 /// The actions of `table` that start with `group` and that a game offers on its Keys page: not the
 /// window, hold, assist or thruster keys where it has none of them, and the Ctrl (`flight.ctrl`)

@@ -16,7 +16,7 @@ licence = "CC0-1.0"
 [[file]]
 path = "README.md"
 generator = "hand-written"
-sha256 = "47c47a49f12cac137f9c7d52569361eddb0be354ab50e95d3024555e3f5ba588"
+sha256 = "e966c0b43a8e2628bfd4c3e9fed8fe7598504d70f959dd3e2b0281adb1d9af85"
 licence = "CC0-1.0"
 
 [[file]]
@@ -284,25 +284,25 @@ licence = "CC0-1.0"
 [[file]]
 path = "rooms/bay.json"
 generator = "hand-written"
-sha256 = "781a01cb583e8cf96d355a6d86547b1de46fbfd52a4534dcf4a8cf4cf2a80850"
+sha256 = "4935dd72f97f25543b43135ef6aa052bc72ede7ea7123f372674fb1f52d6840f"
 licence = "CC0-1.0"
 
 [[file]]
 path = "rooms/bay_watch.json"
 generator = "hand-written"
-sha256 = "7b5ff2dff64c8eafbd953e30b493a64ae4f0c587a820e2561a00de888928e0fe"
+sha256 = "6d1ab0725a36a5642db78c9bc516eb33ec48c04bb19f62f8b528c26acceb33a3"
 licence = "CC0-1.0"
 
 [[file]]
 path = "rooms/hangar.json"
 generator = "hand-written"
-sha256 = "dbedd06e415f53cb24f5ec2a5e918f0aa79d2e836faa1168b0e3f18a3598de1d"
+sha256 = "de3f0210e6e935cf1e40e261a4e3203aa5f4eeedd04a206c7b726f1b43cba677"
 licence = "CC0-1.0"
 
 [[file]]
 path = "rooms/hangar_watch.json"
 generator = "hand-written"
-sha256 = "30edd7e6d10bbe2858e8fa080f7c7e05e44cda6d02ad7a5d1c04f2d5801ea8d4"
+sha256 = "25bcd46821fa403539e3e0a060c1a5cb4415b0e5b39865f53d394aeda9a56003"
 licence = "CC0-1.0"
 
 [[file]]

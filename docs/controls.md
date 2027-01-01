@@ -369,7 +369,10 @@ Space or South (to take one). A talk shown in a room is answered the same way; S
 
 A pack may have the arrows and a gamepad's directional pad walk the captain in its rooms instead, for as long as they
 are held ([rooms](modding/experimental/rooms.md#walking-with-the-arrow-keys)): Tab and the shoulder buttons then go from
-one thing to the next, and Return or South chooses the nearest, then acts on it.
+one thing to the next, and Return or South chooses the nearest, then acts on it. In some of those rooms the keys play the
+captain altogether ([rooms](modding/experimental/rooms.md#playing-the-actor-with-the-keys)): E or the West button acts on the
+nearest thing or person, whose name then has the key before it, and the space bar or the North button jumps, but for the
+time that words or a choice are up, when the space bar goes on as it does elsewhere.
 
 ## Pausing and leaving
 
@@ -605,6 +608,8 @@ still override them as ever.
 | `room.next` | `key:tab`, `pad:right_shoulder` | Rooms: point at the next thing that can be pointed at (with Shift: the one before) |
 | `room.previous` | `pad:left_shoulder` | Rooms: point at the thing before |
 | `room.act` | `key:return`, `key:space`, `pad:south`, `mouse:left` | Rooms: act on what is pointed at (a click: on what is under the pointer); skip the words a handler waits on |
+| `room.act_near` | `key:e`, `pad:west` | Rooms where the keys play the actor: act on the thing or person nearest to the actor (walking up first) |
+| `room.jump` | `key:space`, `pad:north` | Rooms where the keys play the actor: jump (while words or a choice are up, the key does what the act key does) |
 | `room.leave` | `key:escape`, `pad:east` | Rooms: leave the room (where the room holds the player for a time: skip what may be skipped, else the Pause menu) |
 | `talk.hang_up_hold` | `key:escape`, `pad:east` | Call at full screen: held, hang up |
 | `talk.hang_up` | `key:q` | Call at full screen: hang up |

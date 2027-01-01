@@ -267,6 +267,11 @@ std::unique_ptr<ui::screen> campaign::make_keys_page(const std::string& title,
     offer.windows = cockpit_layout_in_use().window_count > 0;
     offer.hoist = cockpit_layout_in_use().hoist.has_value();
     offer.cinematic = cinematic_views_offered();
+    if (const auto* const rooms = room_scripts())
+        offer.played_rooms = rooms->played_by_keys([this](const std::string& path) {
+            const auto bytes = files().read(path);
+            return bytes ? std::string(bytes->begin(), bytes->end()) : std::string();
+        });
     offer.hold = world.hold_torque > 0;
     offer.meetings = data().rules.journey_meetings;
     if (const auto* const ports = content_->ports()) {

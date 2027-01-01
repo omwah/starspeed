@@ -722,6 +722,15 @@ public:
         return at->second.options;
     }
 
+    bool played_by_keys(const std::function<std::string(const std::string&)>& read) const override {
+        return std::ranges::any_of(state_->rooms, [&](const auto& one) {
+            const auto& set = one.second.options.set;
+            const auto doc = nlohmann::json::parse(set ? read(room::set_path(*set)) : std::string(),
+                                                   nullptr, false);
+            return doc.is_object() && doc.contains("arrows") && doc["arrows"] == "play";
+        });
+    }
+
     std::string mod_of(std::string_view name) const override {
         const auto at = state_->rooms.find(name);
         return at == state_->rooms.end() || state_->there.expired() ? std::string()

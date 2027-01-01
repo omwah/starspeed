@@ -14,6 +14,7 @@
 
 #include <algorithm>
 #include <cstdio>
+#include <limits>
 #include <set>
 #include <span>
 #include <utility>
@@ -777,8 +778,16 @@ bool screen::walk_by_arrows(const ui::screen_context& ctx) {
     const auto held = [&in](const char* action) {
         return in.down(action) || in.pressed(action) ? 1 : 0;
     };
-    const int across = held("ui.right") - held("ui.left");
-    const int down = held("ui.down") - held("ui.up");
+    int across = held("ui.right") - held("ui.left");
+    int down = held("ui.down") - held("ui.up");
+    // (One held as the actor was sent to what is nearest lets it go there, until it is let go or
+    // another is pressed.)
+    if (arrows_wait_) {
+        arrows_wait_ = (across != 0 || down != 0) && !in.pressed("ui.left") &&
+                       !in.pressed("ui.right") && !in.pressed("ui.up") && !in.pressed("ui.down");
+        if (arrows_wait_)
+            across = down = 0;
+    }
     if (across != 0 || down != 0) {
         drop_pending();
         // (What was pointed at is let go: the act key then finds what the actor has come to.)
@@ -808,6 +817,39 @@ int screen::nearest_thing() const {
             nearest = index, least = far;
     }
     return nearest;
+}
+
+int screen::near_thing() const {
+    const auto& d = *assets_.room;
+    const int player = walking_player();
+    if (!assets_.keys_play || player < 0 || d.arrows_of_script())
+        return -1;
+    // (Near: no farther than twice the actor's height from where a click would send the actor, or
+    // from where the thing stands.)
+    std::int64_t least = std::int64_t{2} * d.height_of(player) * 256;
+    int nearest = -1;
+    for (const int index : d.key_order()) {
+        if (index == player)
+            continue;
+        const auto& thing = d.at(index);
+        std::int64_t far = std::numeric_limits<std::int64_t>::max();
+        if (const auto& to = thing.record.walk_to)
+            far = d.distance_to(player, to->first, to->second);
+        if (thing.figure)
+            far = std::min(far, d.distance_to(player, thing.record.x, thing.record.y));
+        else if (const auto b = d.bounds(index); b && !thing.record.walk_to)
+            far = d.distance_to(player, b->x + b->w / 2, b->y + b->h);
+        if (far < least || (far == least && nearest < 0))
+            least = far, nearest = index;
+    }
+    return nearest;
+}
+
+int screen::near_shown() const {
+    const auto& d = *assets_.room;
+    return assets_.script->blocking() || d.choice() || static_cast<bool>(talk_) || pending_act_ >= 0
+               ? -1
+               : near_thing();
 }
 
 void screen::act(int index) {
@@ -956,6 +998,25 @@ void screen::point(ui::screen_context& ctx) {
             pointed_ = order[static_cast<std::size_t>(next)];
         }
         by_keys_ = true;
+    }
+    // (The keys that play the actor. One with Alt held is the program's.)
+    if (arrows_walk && assets_.keys_play && !in.code_down("key:left_alt") &&
+        !in.code_down("key:right_alt")) {
+        if (in.pressed("room.act_near")) {
+            if (const int near = near_thing(); near >= 0) {
+                pointed_ = near;
+                by_keys_ = true;
+                arrows_wait_ = true;
+                act(near);
+            }
+            return;
+        }
+        if (in.pressed("room.jump")) {
+            // (The space bar is the act key's too: here it is the jump's. A click still counts.)
+            d.jump(walking_player());
+            if (!in.code_pressed("mouse:left"))
+                return;
+        }
     }
     if (!in.pressed("room.act"))
         return;
@@ -1781,10 +1842,11 @@ void screen::draw(ui::screen_context& ctx) {
         }
         // (An actor at its scale, about its feet.)
         if (const int percent = d.scale_of(item.object); percent != 100)
-            o.figure->draw(r, {}, o.record.x, o.record.y - o.raised, 0, 0, {percent, 100}, dye,
-                           &light);
+            o.figure->draw(r, {}, o.record.x, o.record.y - d.up_of(item.object), 0, 0,
+                           {percent, 100}, dye, &light);
         else
-            o.figure->draw(r, {}, 0, 0, o.record.x, o.record.y - o.raised, {}, dye, &light);
+            o.figure->draw(r, {}, 0, 0, o.record.x, o.record.y - d.up_of(item.object), {}, dye,
+                           &light);
     }
     for (; particles && group != emitters_.end(); ++group)
         draw_particles(r, *group, *particles);
@@ -1826,20 +1888,31 @@ void screen::draw(ui::screen_context& ctx) {
     }
     draw_foot_hint(ctx);
     // What is pointed at: its name over it, and a frame about it where the keys chose it and
-    // the room has one.
-    if (assets_.script->blocking() || pointed_ < 0 || pointed_ >= d.count() ||
-        !d.pointable(pointed_))
-        return;
-    const auto b = d.bounds(pointed_);
+    // the room has one. So is what the key that acts on the nearest thing would act on, with that
+    // key before its name.
+    const int near = near_shown();
+    if (near >= 0 && near != pointed_)
+        draw_name(ctx, near, true, true);
+    if (!assets_.script->blocking() && pointed_ >= 0 && pointed_ < d.count() &&
+        d.pointable(pointed_))
+        draw_name(ctx, pointed_, by_keys_ || near == pointed_, near == pointed_);
+}
+
+void screen::draw_name(ui::screen_context& ctx, int index, bool framed, bool with_key) const {
+    auto& r = ctx.renderer;
+    const auto& d = *assets_.room;
+    const auto b = d.bounds(index);
     if (!b)
         return;
     const auto& colours = ctx.colors;
-    if (by_keys_ && assets_.outline)
+    if (framed && assets_.outline)
         ui::draw_frame(r, {}, {b->x - 1, b->y - 1, b->w + 2, b->h + 2}, colours.highlight);
     const auto& space = d.setup().space;
-    const std::string& text = *d.at(pointed_).record.name;
+    std::string text = *d.at(index).record.name;
     if (silent_name(text))
         return; // pointable, but with no tip to show: no box
+    if (const auto key = with_key ? key_words(ctx, "room.act_near") : std::string(); !key.empty())
+        text = core::tr("room_screen.key_and_name", {key, text});
     const auto& font = words_font(ctx);
     const int w = r.text_width(font, text) + 12;
     // (As high as the letters of its font, where they are higher than the screen's lines.)
@@ -1896,6 +1969,14 @@ int screen::foot_hint_top(const ui::screen_context& ctx) const {
     return std::max(0, assets_.room->setup().space.height - high - high / 2);
 }
 
+std::string screen::key_words(const ui::screen_context& ctx, const char* action) {
+    const auto& codes = ctx.input.bound().codes(action);
+    const std::string_view wanted = ctx.input.pad_last() ? "pad:" : "key:";
+    const auto at =
+        std::ranges::find_if(codes, [&](const auto& code) { return code.starts_with(wanted); });
+    return codes.empty() ? std::string() : ui::code_words(at != codes.end() ? *at : codes.front());
+}
+
 void screen::draw_foot_hint(ui::screen_context& ctx) const {
     const auto& options = assets_.script->options();
     const auto& d = *assets_.room;
@@ -1904,15 +1985,12 @@ void screen::draw_foot_hint(ui::screen_context& ctx) const {
                                        : options.leave_hint;
     if (!foot_hint_shown())
         return;
-    const auto& codes = ctx.input.bound().codes("room.leave");
-    const std::string_view wanted = ctx.input.pad_last() ? "pad:" : "key:";
-    const auto at =
-        std::ranges::find_if(codes, [&](const auto& code) { return code.starts_with(wanted); });
-    if (codes.empty())
+    const auto key = key_words(ctx, "room.leave");
+    if (key.empty())
         return;
     std::string said = hint;
     if (const auto name = said.find("%s"); name != std::string::npos)
-        said.replace(name, 2, ui::code_words(at != codes.end() ? *at : codes.front()));
+        said.replace(name, 2, key);
     auto& r = ctx.renderer;
     const auto& font = foot_hint_font(ctx);
     const auto& space = assets_.room->setup().space;

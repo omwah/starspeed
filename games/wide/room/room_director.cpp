@@ -776,6 +776,14 @@ void director::step() {
         if (const auto& o = objects_[static_cast<std::size_t>(i)];
             !o.turning.empty() && o.turned_at <= tick_)
             end_turn(i);
+    // (Who has come down stands or walks on, unless a script has had it play something since.)
+    for (int i = 0; i < count(); ++i)
+        if (auto& o = objects_[static_cast<std::size_t>(i)];
+            o.jumped >= 0 && tick_ - o.jumped >= jump_ticks) {
+            o.jumped = -1;
+            if (o.figure && o.figure->tag() == o.jump_tag && room_for_events())
+                pose(i);
+        }
     // (An object whose words have gone stopped talking as they went.)
     for (int i = 0; i < count(); ++i)
         if (const auto& o = objects_[static_cast<std::size_t>(i)];
@@ -1272,6 +1280,12 @@ void director::pose(int index) {
         if (!want.empty())
             o.talk_tag = want;
     }
+    if (want.empty() && o.jumped >= 0) {
+        want = costume_tag(index, "jump");
+        if (want.empty())
+            want = costume_tag(index, "stand");
+        o.jump_tag = want;
+    }
     if (want.empty())
         want = costume_tag(index, o.walk != 0 ? "walk" : "stand");
     if (want.empty() || o.figure->tag() == want)
@@ -1717,6 +1731,47 @@ void director::steer(int index, int across, int down) {
     // (No way on: it stands, facing it.)
     stop(index);
     face(index, facing_toward(across, down, o.eight, o.faces));
+}
+
+void director::jump(int index) {
+    auto& o = objects_[static_cast<std::size_t>(index)];
+    if (!o.record.actor || !o.record.shown || o.jumped >= 0)
+        return;
+    o.jumped = tick_;
+    o.jump_tag.clear();
+    if (room_for_events())
+        pose(index);
+}
+
+int director::height_of(int index) const {
+    const auto& o = at(index);
+    int tall = 0;
+    if (o.sheet)
+        if (const int tag = o.sheet->tag_index("stand_s"); tag >= 0) {
+            const auto& stands = o.sheet->tags[static_cast<std::size_t>(tag)];
+            tall = o.sheet->frames[static_cast<std::size_t>(stands.from)].origin_y;
+        }
+    return static_cast<int>(
+        std::max<std::int64_t>(static_cast<std::int64_t>(tall) * scale_of(index) / 100, 1));
+}
+
+int director::up_of(int index) const {
+    const auto& o = at(index);
+    if (o.jumped < 0)
+        return o.raised;
+    // (Thrown up, and fallen: four times the top, times the share gone, times the share left.)
+    const std::int64_t gone = std::clamp<std::int64_t>(tick_ - o.jumped, 0, jump_ticks);
+    return o.raised + static_cast<int>(std::int64_t{4} * height_of(index) * gone *
+                                       (jump_ticks - gone) / (5 * jump_ticks * jump_ticks));
+}
+
+std::int64_t director::distance_to(int index, int x, int y) const {
+    const auto& o = at(index);
+    std::int64_t dx = (static_cast<std::int64_t>(x) - o.record.x) * 256;
+    std::int64_t dy = (static_cast<std::int64_t>(y) - o.record.y) * 256;
+    if (o.record.actor && o.live && setup_.camera.floor_walks)
+        std::tie(dx, dy) = on_floor(o, dx, dy);
+    return static_cast<std::int64_t>(whole_root(static_cast<std::uint64_t>(dx * dx + dy * dy)));
 }
 
 void director::stop(int index) {

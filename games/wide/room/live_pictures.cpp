@@ -95,7 +95,7 @@ live_pictures::key live_pictures::key_of(const director& d, int index, int per_u
     if (d.focal() > 0) {
         view.focal = static_cast<double>(d.focal()) * per_unit;
         view.across = (o.record.x - setup.space.width / 2.0) * per_unit;
-        view.below = (o.record.y - o.raised - setup.space.height / 2.0) * per_unit;
+        view.below = (o.record.y - d.up_of(index) - setup.space.height / 2.0) * per_unit;
     }
     return out;
 }
@@ -105,7 +105,7 @@ live_pictures::key live_pictures::key_of(const director& d, int index, int per_u
 std::array<int, 4> live_pictures::room_about(const director& d, int index, int per_unit) {
     const auto& o = d.at(index);
     const auto& space = d.setup().space;
-    const std::int64_t x = o.record.x, y = std::int64_t{o.record.y} - o.raised;
+    const std::int64_t x = o.record.x, y = std::int64_t{o.record.y} - d.up_of(index);
     const auto pixels = [&](std::int64_t units) {
         return static_cast<int>(std::clamp<std::int64_t>(units * per_unit, -(1 << 30), 1 << 30));
     };
@@ -237,8 +237,9 @@ live_pictures::placed live_pictures::of(const director& d, int index,
     }
     const auto& o = d.at(index);
     const int k = look.per_unit;
-    return {picture, o.record.x + one.picture.left / k, o.record.y - o.raised + one.picture.top / k,
-            picture->width / k, picture->height / k};
+    return {picture, o.record.x + one.picture.left / k,
+            o.record.y - d.up_of(index) + one.picture.top / k, picture->width / k,
+            picture->height / k};
 }
 
 } // namespace starspeed::games::room

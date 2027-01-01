@@ -1520,6 +1520,105 @@ TEST(room_walk_script, the_arrows_walk_the_captain_where_the_set_file_gives_them
     EXPECT_EQ(w.variable("mod.small-trade.wheel_pulls"), 1);
 }
 
+namespace {
+
+/// A copy of small-trade whose wheel's room has the keys play the captain.
+fs::path played_copy(const std::string& name, const std::string& body = {}) {
+    const auto pack = script_copy(name, body);
+    const auto set = pack / "rooms/lamp_wheel.json";
+    auto text = text_of(set);
+    const std::string format = "\"format\": 3,";
+    EXPECT_NE(text.find(format), std::string::npos);
+    text.replace(text.find(format), format.size(), "\"format\": 7, \"arrows\": \"play\",");
+    std::ofstream(set, std::ios::binary) << text;
+    return pack;
+}
+
+} // namespace
+
+TEST(room_walk_script, a_jump_is_drawn_and_leaves_the_captain_where_it_is) {
+    walk_run w("jump", played_copy("jump"), "walk.input", 300);
+    ASSERT_TRUE(w.walk);
+    auto* const room = w.room();
+    ASSERT_NE(room, nullptr) << w.failure;
+    auto& d = room->room();
+    const int cap = d.find("captain");
+    const auto x = d.at(cap).record.x, y = d.at(cap).record.y;
+    ASSERT_TRUE(room->pointed() >= 0);
+    ASSERT_TRUE(long_ebb_tests::press(*w.walk, "key:space"));
+    EXPECT_TRUE(d.in_the_air(cap));
+    EXPECT_EQ(room->pending_act(), -1) << "the space bar is not the act key here";
+    int top = 0, ticks = 0;
+    while (d.in_the_air(cap) && ticks < 100) {
+        top = std::max(top, d.up_of(cap));
+        // (Pressed again in the air, it does nothing.)
+        if (++ticks == 10)
+            d.jump(cap);
+        ASSERT_TRUE(w.walk->run_ticks(1));
+        EXPECT_EQ(d.at(cap).record.x, x);
+        EXPECT_EQ(d.at(cap).record.y, y);
+    }
+    EXPECT_GT(top, 0);
+    EXPECT_LE(ticks, room::director::jump_ticks);
+    EXPECT_EQ(d.up_of(cap), 0);
+    // It walks on under a jump as it would have.
+    w.walk->feed(long_ebb_tests::key("key:right", true));
+    w.walk->run_ticks(5);
+    ASSERT_TRUE(long_ebb_tests::press(*w.walk, "key:space"));
+    const auto before = d.at(cap).record.x;
+    w.walk->run_ticks(10);
+    EXPECT_TRUE(d.in_the_air(cap));
+    EXPECT_GT(d.at(cap).record.x, before);
+    w.walk->feed(long_ebb_tests::key("key:right", false));
+}
+
+TEST(room_walk_script, the_key_for_the_nearest_thing_walks_up_to_it_and_acts_once) {
+    walk_run w("act_near", played_copy("act_near"), "walk.input", 300);
+    ASSERT_TRUE(w.walk);
+    auto* const room = w.room();
+    ASSERT_NE(room, nullptr) << w.failure;
+    auto& d = room->room();
+    const int cap = d.find("captain"), wheel = d.find("wheel");
+    const auto to = d.at(wheel).record.walk_to;
+    ASSERT_TRUE(to);
+    // Beside the wheel's lever, and not at it: the arrow held does not hinder the way there.
+    d.place(cap, to->first - 30, to->second);
+    w.walk->feed(long_ebb_tests::key("key:left", true));
+    ASSERT_TRUE(w.walk->run_ticks(2));
+    ASSERT_EQ(room->near_shown(), wheel);
+    ASSERT_TRUE(long_ebb_tests::press(*w.walk, "key:e"));
+    EXPECT_EQ(room->pending_act(), wheel);
+    EXPECT_EQ(room->near_shown(), -1) << "on its way";
+    ASSERT_TRUE(w.until_done([&] { return room->blocked(); }, 400));
+    w.walk->feed(long_ebb_tests::key("key:left", false));
+    EXPECT_EQ(d.at(cap).record.x, to->first);
+    EXPECT_EQ(w.variable("mod.small-trade.wheel_pulls"), 1);
+    // While its handler runs, neither key does anything.
+    ASSERT_TRUE(long_ebb_tests::press(*w.walk, "key:e"));
+    ASSERT_TRUE(long_ebb_tests::press(*w.walk, "key:space"));
+    EXPECT_FALSE(d.in_the_air(cap));
+    EXPECT_EQ(w.variable("mod.small-trade.wheel_pulls"), 1);
+}
+
+TEST(room_walk_script, the_key_for_the_nearest_thing_does_nothing_with_nothing_near) {
+    walk_run w("act_far",
+               played_copy("act_far", "for _, id in ipairs({'wheel', 'window'}) do\n"
+                                      "  r.object(id):hide()\nend\n"),
+               "walk.input", 300);
+    ASSERT_TRUE(w.walk);
+    auto* const room = w.room();
+    ASSERT_NE(room, nullptr) << w.failure;
+    auto& d = room->room();
+    for (int i = 0; i < d.count(); ++i)
+        if (i != d.find("captain"))
+            d.show(i, false);
+    EXPECT_EQ(room->near_shown(), -1);
+    ASSERT_TRUE(long_ebb_tests::press(*w.walk, "key:e"));
+    EXPECT_EQ(room->pending_act(), -1);
+    EXPECT_FALSE(d.moving(d.find("captain")));
+    EXPECT_FALSE(room->blocked());
+}
+
 TEST(room_walk_script, the_arrows_a_script_takes_leave_what_is_pointed_at_and_the_act_key_acts) {
     // (The set file has them walk the captain: the script takes them, reads them and gives them
     // back.)

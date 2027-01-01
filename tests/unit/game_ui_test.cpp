@@ -306,6 +306,20 @@ TEST(controls, a_rooms_keys_clash_with_the_menus_arrows_it_reads_but_not_with_th
     EXPECT_TRUE(actions_sharing(default_bindings(), "room.act", binding_table()).empty());
 }
 
+TEST(controls, the_keys_that_play_an_actor_are_offered_only_where_a_room_has_them) {
+    const auto has = [](const std::vector<std::string>& v, const char* a) {
+        return std::find(v.begin(), v.end(), a) != v.end();
+    };
+    keys_offer offer;
+    const auto b = default_bindings();
+    EXPECT_FALSE(has(keys_page_actions(binding_table(), b, "room.", offer), "room.jump"));
+    offer.played_rooms = true;
+    EXPECT_TRUE(has(keys_page_actions(binding_table(), b, "room.", offer), "room.jump"));
+    EXPECT_TRUE(has(keys_page_actions(binding_table(), b, "room.", offer), "room.act_near"));
+    // (The space bar is the act key's too, which the room tells apart.)
+    EXPECT_TRUE(binding_conflicts(b).empty());
+}
+
 TEST(controls, a_key_that_opens_a_page_may_be_one_the_program_takes_only_with_alt) {
     starspeed::games::ui::action_registry actions;
     ASSERT_TRUE(actions.add("m", {"mod.m.log", {"key:l"}, "m: log", 5, true}));
