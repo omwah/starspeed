@@ -1473,8 +1473,15 @@ result drop(studio_session& on, const std::string& command, const json& args) {
     auto held = hold(on, command, std::move(files));
     if (held) {
         (*held)["id"] = id;
-        for (const auto& [key, value] : answer.items())
-            (*held)[key] = value;
+        for (const auto& [key, value] : answer.items()) {
+            if (key != "says" || !held->contains(key)) {
+                (*held)[key] = value;
+                continue;
+            }
+            // (What was said of the pack's ledgers stays.)
+            for (const auto& sentence : value)
+                (*held)[key].push_back(sentence);
+        }
     }
     return held;
 }

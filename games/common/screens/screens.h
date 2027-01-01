@@ -642,7 +642,8 @@ private:
     bool point_at_choice(const render::renderer& r, const content::font& font,
                          const input::input_state& in, int& chosen);
     std::string inserted(std::string text) const;
-    /// An answer as the words file or a script has it (nothing set into it yet).
+    /// An answer as the words file or a script has it (nothing set into it yet, and a words file's
+    /// line breaks and spaces kept).
     struct answer_words {
         std::string text;
         int text_id = -1; ///< which text of the words file it is (-1: a script's)
@@ -660,8 +661,11 @@ private:
     node_answers listed_node(std::size_t n) const;
     /// The most lines of a state's list shown where the talk is shown now.
     std::size_t most_lines() const;
-    /// What a shown answer says, with the words set into it.
+    /// What a shown answer says, with the words set into it, as one line.
     std::string label_of(const answer_words& answer) const;
+    /// The same as the translator's panel has it: the spaces and line breaks of the words file stay
+    /// (a few of the originals' labels end in a space, and are compared and drawn with it).
+    std::string panel_label(const answer_words& answer) const;
     /// What node `n` says on the translator's panel: `said`, under the name of a speaker who is not
     /// the one talked to.
     std::string panel_words(std::size_t n) const;

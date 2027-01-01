@@ -812,6 +812,62 @@ TEST(conversation_screen, shows_every_answer_a_script_gives_on_a_page_with_no_pl
     t.s.draw();
 }
 
+TEST(conversation_screen, asks_a_script_again_with_what_a_page_over_the_talk_changed) {
+    // (The page is a trade, say: the ship's stock is what it changes, and the variables hold it
+    // only as the talk reads the ship.)
+    struct trade_page final : ui::screen {
+        int& stock;
+        explicit trade_page(int& s) : stock(s) {}
+        ui::screen_action update(ui::screen_context&) override {
+            stock = 3;
+            return ui::screen_action::pop();
+        }
+        void draw(ui::screen_context&) override {}
+        std::string_view name() const override { return "trade"; }
+    };
+    const told_talk words;
+    const auto talk = std::make_shared<const dialog::conversation>(
+        dialog::parse_conversation(nlohmann::json::parse(R"({
+          "bin": "x.bin", "start": [{"state": "menu"}], "inserts": {"n": "stock"},
+          "states": {"menu": {"node": 0,
+            "list": [{"from": "mod.p.sell", "target": "menu", "actions": ["trade"]},
+                     {"from": "mod.p.more", "target": "$end"}],
+            "choices": [{"target": "$end"}]}}})"))
+            .value());
+    int stock = 8, depth = 0;
+    std::map<std::string, std::int64_t> vars{{"stock", 8}};
+    session s(make_font(), ui::default_bindings());
+    auto made = std::make_unique<screens::conversation_screen>(
+        talk, words.bin, vars, "FEL",
+        [&](const std::string&, std::map<std::string, std::int64_t>&) {
+            return std::make_unique<trade_page>(stock);
+        },
+        nullptr,
+        [&](const std::string& from, const std::string&) {
+            dialog::given_answer one;
+            one.text = from + " " + std::to_string(vars["stock"]) + " of {n}";
+            return std::vector<dialog::given_answer>{one};
+        });
+    made->set_sync([&](bool after) {
+        depth += after ? -1 : 1;
+        if (!after)
+            vars["stock"] = stock;
+        else
+            stock = static_cast<int>(vars["stock"]);
+    });
+    auto* const page = made.get();
+    s.screens().push(std::move(made));
+    s.tick();
+    EXPECT_EQ(page->offers()[0], "mod.p.sell 8 of 8");
+    s.tap("key:return");
+    for (int i = 0; i < 3; ++i)
+        s.tick();
+    EXPECT_EQ(stock, 3) << "what the page did stays done";
+    EXPECT_EQ(page->offers()[0], "mod.p.sell 3 of 3");
+    EXPECT_EQ(page->offers()[1], "mod.p.more 3 of 3");
+    EXPECT_EQ(depth, 0) << "the ship is handed back as often as it is taken";
+}
+
 TEST(system_screen, mines_deposits_one_at_a_time_until_the_pods_run_out) {
     fixture f;
     auto& deposits = f.world.get<system_deposits>(f.systems[0]);

@@ -83,8 +83,9 @@ content::font make_font() {
 /// A node with three choices on the left and two on the right, saying nine lines; and a reply with
 /// one choice on the right.
 std::shared_ptr<const formats::dialog_bin>
-make_bin(const std::string& first = "1\r2\r3\r4\r5\r6\r7\r8\r9") {
-    const std::vector<std::string> texts{first, "A", "B", "C", "R", "S", "Z"};
+make_bin(const std::string& first = "1\r2\r3\r4\r5\r6\r7\r8\r9",
+         const std::string& last_button = "S") {
+    const std::vector<std::string> texts{first, "A", "B", "C", "R", last_button, "Z"};
     std::string pool;
     std::vector<int> at;
     for (const auto& t : texts) {
@@ -687,6 +688,59 @@ TEST(talk_layout, buttons_in_full_colour_flash_and_light) {
                    shown_at(run, below.x + below.w, below.y) == colour_of(scroll_down_colour);
         }));
     }
+}
+
+// (Two of the originals' files have the label with a space at its end, which the original does not
+// take for its FIGHT: the button stays, treaty or not.)
+TEST(talk_layout, the_fight_button_goes_with_a_treaty_only_where_it_is_labelled_exactly_so) {
+    for (const std::string label : {"FIGHT", "FIGHT "}) {
+        SCOPED_TRACE("'" + label + "'");
+        const auto l = base_layout();
+        talk_run run(l, false, 1, false, make_bin("HELLO", label));
+        auto t = translator_for(l);
+        t.fight_flag = "treaty";
+        run.talk->set_translator(std::move(t), 3);
+        const auto& corner = run.place(10).corner;
+        run.tick(8);
+        run.draw();
+        EXPECT_EQ(run.at(corner.x + 1, corner.y + 1), button_colour);
+        run.vars["treaty"] = 1;
+        run.tick();
+        run.draw();
+        EXPECT_EQ(run.at(corner.x + 1, corner.y + 1) == button_colour, label != "FIGHT");
+    }
+}
+
+TEST(talk_layout, a_panel_shows_as_many_of_a_scripts_answers_as_it_has_places_and_the_buttons) {
+    const auto talk = std::make_shared<const dialog::conversation>(
+        dialog::parse_conversation(nlohmann::json::parse(R"({
+          "bin": "x.bin", "start": [{"state": "menu"}],
+          "states": {"menu": {"node": 0, "list": [{"from": "mod.p.things", "target": "menu"}],
+                              "choices": [{"target": "menu"}, {"target": "$end"}]}}})"))
+            .value());
+    std::map<std::string, std::int64_t> vars;
+    session s(make_font(), ui::default_bindings());
+    auto made = std::make_unique<screens::conversation_screen>(
+        talk, make_bin(), vars, "TESTER", nullptr, nullptr,
+        [](const std::string&, const std::string&) {
+            return std::vector<dialog::given_answer>(20, {"ONE", {}});
+        });
+    std::vector<std::string> taken;
+    made->set_observer(
+        {nullptr, nullptr, nullptr, [&](const screens::conversation_screen::taken_choice& c) {
+             taken.push_back(std::to_string(c.option) + " " + c.text);
+         }});
+    testing::internal::CaptureStderr();
+    made->set_translator(translator_for(base_layout()), 3);
+    EXPECT_NE(testing::internal::GetCapturedStderr().find("places for 6"), std::string::npos)
+        << "what is left out is told of in the talk's first state too";
+    EXPECT_EQ(made->offers().size(), 8u);
+    made->pick(99); // (the last there is)
+    s.screens().push(std::move(made));
+    for (int i = 0; i < 40 && !s.screens().empty(); ++i)
+        s.tick();
+    EXPECT_EQ(taken, std::vector<std::string>{"7 S"});
+    EXPECT_TRUE(s.screens().empty()) << "the button does what it does, past the lines not shown";
 }
 
 TEST(talk_layout, a_smooth_edge_near_the_colour_that_flashes_moves_as_far_as_it_is_near) {

@@ -993,7 +993,7 @@ conversation_screen::node_answers conversation_screen::listed_node(std::size_t n
     node_answers out;
     const auto& node = bin_->nodes.at(n);
     const auto take = [&](std::uint16_t offset) {
-        return answer_words{formats::unwrap_text(bin_->text_at(offset)), bin_->number_of(offset)};
+        return answer_words{bin_->text_at(offset), bin_->number_of(offset)};
     };
     for (std::size_t j = 0; j < node.right_count; ++j)
         out.right.push_back(take(node.right[j]));
@@ -1010,12 +1010,16 @@ conversation_screen::node_answers conversation_screen::listed_node(std::size_t n
             continue;
         }
         const int text = st->list[lines[k]].text;
-        out.left.push_back({formats::unwrap_text(bin_->text_at(bin_->offset_of(text))), text});
+        out.left.push_back({bin_->text_at(bin_->offset_of(text)), text});
     }
     return out;
 }
 
 std::string conversation_screen::label_of(const answer_words& answer) const {
+    return inserted(formats::unwrap_text(answer.text));
+}
+
+std::string conversation_screen::panel_label(const answer_words& answer) const {
     return inserted(answer.text);
 }
 
@@ -1505,9 +1509,15 @@ void conversation_screen::refresh_answers() {
     if (!state || (conversation_->inserts.empty() && !runner_.asks_answers()))
         return;
     const auto names = names_;
+    // (The page may have changed the ship, a trade say: what the variables hold of it is read anew
+    // first, or the script would be asked with the old figures, and they would go into the ship.)
+    if (sync_)
+        sync_(false);
     if (runner_.asks_answers())
         runner_.remake_lines();
     take_names();
+    if (sync_)
+        sync_(true);
     const auto now = offers();
     const auto same = [](const ui::menu::item& item, const std::string& text) {
         return item.label == text;

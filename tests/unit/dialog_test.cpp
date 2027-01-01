@@ -507,6 +507,14 @@ TEST(dialog_conversation, answers_a_script_gives_wrongly_are_refused) {
                             R"(["One"])", R"([{"text": "One", "effects": 3}])"})
         EXPECT_FALSE(read_answers(json::parse(bad), "mod.p.things")) << bad;
     EXPECT_TRUE(read_answers(json::array(), "mod.p.things"));
+    // (An empty table of a script's is read as an object: one of effects or actions is none.)
+    const auto bare = read_answers(
+        json::parse(R"([{"text": "One", "effects": {}, "actions": {}}])"), "mod.p.things");
+    ASSERT_TRUE(bare) << bare.error().message;
+    EXPECT_TRUE(bare->at(0).choice.effects.empty() && bare->at(0).choice.actions.empty());
+    const auto bytes = read_answers(json::array({json{{"text", "\xff"}}}), "mod.p.things");
+    ASSERT_FALSE(bytes);
+    EXPECT_NE(bytes.error().message.find("UTF-8"), std::string::npos) << bytes.error().message;
     EXPECT_FALSE(talk_of(
         R"({"a": {"node": 0, "list": [{"from": "mod.p.x", "text": 1, "target": "$end"}]}})"));
 }

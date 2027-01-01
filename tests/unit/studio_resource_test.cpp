@@ -244,6 +244,13 @@ TEST(StudioDrop, ATuneEndsTheOneThatPlaysThenInTheSameStep) {
     run(on, "undo");
     EXPECT_EQ(clip_of(on, first)["beats"], whole["beats"]);
     EXPECT_EQ(clip_of(on, first)["fade_out"], 6);
+    // (What is said of a ledger that lists the script is said beside it.)
+    std::ofstream(on.pack.dir() / "ASSETS.toml")
+        << "[[file]]\npath = \"scripts/studio/fly_by.lua\"\nsha256 = \"" << std::string(64, '0')
+        << "\"\n";
+    const auto both = drop("music:music.two", 4)["says"].dump();
+    EXPECT_NE(both.find("now ends at beat 4"), std::string::npos) << both;
+    EXPECT_NE(both.find("ASSETS.toml"), std::string::npos) << both;
 }
 
 TEST(StudioDrop, AMovementNeedsABodyAndFitsBeforeTheNext) {

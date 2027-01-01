@@ -1414,6 +1414,7 @@
   "dialog.given_answer_leads": "dialog: '{0}' gave the answer \"{1}\" with the target '{2}', which is no state of the conversation: it is left out of the state '{3}'. A target is a state's name, \"$previous\" or \"$end\"\n",
   "dialog.answers_must_list": "{0} must give a list of answers, for example {{text = \"I have your lamp.\", target = \"thanks\"}}",
   "dialog.answer_needs_text": "{0}: answer {1} must be a table with 'text' (the words shown) and, where it is given, 'target' (a state's name), 'effects' and 'actions' as a graph writes them, for example {text = \"I have your lamp.\", target = \"thanks\"}",
+  "dialog.answer_not_utf_8": "{0}: the 'text' of answer {1} is not UTF-8 text. Give it letters a file of the pack could hold, for example {text = \"I have your lamp.\"}",
   "dialog.answer_has_no_key": "{0}: answer {1} has no key '{2}'. Its keys are text, target, effects and actions",
 
   "dialog_bin.dialogue_node_has_choices_buttons": "dialogue: node {0} has {1} choices and {2} buttons, and the screen has places for {3} and {4}",

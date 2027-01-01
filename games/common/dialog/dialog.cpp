@@ -1,5 +1,6 @@
 #include "games/common/dialog/dialog.h"
 
+#include "core/utf8.h"
 #include "core/words.h"
 #include "games/common/old_names.h"
 
@@ -1051,7 +1052,7 @@ core::result<std::vector<given_answer>> read_answers(const json& list, const std
     if (!list.is_array())
         return fail(errc::bad_format, core::tr("dialog.answers_must_list", {where}));
     for (std::size_t i = 0; i < list.size(); ++i) {
-        const auto& one = list[i];
+        auto one = list[i];
         const std::string number = std::to_string(i + 1);
         if (!one.is_object() || !one.contains("text") || !one["text"].is_string() ||
             one["text"].get<std::string>().empty() ||
@@ -1063,6 +1064,13 @@ core::result<std::vector<given_answer>> read_answers(const json& list, const std
                             core::tr("dialog.answer_has_no_key", {where, number, key}));
         given_answer made;
         made.text = one["text"].get<std::string>();
+        if (!core::utf8_text(made.text))
+            return fail(errc::bad_format, core::tr("dialog.answer_not_utf_8", {where, number}));
+        // (Nor is an empty one of its effects or actions a list.)
+        for (const char* const key : {"effects", "actions"})
+            if (const auto given = one.find(key);
+                given != one.end() && given->is_object() && given->empty())
+                one.erase(given);
         // (A kind of value a reader does not look for is a fault of the script's, not of ours.)
         try {
             auto does = parse_choice(one, where);

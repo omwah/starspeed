@@ -185,6 +185,17 @@ TEST(pack_room_check, a_conversation_of_a_name_its_speakers_and_its_inserts_are_
               2)
         << all_of(found);
 
+    // (A text that only a line of a list shows, by its number.)
+    write("words/ferrykeeper.json",
+          R"({"speaker": "The ferry keeper", "labels": ["Leave", "Pay {toll}"], "nodes": [
+              {"prose": "The crossing is {fee} marks, {pilot}.", "right": ["Leave"]}]})");
+    write("dialog/ferrykeeper.json",
+          R"({"bin": "words/ferrykeeper.json", "start": [{"state": "fee"}],
+              "inserts": {"fee": "quay.fee"}, "states": {"fee": {"node": 0,
+              "list": [{"text": 1, "target": "$end"}], "choices": [{"target": "$end"}]}}})");
+    found = check_pack(pack);
+    EXPECT_NE(all_of(found).find("{toll}"), std::string::npos) << all_of(found);
+
     change(pack / "scripts/wheel.lua", "talk = \"ferrykeeper\"", "talk = \"pierkeeper\"");
     found = check_pack(pack);
     EXPECT_NE(all_of(found).find("pierkeeper"), std::string::npos) << all_of(found);

@@ -6984,6 +6984,15 @@ private:
             for (const auto& answer : words.options(n))
                 look(answer);
         }
+        // (And the texts the lines of its states' lists show, which no node need name.)
+        if (const auto states = in.find("states"); states != in.end() && states->is_object())
+            for (const auto& state : *states)
+                if (const auto list = state.is_object() ? state.find("list") : state.end();
+                    state.is_object() && list != state.end() && list->is_array())
+                    for (const auto& line : *list)
+                        if (line.is_object() && line.contains("text") &&
+                            line["text"].is_number_integer())
+                            look(words.text_at(words.offset_of(line["text"].get<int>())));
         for (const auto& name : missing)
             add_warning(path, place, core::tr("check.words_have_no_insert", {bin, name, file}));
     }

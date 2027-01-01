@@ -92,6 +92,9 @@ void conversation_screen::set_translator(translator t, int terrain) {
     if (tr_->ship_talk) {
         runner_.hide_actions({"trade"});
         rebuild_menu();
+    } else if (runner_.asks_answers()) {
+        // (The panel has places for fewer of a script's answers than the page had.)
+        rebuild_menu();
     }
 }
 
@@ -161,7 +164,7 @@ int conversation_screen::place_at(int x, int y) const {
 int conversation_screen::right_count_of(const node_answers& n) const {
     if (n.right_count() == 2 && vars_ && !tr_->fight_flag.empty()) {
         const auto flag = vars_->find(tr_->fight_flag);
-        if (flag != vars_->end() && flag->second != 0 && label_of(n.right[1]) == "FIGHT")
+        if (flag != vars_->end() && flag->second != 0 && panel_label(n.right[1]) == "FIGHT")
             return 1;
     }
     return n.right_count();
@@ -417,13 +420,13 @@ void conversation_screen::draw_translator(screen_context& ctx) {
         const auto& at = place_numbered(l.first_choice() + e);
         draw_button(at.corner, sprites_.button);
         label(at.corner.x + l.left_label.x, at.corner.y + l.left_label.y,
-              label_of(n.left[static_cast<std::size_t>(e)]));
+              panel_label(n.left[static_cast<std::size_t>(e)]));
     }
     for (int e = 0; e < right_count_of(n) && e < l.button_count; ++e) {
         const auto& at = place_numbered(l.first_button() + e);
         draw_button(at.corner, sprites_.right_button);
         label(l.right_label_dx ? at.corner.x + *l.right_label_dx : l.right_label_x,
-              at.corner.y + l.right_label_dy, label_of(n.right[static_cast<std::size_t>(e)]));
+              at.corner.y + l.right_label_dy, panel_label(n.right[static_cast<std::size_t>(e)]));
     }
 
     // The place the pointer is on is lit, and the lit part flashes (the scroll buttons only when
@@ -453,10 +456,10 @@ void conversation_screen::draw_translator(screen_context& ctx) {
                 if (e < right_count_of(n))
                     label(l.right_label_dx ? at.corner.x + *l.right_label_dx : l.right_label_x,
                           at.corner.y + l.right_label_dy,
-                          label_of(n.right[static_cast<std::size_t>(e)]));
+                          panel_label(n.right[static_cast<std::size_t>(e)]));
             } else if (const int e = place_ - l.first_choice(); e < n.left_count())
                 label(at.corner.x + l.left_label.x, at.corner.y + l.left_label.y,
-                      label_of(n.left[static_cast<std::size_t>(e)]));
+                      panel_label(n.left[static_cast<std::size_t>(e)]));
         }
         if (flashes && red)
             r.replace_color({}, flash, render::ink(from), render::ink(to));
