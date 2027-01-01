@@ -19,15 +19,19 @@ starspeed-pack check packs/examples/small-outpost
 
 An airlock opens, an astronaut walks out, looks aside and waves, a mate hammers at a chest, a robot mends a crate, and a
 gun turns. In the other scene the officer of the watch makes a report: the face changes with what is said, and the mouth
-moves with the words. In the hangar, the menu's third line, the astronaut walks where you click: the robot stops and
-starts its work, the window gets a wave, and the airlock (or Escape) leads back.
-In the bay, the fourth line, the people are the models: the officer turns to you, smiles and answers what you ask, and a click
+moves with the words. These are the menu's lines **Watch the outpost** and **Hear the watch officer**.
+
+Its first two lines, **Play as the astronaut** and **Play as the watch officer**, offer the same two places each: **Look
+after the bay** and **Walk the hangar**.
+
+As the astronaut, in the hangar, you walk where you click: the robot stops and starts its work, the window gets a wave,
+and the airlock (or Escape) leads back.
+In the bay the people are the models: the officer turns to you, smiles and answers what you ask, and a click
 on the mate passes the hammer from hand to hand. With `--talk officer`, or with **Talks as menus** on (Escape,
 Settings, Display), the same conversation is on a page of its own, with the officer's head and shoulders beside the
 words.
 
-The fifth line, **Play as the watch officer**, lets you be the officer, in the bay or in the hangar. In the bay the
-astronaut answers your questions, and the mate stops hammering when you say so, and starts again.
+As the watch officer you walk the same hangar and the same bay. In the bay the astronaut answers your questions, and the mate stops hammering when you say so, and starts again.
 
 In all four rooms the arrow keys walk the player's figure while they are held, two together aslant, the space bar makes it
 jump, and **E** acts on the nearest person or thing, whose name has an E before it: the figure walks up and talks, looks or
@@ -60,7 +64,7 @@ or a choice are up the arrows, the space bar and Return belong to those.
 | A conversation with a look for each thing that is said | `expression` in `dialog/officer.json`; its words in `words/officer.json` |
 | A conversation that follows what goes on in the room: who hammers, or who did before it went quiet | `hammering` in `scripts/outpost.lua`; `when` in `dialog/officer.json` |
 | The 3D model as the speaker of a talk's page, in the place of a sprite | `scenes/2d/officer.json`, which `dialog/conversations.json` names as `pan` |
-| The same rooms with another person as the player | `rooms/bay_watch.json`, `rooms/hangar_watch.json`; the page `as_officer` in `menus.json` |
+| The same rooms with another person as the player | `rooms/bay_watch.json`, `rooms/hangar_watch.json`; the pages `as_astronaut` and `as_officer` in `menus.json` |
 | Questions and answers in a room without a conversation | `r.choice` in the room `bay_watch` of `scripts/outpost.lua` |
 | A hammer that goes from hand to hand | `held` in `rooms/bay.json`; `hammer:held` in `scripts/outpost.lua` |
 
@@ -84,7 +88,8 @@ with their marks.
 ## Files
 
 - `game.toml` asks for pack format 13, the first with models that move.
-- `rules/new_game.json` has the menu's fourth line begin a game, in the bay: a talk needs one. The airlock ends it.
+- `rules/new_game.json` has **Look after the bay** begin a game for the astronaut, in the bay: the talk with the officer
+  needs one. The officer's questions there need none, so the officer's line opens the room by itself. The airlock ends it.
 - `models/ships.json` names the models. A set that a game's scenes use may have any name; a game with no ships of its own
   still needs one called `ships`, an (empty) `content/hit_boxes.json` and a `content/cockpit.json` whose picture gives
   the colours, before a 3D scene can be drawn.

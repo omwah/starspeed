@@ -1075,8 +1075,8 @@ TEST(example_outpost_pack, the_officer_talks_on_a_page_and_a_look_the_model_has_
     EXPECT_NE(said.find("furious"), std::string::npos) << said;
     // (In the room the officer says the same words, and is told of the same way.)
     const auto file = starspeed::test_files::temp_root() / "outpost_talk.input";
-    write(file, "starspeed-input 1\nseed 3\nintro 0\n" + tap(20, "key:down") + tap(30, "key:down") +
-                    tap(40, "key:down") + tap(50, "key:return") +
+    write(file, "starspeed-input 1\nseed 3\nintro 0\n" + tap(20, "key:return") +
+                    tap(50, "key:return") +
                     "110 pointer 688 338\n111 pointer 690 340\n120 down mouse:left\n"
                     "121 up mouse:left\n400 end\n");
     EXPECT_EQ(launch(pack, "--replay " + quoted(file), said), 0) << said;

@@ -16,7 +16,7 @@ licence = "CC0-1.0"
 [[file]]
 path = "README.md"
 generator = "hand-written"
-sha256 = "e966c0b43a8e2628bfd4c3e9fed8fe7598504d70f959dd3e2b0281adb1d9af85"
+sha256 = "85e059bc1a82c5a7b43fe9102309868dcf73a4f366d0e78410a94708d8ac9aa7"
 licence = "CC0-1.0"
 
 [[file]]
@@ -161,7 +161,7 @@ licence = "CC0-1.0"
 [[file]]
 path = "menus.json"
 generator = "hand-written"
-sha256 = "72e6e07c43778461453534e93dc3ffe20da7a4278c5cba0b0cba0a7265c3c957"
+sha256 = "d1ec272732820d2343a9a4e82145200a5b99867c1365658ca5685f42597b32a3"
 licence = "CC0-1.0"
 
 [[file]]

@@ -7,12 +7,22 @@
       "words": [{"text": "SMALL OUTPOST", "x": 28, "y": 24, "colour": [225, 230, 238]}],
       "buttons": {"x": 24, "y": 94, "width": 230},
       "choices": [
+        {"label": "Play as the astronaut", "action": "menu", "page": "as_astronaut"},
+        {"label": "Play as the watch officer", "action": "menu", "page": "as_officer"},
         {"label": "Watch the outpost", "action": "scene3d", "scene3d": "outpost"},
         {"label": "Hear the watch officer", "action": "scene3d", "scene3d": "watch"},
-        {"label": "Walk the hangar", "action": "room", "room": "hangar"},
-        {"label": "Meet the crew in the bay", "action": "new_game"},
-        {"label": "Play as the watch officer", "action": "menu", "page": "as_officer"},
         {"label": "Quit", "action": "quit"}
+      ]
+    },
+    "as_astronaut": {
+      "space": [640, 360],
+      "shape": "square",
+      "words": [{"text": "PLAY AS THE ASTRONAUT", "x": 28, "y": 24, "colour": [225, 230, 238]}],
+      "buttons": {"x": 24, "y": 94, "width": 230},
+      "choices": [
+        {"label": "Look after the bay", "action": "new_game"},
+        {"label": "Walk the hangar", "action": "room", "room": "hangar"},
+        {"label": "Back", "action": "back"}
       ]
     },
     "as_officer": {
