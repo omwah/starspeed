@@ -224,4 +224,37 @@ std::array<angle, 3> spun(const turn_track& t, std::int64_t now, int ticks_per_s
     return out;
 }
 
+std::optional<std::int64_t> clip_track::ticks(int ticks_per_second) const {
+    if (loop && length > 0)
+        return std::nullopt;
+    const std::int64_t left = speed > 0 ? length - from : from;
+    const std::int64_t a_tick = std::int64_t{std::abs(speed)} * 1000000;
+    return clip.empty() || left <= 0
+               ? 0
+               : (left * 100 * std::max(1, ticks_per_second) + a_tick - 1) / a_tick;
+}
+
+bool clip_track::done(std::int64_t now, int ticks_per_second) const {
+    const auto lasts = ticks(ticks_per_second);
+    return lasts && now >= begun + *lasts;
+}
+
+std::array<angle, 3> turned_by(const turn_track& t, std::int64_t now, int ticks_per_second) {
+    if (t.what == turn_track::kind::spin)
+        return spun(t, now, ticks_per_second);
+    if (t.what != turn_track::kind::turn)
+        return t.from;
+    const auto share = eased(t.how, share_of_time(t.begun, t.ticks, now));
+    return {angle_between(t.from[0], t.to[0], share), angle_between(t.from[1], t.to[1], share),
+            angle_between(t.from[2], t.to[2], share)};
+}
+
+vec64 slid_by(const part_track& t, std::int64_t now) {
+    const auto share = eased(t.how, share_of_time(t.begun, t.ticks, now));
+    const auto one = [share](std::int64_t from, std::int64_t to) {
+        return from + (to - from) * share / whole_share;
+    };
+    return {one(t.from.x, t.to.x), one(t.from.y, t.to.y), one(t.from.z, t.to.z)};
+}
+
 } // namespace starspeed::games::scene3d

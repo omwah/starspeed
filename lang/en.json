@@ -434,6 +434,9 @@
   "chart_screen.star_chart": "STAR CHART",
   "chart_screen.comma_period_choose_s_travel": "COMMA PERIOD CHOOSE   S TRAVEL   ESC BACK",
 
+  "check.looks_with_node": "{0} with a 'node' under '{1}'",
+  "check.script_that_animates": "{0} with a clip or a part of a 3D model that it moves",
+  "check.body_that_animates": "{0} with 'animate' on the body '{1}'",
   "check.not_directory": "is not a directory",
   "check.cannot_read": "cannot be read",
   "check.id_pack_another_mods": "'{0}' is the id of the pack or of another of its mods",
@@ -2182,6 +2185,7 @@
   "json_kinds.what_benchmark_set_list": "a benchmark set's list of its files",
   "json_kinds.what_picture_cuts": "a picture's cuts",
 
+  "lighting_json.name_part_of_model": "the name of the part of the model it is fixed to, for example \"door_left\"",
   "lighting_json.sun_100_shade_80": "for example {\"sun\": 100, \"shade\": 80}",
   "lighting_json.file_not_json": "The file is not JSON{0}",
   "lighting_json.file_must_hold_object_usual": "The file must hold an object, {0}, or {} for the usual look.",
@@ -2580,6 +2584,12 @@
   "lua_runtime.too_long_for_tool": "the call ran too long: past the {0} instructions this run lets one call run (the game itself is played without this limit; --script-limit sets another, 0 for none)",
   "lua_runtime.closing": "the script was stopped, as the game is closing",
 
+  "lua_scene3d.wait_part_spins": "{0}: the model of '{1}' has its part '{2}' spinning, which has no end to wait for. Use s.wait with a number of ticks",
+  "lua_scene3d.wait_clip_loops": "{0}: the model of '{1}' plays '{2}' in a loop, which has no end to wait for. Use s.wait with a number of ticks",
+  "lua_scene3d.cannot_wait_here": "{0}: a scene's on_skip and on_end cannot wait",
+  "lua_scene3d.slide_part_to": "{0}: 'to' must be three numbers of units to the right, ahead and up from where the part rests, for example {to = {0, 0, 12.5}, ticks = 70}",
+  "lua_scene3d.turn_part_to_or_dps": "{0}: give either 'to', a heading, a pitch and a roll in degrees, for example {to = {90, 0, 0}, ticks = 70}, or 'dps', degrees a second about the same three, for example {dps = {45, 0, 0}}",
+  "lua_scene3d.animate_clip_or_false": "{0}: give the name of a clip of the body's model, for example b:animate(\"Walk\", {loop = true}), or false for the model to stand as its file leaves it",
   "lua_scene3d.s_function_3d_scene_playing": "s.{0}: is for the function of a 3D scene that is playing",
   "lua_scene3d.must_three_whole_numbers_x": "{0}: {1} must be three whole numbers {x, y, z}",
   "lua_scene3d.ease_must_linear_out_out": "{0}: 'ease' must be \"linear\", \"in\", \"out\" or \"in_out\"",
@@ -3853,6 +3863,11 @@
   "scaffold.not_empty_new_pack_goes": "{0}: is not empty (a new pack goes in an empty place)",
   "scaffold.cannot_made": "{0}: cannot be made: {1}",
 
+  "scene3d_director.model_has_no_parts": "the model {0} has no named parts, and so none called '{1}'. A part is a named node of the model's .glb file",
+  "scene3d_director.model_has_no_part": "the model {0} has no part '{1}'. Its parts are: {2}",
+  "scene3d_director.model_has_no_clips": "the model {0} has no clips, and so none called '{1}'. A clip is an animation in the model's .glb file",
+  "scene3d_director.model_has_no_clip": "the model {0} has no clip '{1}'. Its clips are: {2}",
+  "scene3d_director.model_cannot_move": "nothing of the model {0} can be moved: {1}",
   "scene3d_director.boxes": "'boxes': \"{0}\": {1}",
   "scene3d_director.system": "'system': {0}",
   "scene3d_director.body": "the body \"{0}\": {1}",
@@ -3893,6 +3908,9 @@
   "scene3d_screen.script_failed": "its script failed",
   "scene3d_screen.speed_hull": "SPEED {0}  HULL {1}%",
 
+  "scene3d_set.animate_start": "the 'start' of 'animate' must be a whole number of ticks from 0, for example 35 for half a second into the clip",
+  "scene3d_set.animate_speed": "the 'speed' of 'animate' must be a whole number of per cent from -{0} to {0}, and not 0: 100 is the clip's own speed, and below 0 it plays backwards",
+  "scene3d_set.animate_clip_needed": "'animate' must be an object with the 'clip' for the model to play, for example {\"clip\": \"Walk\", \"loop\": true}",
   "scene3d_set.must_name_1_24_lower": "{0} must be a name of 1 to 24 lower case letters, digits and '_', starting with a letter",
   "scene3d_set.must_three_whole_numbers_from": "{0} must be three whole numbers from {1} to {2} (x, y, z; the world's range, a technical ceiling)",
   "scene3d_set.must_name_body_name_1": "{0} must name a body: a name of 1 to 24 lower case letters, digits and '_', starting with a letter, or one of a star system's (sys.world, sys.world_still, sys.second, sys.sun)",

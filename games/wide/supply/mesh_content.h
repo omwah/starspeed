@@ -4,6 +4,7 @@
 
 #include "core/error.h"
 #include "formats/original/model.h"
+#include "games/common/supply/model_moves.h"
 #include "render/gpu_surface.h"
 #include "wide/formats/gltf_read.h"
 
@@ -96,6 +97,13 @@ constexpr double farthest_point = 1e12;
 /// The model in the glTF file `file`, which its list scales by `scale`: refused as `decode_gltf`
 /// refuses it, and where a point then lies past `farthest_point`.
 core::result<formats::gltf_model> read_mesh_file(std::span<const std::uint8_t> file, float scale);
+
+/// What of a model can be moved, from its `.glb` file with its points times `scale`: read without
+/// its meshes and pictures.
+core::result<model_moves> read_model_moves(std::span<const std::uint8_t> file, float scale);
+
+/// The mesh of `list` called `name`, or whose number from 0 that is (null: it has none).
+const mesh_entry* mesh_called(const mesh_list& list, std::string_view name);
 
 /// A mesh decoded: its model, with the scale and radius its list gives.
 struct mesh_model_entry {

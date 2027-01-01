@@ -14,12 +14,15 @@
 #include "games/wide/scene3d/scene3d_camera.h"
 #include "games/wide/scene3d/scene3d_director.h"
 #include "games/wide/scene3d/scene3d_emitters.h"
+#include "games/wide/scene3d/scene3d_poses.h"
 #include "games/wide/scene3d/scene3d_screen.h"
 #include "games/wide/scene3d/scene3d_set.h"
 #include "games/wide/scene3d/scene3d_track.h"
 #include "games/wide/scene3d/scene3d_world.h"
 #include "games/wide/screens/cinematic_camera.h"
 #include "games/wide/screens/fight_view_wide.h"
+#include "games/wide/supply/mesh_content.h"
+#include "moving_models.h"
 #include "render/indexed_renderer.h"
 #include "render/two_plane_renderer.h"
 #include "wide_fight_toys.h"
@@ -744,6 +747,157 @@ TEST(scene3d_director, a_wait_is_due_at_exactly_its_tick_and_a_body_wait_as_its_
         ++waited;
     }
     EXPECT_EQ(waited, 30);
+}
+
+// ---- how the bodies' models stand
+// ----------------------------------------------------------------
+
+/// A director whose models are all the gate of moving_models.h, ten units to one of its file's.
+struct gate_scene {
+    toys::rig rig;
+    director d{[this] {
+        director_setup s;
+        s.env = rig.env();
+        s.models = any_model();
+        s.moves = [](std::string_view, std::string_view) {
+            const auto file = starspeed::test::gate_maker().file();
+            return starspeed::core::result<
+                std::shared_ptr<const starspeed::games::supply::model_moves>>(
+                std::make_shared<const starspeed::games::supply::model_moves>(
+                    *starspeed::games::supply::read_model_moves(file, 10)));
+        };
+        starspeed::games::supply::particle_effect puff;
+        puff.colours = {{200, 200, 200}};
+        puff.life = 1, puff.rate = 50;
+        s.particles["puff"] = puff;
+        starspeed::games::supply::model_emitter steam;
+        steam.id = "steam", steam.effect = "puff", steam.facing = {0, 0, 1}, steam.node = "door";
+        s.emitters["ships:1"] = {steam};
+        return s;
+    }()};
+    int slot = *d.bodies().add(body("gate"), any_model(), 0);
+    void run(int ticks) {
+        for (int t = 0; t < ticks; ++t) {
+            d.settle();
+            d.advance();
+        }
+    }
+    /// How far up the door has gone at the tick `now`, in the game's units.
+    double door_up(double now) const {
+        const auto parts = carried_of(d, slot, now);
+        return parts ? static_cast<double>(parts->of("door")->place({0, 0, 0})[2]) : 0;
+    }
+};
+
+TEST(scene3d_poses, a_clip_plays_at_its_speed_holds_its_end_and_a_loop_comes_round) {
+    gate_scene f;
+    auto& w = f.d.bodies();
+    const int rate = w.ticks_per_second();
+    EXPECT_FALSE(pose_of(w, f.slot, 0)) << "as its file leaves it";
+    ASSERT_TRUE(f.d.animate(f.slot, clip_order{.clip = "open"}));
+    EXPECT_EQ(w.clip_of(f.slot).ticks(rate), 2 * rate);
+    EXPECT_NEAR(f.door_up(rate / 2.0), 10, 0.01) << "a quarter of the way up its 40 units";
+    EXPECT_NEAR(f.door_up(rate + 0.5), 20 + 20.0 / rate / 2, 0.01) << "between two ticks";
+    f.d.wait_clip(f.slot);
+    f.run(2 * rate - 1);
+    EXPECT_FALSE(f.d.due());
+    f.run(1);
+    EXPECT_TRUE(f.d.due());
+    EXPECT_NEAR(f.door_up(9.0 * rate), 40, 0.01) << "held at its end";
+    // Backwards at twice the speed: from its end, in half the time.
+    ASSERT_TRUE(f.d.animate(f.slot, clip_order{.clip = "open", .speed = -200}));
+    const double begun = static_cast<double>(f.d.tick());
+    EXPECT_EQ(w.clip_of(f.slot).ticks(rate), rate);
+    EXPECT_NEAR(f.door_up(begun), 40, 0.01);
+    EXPECT_NEAR(f.door_up(begun + rate / 2.0), 20, 0.01);
+    EXPECT_NEAR(f.door_up(begun + rate), 0, 0.01);
+    // A loop begun half a second in.
+    ASSERT_TRUE(f.d.animate(f.slot, clip_order{.clip = "open", .loop = true, .start = rate / 2}));
+    EXPECT_FALSE(w.clip_of(f.slot).ticks(rate));
+    EXPECT_NEAR(f.door_up(begun), 10, 0.01);
+    EXPECT_NEAR(f.door_up(begun + 2 * rate), 10, 0.01);
+    EXPECT_FALSE(w.clip_done(f.slot, f.d.tick() + 100000));
+    ASSERT_TRUE(f.d.animate(f.slot, {}));
+    EXPECT_FALSE(pose_of(w, f.slot, begun)) << "as its file leaves it again";
+}
+
+TEST(scene3d_poses, a_name_the_model_has_not_is_refused_with_those_it_has) {
+    gate_scene f;
+    const auto clip = f.d.animate(f.slot, clip_order{.clip = "shut"});
+    ASSERT_FALSE(clip);
+    EXPECT_NE(clip.error().message.find("no clip 'shut'. Its clips are: 'open', 'swing'"),
+              std::string::npos)
+        << clip.error().message;
+    const auto part = f.d.has_part(f.slot, "window");
+    ASSERT_FALSE(part);
+    EXPECT_NE(part.error().message.find("'door'"), std::string::npos) << part.error().message;
+    scene_fixture none; // (its models have nothing that moves)
+    const int slot = *none.d.bodies().add(body("ship"), any_model(), 0);
+    EXPECT_FALSE(none.d.animate(slot, clip_order{.clip = "open"}));
+    EXPECT_FALSE(none.d.has_part(slot, "door"));
+}
+
+TEST(scene3d_poses, a_part_is_turned_and_slid_from_where_it_has_come_to) {
+    gate_scene f;
+    auto& w = f.d.bodies();
+    w.slide_part(f.slot, "door", fine_place({0, 0, 40}), 10, ease::linear, 0);
+    f.d.wait_part(f.slot, "door");
+    EXPECT_NEAR(f.door_up(5), 20, 0.01);
+    EXPECT_NEAR(f.door_up(5.5), 22, 0.01);
+    f.run(5);
+    // Turned back half way: from there, with no step.
+    w.slide_part(f.slot, "door", {}, 10, ease::linear, f.d.tick());
+    EXPECT_NEAR(f.door_up(5), 20, 0.01);
+    EXPECT_FALSE(f.d.due());
+    f.run(10);
+    EXPECT_TRUE(f.d.due());
+    EXPECT_NEAR(f.door_up(15), 0, 0.01);
+    // A quarter turn about its middle leaves its middle and takes what is to its right ahead or
+    // astern of it.
+    const auto door_way = [&] { return carried_of(f.d, f.slot, 15)->of("door")->way({1, 0, 0}); };
+    const auto before = door_way();
+    w.turn_part(f.slot, "door", {angle_of_degrees(90), 0, 0}, 0, ease::linear, f.d.tick());
+    const auto after = door_way();
+    EXPECT_NEAR(before[0] * after[0] + before[1] * after[1] + before[2] * after[2], 0, 0.01);
+    w.spin_part(f.slot, "door", {90, 0, 0}, f.d.tick());
+    EXPECT_FALSE(w.part_done(f.slot, "door", f.d.tick() + 100000));
+}
+
+TEST(scene3d_poses, lamps_and_emitters_go_with_their_part_and_others_stay) {
+    gate_scene f;
+    ASSERT_TRUE(f.d.animate(f.slot, clip_order{.clip = "open"}));
+    starspeed::games::supply::model_light on_door, on_gate;
+    on_door.at = on_gate.at = {5, 0, 20};
+    on_door.node = "door";
+    const auto parts = carried_of(f.d, f.slot, 1000);
+    ASSERT_TRUE(parts);
+    const auto moved = carried_lamps({on_door, on_gate}, *parts);
+    EXPECT_NEAR(moved[0].at[2], 60, 0.01);
+    EXPECT_EQ(moved[1].at, on_gate.at);
+    emitters trails(f.d);
+    for (int t = 0; t < 4 * f.d.bodies().ticks_per_second(); ++t) {
+        f.d.settle();
+        trails.note(f.d, f.d.tick());
+        f.d.advance();
+    }
+    const auto seen = trails.at(static_cast<double>(f.d.shown_tick()), {}, 1);
+    ASSERT_FALSE(seen.empty());
+    for (const auto& p : seen)
+        EXPECT_GE(p.at[1], 39) << "it leaves from where the door has gone to";
+}
+
+TEST(scene3d_set, reads_the_clip_a_body_plays) {
+    const auto read = [](const std::string& animate) {
+        return read_set(R"({"format": 1, "bodies": [{"id": "a", "model": "s:m", "animate": )" +
+                            animate + "}]}",
+                        "s.json");
+    };
+    const auto set = read(R"({"clip": "Walk", "loop": true, "speed": -50, "start": 7})");
+    ASSERT_TRUE(set) << set.error().message;
+    EXPECT_EQ(set->bodies[0].animate, (clip_order{"Walk", true, -50, 7}));
+    for (const char* bad : {R"("Walk")", R"({"loop": true})", R"({"clip": "a", "speed": 0})",
+                            R"({"clip": "a", "start": -1})", R"({"clip": "a", "again": 1})"})
+        EXPECT_FALSE(read(bad)) << bad;
 }
 
 TEST(scene3d_director, puts_words_up_for_their_ticks_and_fades_by_the_tick) {

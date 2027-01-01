@@ -192,6 +192,10 @@ core::result<model_looks> read_model_looks_json(std::string_view text, const std
                 } else if (key == "halo") {
                     if (!number(0, 1000, light.halo))
                         return refused(core::tr("lighting_json.radius_glowing_bead_light_number"));
+                } else if (key == "node") {
+                    if (!value.is_string() || value.get<std::string>().empty())
+                        return refused(core::tr("lighting_json.name_part_of_model"));
+                    light.node = value.get<std::string>();
                 } else {
                     return bad(core::tr("lighting_json.key_not_known_here_light", {of, key}));
                 }
@@ -274,6 +278,10 @@ core::result<model_looks> read_model_looks_json(std::string_view text, const std
                     if (!value.is_number_unsigned() || value.get<unsigned long long>() > 100)
                         return refused(core::tr("lighting_json.hulls_damage_emitter_begins_whole"));
                     made.from_damage = value.get<int>();
+                } else if (key == "node") {
+                    made.node = name_of("node");
+                    if (made.node.empty())
+                        return refused(core::tr("lighting_json.name_part_of_model"));
                 } else {
                     return bad(core::tr("lighting_json.key_not_known_here_emitter", {of, key}));
                 }

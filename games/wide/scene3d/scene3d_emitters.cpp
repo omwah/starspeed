@@ -1,6 +1,7 @@
 #include "games/wide/scene3d/scene3d_emitters.h"
 
 #include "games/wide/scene3d/scene3d_director.h"
+#include "games/wide/scene3d/scene3d_poses.h"
 
 #include <algorithm>
 #include <array>
@@ -85,9 +86,15 @@ void emitters::note(const director& scene, std::int64_t tick) {
             jumped = is.put && (!was->second.put ||
                                 std::hypot(is.step[0], is.step[1], is.step[2]) > far_step * 256);
         }
-        for (const auto& e : *on_model) {
+        const bool fixed = std::ranges::any_of(
+            *on_model, [](const supply::model_emitter& e) { return !e.node.empty(); });
+        const auto parts = fixed ? carried_of(scene, slot, static_cast<double>(tick)) : nullptr;
+        for (const auto& on_rest : *on_model) {
             if (followed++ >= most_emitters)
                 break;
+            auto e = on_rest;
+            if (const auto carry = parts && !e.node.empty() ? parts->of(e.node) : std::nullopt)
+                e.at = carry->place(e.at), e.facing = carry->way(e.facing);
             auto now = on_body(b.at, b.facing, e.at, e.facing,
                                static_cast<float>(scene.emitting(slot, e)));
             const auto edges = present::nozzle_edges(e);

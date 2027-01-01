@@ -9,6 +9,7 @@
 #include "games/common/space3d/view.h"
 #include "games/common/ui/colour_places.h"
 #include "games/wide/combat/wide_math.h"
+#include "games/wide/scene3d/scene3d_poses.h"
 #include "games/wide/screens/cinematic_camera.h"
 #include "games/wide/screens/dust_between.h"
 #include "games/wide/screens/fight_view_wide.h"
@@ -82,6 +83,19 @@ std::vector<const formats::model_catalog*> model_table::catalogs() const {
     for (const auto& c : catalogs_)
         out.push_back(c.get());
     return out;
+}
+
+core::result<std::shared_ptr<const supply::model_moves>>
+model_table::moves(std::string_view set, std::string_view entry) {
+    const std::string named = std::string(set) + ":" + std::string(entry);
+    auto at = moves_.find(named);
+    if (at == moves_.end()) {
+        auto read = from_.moves ? from_.moves(set, entry)
+                                : core::result<std::shared_ptr<const supply::model_moves>>(
+                                      std::make_shared<const supply::model_moves>());
+        at = moves_.emplace(named, std::move(read)).first;
+    }
+    return at->second;
 }
 
 model_finder model_table::finder() {
@@ -1279,6 +1293,9 @@ void screen::draw_target_display(const screens::cockpit_layout& layout, int targ
     model.animation = shown.animation;
     model.lit = shown.lit;
     model.lamps = lamp_levels_of(target);
+    const auto pose = pose_of(assets_.scene->bodies(), target, shown_at_);
+    if (pose)
+        model.pose = &*pose;
     painter_->begin(display, paint);
     painter_->draw(model);
     painter_->end();
@@ -1519,10 +1536,15 @@ std::vector<render::lamp> screen::lamps_of_scene(int eye, const content::palette
             lamps.add_shot(b);
             continue;
         }
-        if (const auto* own = scene.lamps_of(slot))
-            lamps.add_model(b, *own, [&scene, slot](const std::string& id) {
+        if (const auto* own = scene.lamps_of(slot)) {
+            const auto level = [&scene, slot](const std::string& id) {
                 return scene.light_of(slot, id);
-            });
+            };
+            const bool fixed = std::ranges::any_of(
+                *own, [](const supply::model_light& lamp) { return !lamp.node.empty(); });
+            const auto parts = fixed ? carried_of(scene, slot, shown_at_) : nullptr;
+            lamps.add_model(b, parts ? carried_lamps(*own, *parts) : *own, level);
+        }
         // The drive's flame: one lamp behind the glows, as bright as they burn, in the colour of
         // the first.
         const int burn = scene.glow_of(slot);
@@ -1558,11 +1580,14 @@ std::vector<present::view_particle> screen::particles_of_scene(int eye, std::int
         return {};
     const auto& scene = *assets_.scene;
     const double density = screens::particle_density(*assets_.lighting, level);
-    double now = static_cast<double>(scene.shown_tick() + (photo_ ? photo_->stepped : 0));
-    if (between_on_ && !photo_ && part >= 0 && part < 65536)
-        now += part / 65536.0 - 1;
-    return emitters_->at(now, scene.bodies().fight().world_ref().view_eye_at(eye), density,
-                         2 * screens::most_particles(level));
+    return emitters_->at(shown_at(part), scene.bodies().fight().world_ref().view_eye_at(eye),
+                         density, 2 * screens::most_particles(level));
+}
+
+double screen::shown_at(std::int32_t part) const {
+    const double now =
+        static_cast<double>(assets_.scene->shown_tick() + (photo_ ? photo_->stepped : 0));
+    return between_on_ && !photo_ && part >= 0 && part < 65536 ? now + part / 65536.0 - 1 : now;
 }
 
 present::lamp_levels screen::lamp_levels_of(int slot) const {
@@ -1575,13 +1600,30 @@ present::lamp_levels screen::lamp_levels_of(int slot) const {
     return out;
 }
 
-std::vector<const present::mesh_model*> screen::beads_of(int slot) {
+void screen::draw_beads(int slot, const present::draw_object& drawn,
+                        present::model_painter& painter) {
     auto& scene = *assets_.scene;
     const auto* const lamps = scene.lamps_of(slot);
     if (!lamps)
-        return {};
-    return beads_.of(*lamps,
-                     [&scene, slot](const std::string& id) { return scene.light_of(slot, id); });
+        return;
+    std::unique_ptr<present::carried_parts> parts;
+    bool looked = false;
+    for (const auto& lamp : *lamps) {
+        const auto* const bead = beads_.bead(lamp, scene.light_of(slot, lamp.id));
+        if (!bead)
+            continue;
+        std::array<float, 3> moved{};
+        if (!lamp.node.empty()) {
+            if (!std::exchange(looked, true))
+                parts = carried_of(scene, slot, shown_at_);
+            if (const auto carry = parts ? parts->of(lamp.node) : std::nullopt) {
+                const auto to = carry->place(lamp.at);
+                for (std::size_t k = 0; k < 3; ++k)
+                    moved[k] = to[k] - lamp.at[k];
+            }
+        }
+        screens::draw_with(painter, drawn, *bead, moved);
+    }
 }
 
 std::optional<render::sun_light> screen::sun_of(int eye, std::span<const screens::seen_wide> seen) {
@@ -1674,6 +1716,10 @@ void screen::draw(ui::screen_context& ctx) {
     };
     view.sunlit = [this](const screens::seen_wide& item) { return sun_reaching(item); };
     view.lamps = [this](const screens::seen_wide& item) { return lamp_levels_of(item.index); };
+    shown_at_ = shown_at(ctx.sub_tick);
+    view.pose = [this](const screens::seen_wide& item) {
+        return pose_of(assets_.scene->bodies(), item.index, shown_at_);
+    };
     view_.set_assets(std::move(view));
     view_.apply_sky_colours(r);
     if (panel) {
@@ -1876,8 +1922,7 @@ void screen::draw(ui::screen_context& ctx) {
                     level > 0 && !scene.setup().glows.empty())
                     with(burn_of(level, phase, palette));
                 if (beads)
-                    for (const auto* bead : beads_of(slot))
-                        with(bead);
+                    draw_beads(slot, drawn, painter);
             };
         }
         view_.draw_objects(fight, from, view3d, target,

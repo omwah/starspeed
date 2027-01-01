@@ -286,6 +286,9 @@ private:
     /// The sets of meshes read (`meshes_of`), and the content they were read from.
     std::map<std::string, core::result<std::shared_ptr<const games::supply::mesh_set>>> meshes_;
     const games::supply::content_source* meshes_from_ = nullptr;
+    std::map<std::string, core::result<std::shared_ptr<const games::supply::model_moves>>> moves_;
+    const games::supply::content_source* moves_from_ = nullptr;
+    bool animation_told_ = false; ///< that the pack's format is before the one that moves models
     /// A sprite read, without the pictures of its frames: only their places and their format.
     struct known_sprite {
         core::result<std::shared_ptr<const games::animation::sprite_sheet>> sheet;
@@ -1249,7 +1252,10 @@ private:
                 return c.has_models(name) ? c.model_set(name) : nullptr;
             },
             [&c](std::string_view name) { return c.mesh_names(name); },
-            [&c](std::string_view name) { return c.model_set_fault(name); }});
+            [&c](std::string_view name) { return c.model_set_fault(name); },
+            [&c](std::string_view name, std::string_view mesh) {
+                return c.moves_of_model(name, mesh);
+            }});
         for (const auto& name : lighting->own_light) {
             const auto colon = name.find(':');
             const std::string set = name.substr(0, colon), entry = name.substr(colon + 1);
@@ -1835,6 +1841,21 @@ private:
         for (const auto& [name, emitters] : looks->emitters)
             if (having(name).empty())
                 unknown("emitters", name);
+        // (A part that a lamp or an emitter is fixed to is one of each model it is given to.)
+        const auto fixed = [&](const char* key, const std::string& name, const auto& all) {
+            for (const auto& one : all) {
+                if (one.node.empty())
+                    continue;
+                need_animation_format(core::tr("check.looks_with_node", {file, name}));
+                for (const auto& [set, mesh] : having(name))
+                    check_moves(file, std::string(key) + "." + name + " ('" + one.id + "')",
+                                set + ":" + mesh, one.node, false);
+            }
+        };
+        for (const auto& [name, lights] : looks->lamps)
+            fixed("lamps", name, lights);
+        for (const auto& [name, emitters] : looks->emitters)
+            fixed("emitters", name, emitters);
         check_emitters(file, *looks);
     }
 
@@ -5090,7 +5111,10 @@ private:
                 return c.has_models(name) ? c.model_set(name) : nullptr;
             },
             [&c](std::string_view name) { return c.mesh_names(name); },
-            [&c](std::string_view name) { return c.model_set_fault(name); }});
+            [&c](std::string_view name) { return c.model_set_fault(name); },
+            [&c](std::string_view name, std::string_view mesh) {
+                return c.moves_of_model(name, mesh);
+            }});
         const auto species_known = [&](const std::string& name) {
             return !data || data->species_of(name) != games::hooks::no_species;
         };
@@ -5101,6 +5125,10 @@ private:
                 add(file, at, core::tr("check.model_names_set_which_game", {b.set}));
             else if (const auto found = models.find(b.set, b.entry); !found)
                 add(file, at, "'model': " + found.error().message);
+            else if (!b.animate.clip.empty()) {
+                need_animation_format(core::tr("check.body_that_animates", {file, b.id}));
+                check_moves(file, at + ".animate", b.set + ":" + b.entry, b.animate.clip, true);
+            }
             // (The game plays a body of any owner: one that is no species is of no one's side.)
             if (b.owner != "player" && b.owner != "none" && !species_known(b.owner))
                 add_warning(file, at, core::tr("check.owner_which_not_player_none", {b.owner}));
@@ -5237,6 +5265,101 @@ private:
         }
     }
 
+    /// A pack with something that moves in a model says the format that brought it (told once).
+    void need_animation_format(const std::string& what) {
+        if (!manifest_ || manifest_->format >= gp::animation_format ||
+            std::exchange(animation_told_, true))
+            return;
+        add(std::string(gp::manifest_file), "format",
+            core::tr("check.pack_has_which_needs_pack",
+                     {what, std::to_string(gp::animation_format)}));
+    }
+
+    /// Why the game's model `model` (`<set>:<mesh>`) has no clip (or else no part) `name`, or
+    /// nothing where it has. (One whose file cannot be read is told of with the models.)
+    std::string not_moved(const std::string& model, const std::string& name, bool clip) {
+        const auto colon = model.find(':');
+        if (colon == std::string::npos)
+            return {};
+        const auto& from = game_content();
+        if (std::exchange(moves_from_, &from) != &from)
+            moves_.clear();
+        auto at = moves_.find(model);
+        if (at == moves_.end())
+            at = moves_
+                     .emplace(model,
+                              from.moves_of_model(model.substr(0, colon), model.substr(colon + 1)))
+                     .first;
+        if (!at->second)
+            return {};
+        const auto& moves = **at->second;
+        if (clip ? moves.clip_of(name) != nullptr : moves.has_part(name))
+            return {};
+        return games::scene3d::not_of_model(moves, model, name, clip);
+    }
+    void check_moves(const std::string& file, const std::string& place, const std::string& model,
+                     const std::string& name, bool clip) {
+        if (const auto why = not_moved(model, name, clip); !why.empty())
+            add(file, place, why);
+    }
+
+    /// The clips and parts of models that the scripts name as written, in a timeline's clip or
+    /// after `body("<id>"):`, are in the model of the body of that id, in the sets the script
+    /// names. (Reading the text finds no name that a script puts together, and no body but by its
+    /// id: playing the scenes, `--walk`, finds what this does not.)
+    void check_script_moves(const std::map<std::string, std::string>& sets) {
+        static const std::regex table(R"(\{[^{}]*kind\s*=\s*["']animate["'][^{}]*\})");
+        static const std::regex body_key(R"(\bbody\s*=\s*["']([^"']*)["'])");
+        static const std::regex clip_key(R"(\bclip\s*=\s*["']([^"']*)["'])");
+        static const std::regex call(
+            R"(\bbody\(\s*["']([^"']*)["']\s*\)\s*:\s*(animate|turn_part|slide_part)\s*\(\s*["']([^"']*)["'])");
+        static const std::regex any_call(
+            R"(:\s*(animate|turn_part|slide_part)\s*\(|\.\s*(wait_clip|wait_part)\s*\()");
+        static const std::regex comment(R"(--[^\n]*)");
+        for (const auto& name : names_) {
+            if (!name.ends_with(".lua") || lfs_.contains(vfs::normalise_path(name)))
+                continue;
+            const auto text =
+                std::regex_replace(read_text(dir_ / name).value_or(std::string()), comment, "");
+            if (text.find("scene3d") == std::string::npos &&
+                text.find("timeline") == std::string::npos)
+                continue;
+            const auto judge = [&](const std::string& body, const std::string& what, bool clip) {
+                std::string why;
+                for (const auto& [set_name, path] : sets) {
+                    if (text.find('"' + set_name + '"') == std::string::npos &&
+                        text.find("'" + set_name + "'") == std::string::npos)
+                        continue;
+                    const auto set = games::scene3d::read_set(
+                        read_text(dir_ / path).value_or(std::string()), path, colour_names());
+                    if (!set)
+                        continue;
+                    for (const auto& b : set->bodies)
+                        if (b.id == body) {
+                            why = not_moved(b.set + ":" + b.entry, what, clip);
+                            if (why.empty())
+                                return; // (one of them has it)
+                        }
+                }
+                if (!why.empty())
+                    add(name, "'" + body + "'", why);
+            };
+            const std::sregex_iterator none;
+            for (std::sregex_iterator at(text.begin(), text.end(), table); at != none; ++at) {
+                need_animation_format(core::tr("check.script_that_animates", {name}));
+                const std::string one = at->str();
+                std::smatch body, clip;
+                if (std::regex_search(one, body, body_key) &&
+                    std::regex_search(one, clip, clip_key))
+                    judge(body[1].str(), clip[1].str(), true);
+            }
+            if (std::regex_search(text, any_call))
+                need_animation_format(core::tr("check.script_that_animates", {name}));
+            for (std::sregex_iterator at(text.begin(), text.end(), call); at != none; ++at)
+                judge((*at)[1].str(), (*at)[3].str(), (*at)[2].str() == "animate");
+        }
+    }
+
     /// The strings of `root` that ask for a 3D scene in a conversation (`scene3d:<name>` or
     /// `scene3d_after:<name>`), with where each is. (Gone through with a list of its own, not by
     /// calls inside calls, and each place kept as its step from its parent: objects and lists
@@ -5345,6 +5468,7 @@ private:
                              {std::string(games::supply::lighting_path)}));
             check_set3d(path, *set, data);
         }
+        check_script_moves(sets);
         // (Without the game's scripts loaded, what they register is not known.)
         const games::hooks::scene3d_scripts* scripts = nullptr;
         if (game && game->services().has<games::hooks::scene3d_scripts>())

@@ -79,6 +79,8 @@ struct wide_view_assets {
     /// How far the lamps of a ship seen are turned down, in the order of its model's lamps
     /// (`present::draw_object::lamps`). Empty: none is.
     std::function<present::lamp_levels(const seen_wide&)> lamps;
+    /// How the model of a body seen stands (none: as its file leaves it). Empty: all do.
+    std::function<std::optional<present::model_pose>(const seen_wide&)> pose;
 };
 
 /// What the view of an eye holds in a frame: the things in view (farthest first), the beams, and a

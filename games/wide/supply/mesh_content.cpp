@@ -5,6 +5,7 @@
 
 #include <algorithm>
 #include <cctype>
+#include <charconv>
 #include <cmath>
 #include <nlohmann/json.hpp>
 #include <set>
@@ -199,6 +200,40 @@ core::result<formats::gltf_model> read_mesh_file(std::span<const std::uint8_t> f
                     return core::fail(core::errc::bad_format,
                                       core::tr("mesh_content.mesh_has_point_too_far", {mesh.name}));
     return model;
+}
+
+core::result<model_moves> read_model_moves(std::span<const std::uint8_t> file, float scale) {
+    auto read = formats::decode_gltf_motion(file);
+    if (!read)
+        return std::unexpected(read.error());
+    model_moves out;
+    out.scale = scale;
+    out.fault = std::move(read->motion_fault);
+    out.motion = std::move(read->motion);
+    if (!out.motion)
+        return out;
+    for (const auto& clip : out.motion->clips)
+        if (!out.clip_of(clip.name))
+            out.clips.push_back(
+                {clip.name, static_cast<std::int64_t>(std::llround(clip.seconds * 1e6))});
+    for (const auto& node : out.motion->nodes)
+        if (!node.name.empty() && !out.has_part(node.name))
+            out.parts.push_back(node.name);
+    return out;
+}
+
+const mesh_entry* mesh_called(const mesh_list& list, std::string_view name) {
+    // (The last of a name twice given, as a scene finds its mesh.)
+    const auto named =
+        std::ranges::find(list.entries.rbegin(), list.entries.rend(), name, &mesh_entry::name);
+    if (named != list.entries.rend())
+        return &*named;
+    std::size_t number = 0;
+    const auto* const end = name.data() + name.size();
+    const auto read = std::from_chars(name.data(), end, number);
+    return read.ec == std::errc{} && read.ptr == end && number < list.entries.size()
+               ? &list.entries[number]
+               : nullptr;
 }
 
 std::shared_ptr<const formats::model_catalog> stand_in_catalog(const mesh_list& list,

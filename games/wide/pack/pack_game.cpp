@@ -364,8 +364,9 @@ private:
         if (!files_->exists(path))
             return set;
         const auto text = files_->read(path);
-        auto list = text ? supply::read_mesh_list_json(std::string(text->begin(), text->end()), path)
-                         : core::fail(text.error().code, path + ": " + text.error().message);
+        auto list = text
+                        ? supply::read_mesh_list_json(std::string(text->begin(), text->end()), path)
+                        : core::fail(text.error().code, path + ": " + text.error().message);
         if (!list) {
             std::fputs(core::tr("pack_game.warning_model_list", {list.error().message}).c_str(),
                        stderr);
@@ -410,8 +411,8 @@ private:
                            stderr);
                 break;
             }
-            made.levels.push_back(
-                {finished(*read, entry, level.file, list.lamp_glow, parts), static_cast<float>(level.under)});
+            made.levels.push_back({finished(*read, entry, level.file, list.lamp_glow, parts),
+                                   static_cast<float>(level.under)});
         }
         if (parts) {
             shine(made, *parts);
@@ -471,8 +472,8 @@ private:
         return *looks_;
     }
 
-    /// The mesh decoded as `model` from `file` of models/ made ready as the list's entry and its lamps' glows say, its
-    /// parts that `parts` (null: none) has as glass made that.
+    /// The mesh decoded as `model` from `file` of models/ made ready as the list's entry and its
+    /// lamps' glows say, its parts that `parts` (null: none) has as glass made that.
     static present::mesh_model finished(const formats::gltf_model& model,
                                         const supply::mesh_entry& entry, const std::string& file,
                                         const supply::mesh_lamp_glow& glow,

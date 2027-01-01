@@ -24,10 +24,8 @@ struct glb_maker {
         while (bin.size() % 4)
             bin.push_back(0);
         const int view = bytes(from, size);
-        json["accessors"].push_back({{"bufferView", view},
-                                     {"componentType", component},
-                                     {"count", count},
-                                     {"type", type}});
+        json["accessors"].push_back(
+            {{"bufferView", view}, {"componentType", component}, {"count", count}, {"type", type}});
         return static_cast<int>(json["accessors"].size()) - 1;
     }
     /// A stretch of the file's data: a view's number.
@@ -105,8 +103,9 @@ inline glb_maker gate_maker() {
             {"name":"door","pbrMetallicRoughness":{"baseColorFactor":[0,1,0,1]}},
             {"name":"lamp","pbrMetallicRoughness":{"baseColorFactor":[1,1,1,1]},"emissiveFactor":[1,1,1]}])");
     const auto prim = [](std::pair<int, int> of, int material) {
-        return nlohmann::json{
-            {"attributes", {{"POSITION", of.first}}}, {"indices", of.second}, {"material", material}};
+        return nlohmann::json{{"attributes", {{"POSITION", of.first}}},
+                              {"indices", of.second},
+                              {"material", material}};
     };
     m.json["meshes"] = {{{"name", "post"}, {"primitives", {prim(post, 0)}}},
                         {{"name", "door"}, {"primitives", {prim(door, 1), prim(lamp, 2)}}}};
@@ -154,14 +153,13 @@ inline glb_maker arm_maker() {
     const int p = m.floats(points, 3), w = m.floats(weights, 4), j = m.words(joints, 4),
               i = m.words(indices);
     // (Column after column: the elbow's is moved down by where it is.)
-    const int binds = m.floats({1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, //
+    const int binds = m.floats({1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0,  0, 1, //
                                 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, -4, 0, 1},
                                16);
-    m.json["meshes"] = {
-        {{"name", "beam"},
-         {"primitives",
-          {{{"attributes", {{"POSITION", p}, {"JOINTS_0", j}, {"WEIGHTS_0", w}}},
-            {"indices", i}}}}}};
+    m.json["meshes"] = {{{"name", "beam"},
+                         {"primitives",
+                          {{{"attributes", {{"POSITION", p}, {"JOINTS_0", j}, {"WEIGHTS_0", w}}},
+                            {"indices", i}}}}}};
     m.json["nodes"] = nlohmann::json::parse(
         R"([{"name":"arm","children":[1,2]},{"name":"beam","mesh":0,"skin":0},
             {"name":"shoulder","children":[3]},{"name":"elbow","translation":[0,4,0]}])");

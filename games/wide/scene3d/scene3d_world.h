@@ -136,6 +136,24 @@ public:
     /// spin never end: a body with one is still moving).
     bool still(int slot, std::int64_t now) const;
 
+    // ---- how its model stands (for the picture alone) ------------------------------------------
+    /// The body's model plays a clip (one with no name: it stands as its file leaves it).
+    void animate(int slot, clip_track clip);
+    /// Turns or slides a named part of its model, from where the last turn or slide of it has come
+    /// to: to `to` in `ticks`, or on at `degrees_a_second`.
+    void turn_part(int slot, const std::string& part, const std::array<angle, 3>& to,
+                   std::int64_t ticks, ease how, std::int64_t now);
+    void spin_part(int slot, const std::string& part,
+                   const std::array<std::int64_t, 3>& degrees_a_second, std::int64_t now);
+    void slide_part(int slot, const std::string& part, const vec64& to, std::int64_t ticks,
+                    ease how, std::int64_t now);
+    const clip_track& clip_of(int slot) const;
+    const std::vector<part_track>& parts_of(int slot) const;
+    /// Whether the body's clip, or what was done to its part `part`, is at its end at `now` (a loop
+    /// and a spin never are; nothing always is).
+    bool clip_done(int slot, std::int64_t now) const;
+    bool part_done(int slot, std::string_view part, std::int64_t now) const;
+
     // ---- effects ------------------------------------------------------------------------------
     /// Puts a blast in the world at `now`, as a fight's `explode` makes one: at `at`, going on by
     /// `per_tick` (fine units a tick), turned as `turn` says, of a body of `radius` units, for
@@ -229,10 +247,15 @@ private:
         std::optional<std::array<std::int32_t, 3>> eye;  ///< its record's (whole units)
         place_track place;
         turn_track turn;
+        clip_track clip;
+        std::vector<part_track> parts; ///< of its model, each once
         vec64 at;               ///< where it is (fine units, 64 bits: the track's own)
         std::array<angle, 3> angles{}; ///< heading, pitch, roll as last set
     };
     entry* at_slot(int slot);
+    /// What is done to the part `part` of the body's model, made where nothing was yet (null: no
+    /// body is there).
+    part_track* part_at(int slot, const std::string& part, std::int64_t now);
     const entry* at_slot(int slot) const;
     /// Writes the entry's place and attitude into the world's body.
     void put(int slot);

@@ -104,7 +104,8 @@
               ]
             },
             "drive": {"description": "true: it runs as strongly as the ship's drive burns.", "type": "boolean"},
-            "from_damage": {"description": "The hull's damage it begins at, per cent. In a 3D scene an emitter with this key is off until the scene turns it on.", "type": "integer", "minimum": 0, "maximum": 100}
+            "from_damage": {"description": "The hull's damage it begins at, per cent. In a 3D scene an emitter with this key is off until the scene turns it on.", "type": "integer", "minimum": 0, "maximum": 100},
+            "node": {"description": "The part of the model (a node of its .glb file) it is fixed to and goes with where a 3D scene moves it. Pack format 13 brought it.", "type": "string", "minLength": 1}
           }
         }
       }
@@ -133,7 +134,8 @@
                 "strength": {"description": "Per cent of the usual strength (100).", "type": "number", "minimum": 0, "maximum": 200},
                 "cone": {"description": "Degrees to each side of 'facing' that it shines. Without it the light shines all round. The two strongest cones of up to 60 throw shadows at High.", "type": "number", "minimum": 1, "maximum": 90},
                 "facing": {"description": "The way the cone points: right, ahead, up.", "type": "array", "items": {"type": "number"}, "minItems": 3, "maxItems": 3},
-                "halo": {"description": "The radius of the glowing bead drawn at the light (0: none).", "type": "number", "minimum": 0, "maximum": 1000}
+                "halo": {"description": "The radius of the glowing bead drawn at the light (0: none).", "type": "number", "minimum": 0, "maximum": 1000},
+                "node": {"description": "The part of the model (a node of its .glb file) it is fixed to and goes with where a 3D scene moves it. Pack format 13 brought it.", "type": "string", "minLength": 1}
               }
             }
           }

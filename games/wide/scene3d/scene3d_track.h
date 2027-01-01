@@ -15,6 +15,7 @@
 #include <array>
 #include <cstdint>
 #include <optional>
+#include <string>
 #include <string_view>
 #include <vector>
 
@@ -113,5 +114,38 @@ struct turn_track {
 /// The angles of a spin at `now`: `from` turned by the degrees a second for the ticks gone, at
 /// `ticks_per_second`.
 std::array<angle, 3> spun(const turn_track& t, std::int64_t now, int ticks_per_second);
+
+/// A clip of its model that a body plays, for the picture alone: what it was begun with. Where in
+/// the clip it is at a moment is worked out when it is drawn (scene3d_poses.h). Times within the
+/// clip are in millionths of a second.
+struct clip_track {
+    std::string clip; ///< its name (empty: none, the model stands as its file leaves it)
+    std::int64_t begun = 0;
+    std::int64_t length = 0, from = 0; ///< the clip's, and where in it it began
+    int speed = 100;                   ///< per cent; below 0 it goes backwards (never 0)
+    bool loop = false;
+
+    /// How many ticks it lasts from `begun` (none: a loop never ends).
+    std::optional<std::int64_t> ticks(int ticks_per_second) const;
+    /// Whether it is at its end at `now`, where it stays (no clip always is, a loop never).
+    bool done(std::int64_t now, int ticks_per_second) const;
+};
+
+/// What a script does to one named part of a body's model, over what a clip does to it: a turn
+/// about its own middle and a slide, in the model's axes. For the picture alone.
+struct part_track {
+    std::string part;
+    turn_track turn; ///< a turn or a spin (never `face`)
+    vec64 from, to;  ///< the slide (right, ahead, up; fine units)
+    std::int64_t begun = 0, ticks = 0;
+    ease how = ease::linear;
+
+    bool done(std::int64_t now) const { return turn.done(now) && now >= begun + ticks; }
+};
+
+/// The angles a turn or a spin has reached at `now`.
+std::array<angle, 3> turned_by(const turn_track& t, std::int64_t now, int ticks_per_second);
+/// How far the part has been slid at `now`.
+vec64 slid_by(const part_track& t, std::int64_t now);
 
 } // namespace starspeed::games::scene3d

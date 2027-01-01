@@ -62,6 +62,11 @@ base colour's is at least its `alphaCutoff`, and its shadow has the same holes. 
 or not as a whole. Alpha mode `BLEND` is not done: such a part is drawn in one pass with the rest and may hide what is
 behind it, which the check warns about. Make a window [glass](lighting.md) instead.
 
+The named parts (nodes), the skins and the clips (animations) of the file are read too: [3D scenes](scenes-3d.md#models-that-move)
+play the clips and move the parts, and everywhere else the model stands as its file leaves it. The check says what a
+model holds that the game does nothing with (face shapes, cameras, lights). Of a model that is `closed` and whose parts
+move apart, each part must be closed by itself, or the hole it leaves shows.
+
 ### A ball's picture with a palette
 
 A ball's picture may be a palette picture instead. Its palette is then runs of eight tones, one run after another, a

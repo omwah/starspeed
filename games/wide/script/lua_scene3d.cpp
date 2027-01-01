@@ -819,6 +819,88 @@ void give_calls(const std::shared_ptr<lua_scene3d>& state, lua_mod& mod) {
                     std::to_string(level));
         return 0;
     });
+    method("animate", [moved_slot, log](lua_State* l) {
+        constexpr const char* call = "body:animate";
+        const auto [d, slot] = moved_slot(l, 1, call);
+        scene3d::clip_order order;
+        if (lua_type(l, 2) == LUA_TSTRING) {
+            nlohmann::json given = nlohmann::json::object();
+            if (!lua_isnoneornil(l, 3)) {
+                luaL_checktype(l, 3, LUA_TTABLE);
+                only_keys(l, 3, {"loop", "speed", "start"}, call);
+                given = json_at(l, 3, call);
+                // (A table with nothing in it is a list as much as an object.)
+                if (!given.is_object())
+                    given = nlohmann::json::object();
+            }
+            given["clip"] = lua_tostring(l, 2);
+            auto read = scene3d::read_clip(given, "");
+            if (!read)
+                return luaL_error(l, "%s", read.error().message.c_str());
+            order = std::move(*read);
+        } else if (lua_type(l, 2) != LUA_TBOOLEAN || lua_toboolean(l, 2)) {
+            return starspeed::script::lua_fail(l, "lua_scene3d.animate_clip_or_false", {call});
+        }
+        if (const auto played = d->animate(slot, order); !played)
+            return luaL_error(l, "%s: %s", call, played.error().message.c_str());
+        log(*d, std::string("body:animate ") + d->bodies().id_of(slot) + " " +
+                    (order.clip.empty() ? std::string("-") : order.clip));
+        const auto lasts = d->bodies().clip_of(slot).ticks(d->bodies().ticks_per_second());
+        if (lasts)
+            lua_pushinteger(l, static_cast<lua_Integer>(*lasts));
+        else
+            lua_pushnil(l);
+        return 1;
+    });
+    // The named part of a body's model that a call moves.
+    const auto part_of = [](lua_State* l, scene3d::director& d, int slot, int index,
+                            const char* call) {
+        const std::string part = luaL_checkstring(l, index);
+        if (const auto known = d.has_part(slot, part); !known)
+            luaL_error(l, "%s: %s", call, known.error().message.c_str());
+        return part;
+    };
+    method("turn_part", [moved_slot, part_of, log](lua_State* l) {
+        constexpr const char* call = "body:turn_part";
+        const auto [d, slot] = moved_slot(l, 1, call);
+        const std::string part = part_of(l, *d, slot, 2, call);
+        luaL_checktype(l, 3, LUA_TTABLE);
+        only_keys(l, 3, {"to", "ticks", "ease", "dps"}, call);
+        const bool to = field(l, 3, "to") != LUA_TNIL, on = field(l, 3, "dps") != LUA_TNIL;
+        if (to == on)
+            return starspeed::script::lua_fail(l, "lua_scene3d.turn_part_to_or_dps", {call});
+        if (on)
+            d->bodies().spin_part(slot, part, three_at(l, -1, 100000, call, "'dps'"), d->tick());
+        else
+            d->bodies().turn_part(slot, part, angles_at(l, -2, call, "'to'"),
+                                  ticks_field(l, 3, call, 0), ease_field(l, 3, call), d->tick());
+        log(*d, std::string("body:turn_part ") + d->bodies().id_of(slot) + " " + part);
+        return 0;
+    });
+    method("slide_part", [moved_slot, part_of, log](lua_State* l) {
+        constexpr const char* call = "body:slide_part";
+        const auto [d, slot] = moved_slot(l, 1, call);
+        const std::string part = part_of(l, *d, slot, 2, call);
+        luaL_checktype(l, 3, LUA_TTABLE);
+        only_keys(l, 3, {"to", "ticks", "ease"}, call);
+        if (field(l, 3, "to") != LUA_TTABLE || lua_rawlen(l, -1) != 3)
+            return starspeed::script::lua_fail(l, "lua_scene3d.slide_part_to", {call});
+        // (Parts of a unit too: a door of a small model goes less than a few.)
+        std::array<std::int64_t, 3> to{};
+        for (int k = 0; k < 3; ++k) {
+            lua_rawgeti(l, -1, k + 1);
+            int number = 0;
+            const lua_Number v = lua_tonumberx(l, -1, &number);
+            lua_pop(l, 1);
+            if (!number || !(std::abs(v) <= static_cast<lua_Number>(scene3d::ceilings::place)))
+                return starspeed::script::lua_fail(l, "lua_scene3d.slide_part_to", {call});
+            to[static_cast<std::size_t>(k)] = std::llround(v * 256);
+        }
+        d->bodies().slide_part(slot, part, {to[0], to[1], to[2]}, ticks_field(l, 3, call, 0),
+                               ease_field(l, 3, call), d->tick());
+        log(*d, std::string("body:slide_part ") + d->bodies().id_of(slot) + " " + part);
+        return 0;
+    });
     method("lights", [body_slot, log](lua_State* l) {
         const auto [d, slot] = body_slot(l, 1, "body:lights");
         const lua_Integer bits = luaL_checkinteger(l, 2);
@@ -894,6 +976,35 @@ void give_calls(const std::shared_ptr<lua_scene3d>& state, lua_mod& mod) {
         log(*d, std::string("wait_for ") + d->bodies().id_of(slot));
         return lua_mod::yield(l, 0);
     });
+    fn("wait_clip", [scene, body_slot, log](lua_State* l) {
+        constexpr const char* call = "s.wait_clip";
+        const auto [d, slot] = body_slot(l, 1, call);
+        if (scene(l, "wait_clip").plain)
+            return starspeed::script::lua_fail(l, "lua_scene3d.cannot_wait_here", {call});
+        const auto& clip = d->bodies().clip_of(slot);
+        if (!clip.ticks(d->bodies().ticks_per_second()))
+            return starspeed::script::lua_fail(
+                l, "lua_scene3d.wait_clip_loops",
+                {call, d->bodies().id_of(slot).c_str(), clip.clip.c_str()});
+        d->wait_clip(slot);
+        log(*d, std::string("wait_clip ") + d->bodies().id_of(slot));
+        return lua_mod::yield(l, 0);
+    });
+    fn("wait_part", [scene, body_slot, part_of, log](lua_State* l) {
+        constexpr const char* call = "s.wait_part";
+        const auto [d, slot] = body_slot(l, 1, call);
+        std::string part = part_of(l, *d, slot, 2, call);
+        if (scene(l, "wait_part").plain)
+            return starspeed::script::lua_fail(l, "lua_scene3d.cannot_wait_here", {call});
+        for (const auto& moved : d->bodies().parts_of(slot))
+            if (moved.part == part && moved.turn.what == scene3d::turn_track::kind::spin)
+                return starspeed::script::lua_fail(
+                    l, "lua_scene3d.wait_part_spins",
+                    {call, d->bodies().id_of(slot).c_str(), part.c_str()});
+        log(*d, std::string("wait_part ") + d->bodies().id_of(slot) + " " + part);
+        d->wait_part(slot, std::move(part));
+        return lua_mod::yield(l, 0);
+    });
     fn("tick", [scene](lua_State* l) {
         lua_pushinteger(l, static_cast<lua_Integer>(scene(l, "tick").scene->tick()));
         return 1;
@@ -960,6 +1071,9 @@ void give_calls(const std::shared_ptr<lua_scene3d>& state, lua_mod& mod) {
         auto made = now.scene->bodies().add(*record, now.scene->setup().models, now.scene->tick());
         if (!made)
             return luaL_error(l, "s.spawn: %s", made.error().message.c_str());
+        if (!record->animate.clip.empty())
+            if (const auto played = now.scene->animate(*made, record->animate); !played)
+                return luaL_error(l, "s.spawn: %s", played.error().message.c_str());
         if (found) {
             auto turn = found->turn;
             if (!turn && record->turn != std::array<int, 3>{})

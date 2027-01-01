@@ -29,6 +29,8 @@
 --                            a lamp of the body's model: at `level` for 8 beats, then as it was before
 --   { at = 0, beats = 1, kind = "particles", body = "tug", emitter = "valve", level = 100 }   what an emitter of the
 --     body's model gives off
+--   { at = 0, beats = 8, kind = "animate", body = "crew", clip = "Walk", loop = true, speed = 100 }   the body's
+--     model plays a clip of its own; after `beats` it stands as its file leaves it, unless another clip plays by then
 --   { at = 0, beats = 4, kind = "drive", level = 100, ease = "out", along = "tug" }   the drive's rush
 --   { at = 2, kind = "blow", body = "tug", weapon = "bolt", result = "hull", from = "foe", damage = 5 }
 --   { at = 3, kind = "blast", body = "foe" }
@@ -49,6 +51,9 @@
 -- elevation = 0, in_sight = true }` (no compass where the scene was given none). At a choice the timeline
 -- holds until it is answered: every later clip comes that much later. A movement may run past the
 -- scene's end, which cuts it off.
+--
+-- A clip of a model with no `beats` plays to its end and stays there, or with `loop` goes on. Its `speed` is in per cent
+-- of its own, below 0 backwards.
 --
 -- A lamp with no `beats` stays at its level from then on. Every lamp shines at 100 until a clip says otherwise.
 --
@@ -191,6 +196,7 @@ function M.play(s, t, args)
     return (a.id or 0) < (b.id or 0)
   end)
   local glows, lamps, emitters, shown, cameras = {}, {}, {}, {}, 0
+  local playing_clip = {} -- by body, the clip its model plays
 
   -- Calls `set` with `from`..`to` at each tick from `start` for `ticks` (once, with `to`, for none).
   local function ramp(start, ticks, from, to, set)
@@ -314,6 +320,16 @@ function M.play(s, t, args)
         s.body(clip.body):emit(clip.emitter, level)
       end)
       emitters[name] = clip.level
+    elseif clip.kind == "animate" then
+      add(from, "move", function()
+        playing_clip[clip.body] = clip
+        s.body(clip.body):animate(clip.clip, { loop = clip.loop, speed = clip.speed })
+      end)
+      if to then
+        add(to, "later", function()
+          if playing_clip[clip.body] == clip then s.body(clip.body):animate(false) end
+        end)
+      end
     elseif clip.kind == "drive" then
       add(from, "move", function()
         s.drive(clip.level, { ticks = to and to - from or 0, ease = clip.ease, along = clip.along })

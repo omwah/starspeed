@@ -118,6 +118,10 @@ public:
     of(const std::vector<supply::model_light>& lamps,
        const std::function<int(const std::string& id)>& level_of = {});
 
+    /// The bead of one lamp at `level` per cent, or null where it has none or is off. (`lamp` is to
+    /// stay where it is: the bead is kept by its place.)
+    const present::mesh_model* bead(const supply::model_light& lamp, int level);
+
 private:
     /// (Its brightness in steps: a lamp fading goes through meshes already on the device.)
     static constexpr int steps = 8;
@@ -125,9 +129,10 @@ private:
         made_;
 };
 
-/// Draws `mesh`, a part of the body just drawn as `drawn`, in the body's place in its own colours.
+/// Draws `mesh`, a part of the body just drawn as `drawn`, in the body's place in its own colours,
+/// `moved` units of the model from there (right, ahead and up).
 void draw_with(present::model_painter& painter, const present::draw_object& drawn,
-               const present::mesh_model& mesh);
+               const present::mesh_model& mesh, const std::array<float, 3>& moved = {});
 
 /// How the flight is lit: what its views, the cockpit's, those from outside and the pictures rooms
 /// show of it, are drawn with. Off (`level`) it lights nothing.

@@ -25,6 +25,9 @@ struct model_light {
     float cone = 0;     ///< degrees to each side of `facing` that it shines (0: all round)
     std::array<float, 3> facing{};
     float halo = 0; ///< the radius of the glowing bead drawn at it (0: none)
+    /// The part of the model it is fixed to and goes with where a 3D scene moves that (empty: the
+    /// model itself). `at` and `facing` are as the model stands at rest.
+    std::string node;
     friend bool operator==(const model_light&, const model_light&) = default;
 };
 
@@ -89,6 +92,7 @@ struct model_emitter {
     /// The hull's damage, in per cent, it begins at (none: it runs from the start). In a 3D scene
     /// one with this is off until the script turns it on.
     std::optional<int> from_damage;
+    std::string node; ///< the part of the model it is fixed to (as `model_light::node`)
     friend bool operator==(const model_emitter&, const model_emitter&) = default;
 };
 

@@ -53,6 +53,10 @@ core::result<void> director::take_set(const set_record& set) {
         if (!made)
             return core::fail(core::errc::invalid,
                               core::tr("scene3d_director.body", {b.id, made.error().message}));
+        if (!b.animate.clip.empty())
+            if (const auto played = animate(*made, b.animate); !played)
+                return core::fail(core::errc::invalid, core::tr("scene3d_director.body",
+                                                                {b.id, played.error().message}));
         // (A place found from another body, or from the star system's, as it is now.)
         if (b.place) {
             const auto found = where(*b.place);
@@ -694,6 +698,70 @@ int director::light_of(int slot, const std::string& id) const {
                                                                               : 100;
 }
 
+core::result<std::shared_ptr<const supply::model_moves>> director::moves_of(int slot) const {
+    const auto& model = world_.model_of(slot);
+    const auto colon = model.find(':');
+    if (!setup_.moves || colon == std::string::npos)
+        return std::make_shared<const supply::model_moves>();
+    return setup_.moves(std::string_view(model).substr(0, colon),
+                        std::string_view(model).substr(colon + 1));
+}
+
+std::string not_of_model(const supply::model_moves& moves, const std::string& model,
+                         const std::string& name, bool clip) {
+    if (!moves.fault.empty())
+        return core::tr("scene3d_director.model_cannot_move", {model, moves.fault});
+    std::vector<std::string> has;
+    if (clip)
+        for (const auto& one : moves.clips)
+            has.push_back(one.name);
+    else
+        has = moves.parts;
+    if (has.empty())
+        return core::tr(clip ? "scene3d_director.model_has_no_clips"
+                             : "scene3d_director.model_has_no_parts",
+                        {model, name});
+    std::string known;
+    for (const auto& one : has)
+        known += (known.empty() ? "'" : ", '") + one + "'";
+    return core::tr(clip ? "scene3d_director.model_has_no_clip"
+                         : "scene3d_director.model_has_no_part",
+                    {model, name, known});
+}
+
+core::result<void> director::animate(int slot, const clip_order& order) {
+    clip_track t;
+    t.begun = tick_;
+    if (!order.clip.empty()) {
+        const auto moves = moves_of(slot);
+        if (!moves)
+            return std::unexpected(moves.error());
+        const auto* const clip = (*moves)->clip_of(order.clip);
+        if (!clip)
+            return core::fail(core::errc::not_found,
+                              not_of_model(**moves, world_.model_of(slot), order.clip, true));
+        t.clip = order.clip;
+        t.loop = order.loop, t.speed = order.speed;
+        t.length = clip->microseconds;
+        t.from = order.start       ? std::min(*order.start * 1000000 / world_.ticks_per_second(),
+                                              clip->microseconds)
+                 : order.speed < 0 ? clip->microseconds
+                                   : 0;
+    }
+    world_.animate(slot, std::move(t));
+    return {};
+}
+
+core::result<void> director::has_part(int slot, const std::string& part) const {
+    const auto moves = moves_of(slot);
+    if (!moves)
+        return std::unexpected(moves.error());
+    if ((*moves)->has_part(part))
+        return {};
+    return core::fail(core::errc::not_found,
+                      not_of_model(**moves, world_.model_of(slot), part, false));
+}
+
 const std::vector<supply::model_emitter>* director::emitters_of(int slot) const {
     if (setup_.emitters.empty() || world_.id_of(slot).empty())
         return nullptr;
@@ -892,6 +960,14 @@ void director::wait_body(int slot) {
     wait_ = {wait::kind::body, 0, slot};
 }
 
+void director::wait_clip(int slot) {
+    wait_ = {wait::kind::clip, 0, slot};
+}
+
+void director::wait_part(int slot, std::string part) {
+    wait_ = {wait::kind::part, 0, slot, std::move(part)};
+}
+
 bool director::due() const {
     switch (wait_.what) {
     case wait::kind::none:
@@ -900,6 +976,10 @@ bool director::due() const {
         return tick_ >= wait_.until;
     case wait::kind::body:
         return world_.still(wait_.body, tick_);
+    case wait::kind::clip:
+        return world_.clip_done(wait_.body, tick_);
+    case wait::kind::part:
+        return world_.part_done(wait_.body, wait_.part, tick_);
     case wait::kind::key:
         return wait_.until >= 0 && tick_ >= wait_.until;
     case wait::kind::choice:

@@ -90,7 +90,7 @@ inline constexpr const char* manifest_file = "game.toml";
 /// The pack format this program reads, up to and including: a pack may say `format = N` in its
 /// `game.toml` for the format it needs. It is raised when a pack can hold something an earlier
 /// program would not read; `docs/modding/experimental/packs.md` lists the formats.
-inline constexpr int pack_format = 12;
+inline constexpr int pack_format = 13;
 
 /// The pack format that brought sprites (`sprites/`) and a talk's speaker that is one (a scene of
 /// `scenes/2d/` of kind "sprite"): a pack that has them needs it, as a starspeed from before reads
@@ -177,6 +177,13 @@ inline constexpr int full_colour_views_format = 11;
 /// colours of the cockpit, its radar and the effects of blows that are no palette entries. A
 /// pack that has one needs it, as a starspeed from before refuses the pack.
 inline constexpr int full_colour_alone_format = 12;
+
+/// The pack format that brought what moves in a 3D model: a body's `animate` in `scenes/3d/`, the
+/// scripts' `animate`, `turn_part`, `slide_part`, `wait_clip` and `wait_part`, a timeline's clip of
+/// the kind "animate", and the `node` of a lamp or an emitter in `content/model_looks.json`. A pack
+/// that has one needs it, as a starspeed from before refuses the set or the looks, and stops the
+/// scene at the call.
+inline constexpr int animation_format = 13;
 
 /// The pack format that brought the file of a pack's colours (`colours.json`): a pack that has it
 /// needs it, as a starspeed from before leaves the file unread.

@@ -21,6 +21,7 @@
 #include "games/common/supply/ending_content.h"
 #include "games/common/supply/fight_words.h"
 #include "games/common/supply/lighting.h"
+#include "games/common/supply/model_moves.h"
 #include "games/common/supply/opening_content.h"
 #include "games/common/supply/place_encounter.h"
 #include "games/common/supply/ports.h"
@@ -180,6 +181,13 @@ public:
     virtual std::shared_ptr<const formats::model_catalog>
     model_set(std::string_view name) const = 0;
     virtual bool has_models(std::string_view name) const = 0;
+    /// What of the mesh `mesh` (its name, or its number from 0) of the set can be moved, or why its
+    /// file cannot be read.
+    virtual core::result<std::shared_ptr<const model_moves>>
+    moves_of_model(std::string_view set, std::string_view mesh) const {
+        (void)set, (void)mesh;
+        return std::make_shared<const model_moves>();
+    }
     /// Why `model_set(name)` is null where the game has such a set, as `animation_fault` says it of
     /// a scene (empty: nothing is wrong with it, or the game has none).
     virtual std::string model_set_fault(std::string_view name) const {

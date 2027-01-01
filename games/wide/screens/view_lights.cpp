@@ -197,36 +197,46 @@ std::vector<const present::mesh_model*>
 lamp_beads::of(const std::vector<supply::model_light>& lamps,
                const std::function<int(const std::string& id)>& level_of) {
     std::vector<const present::mesh_model*> out;
-    for (const auto& l : lamps) {
-        const int level = l.halo > 0 && l.strength > 0 ? level_of ? level_of(l.id) : 100 : 0;
-        if (level <= 0)
-            continue;
-        const int step = (std::min(level, 100) * steps + 99) / 100;
-        auto& made = made_[{&l, step}];
-        if (!made) {
-            // (Dimmer as the lamp is turned down.)
-            const float share = 0.35f + 0.65f * static_cast<float>(step) / steps;
-            // (In the model's space: x right, y up, z astern.)
-            made = std::make_unique<present::mesh_model>(
-                present::make_lamp_ball({l.at[0], l.at[2], -l.at[1]}, l.halo,
-                                        {l.colour[0] / 255.0f * share, l.colour[1] / 255.0f * share,
-                                         l.colour[2] / 255.0f * share}));
-        }
-        out.push_back(made.get());
-    }
+    for (const auto& l : lamps)
+        if (const auto* const made = bead(l, level_of ? level_of(l.id) : 100))
+            out.push_back(made);
     return out;
 }
 
+const present::mesh_model* lamp_beads::bead(const supply::model_light& l, int level) {
+    if (level <= 0 || l.halo <= 0 || l.strength <= 0)
+        return nullptr;
+    const int step = (std::min(level, 100) * steps + 99) / 100;
+    auto& made = made_[{&l, step}];
+    if (!made) {
+        // (Dimmer as the lamp is turned down.)
+        const float share = 0.35f + 0.65f * static_cast<float>(step) / steps;
+        // (In the model's space: x right, y up, z astern.)
+        made = std::make_unique<present::mesh_model>(
+            present::make_lamp_ball({l.at[0], l.at[2], -l.at[1]}, l.halo,
+                                    {l.colour[0] / 255.0f * share, l.colour[1] / 255.0f * share,
+                                     l.colour[2] / 255.0f * share}));
+    }
+    return made.get();
+}
+
 void draw_with(present::model_painter& painter, const present::draw_object& drawn,
-               const present::mesh_model& mesh) {
+               const present::mesh_model& mesh, const std::array<float, 3>& moved) {
     auto part = drawn;
     part.mesh = &mesh;
     part.original = nullptr;
     part.animation = {};
+    part.pose = nullptr;
     part.lit = false;
     part.plain = false;
     part.light = space3d::vec3{0, 0, 0}; // (unlit)
     part.sunlit = false;
+    if (moved != std::array<float, 3>{} && drawn.real_orientation) {
+        const auto& o = *drawn.real_orientation;
+        for (std::size_t c = 0; c < 3; ++c)
+            part.part[c] += static_cast<float>(
+                (moved[0] * o[0][c] + moved[2] * o[1][c] - moved[1] * o[2][c]) * drawn.size);
+    }
     painter.draw(part);
 }
 

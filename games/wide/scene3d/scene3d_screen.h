@@ -62,6 +62,10 @@ public:
         std::function<std::vector<std::pair<std::string, int>>(std::string_view)> names;
         /// Why a set the game has cannot be read (empty: it can, or the game has none).
         std::function<std::string(std::string_view)> fault{};
+        /// What of a mesh of a set can be moved (`content_source::moves_of_model`).
+        std::function<core::result<std::shared_ptr<const supply::model_moves>>(
+            std::string_view set, std::string_view mesh)>
+            moves{};
     };
     explicit model_table(source from) : from_(std::move(from)) {}
 
@@ -71,9 +75,15 @@ public:
     std::vector<const formats::model_catalog*> catalogs() const;
     /// The finder of the scene's world.
     model_finder finder();
+    /// What of the mesh `entry` of the set can be moved, or why its file cannot be read: each read
+    /// once.
+    core::result<std::shared_ptr<const supply::model_moves>> moves(std::string_view set,
+                                                                   std::string_view entry);
 
 private:
     source from_;
+    std::map<std::string, core::result<std::shared_ptr<const supply::model_moves>>, std::less<>>
+        moves_;
     std::vector<std::shared_ptr<const formats::model_catalog>> catalogs_;
     std::map<std::string, int, std::less<>> places_;
 };
@@ -386,6 +396,7 @@ private:
     std::optional<emitters>
         emitters_; ///< what gives off the scene's particles (none: nothing does)
     bool between_on_ = false;
+    double shown_at_ = 0; ///< what `shown_at` gives for the picture being drawn
     std::string name_;
     bool begun_ = false, over_ = false, skipped_ = false;
     std::string failure_;
@@ -478,7 +489,10 @@ private:
     present::lamp_levels lamp_levels_of(int slot) const;
     /// The glowing beads of the lamps that are on of the body in `slot`, as meshes in the model's
     /// space.
-    std::vector<const present::mesh_model*> beads_of(int slot);
+    void draw_beads(int slot, const present::draw_object& drawn, present::model_painter& painter);
+    /// The tick the picture shows, `part` 65536ths of the way from the one before where pictures
+    /// between ticks are asked for.
+    double shown_at(std::int32_t part) const;
     /// Works out the sun this picture, seen from `eye`, is lit by (none where the lighting is off
     /// or the system shows no sun), and takes the worlds among `seen` that may hide it.
     std::optional<render::sun_light> sun_of(int eye,

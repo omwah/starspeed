@@ -127,7 +127,19 @@
         "turn": {"description": "Heading, pitch and roll, whole degrees.", "type": "array", "minItems": 3, "maxItems": 3, "items": {"type": "integer", "minimum": -360, "maximum": 360}},
         "shown": {"description": "Whether it is drawn at the start (default true).", "type": "boolean"},
         "lights": {"description": "The eight optional surfaces' bits.", "type": "integer", "minimum": 0, "maximum": 255},
-        "eye": {"description": "Where a pilot's eye is in it, from its centre along its own axes (default: the cockpit layout's for the player's ship, its centre for others).", "$ref": "#/$defs/point"}
+        "eye": {"description": "Where a pilot's eye is in it, from its centre along its own axes (default: the cockpit layout's for the player's ship, its centre for others).", "$ref": "#/$defs/point"},
+        "animate": {
+          "description": "A clip of its model (an animation of the .glb file) it plays from the scene's start. Pack format 13 brought it.",
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["clip"],
+          "properties": {
+            "clip": {"description": "The clip's name in the model.", "type": "string", "minLength": 1},
+            "loop": {"description": "true: it comes round for ever (default: it plays once and stays at its end).", "type": "boolean"},
+            "speed": {"description": "Per cent of its own speed (default 100); below 0 it plays backwards.", "type": "integer", "minimum": -100000, "maximum": 100000, "not": {"const": 0}},
+            "start": {"description": "Where in the clip it begins, in ticks at its own speed.", "type": "integer", "minimum": 0}
+          }
+        }
       }
     },
     "camera": {

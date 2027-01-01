@@ -115,6 +115,19 @@ struct system_record {
 /// What a body of a scene is, as a fight would have it: a ship, a craft, a missile or a shot.
 enum class body_kind { ship, craft, missile, shot };
 
+/// A clip of its model for a body to play (`animate` of a body, `b:animate`).
+struct clip_order {
+    std::string clip; ///< (empty: none, the model stands as its file leaves it)
+    bool loop = false;
+    int speed = 100; ///< per cent of its own; below 0 backwards, from its end
+    /// Where in the clip it begins, in ticks at its own speed (none: at its start, or backwards at
+    /// its end).
+    std::optional<std::int64_t> start{};
+    friend bool operator==(const clip_order&, const clip_order&) = default;
+    /// The fastest it may go either way.
+    static constexpr int most_speed = 100000;
+};
+
 /// A body of the set.
 struct body_record {
     std::string id;
@@ -135,6 +148,7 @@ struct body_record {
     /// Where a pilot's eye is in it, from its centre along its own axes (right, ahead, up), in
     /// whole units (none: the cockpit layout's eye for the player's ship, its centre for others).
     std::optional<std::array<std::int64_t, 3>> eye;
+    clip_order animate; ///< the clip its model plays from the scene's start
     friend bool operator==(const body_record&, const body_record&) = default;
 };
 
@@ -266,6 +280,10 @@ core::result<set_record> read_set(std::string_view text, const std::string& file
 /// A body's record from a table of the same keys (the script's `s.spawn`), with `where` for the
 /// place the message names.
 core::result<body_record> read_body(const nlohmann::json& one, const std::string& where);
+
+/// A clip's order from a table of its keys (`clip` needed), with `where` for the place the message
+/// names.
+core::result<clip_order> read_clip(const nlohmann::json& one, const std::string& where);
 
 /// A star system's record (the script's `s.system`).
 core::result<system_record> read_system(const nlohmann::json& one, const std::string& where);

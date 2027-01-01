@@ -217,6 +217,17 @@ A graphics card draws particles over a finished picture of the ships. Where it h
 time, with some of it drawn by the processor or with smoothed edges that it cannot add up, the particles are left out:
 the ships could not hide them.
 
+### A lamp or an emitter on a part
+
+`node` in a lamp or an emitter of `content/model_looks.json` names a part of the model that it is fixed to: a light on a
+door, steam from a robot's arm. Where a [3D scene moves that part](scenes-3d.md#models-that-move), by a clip or by
+itself, the lamp or the emitter goes with it. `at` and `facing` are still given on the model as its file leaves it.
+Elsewhere (in flight, in rooms) it makes no difference. It needs `format = 13` in `game.toml`.
+
+```json
+{"id": "torch", "at": [6, 8, 30], "facing": [0, 1, 0], "node": "hand_r", "colour": [255, 236, 200], "reach": 300, "cone": 30}
+```
+
 ### Particles in flight
 
 The emitters of a model work in every flight and fight, on the player's ship, the ships met, craft and missiles, and are

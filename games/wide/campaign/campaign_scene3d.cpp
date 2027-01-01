@@ -188,7 +188,10 @@ std::unique_ptr<ui::screen> wide_campaign_scenes::scene3d_screen_of(
                                                         : nullptr;
         },
         [self](std::string_view set_name) { return self->content_->mesh_names(set_name); },
-        [self](std::string_view set_name) { return self->content_->model_set_fault(set_name); }});
+        [self](std::string_view set_name) { return self->content_->model_set_fault(set_name); },
+        [self](std::string_view set_name, std::string_view mesh) {
+            return self->content_->moves_of_model(set_name, mesh);
+        }});
     scene3d::director_setup setup;
     setup.env.math = self->fights_part().flight_math.get();
     setup.env.trig = ship->trig.get();
@@ -196,6 +199,9 @@ std::unique_ptr<ui::screen> wide_campaign_scenes::scene3d_screen_of(
     setup.ticks_per_second = std::max(1, self->cinematic_choice_->ticks_per_second);
     setup.seed = script->options().seed ^ set.seed;
     setup.models = models->finder();
+    setup.moves = [models](std::string_view set_name, std::string_view mesh) {
+        return models->moves(set_name, mesh);
+    };
     setup.space =
         set.space ? *set.space : self->cockpit_layout_in_use().space; // (as the screen's below)
     setup.cue_loops = [self](std::string_view cue) { return cue_may_loop(self->data().cues, cue); };

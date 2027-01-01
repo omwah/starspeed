@@ -191,6 +191,10 @@ void wide_view_painter::draw_objects(const combat::wide_fight& fight, int eye,
         light_by_sun(item, model);
         if (assets_.lamps && item.how == seen_object::as::ship)
             model.lamps = assets_.lamps(item);
+        const auto pose =
+            assets_.pose && item.how == seen_object::as::ship ? assets_.pose(item) : std::nullopt;
+        if (pose)
+            model.pose = &*pose;
         painter_->draw(model);
         if (after && *after)
             (*after)(item, model, *painter_);

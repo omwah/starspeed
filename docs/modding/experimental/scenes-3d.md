@@ -313,6 +313,8 @@ A body:
 | `radius` | whole units | the mesh's |
 | `eye` | where a pilot's eye is in it, `[x, y, z]` whole units from its centre along its own axes (right, ahead, up) | the cockpit layout's `eye` for the player's ship, its centre for the others |
 
+| `animate` | a [clip of its model](#models-that-move) it plays from the scene's start: `{"clip": "Walk", "loop": true, "speed": 100, "start": 0}`, only `clip` needed (`format = 13`) | none: it stands as its file leaves it |
+
 The player's ship (the first ship whose owner is `"player"`) is body 0, as in a fight; the others are from 2 on.
 
 A camera is a [cinematic view](layouts-cinematic.md)'s record (`at`, `look_at`, `frame`, `roll`, `fov`, `motion`,
@@ -470,6 +472,46 @@ whole degrees: a heading from ahead toward the right, a pitch up, a roll lowerin
 good in its own scene only. Wherever a place is given (`at`, `to`, the places of a `path` list, `toward`), it may also
 be one of the [places found from a body](#places-found-from-a-body).
 
+### Models that move
+
+A `.glb` model may hold clips (animations: a walk, a door that opens) and named parts (the nodes of the file, and the
+joints of a skinned character). A scene plays the clips and turns and slides the parts. It needs `format = 13` in
+`game.toml`.
+
+| Call | What it does |
+|---|---|
+| `b:animate(clip, {loop = true, speed = 100, start = 0})` | the body's model plays the clip of that name from now, in place of the one it played. With `loop` it comes round for ever; without, it plays once and stays at its end. `speed` is in per cent of its own, from -100000 to 100000 and not 0: below 0 it plays backwards, from its end. `start` is where in the clip it begins, in ticks at its own speed. Gives back how many ticks it lasts, or nil for a loop. The table may be left out |
+| `b:animate(false)` | no clip: the model stands as its file leaves it |
+| `s.wait_clip(b)` | waits until the clip has come to its end (an error for one that loops) |
+| `b:turn_part(part, {to = {heading, pitch, roll}, ticks = n, ease = e})` | turns the named part about its own origin, the way a body is turned, in whole degrees of the model's axes, from where it has come to. `{0, 0, 0}` is as the file or the clip has it |
+| `b:turn_part(part, {dps = {a, b, c}})` | turns it on by so many degrees a second, until another turn |
+| `b:slide_part(part, {to = {right, ahead, up}, ticks = n, ease = e})` | slides it so many units of the scene from where the file or the clip has it, along the model's axes; parts of a unit are allowed |
+| `s.wait_part(b, part)` | waits until the part's turn and slide have ended (an error for one that turns on and on) |
+
+```lua
+local crew, lock = s.body("crew"), s.body("airlock")
+s.wait(lock:animate("Open"))                      -- the door opens, and stays open
+crew:animate("Walk", { loop = true })
+crew:move({ to = { 0, 120, 0 }, ticks = 140, nose = true })
+s.wait_for(crew)
+crew:animate("Wave")
+s.body("turret"):turn_part("gun_head", { to = { 90, 20, 0 }, ticks = 70, ease = "in_out" })
+```
+
+- **What is in a model**: starspeed-studio lists the clips and parts of a model and plays them, and a name a model has
+  not is refused with those it has, by the scene and by `starspeed-pack check`. A clip with no name in the file is
+  `clip 1`, `clip 2` and so on, by its place in it.
+- **What goes with a part**: everything below it in the file's tree, and the [lamps and emitters](lighting.md#a-lamp-or-an-emitter-on-a-part)
+  that name it.
+- **It is a picture only.** A body's place, its radius and its hull are those of the model at rest, whatever its clip
+  does: move the body itself with `b:move`. A model whose clip reaches far out of it (a boom that unfolds) wants a
+  `radius` in `models/<set>.json` that takes that in, or it may be left out at the edge of the picture.
+- A clip that walks on the spot goes with a `b:move`: choose the `speed` and the `ticks` so that the feet do not slip.
+- Between two ticks the picture shows the clip that far on, so it is as smooth as the picture is fast.
+- **Several at once.** Each model that plays a clip is bent by the processor for every picture, whoever draws it:
+  the cost goes with its corners. Ten characters of 500 to 1500 triangles cost little on a slow machine; give a
+  character of many thousand triangles [coarser forms](ship-content.md) for when it is small.
+
 ### Movements and timelines
 
 `require("starspeed.movements")` gives the movements a body can be given by name, and
@@ -485,7 +527,8 @@ the scene from a set file's keys, and `camera.pass(records, ticks, ease)` cuts t
 in turn over `ticks`.
 
 `require("starspeed.timeline")` plays a scene written as a table of clips on beats (movements, camera shots, sounds,
-music and patterns of them), which is what the studio writes; the module's first lines say the table's form. Its
+music, [clips of models](#models-that-move) and patterns of them), which is what the studio writes; the module's first
+lines say the table's form. Its
 times are turned into ticks from the scene's start, so that nothing drifts.
 
 ### A star system

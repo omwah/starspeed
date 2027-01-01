@@ -100,6 +100,25 @@ function body:turn(how) end
 ---@param how {dps: integer[]}
 function body:spin(how) end
 
+---Its model plays a clip of its own from now, in place of the one it played; with false it stands as its file leaves
+---it. `speed` is in per cent of the clip's own (below 0: backwards, from its end); `start` is where in it it begins, in
+---ticks. Without `loop` it stays at its end.
+---@param clip string|false
+---@param how? {loop?: boolean, speed?: integer, start?: integer}
+---@return integer? ticks how long it lasts (nil: a loop)
+function body:animate(clip, how) end
+
+---Turns a named part of its model about the part's own origin: to whole degrees (heading, pitch, roll) from where the
+---file or the clip has it, in `ticks`, or on at so many degrees a second.
+---@param part string
+---@param how {to?: integer[], ticks?: integer, ease?: starspeed.ease, dps?: integer[]}
+function body:turn_part(part, how) end
+
+---Slides a named part of its model {right, ahead, up} units from where the file or the clip has it, in `ticks`.
+---@param part string
+---@param how {to: number[], ticks?: integer, ease?: starspeed.ease}
+function body:slide_part(part, how) end
+
 ---Turns it to face a body (following it as it moves) or a place, in `ticks`.
 ---@param how {toward: starspeed.body|string|starspeed.place, ticks?: integer}
 function body:face(how) end
@@ -175,6 +194,15 @@ function s.wait(ticks) end
 ---@param b starspeed.body|string
 function s.wait_for(b) end
 
+---Waits until the clip the body's model plays has come to its end (an error for one that loops).
+---@param b starspeed.body|string
+function s.wait_clip(b) end
+
+---Waits until the turn and the slide of a named part of the body's model have ended.
+---@param b starspeed.body|string
+---@param part string
+function s.wait_part(b, part) end
+
 ---The scene's tick, from 0.
 ---@return integer
 function s.tick() end
@@ -201,7 +229,7 @@ function s.random(n) end
 function s.body(id) end
 
 ---Makes a body with the keys of a body of the set file.
----@param keys {id: string, model: string, kind?: "ship"|"craft"|"missile"|"shot", owner?: string, radius?: integer, at?: starspeed.place, turn?: integer[], shown?: boolean, lights?: integer, eye?: integer[]}
+---@param keys {id: string, model: string, kind?: "ship"|"craft"|"missile"|"shot", owner?: string, radius?: integer, at?: starspeed.place, turn?: integer[], shown?: boolean, lights?: integer, eye?: integer[], animate?: {clip: string, loop?: boolean, speed?: integer, start?: integer}}
 ---@return starspeed.body
 function s.spawn(keys) end
 

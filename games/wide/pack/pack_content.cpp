@@ -1104,6 +1104,23 @@ public:
         const auto list = mesh_list_of(name);
         return list ? std::string() : list.error().message;
     }
+    core::result<std::shared_ptr<const supply::model_moves>>
+    moves_of_model(std::string_view set, std::string_view mesh) const override {
+        const auto list = mesh_list_of(set);
+        if (!list)
+            return std::unexpected(list.error());
+        const auto* const entry = *list ? supply::mesh_called(**list, mesh) : nullptr;
+        if (!entry)
+            return std::make_shared<const supply::model_moves>();
+        const std::string path = "models/" + entry->file;
+        const auto file = files_.read(path);
+        if (!file)
+            return core::fail(file.error().code, path + ": " + file.error().message);
+        auto moves = supply::read_model_moves(*file, entry->scale);
+        if (!moves)
+            return core::fail(moves.error().code, path + ": " + moves.error().message);
+        return std::make_shared<const supply::model_moves>(std::move(*moves));
+    }
     /// The meshes the pack lists for the set, decoded from the glTF files beside the list.
     core::result<std::shared_ptr<const supply::mesh_set>>
     meshes(std::string_view name) const override {

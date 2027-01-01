@@ -376,6 +376,81 @@ bool world::still(int slot, std::int64_t now) const {
     return !e || e->system || (e->place.done(now) && e->turn.done(now));
 }
 
+void world::animate(int slot, clip_track clip) {
+    if (auto* e = at_slot(slot))
+        e->clip = std::move(clip);
+}
+
+part_track* world::part_at(int slot, const std::string& part, std::int64_t now) {
+    auto* e = at_slot(slot);
+    if (!e)
+        return nullptr;
+    for (auto& t : e->parts)
+        if (t.part == part)
+            return &t;
+    part_track made;
+    made.part = part;
+    made.begun = made.turn.begun = now;
+    return &e->parts.emplace_back(std::move(made));
+}
+
+void world::turn_part(int slot, const std::string& part, const std::array<angle, 3>& to,
+                      std::int64_t ticks, ease how, std::int64_t now) {
+    auto* const t = part_at(slot, part, now);
+    if (!t)
+        return;
+    t->turn.from = turned_by(t->turn, now, rate_);
+    t->turn.what = turn_track::kind::turn;
+    t->turn.to = to;
+    t->turn.begun = now, t->turn.ticks = ticks;
+    t->turn.how = how;
+}
+
+void world::spin_part(int slot, const std::string& part,
+                      const std::array<std::int64_t, 3>& degrees_a_second, std::int64_t now) {
+    auto* const t = part_at(slot, part, now);
+    if (!t)
+        return;
+    t->turn.from = turned_by(t->turn, now, rate_);
+    t->turn.what = turn_track::kind::spin;
+    t->turn.per_second = degrees_a_second;
+    t->turn.begun = now;
+}
+
+void world::slide_part(int slot, const std::string& part, const vec64& to, std::int64_t ticks,
+                       ease how, std::int64_t now) {
+    auto* const t = part_at(slot, part, now);
+    if (!t)
+        return;
+    t->from = slid_by(*t, now);
+    t->to = to;
+    t->begun = now, t->ticks = ticks;
+    t->how = how;
+}
+
+const clip_track& world::clip_of(int slot) const {
+    static const clip_track none;
+    const auto* const e = at_slot(slot);
+    return e ? e->clip : none;
+}
+
+const std::vector<part_track>& world::parts_of(int slot) const {
+    static const std::vector<part_track> none;
+    const auto* const e = at_slot(slot);
+    return e ? e->parts : none;
+}
+
+bool world::clip_done(int slot, std::int64_t now) const {
+    return clip_of(slot).done(now, rate_);
+}
+
+bool world::part_done(int slot, std::string_view part, std::int64_t now) const {
+    for (const auto& t : parts_of(slot))
+        if (t.part == part)
+            return t.done(now);
+    return true;
+}
+
 void world::place_follower(int slot, std::int64_t now, int depth) {
     auto* e = at_slot(slot);
     if (!e || e->place.what != place_track::kind::follow)

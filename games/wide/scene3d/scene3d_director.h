@@ -9,8 +9,9 @@
 
 #include "core/rng.h"
 #include "games/common/combat/fight_effects.h"
-#include "games/common/supply/lighting.h"
 #include "games/common/combat/fight_sim.h"
+#include "games/common/supply/lighting.h"
+#include "games/common/supply/model_moves.h"
 #include "games/common/ui/talk_boxes.h"
 #include "games/wide/scene3d/scene3d_set.h"
 #include "games/wide/scene3d/scene3d_world.h"
@@ -64,11 +65,12 @@ struct sound_order {
 
 /// What the script waits for.
 struct wait {
-    enum class kind { none, ticks, body, key, choice };
+    enum class kind { none, ticks, body, key, choice, clip, part };
     kind what = kind::none;
     /// ticks: the tick it is resumed at; key: the tick it is resumed at with no key (-1: none)
     std::int64_t until = 0;
-    int body = -1; ///< body: the slot whose motions it waits on
+    int body = -1;      ///< body, clip, part: the slot whose motions, clip or part it waits on
+    std::string part{}; ///< part: its name
 };
 
 /// Words said in a box (`s.say`).
@@ -188,6 +190,11 @@ struct director_setup {
     int ticks_per_second = 70;
     std::int64_t seed = 1;     ///< the scene's own random numbers
     model_finder models;
+    /// What of the model `<set>:<mesh>` can be moved, or why its file cannot be read (none: nothing
+    /// of any model is known, and none is moved).
+    std::function<core::result<std::shared_ptr<const supply::model_moves>>(std::string_view set,
+                                                                           std::string_view mesh)>
+        moves;
     /// Whether the sound of that name may play until it is stopped (a source of its loops): only
     /// those are counted against the technical ceiling of sounds, as the game's data says, so that
     /// the count is the same with the sound on or off (none: no sound loops).
@@ -245,6 +252,11 @@ struct spot {
     vec64 at;
     std::optional<std::array<angle, 3>> turn;
 };
+
+/// Why the model `model` has no clip (or else no part) of the name, in words that list those it
+/// has; or why nothing of it can be moved.
+std::string not_of_model(const supply::model_moves& moves, const std::string& model,
+                         const std::string& name, bool clip);
 
 class director {
 public:
@@ -349,6 +361,12 @@ public:
     /// How brightly a body's lamp `id` shines, 0 to 100: 100 until it is set.
     void light(int slot, const std::string& id, int level);
     int light_of(int slot, const std::string& id) const;
+    /// What of the model of the body in `slot` can be moved, or why not.
+    core::result<std::shared_ptr<const supply::model_moves>> moves_of(int slot) const;
+    /// The body's model plays a clip: an error with words where the model has none of the name.
+    core::result<void> animate(int slot, const clip_order& order);
+    /// An error with words where the model of the body in `slot` has no part `part`.
+    core::result<void> has_part(int slot, const std::string& part) const;
     /// The emitters the model of the body in `slot` carries (null: none).
     const std::vector<supply::model_emitter>* emitters_of(int slot) const;
     /// How strongly a body's emitter `id` runs, 0 to 100: until it is set, 100, or 0 for one that
@@ -479,6 +497,8 @@ public:
     // ---- the script's time ------------------------------------------------------------------------
     void wait_ticks(std::int64_t ticks);
     void wait_body(int slot);
+    void wait_clip(int slot);
+    void wait_part(int slot, std::string part);
     /// Whether what the script waits for has come at this tick.
     bool due() const;
     const struct wait& waiting() const { return wait_; }

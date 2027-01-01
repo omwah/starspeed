@@ -24,7 +24,8 @@ public:
         : dir_(test_files::temp_root() / "models_check" / name) {
         fs::remove_all(dir_);
         write("game.toml", "id = \"p\"\nname = \"P\"\napi = 1\nformat = 12\n");
-        write("models/props.json", R"({"meshes": [{"name": "gate", "file": "gate.glb", "radius": 9}]})");
+        write("models/props.json",
+              R"({"meshes": [{"name": "gate", "file": "gate.glb", "radius": 9}]})");
     }
     void write(const std::string& file, std::string_view text) const {
         fs::create_directories((dir_ / file).parent_path());
@@ -109,4 +110,43 @@ TEST(models_check, what_a_model_holds_that_the_game_does_not_do_is_told) {
     const auto* const told = find(found, "models/gate.glb", "'pane' is see-through");
     ASSERT_TRUE(told) << all(found);
     EXPECT_TRUE(told->warning);
+}
+
+TEST(models_check, the_clips_and_parts_named_are_the_models_and_need_their_format) {
+    const pack_of_models pack("moves");
+    pack.model(test::gate_maker().file());
+    const auto set = [](const std::string& clip) {
+        return R"({"format": 1, "bodies": [{"id": "gate", "model": "props:gate", "animate": {"clip": ")" +
+               clip + "\"}}]}";
+    };
+    const auto script = [](const std::string& clip, const std::string& part) {
+        return "-- { kind = \"animate\", body = \"gate\", clip = \"none\" }\n"
+               "starspeed.scene3d(\"yard\", {}, function(s)\n"
+               "  s.timeline({ clips = { { at = 0, kind = \"animate\", body = \"gate\", clip = \"" +
+               clip + "\" } } })\n  s.body(\"gate\"):turn_part(\"" + part +
+               "\", { to = { 90, 0, 0 } })\nend)\n";
+    };
+    const auto looks = [](const std::string& node) {
+        return R"({"lamps": {"gate": {"lights": [{"id": "l", "at": [0, 0, 0], "colour": [9, 9, 9], "reach": 9, "node": ")" +
+               node + "\"}]}}}";
+    };
+    pack.write("game.toml", "id = \"p\"\nname = \"P\"\napi = 1\nformat = 13\n");
+    pack.write("scenes/3d/yard.json", set("open"));
+    pack.write("main.lua", script("swing", "door"));
+    pack.write("content/model_looks.json", looks("door"));
+    auto found = pack.check();
+    for (const char* file : {"scenes/3d/yard.json", "main.lua", "content/model_looks.json"})
+        EXPECT_FALSE(find(found, file, "the model")) << all(found);
+    EXPECT_FALSE(find(found, "game.toml", "needs pack format")) << all(found);
+
+    pack.write("game.toml", "id = \"p\"\nname = \"P\"\napi = 1\nformat = 12\n");
+    pack.write("scenes/3d/yard.json", set("opens"));
+    pack.write("main.lua", script("swings", "doors"));
+    pack.write("content/model_looks.json", looks("doorway"));
+    found = pack.check();
+    EXPECT_TRUE(find(found, "scenes/3d/yard.json", "no clip 'opens'")) << all(found);
+    EXPECT_TRUE(find(found, "main.lua", "no clip 'swings'")) << all(found);
+    EXPECT_TRUE(find(found, "main.lua", "no part 'doors'")) << all(found);
+    EXPECT_TRUE(find(found, "content/model_looks.json", "no part 'doorway'")) << all(found);
+    EXPECT_TRUE(find(found, "game.toml", "needs pack format 13")) << all(found);
 }

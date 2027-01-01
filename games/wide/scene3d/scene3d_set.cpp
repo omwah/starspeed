@@ -232,7 +232,7 @@ public:
                 return in_.fail(where, quoted(later) + " " + core::tr(not_yet));
         if (!in_.keys(one,
                       {"id", "model", "kind", "owner", "radius", "at", "turn", "shown", "lights",
-                       "species", "eye", "launch_type"},
+                       "species", "eye", "launch_type", "animate"},
                       where))
             return false;
         if (!one.contains("id"))
@@ -300,8 +300,34 @@ public:
                 return false;
             b.eye = at;
         }
+        if (const auto clip = one.find("animate");
+            clip != one.end() && !animate(*clip, b.animate, where))
+            return false;
         return in_.flag(one, "shown", b.shown, where) &&
                in_.number(one, "lights", 0, 255, b.lights, where);
+    }
+
+    /// A clip for a body's model to play.
+    bool animate(const json& one, clip_order& c, const std::string& where) {
+        if (!one.is_object() || !one.contains("clip") || !one["clip"].is_string() ||
+            one["clip"].get<std::string>().empty())
+            return in_.fail(where, core::tr("scene3d_set.animate_clip_needed"));
+        if (!in_.keys(one, {"clip", "loop", "speed", "start"}, where))
+            return false;
+        c.clip = one["clip"].get<std::string>();
+        if (const auto speed = one.find("speed"); speed != one.end()) {
+            if (!sequence::whole_between(*speed, -clip_order::most_speed, clip_order::most_speed) ||
+                speed->get<int>() == 0)
+                return in_.fail(where, core::tr("scene3d_set.animate_speed",
+                                                {std::to_string(clip_order::most_speed)}));
+            c.speed = speed->get<int>();
+        }
+        if (const auto start = one.find("start"); start != one.end()) {
+            if (!sequence::whole_between(*start, 0, ceilings::ticks))
+                return in_.fail(where, core::tr("scene3d_set.animate_start"));
+            c.start = start->get<std::int64_t>();
+        }
+        return in_.flag(one, "loop", c.loop, where);
     }
 
     /// A cockpit: its body is a name, and one of the set's where they are known.
@@ -691,6 +717,14 @@ core::result<body_record> read_body(const nlohmann::json& one, const std::string
     if (!r.body(one, b, where))
         return std::unexpected(r.in().error());
     return b;
+}
+
+core::result<clip_order> read_clip(const nlohmann::json& one, const std::string& where) {
+    set_reader r("body:animate");
+    clip_order out;
+    if (!r.animate(one, out, where))
+        return std::unexpected(r.in().error());
+    return out;
 }
 
 core::result<system_record> read_system(const nlohmann::json& one, const std::string& where) {

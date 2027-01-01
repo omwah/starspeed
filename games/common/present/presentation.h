@@ -3,7 +3,6 @@
 /// original games' presentation (320x200 pictures of palette indices, and their software renderer)
 /// is in original_presentation.h, the truecolour one of the packs in mesh_painter.h.
 
-#include "render/sun.h"
 #include "core/layout.h"
 #include "formats/original/model.h"
 #include "games/common/present/model_pose.h"
@@ -12,6 +11,7 @@
 #include "render/frame.h"
 #include "render/gpu_surface.h"
 #include "render/renderer.h"
+#include "render/sun.h"
 
 #include <array>
 #include <cstdint>
