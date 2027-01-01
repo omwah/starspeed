@@ -402,12 +402,13 @@ std::unique_ptr<ui::screen> wide_campaign_scenes::room_screen_of(campaign& game,
     struct shown {
         std::shared_ptr<campaign::room_shown> now;
         room::director* room;
+        room::room_script* script;
         ~shown() { now->leave(room); }
     };
-    auto showing = std::make_shared<shown>(shown{self->room_shown_, a.room.get()});
+    auto showing = std::make_shared<shown>(shown{self->room_shown_, a.room.get(), a.script.get()});
     a.entered = [self, room_name, in_game, restored, showing, unsaved = how.unsaved,
                  alive = std::make_shared<counted>(self->rooms_open_)] {
-        showing->now->enter({showing->room, room_name, unsaved, {}});
+        showing->now->enter({showing->room, room_name, unsaved, showing->script, {}});
         // (Counted as it is entered, and kept with the game: the next entry seeds its own numbers.
         // A room a saved game is loaded in was counted as it was first entered.)
         if (in_game && !restored)
@@ -427,17 +428,22 @@ std::unique_ptr<ui::screen> wide_campaign_scenes::room_screen_of(campaign& game,
     if (self->default_pages_)
         a.words = room::words_scale_for(*self->default_pages_, self->font_, a.room->setup().space);
     a.menu_scheme = self->menu_scheme();
-    a.talk = [self](const room::talk_asked& asked,
-                    std::shared_ptr<screens::talk_presenter> presenter,
-                    std::string& why) -> std::unique_ptr<ui::screen> {
+    a.talk = [self, room = a.room.get()](const room::talk_asked& asked,
+                                         std::shared_ptr<screens::talk_presenter> presenter,
+                                         std::string& why) -> std::unique_ptr<ui::screen> {
+        campaign::talked_with with;
+        if (asked.object >= 0 && asked.object < room->count()) {
+            const auto& record = room->at(asked.object).record;
+            with = {record.id, asked.called.empty() ? record.name.value_or("") : asked.called};
+        }
         if (asked.talk.empty())
-            return self->make_room_talk(asked.species, std::move(presenter), why);
+            return self->make_room_talk(asked.species, std::move(presenter), why, std::move(with));
         const int named = self->named_talk(asked.talk);
         if (named == 0) {
             why = core::tr("campaign_room.game_has_no_talk_named", {asked.talk});
             return nullptr;
         }
-        return self->make_room_talk(named, std::move(presenter), why);
+        return self->make_room_talk(named, std::move(presenter), why, std::move(with));
     };
     a.talks_as_menus = [kept = self->preferences_] {
         return kept && kept->values().video.talks_as_menus;

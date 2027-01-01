@@ -150,6 +150,8 @@ take both.
 
 ```
 starspeed-studio my-pack talk.list
+starspeed-studio my-pack talk.create talk=clerk speaker="The clerk" text="Papers, please."
+starspeed-studio my-pack talk.set_entry talk=clerk values='{"pan": "office"}'
 starspeed-studio my-pack talk.show talk=wickers
 starspeed-studio my-pack talk.add_state talk=wickers state=berth_later text="Come back when you have thought." then=hub
 starspeed-studio my-pack talk.add_answer talk=wickers state=berth values='{"text": "Let me think.", "target": "berth_later"}'
@@ -163,6 +165,9 @@ starspeed-studio my-pack talk.render talk=wickers state=berth out=berth.png
 | `talk.check` | states never reached, states that may leave the player with no answer, answers that do nothing, words that take more than three captions, words and replies never used |
 | `talk.play` | walks it with the game's own walker: `state=` to start at, `values=` set by hand, `picks=` the answers taken; says what is offered and why anything is left out |
 | `talk.render` | the talk screen at a state, drawn by the game: `values=`, `caption=` (needs a studio built with its window) |
+| `talk.create` | makes a conversation: `talk=` its name, `text=` the words it opens with, `speaker=` who it is with, `values=` the keys of its [entry](dialogue-graph.md#the-index) (with neither `species` nor `name` it belongs to its own name) |
+| `talk.set_entry` | the keys of its entry in the index: `species` or `name`, `cluster`, `pan`, `terrain`, `terrain_number`, `ship_terrain`, `font`; `null` takes one away. A conversation with several entries has them numbered by `talk.show`, and `entry=` says which |
+| `talk.set_speaker` | `text=` the name of who it is with, as the words file has it |
 | `talk.set_words` | what a state says |
 | `talk.set_answer`, `talk.add_answer`, `talk.remove_answer` | an answer: a `line` of the list, which may have a condition (`when`) or stand for [a script's answers](dialogue-graph.md#answers-a-script-gives) (`from` in place of `text`), or a `button` |
 | `talk.add_state`, `talk.remove_state`, `talk.rename_state`, `talk.set_state`, `talk.set_start` | the states and where the talk starts |
@@ -172,8 +177,14 @@ starspeed-studio my-pack talk.render talk=wickers state=berth out=berth.png
 In the window, the **Talk** workspace (`window talk=NAME [state=NAME]` opens it) shows the conversations, the values
 to try them with, a graph of the states, their words with a mark where one caption ends and the next begins, the
 talk screen as the game draws it with the answers offered under it, and an inspector of the state chosen. An answer
-clicked under the picture goes on to where it leads. It shows a talk as a call only, not as a room shows it, and it
-cannot make a new conversation or edit a call's settings.
+clicked under the picture goes on to where it leads. **New conversation** makes one, and **Who and where** has the name
+of who it is with and the keys of its entry in the index. It shows a talk as a call only, not as a room shows it.
+
+`talk.create` writes `dialog/NAME.json`, `words/NAME.json` and the entry as one step, which one undo takes back. The
+game's list of conversations must be named in `game.toml` (`[program] conversations`); the list's file is made where it
+is not there yet. In a pack with a ledger of its files the two new files are given entries like those of the files
+beside them (the answer says so: look at the author and the licence). The studio takes no conversation away: remove its
+entry and its two files by hand.
 
 **Play in the game** starts the game in the conversation shown, from its opening, in a new game of which nothing is saved
 and which ends as the talk does. The values you have set hold; one left empty is as a new game has it. While the button

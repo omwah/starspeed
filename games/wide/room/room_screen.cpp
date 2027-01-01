@@ -98,6 +98,7 @@ public:
             up.numbers.push_back(static_cast<int>(i) + 1);
         up.answers = std::move(offers);
         up.talk = true;
+        up.lit = shown.first + 1;
         if (const auto* own = d_.setup().boxes.find("strip");
             own && own->kind == ui::box_kind::answers)
             up.look = *own;
@@ -536,8 +537,8 @@ void screen::show_choice() {
     for (const auto& words : up->answers)
         items.push_back({words, true});
     strip_.set_items(std::move(items));
-    // (The default answer is the one chosen as it comes up; a talk's first offer.)
-    strip_.select(std::max(0, up->shown_as(up->fallback)));
+    // (The default answer is the one chosen as it comes up; a talk's, the one its state names.)
+    strip_.select(std::max(0, up->shown_as(up->lit >= 0 ? up->lit : up->fallback)));
 }
 
 void screen::answer_choice(ui::screen_context& ctx) {

@@ -315,7 +315,8 @@ std::string room_script(const std::string& name, const json& data, bool added,
                 one["if"].value("var", std::string()).find('.') != std::string::npos)
                 variables = true;
             if (one.value("do", std::string()) == "talk")
-                talks[one.value("with", std::string())] = one.value("species", 0);
+                talks[one.value("with", std::string())] =
+                    one.contains("talk") ? one["talk"] : json(one.value("species", 0));
         }
     };
     for (const auto& [id, steps] : clicks.items())
@@ -339,9 +340,12 @@ std::string room_script(const std::string& name, const json& data, bool added,
                 option(std::string(key) + " = " + lua_value(data[key]));
         if (!talks.empty()) {
             std::string held;
-            for (const auto& [id, species] : talks.items())
+            for (const auto& [id, whose] : talks.items())
                 held += (held.empty() ? "" : ", ") + std::string("[") + quoted(id) +
-                        "] = { by = " + quoted(id) + ", species = " + species.dump() + " }";
+                        "] = { by = " + quoted(id) +
+                        (whose.is_string() ? ", talk = " + quoted(whose.get<std::string>())
+                                           : ", species = " + whose.dump()) +
+                        " }";
             option("talks = { " + held + " }");
         }
     }

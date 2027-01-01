@@ -4729,11 +4729,12 @@ TEST_F(lua_mods, a_room_says_words_waits_for_them_and_is_given_the_answer_of_its
     EXPECT_TRUE(log_.back().starts_with("m: talked\t")) << log_.back();
 }
 
-TEST_F(lua_mods, a_rooms_talks_are_refused_unless_each_names_its_speaker_and_species) {
-    for (const char* talks : {R"({ pell = { species = 2 } })", R"({ pell = { by = "lamp" } })",
-                              R"({ pell = { by = "lamp", species = 300 } })",
-                              R"({ ["Bad name"] = { by = "lamp", species = 2 } })",
-                              R"({ pell = { by = "lamp", species = 2, mood = 1 } })", "3"}) {
+TEST_F(lua_mods, a_rooms_talks_are_refused_unless_each_names_its_species_and_its_keys_are_good) {
+    for (const char* talks :
+         {R"({ pell = { by = "The lamp", species = 2 } })", R"({ pell = { by = "lamp" } })",
+          R"({ pell = { by = "lamp", species = 300 } })",
+          R"({ ["Bad name"] = { by = "lamp", species = 2 } })",
+          R"({ pell = { by = "lamp", species = 2, mood = 1 } })", "3"}) {
         log_.clear();
         const auto loaded = load_experimental(std::string(R"(
             starspeed.room("parlour", { set = false, talks = )") +

@@ -74,6 +74,7 @@ class screen;
 namespace room {
 class screen;
 class director;
+class room_script;
 struct kept_room;
 } // namespace room
 namespace hooks {
@@ -367,12 +368,19 @@ public:
     /// seeded as it is entered.
     std::unique_ptr<ui::screen> make_room(std::string_view name, const std::string& arguments,
                                           std::string& why, const room_entering& how = {});
+    /// Who a talk a room shows is with: the id of an object of the room, and its name (empty: the
+    /// conversation's own).
+    struct talked_with {
+        std::string id, name;
+    };
     /// The talk with the species `species` a room's script asks for (`r.talk`), at the system the
     /// ship is at: shown in the room through `presenter`, or (none) on its own page. Null with
     /// `why` where there is none, or a talk is open already (the room was entered from one).
     /// (`named_talk`'s number is taken for one that belongs to a name, wherever the ship is.)
-    std::unique_ptr<ui::screen>
-    make_room_talk(int whose, std::shared_ptr<screens::talk_presenter> presenter, std::string& why);
+    /// `with` is the object of the room it is with.
+    std::unique_ptr<ui::screen> make_room_talk(int whose,
+                                               std::shared_ptr<screens::talk_presenter> presenter,
+                                               std::string& why, talked_with with = {});
     /// With no player (`--room --answers`, the walk): the answers the rooms made from now on take
     /// at once at their choices, in order, each word a handler waits on skipped at once. None: the
     /// player answers again.
@@ -539,6 +547,8 @@ public:
     entt::entity start_try_at(const std::function<bool(const std::string& key)>& wanted,
                               std::string& key);
     std::string tried_encounter_; ///< the encounter `try_encounter` asks for (else empty)
+    /// Who the talk now being made for a room is with (else null).
+    const talked_with* talk_with_ = nullptr;
     /// The variables `try_talk` was given, while it makes the talk (else null).
     std::shared_ptr<const variables> tried_talk_;
     /// A game made to try an encounter or a conversation: nothing of it is saved.
@@ -1052,6 +1062,9 @@ private:
     hooks::talk_actions& talk_service() const {
         return *ext::service_ref<hooks::talk_actions>(*services_);
     }
+    /// Gives a script's function that is called for a talk the calls of the room shown, for as long
+    /// as what this answers lives (see `scenes_and_rooms::lend_room`).
+    std::shared_ptr<void> lend_room();
     /// An action of the conversation with `species`: asked of the service, and the screen it names
     /// built (null: the conversation goes on). `sync` carries the ship to and from the variables
     /// (see `hooks::talk_call`).
@@ -1606,6 +1619,7 @@ private:
         room::director* room = nullptr;
         std::string name;
         bool unsaved = false; ///< entered where it is never saved in (see `room_entering`)
+        room::room_script* script = nullptr; ///< what runs its script
         std::vector<room_shown> under; ///< the rooms under it, the nearest last
         /// Shows the room `next`, over the one shown now.
         void enter(room_shown next);

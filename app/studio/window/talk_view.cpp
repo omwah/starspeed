@@ -11,6 +11,7 @@
 #include <imgui_internal.h>
 #include <imgui_stdlib.h>
 #include <system_error>
+#include <tuple>
 
 namespace starspeed::studio {
 
@@ -122,9 +123,17 @@ const json* talk_view::state(const std::string& name) const {
 
 void talk_view::reload() {
     read_ = true;
+    const auto listed = [this] {
+        return std::ranges::any_of(
+            talks_, [this](const json& one) { return one.value("talk", std::string()) == name_; });
+    };
+    const bool was_listed = listed();
     talks_ = json::array();
     if (const auto found = app_.run("talk.list", json::object(), false))
         talks_ = found->value("talks", json::array());
+    // (One made and then undone is there no more.)
+    if (was_listed && !listed())
+        name_.clear(), state_.clear();
     if (name_.empty() && !talks_.empty())
         name_ = talks_[0].value("talk", std::string());
     talk_.reset();
@@ -150,6 +159,7 @@ void talk_view::reload() {
     }
     talk_ = std::move(*loaded);
     shown_ = talk::describe(*talk_);
+    shown_["entries"] = talk::entries_of(app_.on_.pack, name_);
     warnings_ = talk::warnings(app_.on_.pack, *talk_);
     for (const auto& one : shown_["states"])
         if (one.contains("text"))
@@ -322,11 +332,97 @@ void talk_view::arrange(ImGuiID space, ImVec2 size) {
     ImGui::DockBuilderDockWindow(panel("line").c_str(), under);
 }
 
+void talk_view::new_talk() {
+    if (ImGui::Button(tr("talk.new_talk").c_str())) {
+        new_name_.clear();
+        new_words_.clear();
+        new_speaker_.clear();
+        ImGui::OpenPopup("new_talk");
+    }
+    bool add = false;
+    if (ImGui::BeginPopup("new_talk")) {
+        for (const auto& [id, hint, text] : {std::tuple{"##name", "talk.new_talk_name", &new_name_},
+                                             {"##speaker", "talk.new_speaker", &new_speaker_},
+                                             {"##words", "talk.new_words", &new_words_}}) {
+            ImGui::SetNextItemWidth(px(320));
+            ImGui::InputTextWithHint(id, tr(hint).c_str(), text);
+        }
+        if (ImGui::Button(tr("talk.add").c_str())) {
+            add = true;
+            ImGui::CloseCurrentPopup();
+        }
+        ImGui::EndPopup();
+    }
+    if (!add)
+        return;
+    json args{{"talk", new_name_}, {"text", new_words_}};
+    if (!new_speaker_.empty())
+        args["speaker"] = new_speaker_;
+    if (!app_.run("talk.create", args))
+        return;
+    const auto typed = app_.last_command_;
+    open(new_name_);
+    reload();
+    app_.last_command_ = typed;
+    app_.can_undo_ = true;
+    app_.hint_ = tr("talk.hint.made");
+    app_.hint_bad_ = false;
+}
+
+void talk_view::entry_fields() {
+    heading(app_.font, tr("talk.entry"));
+    // At most one change a frame: it is made after the fields are drawn.
+    std::string command;
+    json args = json::object();
+    std::string speaker = talk_->speaker;
+    dim(tr("talk.entry.speaker"));
+    if (field("##speaker", speaker))
+        command = "talk.set_speaker", args = {{"text", speaker}};
+    for (const auto& one : shown_.value("entries", json::array())) {
+        const auto place = one.value("entry", 0);
+        const json held = one.value("values", json::object());
+        ImGui::PushID(place);
+        if (ImGui::TreeNodeEx("##entry", ImGuiTreeNodeFlags_None, "%s",
+                              tr("talk.entry.of", {std::to_string(place)}).c_str())) {
+            for (const char* key : {"name", "species", "cluster", "pan", "terrain",
+                                    "terrain_number", "ship_terrain", "font"}) {
+                const bool whole = talk::entry_key_is_number(key);
+                std::string text;
+                if (held.contains(key))
+                    text = held.at(key).is_string() ? held.at(key).get<std::string>()
+                                                    : held.at(key).dump();
+                dim(tr(std::string("talk.entry.") + key));
+                if (!field((std::string("##") + key).c_str(), text))
+                    continue;
+                json value;
+                if (!text.empty()) {
+                    value = text;
+                    if (const auto typed = json::parse(text, nullptr, false);
+                        whole && typed.is_number_integer())
+                        value = typed;
+                }
+                json values{{key, value}};
+                // (A name and a species stand in place of each other.)
+                if (!text.empty() && std::string_view(key) == "name" && held.contains("species"))
+                    values["species"] = json();
+                if (!text.empty() && std::string_view(key) == "species" && held.contains("name"))
+                    values["name"] = json();
+                command = "talk.set_entry", args = {{"entry", place}, {"values", values}};
+            }
+            ImGui::TreePop();
+        }
+        ImGui::PopID();
+    }
+    if (!command.empty())
+        change(command, args);
+}
+
 void talk_view::browser() {
     ImGui::Begin(panel("talks").c_str(), nullptr, ImGuiWindowFlags_HorizontalScrollbar);
     ImGui::SetNextItemWidth(-1);
     ImGui::InputTextWithHint("##find", tr("talk.find").c_str(), &find_);
     heading(app_.font, tr("talk.conversations"));
+    new_talk();
     std::string open_it;
     for (const auto& one : talks_) {
         const auto name = one.value("talk", std::string());
@@ -345,6 +441,12 @@ void talk_view::browser() {
     }
     if (!talk_) {
         dim(talks_.empty() ? tr("talk.none") : trouble_);
+        ImGui::End();
+        return;
+    }
+
+    entry_fields();
+    if (!talk_) { // (the change left it so)
         ImGui::End();
         return;
     }
@@ -676,6 +778,17 @@ void talk_view::inspector() {
         if (field("##by", by))
             ask("talk.set_state",
                 {{"state", state_}, {"values", {{"speaker", by.empty() ? json() : json(by)}}}});
+    }
+    if (one.contains("text")) {
+        std::string first = one.contains("entry") ? one.at("entry").dump() : std::string();
+        dim(tr("talk.lit_first"));
+        if (field("##first", first)) {
+            const auto typed = json::parse(first.empty() ? "null" : first, nullptr, false);
+            if (typed.is_null() || (typed.is_number_integer() && typed >= 0))
+                ask("talk.set_state", {{"state", state_}, {"values", {{"entry", typed}}}});
+            else
+                app_.tell(tr("talk.error.not_a_place"));
+        }
     }
     std::string does = with_commas(one.value("actions", json::array()));
     dim(tr("talk.on_entering"));

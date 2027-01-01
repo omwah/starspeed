@@ -243,6 +243,22 @@ bool campaign::has_talk_with(int species) const {
     return talks_part().conversations.count(key) != 0 && talks_part().dialog_files.count(key) != 0;
 }
 
+namespace {
+
+/// Whether the conversation asks who it is with (`talk.with`, `talk.with.name`).
+bool asks_who(const dialog::conversation& c) {
+    const auto it_is = [](const std::string& variable) {
+        return variable == talk_with_variable || variable == talk_with_name_variable;
+    };
+    return std::ranges::any_of(c.inserts,
+                               [&](const auto& one) { return it_is(one.second.variable); }) ||
+           std::ranges::any_of(dialog::variable_uses(c), [&](const auto& use) {
+               return it_is(use.variable) || it_is(use.other);
+           });
+}
+
+} // namespace
+
 std::unique_ptr<ui::screen> campaign::make_conversation(int whose, int kind, bool flow_after,
                                                         bool between_ships, bool in_call) {
     // (A game without talks has no conversations, whatever its data files list.)
@@ -269,6 +285,24 @@ std::unique_ptr<ui::screen> campaign::make_conversation(int whose, int kind, boo
     // are 29.)
     hold_standings(world_.get<variables>(player).values, data());
     fill_world_inputs(*it->second, world_.get<variables>(player).values);
+    // Who it is with, for a conversation that several share: the object of the room that shows it,
+    // and a name. (Out of a room only a conversation that asks for them has them.)
+    const std::string told_name = own_name.empty() ? screens::species_name(strings_, species)
+                                  : bin->second->speaker.empty() ? own_name
+                                                                 : bin->second->speaker;
+    const bool named_by_insert = told_name.find('{') != std::string::npos;
+    const bool tells_with = talk_with_ != nullptr || asks_who(*it->second);
+    if (tells_with) {
+        auto& held = world_.get<variables>(player);
+        const std::string plain = named_by_insert ? own_name : told_name;
+        for (const auto& [variable, text] :
+             {std::pair{talk_with_variable, talk_with_ ? talk_with_->id : std::string()},
+              std::pair{talk_with_name_variable,
+                        talk_with_ && !talk_with_->name.empty() ? talk_with_->name : plain}})
+            if (const auto why = set_text(held.values, held.texts, variable, text); !why.empty())
+                std::fputs(core::tr("campaign_talk.who_talk_is_with", {variable, why}).c_str(),
+                           stderr);
+    }
     // What the ramming has broken on the ship's panels (the conversations speak of it).
     world_.get<variables>(player).values[world_var::panels_broken] =
         ships().player_model()->panels_broken();
@@ -355,9 +389,21 @@ std::unique_ptr<ui::screen> campaign::make_conversation(int whose, int kind, boo
     // talk makes.)
     sync(false);
     give_tried();
-    const auto name = own_name.empty()               ? screens::species_name(strings_, species)
-                      : bin->second->speaker.empty() ? own_name
-                                                     : bin->second->speaker;
+    // The words may write the pilot's name (`{pilot}`): the game's text variable `pilot.name`,
+    // and where the game holds none the first name of its pilot page, else "Pilot".
+    const auto pilot_name = [this, player, page = content_->pilot()] {
+        const auto& kept = world_.get<variables>(player);
+        return screens::pilot_name_held(kept.values, kept.texts,
+                                        page ? page->names.front() : std::string("Pilot"));
+    };
+    // (The name as the talk opens; the screen fills it anew at each state.)
+    auto name = told_name;
+    if (named_by_insert) {
+        const auto& held = world_.get<variables>(player);
+        auto names = dialog::names_of(*it->second, held.values, held.texts);
+        names.emplace("pilot", pilot_name());
+        name = dialog::fill_names(told_name, names);
+    }
     const auto at = world_.get<location>(player).system;
     const auto* const here = world_.valid(at) ? world_.try_get<star_system_info>(at) : nullptr;
     const std::string graph_name = talks_part().talk_graph[key];
@@ -389,7 +435,7 @@ std::unique_ptr<ui::screen> campaign::make_conversation(int whose, int kind, boo
     talks_part().scene_after.clear();
     talks_part().scenes_over.clear();
     auto talk = std::make_unique<screens::conversation_screen>(
-        it->second, bin->second, world_.get<variables>(player).values, name,
+        it->second, bin->second, world_.get<variables>(player).values, told_name,
         told([this, whose, sync, between_ships,
               give_tried](const std::string& action, std::map<std::string, std::int64_t>& vars) {
             // (A room its action enters is never saved in where the talk is between ships.)
@@ -407,6 +453,7 @@ std::unique_ptr<ui::screen> campaign::make_conversation(int whose, int kind, boo
             const auto colon = from.find(':');
             const std::string asked = from.substr(0, colon);
             auto seen = view();
+            const auto lent = lend_room();
             auto given = talk_service().answers(
                 seen, {species, own_name, graph_name, state, asked,
                        colon == std::string::npos ? std::string() : from.substr(colon + 1)});
@@ -454,13 +501,7 @@ std::unique_ptr<ui::screen> campaign::make_conversation(int whose, int kind, boo
                               }),
                               page_refusal());
     using talk_screen = screens::conversation_screen;
-    // The words may write the pilot's name (`{pilot}`): the game's text variable `pilot.name`,
-    // and where the game holds none the first name of its pilot page, else "Pilot".
-    talk->set_pilot_name([this, player, page = content_->pilot()] {
-        const auto& kept = world_.get<variables>(player);
-        return screens::pilot_name_held(kept.values, kept.texts,
-                                        page ? page->names.front() : std::string("Pilot"));
-    });
+    talk->set_pilot_name(pilot_name);
     // A talk left before its end tells where it was left (one a load opens again tells nothing as
     // it goes: the session tells nothing of such a screen's leaving).
     const bool tells_left = events_ && !untold_ && events_->heard<hooks::talk_left>();
@@ -500,7 +541,7 @@ std::unique_ptr<ui::screen> campaign::make_conversation(int whose, int kind, boo
         counted(const counted&) = delete;
         counted& operator=(const counted&) = delete;
     };
-    talk->set_ended([this, species, own_name, graph_name, player, talked_out,
+    talk->set_ended([this, species, own_name, graph_name, player, talked_out, tells_with,
                      alive = std::make_shared<counted>(talks_part().talks_open)] {
         *talked_out = true;
         auto& values = world_.get<variables>(player).values;
@@ -509,6 +550,9 @@ std::unique_ptr<ui::screen> campaign::make_conversation(int whose, int kind, boo
             values[hooks::species_layout::named(species, "met")] = 1;
         else
             values["talk." + own_name + ".met"] = 1;
+        if (tells_with)
+            for (const char* const variable : {talk_with_variable, talk_with_name_variable})
+                world_.get<variables>(player).texts.erase(variable);
         publish(hooks::talk_closed{species, {}, graph_name});
         if (!own_name.empty())
             return;
@@ -710,6 +754,11 @@ campaign::original_talk_insert_for(hooks::species_number, std::function<std::str
     return words;
 }
 
+std::shared_ptr<void> campaign::lend_room() {
+    const auto* const rooms = scenes_and_rooms_held();
+    return rooms ? rooms->lend_room(*this) : nullptr;
+}
+
 std::unique_ptr<ui::screen> campaign::talk_action(int whose, const std::string& action,
                                                   std::map<std::string, std::int64_t>& vars,
                                                   const std::function<void(bool)>& sync) {
@@ -719,7 +768,10 @@ std::unique_ptr<ui::screen> campaign::talk_action(int whose, const std::string& 
                           colon == std::string::npos ? std::string() : action.substr(colon + 1),
                           &vars, [&sync](bool before_change) { sync(before_change); }};
     auto seen = view();
-    auto result = talk_service().run(seen, call);
+    auto result = [&] {
+        const auto lent = lend_room();
+        return talk_service().run(seen, call);
+    }();
     tell_compared("talk");
     // A 3D scene, by its name, where no layer of the game's took the action: played over the talk,
     // which goes on after it; or after the talk, when it has been talked to its end (before what

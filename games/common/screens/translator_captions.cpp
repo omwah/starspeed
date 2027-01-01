@@ -304,7 +304,7 @@ void conversation_screen::open_review(const render::renderer& r) {
         if (!review_lines_.empty())
             review_lines_.push_back({});
         if (!h.reply)
-            review_lines_.push_back({h.who.empty() ? speaker_ : h.who, true});
+            review_lines_.push_back({h.who.empty() ? talker() : h.who, true});
         bool first = true;
         for (auto& line : ui::wrap_text(r, tr_->label_font, h.text, width))
             review_lines_.push_back(

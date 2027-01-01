@@ -696,6 +696,95 @@ end)
     EXPECT_EQ(w.run.game->make_named("talk", args), nullptr);
 }
 
+TEST(room_speech, one_conversation_is_had_with_several_and_its_script_draws_in_the_room) {
+    for (const bool menus : {false, true}) {
+        const std::string name = menus ? "several_menus" : "several";
+        const auto pack = talking_copy(name);
+        const auto write = [&](const char* file, const std::string& text) {
+            std::ofstream(pack / file, std::ios::binary) << text;
+        };
+        auto list = nlohmann::json::parse(text_of(pack / "dialog/conversations.json"));
+        list.push_back({{"name", "hand"}, {"graph", "hand"}, {"bin", "words/hand.json"}});
+        write("dialog/conversations.json", list.dump());
+        write("words/hand.json", R"({"speaker": "{who}", "labels": ["One.", "Two.", "Leave"],
+            "nodes": [{"prose": "I am {who}.", "right": ["Leave"]}]})");
+        write("dialog/hand.json", R"({"bin": "words/hand.json",
+            "inserts": {"who": "talk.with.name"},
+            "start": [{"when": [{"var": "talk.with", "op": "==", "value": "rules"}],
+                       "state": "rules"}, {"state": "other"}],
+            "states": {
+              "rules": {"node": 0, "entry": 1, "list": [{"text": 0, "target": "$end"},
+                        {"text": 1, "target": "$end", "actions": ["mod.small-trade.ring"]}],
+                        "choices": [{"target": "$end"}]},
+              "other": {"node": 0, "list": [{"from": "mod.small-trade.more", "target": "$end"}],
+                        "choices": [{"target": "$end"}]}}})");
+        auto script = text_of(pack / "scripts/wheel.lua");
+        const auto replace = [&](const std::string& was, const std::string& is) {
+            const auto at = script.find(was);
+            ASSERT_NE(at, std::string::npos) << was;
+            script.replace(at, was.size(), is);
+        };
+        replace("by = \"wheel\", species = 2", "talk = \"hand\"");
+        replace("    r.talk(\"pell\")\n",
+                "    held = r\n    r.talk(\"pell\", {by = \"rules\"})\n"
+                "    r.talk(\"pell\", {by = \"wheel\", name = \"Tam\"})\n");
+        script += R"(
+ss.action("mod.small-trade.ring", function()
+  held.caption{text = "A bell rings."}
+  return {handled = true, follow_up = ""}
+end)
+ss.answers("mod.small-trade.more", function()
+  held.say_background{text = "Ask away.", at = {300, 40}}
+  return {{text = "More."}}
+end)
+)";
+        write("scripts/wheel.lua", script);
+
+        speech_run w(name, pack, "talk.input", 140, menus);
+        ASSERT_TRUE(w.walk);
+        auto* const room = w.enter();
+        ASSERT_NE(room, nullptr) << w.failure;
+        w.point(235, 135);
+        w.click();
+        const auto talk = [&]() -> const screens::conversation_screen* {
+            return menus ? dynamic_cast<const screens::conversation_screen*>(
+                               w.run.session->screens().top())
+                         : talk_in(*room);
+        };
+        const auto captioned = [&] {
+            return std::ranges::any_of(room->room().captions(),
+                                       [](const auto& one) { return one.text == "A bell rings."; });
+        };
+        ASSERT_NE(talk(), nullptr) << w.failure;
+        EXPECT_EQ(talk()->speaker_now(), "The wheel's rules");
+        if (!menus) {
+            ASSERT_EQ(room->room().lines().size(), 1u);
+            EXPECT_EQ(room->room().lines()[0].speaker, "The wheel's rules");
+            EXPECT_EQ(room->room().lines()[0].text, "I am The wheel's rules.");
+            EXPECT_EQ(room->strip_chosen(), 1) << "the state's 'entry'";
+            ASSERT_TRUE(long_ebb_tests::press(*w.walk, "key:return"));
+        } else {
+            dynamic_cast<screens::conversation_screen*>(w.run.session->screens().top())->pick(1);
+            ASSERT_TRUE(w.walk->run_ticks(8));
+        }
+        // The action drew in the room, and its script goes on: the next is had with another, and
+        // its answers' function may use the room's calls too.
+        ASSERT_NE(talk(), nullptr) << w.failure;
+        EXPECT_EQ(talk()->speaker_now(), "Tam");
+        EXPECT_EQ(talk()->offers().front(), "More.");
+        EXPECT_TRUE(captioned());
+        if (menus) {
+            dynamic_cast<screens::conversation_screen*>(w.run.session->screens().top())->pick(0);
+            ASSERT_TRUE(w.walk->run_ticks(8));
+        } else {
+            ASSERT_TRUE(long_ebb_tests::press(*w.walk, "key:return"));
+        }
+        EXPECT_EQ(talk(), nullptr);
+        EXPECT_EQ(w.failure, "");
+        EXPECT_EQ(room->room().captions().back().text, "Pell has gone.");
+    }
+}
+
 TEST(room_speech, talks_as_menus_shows_a_rooms_talk_on_its_own_page_over_the_room) {
     const auto pack = talking_copy("menus");
     speech_run w("menus", pack, "talk.input", 140, true);

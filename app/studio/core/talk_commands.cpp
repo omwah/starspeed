@@ -8,6 +8,7 @@
 #include <algorithm>
 #include <cstdint>
 #include <filesystem>
+#include <optional>
 #include <string_view>
 #include <utility>
 #include <vector>
@@ -66,6 +67,19 @@ result hold(studio_session& on, const std::string& command, const conversation& 
     json out = std::move(made->note);
     out.update(*held);
     return out;
+}
+
+/// Holds files as one step, each as its whole new text, and says what it did.
+result hold_files(studio_session& on, const std::string& command, std::vector<file_text> files,
+                  json note) {
+    step change{command, on.author, {}};
+    for (auto& [file, text] : files)
+        change.changes.push_back({std::move(file), std::nullopt, std::move(text)});
+    const auto held = hold_step(on, std::move(change));
+    if (!held)
+        return held;
+    note.update(*held);
+    return note;
 }
 
 /// A command that changes a conversation: it is read, `edit` makes the new texts, and they are
@@ -136,7 +150,10 @@ const std::vector<command>& commands() {
              const auto found = loaded(on, a);
              if (!found)
                  return std::unexpected(found.error());
-             return describe(*found);
+             json out = describe(*found);
+             // (Its entries in the index: a conversation may have several, one a cluster.)
+             out["entries"] = entries_of(on.pack, found->at.name);
+             return out;
          }},
         {"talk.check",
          false,
@@ -176,6 +193,46 @@ const std::vector<command>& commands() {
           {"caption", type::whole, false, tr("talk.which_caption_from_0_else")},
           {"out", type::text, true, tr("talk.png_file")}},
          [](studio_session& on, const std::string&, const json& a) { return render(on, a); }},
+        {"talk.create",
+         true,
+         tr("talk.makes_a_conversation"),
+         {{"talk", type::text, true, tr("talk.new_talks_name")},
+          {"text", type::text, true, tr("talk.first_words")},
+          {"speaker", type::text, false, tr("talk.who_it_is_with")},
+          {"values", type::object, false, tr("talk.entry_keys")}},
+         [](studio_session& on, const std::string& name, const json& a) -> result {
+             auto made = create(on.pack, text_arg(a, "talk"), text_arg(a, "speaker"),
+                                text_arg(a, "text"), a.value("values", json::object()));
+             if (!made)
+                 return std::unexpected(made.error());
+             return hold_files(on, name, std::move(*made), {{"talk", text_arg(a, "talk")}});
+         }},
+        {"talk.set_entry",
+         true,
+         tr("talk.changes_entry_in_list"),
+         {talk, {"entry", type::whole, false, tr("talk.which_entry")}, values},
+         [](studio_session& on, const std::string& name, const json& a) -> result {
+             std::optional<std::size_t> place;
+             if (a.contains("entry")) {
+                 if (a["entry"].get<std::int64_t>() < 0)
+                     return refuse(tr("talk.entry_from_0"));
+                 place = a["entry"].get<std::size_t>();
+             }
+             auto made = set_entry(on.pack, text_arg(a, "talk"), place, a["values"]);
+             if (!made)
+                 return std::unexpected(made.error());
+             return hold_files(on, name, {std::move(*made)}, json::object());
+         }},
+        {"talk.set_speaker",
+         true,
+         tr("talk.changes_who_it_is_with"),
+         {talk, {"text", type::text, true, tr("talk.who_it_is_with")}},
+         [](studio_session& on, const std::string& name, const json& a) -> result {
+             auto made = set_speaker(on.pack, text_arg(a, "talk"), text_arg(a, "text"));
+             if (!made)
+                 return std::unexpected(made.error());
+             return hold_files(on, name, {std::move(*made)}, json::object());
+         }},
         {"talk.set_words",
          true,
          tr("talk.changes_what_state_says"),

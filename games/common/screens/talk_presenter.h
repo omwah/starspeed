@@ -26,6 +26,8 @@ public:
         std::string by{}, name{};
         /// The node goes on by itself after so many ticks (0: the time the words take to read).
         std::optional<int> goes_on{};
+        /// The offer lit first (from 0).
+        int first = 0;
     };
     /// The talk shows a node. Told once each time it changes, the first at the talk's first update.
     virtual void show(const spoken& said) = 0;

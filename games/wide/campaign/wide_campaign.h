@@ -43,6 +43,7 @@ public:
     core::result<saved_room> read_saved_room(const nlohmann::json& in) const override;
     void room_state(campaign& game, const std::string& arg,
                     std::map<std::string, std::int64_t>* vars) const override;
+    std::shared_ptr<void> lend_room(campaign& game) const override;
 
     /// A 3D scene's screen (campaign_scene3d.cpp).
     static std::unique_ptr<ui::screen>

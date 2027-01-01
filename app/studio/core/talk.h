@@ -26,6 +26,9 @@ struct entry {
     std::string of; ///< the name it belongs to, where it is no species'
     int cluster = 1;
     std::string graph_file, words_file;
+    int font = 0;          ///< its place among the talk fonts
+    std::size_t place = 0; ///< its place in the index, from 0
+    json keys;             ///< the entry as the index has it
 };
 
 /// Whether `path` is a file of a conversation: `dialog/<name>.json` or `words/<name>.json`.
@@ -42,8 +45,42 @@ struct picture_request {
 /// Why the game would not read `text` as the conversation file `path`; nothing if it would.
 std::optional<std::string> unreadable(const std::string& path, std::string_view text);
 
-/// The conversations the pack's index lists (none where the pack has no index).
+/// Where the pack's list of its conversations is: the file game.toml names (`[program]
+/// conversations`), whether it is there or not. Empty: it names none.
+std::string index_path(const project& pack);
+
+/// The conversations the pack's index lists (none where the pack has no index). One that several
+/// entries name is there once, as the first of them has it.
 core::result<std::vector<entry>> list(const project& pack);
+/// Every entry of the index, those that name the same conversation too.
+core::result<std::vector<entry>> entries(const project& pack);
+
+/// The entries of the index that name the conversation: [{"entry": its place, "values": its keys}].
+json entries_of(const project& pack, const std::string& name);
+
+/// A file and the text it is to have.
+using file_text = std::pair<std::string, std::string>;
+
+/// A new conversation: the files `dialog/<name>.json` and `words/<name>.json` with one state that
+/// says `text`, and its entry in the index (which is made where game.toml names one that is not
+/// there). `speaker` is who says it (empty: the name), and `values` the entry's keys: with neither
+/// `species` nor `name` it belongs to the name `name`.
+core::result<std::vector<file_text>> create(const project& pack, const std::string& name,
+                                            const std::string& speaker, const std::string& text,
+                                            const json& values);
+
+/// Whether the key `key` of an entry holds a whole number (the others hold names).
+bool entry_key_is_number(std::string_view key);
+
+/// Changes the entry at `place` of the index (none: the first that names the conversation): keys
+/// `species`, `name`, `cluster`, `pan`, `terrain`, `terrain_number`, `ship_terrain` and `font` (a
+/// null takes one away).
+core::result<file_text> set_entry(const project& pack, const std::string& name,
+                                  std::optional<std::size_t> place, const json& values);
+
+/// Who the conversation is with, by the name its words give, or else the entry's.
+core::result<file_text> set_speaker(const project& pack, const std::string& name,
+                                    const std::string& speaker);
 
 /// A conversation as it is, the changes held included.
 struct conversation {

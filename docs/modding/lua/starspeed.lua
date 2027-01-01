@@ -533,7 +533,7 @@ function starspeed.system_name(index) end
 
 ---Gives the answers that stand in a conversation's list where a line has `from = name`. For the main chunk.
 ---@param name string "mod.<id>.<name>"
----@param fn fun(ask: starspeed.answers_asked): starspeed.answer[]|nil asked each time the lines are made; have it only read
+---@param fn fun(ask: starspeed.answers_asked): starspeed.answer[]|nil asked each time the lines are made; have it only read. It may use the calls of the room that shows the talk, where the same script registered that room, but none that waits
 function starspeed.answers(name, fn) end
 
 ---Whether the ship has been to the system at `index` (from 0), or nil where there is none or no game is being played.
@@ -726,7 +726,7 @@ function starspeed.control_schemes() end
 ---@field skip_hint? string for a room with a `skip`: a small line at the foot of the picture, "%s" in it being the control that skips
 ---@field leave_hint? string the same for a room without a `skip`, "%s" being the control that leaves it
 ---@field on_leave? fun(r: starspeed.room, args: table) run once as it is left (not by an error); it cannot wait
----@field talks? table<string, {by: string, species?: integer, talk?: string}> the game's talks it shows (`r.talk`), by name: the id of the object that says each one's words, and the species (0 to 255) whose conversation it is, or the name (`talk`) it belongs to
+---@field talks? table<string, {by?: string, species?: integer, talk?: string}> the game's talks it shows (`r.talk`), by name: the id of the object that says each one's words (none: each `r.talk` gives it), and the species (0 to 255) whose conversation it is, or the name (`talk`) it belongs to
 
 ---Where a pointer finds an object, from its `at`: a box or a polygon (3 to 256 corners).
 ---@alias starspeed.area {box: integer[]}|{poly: integer[][]}
@@ -1049,7 +1049,8 @@ function r.choice(keys) end
 ---strip (or, with Talks as menus, its own page over the room); waits until it has ended. For the room's function or
 ---an on_click only, and not in a room entered from a talk.
 ---@param name string
-function r.talk(name) end
+---@param with? {by?: starspeed.room_object|string, name?: string} the object it is with this time, its handle or id, in place of the talk's own `by`; and the name to call it by (default: the object's). The conversation has them in `talk.with` and `talk.with.name`
+function r.talk(name, with) end
 
 ---Registers a room (in the main chunk only).
 ---@overload fun(name: string, fn: fun(r: starspeed.room, args: table))

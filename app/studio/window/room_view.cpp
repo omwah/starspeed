@@ -1161,7 +1161,19 @@ bool room_view::steps_editor(json& steps, const std::string& clicked) {
             pick("room", rooms_, tr("step.room"));
         } else if (kind == "talk") {
             pick("with", ids(), tr("step.with"));
-            write = number_field(tr("step.species"), step, "species") || write;
+            // (A conversation of a name has it in place of a species' number.)
+            bool named = step.contains("talk");
+            if (ImGui::Checkbox(tr("step.talk_named").c_str(), &named)) {
+                if (named)
+                    step.erase("species"), step["talk"] = step.value("with", std::string("clerk"));
+                else
+                    step.erase("talk"), step["species"] = 2;
+                write = true;
+            }
+            if (named)
+                write = text_field(tr("step.talk_name"), step, "talk") || write;
+            else
+                write = number_field(tr("step.species"), step, "species") || write;
         }
         // only when
         bool only = step.contains("if");

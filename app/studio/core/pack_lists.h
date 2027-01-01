@@ -21,6 +21,11 @@ std::optional<std::string> checksum_in(std::string_view text, std::string_view f
 /// The ledger `text` with `checksum` as that of `file`, which it lists.
 std::string with_checksum(std::string text, std::string_view file, std::string_view checksum);
 
+/// The ledger `text` with an entry for the new file `file`, written as that of a file of the same
+/// folder that no tool makes; none where the ledger lists no such file.
+std::optional<std::string> with_new_file(std::string_view text, const std::string& file,
+                                         std::string_view checksum);
+
 /// What a change of files asks of the pack's ledgers.
 struct ledger_changes {
     std::vector<file_change> ledgers; ///< those to be changed with it
@@ -29,10 +34,14 @@ struct ledger_changes {
 
 /// The ledgers of `pack` with the checksums of the files of `changes` (each with what it held
 /// before) brought up to date. A checksum that was wrong before the change is left, and so is a
-/// ledger that a tool of the pack's writes: `says` tells of it. Ledgers among `changes` are not
+/// ledger that a tool of the pack's writes: `says` tells of it. A new file of a conversation is
+/// given an entry in the ledger that lists those of its folder. Ledgers among `changes` are not
 /// looked at.
 core::result<ledger_changes> ledgers_after(const project& pack,
                                            const std::vector<file_change>& changes);
+
+/// Whether `after` is the ledger `before` with entries more, and checksums changed or not.
+bool only_entries_added(std::string_view before, std::string_view after);
 
 /// Whether two texts of a ledger differ only in checksums.
 bool only_checksums_differ(std::string_view before, std::string_view after);

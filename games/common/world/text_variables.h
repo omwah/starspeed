@@ -37,6 +37,11 @@ inline std::string text_fault(std::string_view text) {
     return {};
 }
 
+/// The variables that tell who a talk is with, both texts, held while it lasts: the id of the
+/// object of the room that it is with (empty where no room shows it), and the name of that one.
+inline constexpr const char* talk_with_variable = "talk.with";
+inline constexpr const char* talk_with_name_variable = "talk.with.name";
+
 /// Whether `name` is one of the variables the program keeps as a whole number: what it fills in,
 /// counts, saves in an original's form or a conversation's actions write. None of them can hold
 /// text (so that code of the program's that writes or reads one as a number never meets a text).
@@ -50,6 +55,8 @@ inline bool program_number(std::string_view name) {
         "panels_broken", "panels_mended", "named_species", "carries_item",
         "escape_cost",   "event_counter", "hostile",
     };
+    if (name == talk_with_variable || name == talk_with_name_variable)
+        return false;
     for (const auto prefix : prefixes)
         if (name.starts_with(prefix))
             return true;

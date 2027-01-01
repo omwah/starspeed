@@ -131,6 +131,21 @@ private:
     lua_runtime::random_refusal refusal_;
 };
 
+/// While one lives, a script's function that is called for a talk of the room may use the room's
+/// calls. (The game's own random numbers are not refused it: it is no function of the room's.)
+class lent_room {
+public:
+    lent_room(std::shared_ptr<lua_rooms> state, lua_rooms::running now)
+        : state_(std::move(state)), before_(std::exchange(state_->now, now)) {}
+    ~lent_room() { state_->now = before_; }
+    lent_room(const lent_room&) = delete;
+    lent_room& operator=(const lent_room&) = delete;
+
+private:
+    std::shared_ptr<lua_rooms> state_;
+    lua_rooms::running before_;
+};
+
 // ---- a playing -------------------------------------------------------------------------------
 
 class lua_playing final : public room::room_script {
@@ -318,6 +333,13 @@ public:
         lua_pushlstring(l, what.data(), what.size());
         lua_pushinteger(l, deals);
         return plain_call(3, "on_trade", d) ? state::running : state::failed;
+    }
+
+    std::shared_ptr<void> lend(room::director& d) override {
+        if (!usable())
+            return nullptr;
+        return std::make_shared<lent_room>(
+            state_, lua_rooms::running{&d, room_.mod, this, serial_, true, 0});
     }
 
     bool blocking() const override {
@@ -1630,11 +1652,24 @@ void give_calls(const std::shared_ptr<lua_rooms>& state, lua_mod& mod) {
         now.playing->wait_choice(now.thread, *serial);
         return lua_mod::yield(l, 0);
     });
-    fn("talk", [room_now, may_wait](lua_State* l) {
+    fn("talk", [room_now, may_wait, speaker_at](lua_State* l) {
         constexpr const char* call = "r.talk";
         auto& now = room_now(l, call);
         auto& d = *now.room;
         const char* const name = luaL_checkstring(l, 1);
+        // (Who it is with this time: one talk may be had with several.)
+        int with = -1;
+        std::string called;
+        if (!lua_isnoneornil(l, 2)) {
+            luaL_checktype(l, 2, LUA_TTABLE);
+            only_keys(l, 2, {"by", "name"}, call);
+            if (field(l, 2, "by") != LUA_TNIL)
+                with = speaker_at(l, -1, call);
+            lua_pop(l, 1);
+            if (field(l, 2, "name") != LUA_TNIL)
+                called = text_at(l, -1, call, "name");
+            lua_pop(l, 1);
+        }
         may_wait(now, l, call);
         if (!now.playing->blocks(now.thread))
             return starspeed::script::lua_fail(l, "lua_room.rooms_function_on_click_thread",
@@ -1643,14 +1678,16 @@ void give_calls(const std::shared_ptr<lua_rooms>& state, lua_mod& mod) {
         const auto at = talks.find(std::string_view(name));
         if (at == talks.end())
             return starspeed::script::lua_fail(l, "lua_room.room_has_no_talk_give", {call, name});
-        const int slot = d.find(at->second.by);
+        if (with < 0 && at->second.by.empty())
+            return starspeed::script::lua_fail(l, "lua_room.talk_has_no_by", {call, name});
+        const int slot = with >= 0 ? with : d.find(at->second.by);
         if (slot < 0)
             return starspeed::script::lua_fail(l, "lua_room.talk_said_which_room_has",
                                                {call, name, at->second.by.c_str()});
         if (d.choice())
             return starspeed::script::lua_fail(l, "lua_room.choice_up", {call});
-        now.playing->wait_talk(now.thread,
-                               d.ask_talk(name, at->second.species, at->second.talk, slot));
+        now.playing->wait_talk(now.thread, d.ask_talk(name, at->second.species, at->second.talk,
+                                                      slot, std::move(called)));
         return lua_mod::yield(l, 0);
     });
     fn("pilot_looks", [room_now, may_wait](lua_State* l) {
@@ -1812,8 +1849,10 @@ void give_rooms(const std::shared_ptr<lua_rooms>& state, lua_mod& mod,
                                                            {call, talk_name.c_str()});
                     only_keys(l, -1, {"by", "species", "talk"}, call);
                     room::room_talk talk;
-                    talk.by = string_field(l, -1, "by", call).value_or("");
-                    if (!room::room_name(talk.by))
+                    // (One without is said by the object each `r.talk` of it gives.)
+                    const auto by = string_field(l, -1, "by", call);
+                    talk.by = by.value_or("");
+                    if (by && !room::room_name(talk.by))
                         return starspeed::script::lua_fail(l, "lua_room.talk_needs_id_object_room",
                                                            {call, talk_name.c_str()});
                     // (A species' conversation, or the one that belongs to a name.)

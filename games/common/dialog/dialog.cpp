@@ -991,24 +991,40 @@ std::string conversation_runner::filled(std::string prose, bool drop_marks) cons
     return prose;
 }
 
-std::map<std::string, std::string> conversation_runner::names_now() const {
+std::map<std::string, std::string> names_of(const conversation& c,
+                                            const std::map<std::string, std::int64_t>& variables,
+                                            const text_map& texts) {
     std::map<std::string, std::string> out;
-    for (const auto& [name, from] : conv_->inserts) {
-        if (const auto* const text = text_of(*variables_, *texts_, from.variable)) {
+    for (const auto& [name, from] : c.inserts) {
+        if (const auto* const text = text_of(variables, texts, from.variable)) {
             out.emplace(name, *text);
             continue;
         }
-        const auto number = variables_->find(from.variable);
+        const auto number = variables.find(from.variable);
         out.emplace(name,
-                    number_words(number == variables_->end() ? 0 : number->second, from.thousands));
+                    number_words(number == variables.end() ? 0 : number->second, from.thousands));
     }
     return out;
 }
 
+std::map<std::string, std::string> conversation_runner::names_now() const {
+    return names_of(*conv_, *variables_, *texts_);
+}
+
+std::string conversation_runner::speaker() const {
+    if (!current_ || current_->speaker.find('{') == std::string::npos)
+        return current_ ? current_->speaker : std::string();
+    return fill_names(current_->speaker, names_now());
+}
+
 std::string conversation_runner::speaker_name() const {
-    if (!current_ || current_->speaker.empty())
+    const auto who = speaker();
+    if (who.empty())
         return {};
-    const auto named = conv_->speakers.find(current_->speaker);
+    auto named = conv_->speakers.find(who);
+    // (Those of a speaker that is written with a "{name}" may all be named by one line.)
+    if (named == conv_->speakers.end())
+        named = conv_->speakers.find(current_->speaker);
     return named == conv_->speakers.end() ? std::string() : named->second;
 }
 

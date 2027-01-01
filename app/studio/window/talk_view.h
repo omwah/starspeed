@@ -42,6 +42,10 @@ public:
 
 private:
     void browser();
+    /// The form that makes a conversation.
+    void new_talk();
+    /// Who the conversation chosen is with, and its entries in the pack's list.
+    void entry_fields();
     void graph();
     void lines();
     void preview();
@@ -70,7 +74,7 @@ private:
     std::map<std::string, std::string> values_; ///< set by hand, as typed (empty: not set)
     std::string find_;
     std::string editing_id_, editing_;
-    std::string new_name_, new_words_;
+    std::string new_name_, new_words_, new_speaker_;
 
     // the graph
     std::map<std::string, ImVec2> boxes_;

@@ -6465,7 +6465,8 @@ private:
                              (conversation_index_path().empty() ? core::tr("check.lists_none")
                                                                 : conversation_index_path())}));
                 const auto is_it = [&](const rm::object_record& o) { return o.id == said.by; };
-                if (set != read_sets.end() && std::ranges::none_of(set->second.objects, is_it) &&
+                if (!said.by.empty() && set != read_sets.end() &&
+                    std::ranges::none_of(set->second.objects, is_it) &&
                     std::ranges::none_of(set->second.actors, is_it))
                     add_warning(file, place, core::tr("check.talk_said_which_set_file", {said.by}));
                 // (Those a state of it names as its speaker.)
@@ -7117,7 +7118,8 @@ private:
             graphs[whose].insert(graph->get<std::string>());
     }
 
-    /// Those the states of the conversation `graph` of this folder name as their speaker.
+    /// Those the states of the conversation `graph` of this folder name as their speaker. (One with
+    /// a "{name}" in it is known only as the game runs.)
     std::set<std::string> speakers_of(const std::string& graph) {
         std::set<std::string> out;
         const auto text = read_text(dir_ / "dialog" / (graph + ".json"));
@@ -7126,7 +7128,8 @@ private:
             return out;
         for (const auto& state : in["states"])
             if (const auto by = state.is_object() ? state.find("speaker") : state.end();
-                state.is_object() && by != state.end() && by->is_string())
+                state.is_object() && by != state.end() && by->is_string() &&
+                by->get<std::string>().find('{') == std::string::npos)
                 out.insert(by->get<std::string>());
         return out;
     }
@@ -7160,6 +7163,7 @@ private:
             }
         };
         const auto& words = **said;
+        look(words.speaker);
         for (std::size_t n = 0; n < words.nodes.size(); ++n) {
             look(words.prose(n));
             for (const auto& answer : words.options(n))
@@ -7176,6 +7180,18 @@ private:
                             look(words.text_at(words.offset_of(line["text"].get<int>())));
         for (const auto& name : missing)
             add_warning(path, place, core::tr("check.words_have_no_insert", {bin, name, file}));
+        // (And what the graph itself writes: who says a state's words, and their names.)
+        missing.clear();
+        if (const auto states = in.find("states"); states != in.end() && states->is_object())
+            for (const auto& state : *states)
+                if (state.is_object() && state.contains("speaker") && state["speaker"].is_string())
+                    look(state["speaker"].get<std::string>());
+        if (const auto names = in.find("speakers"); names != in.end() && names->is_object())
+            for (const auto& name : *names)
+                if (name.is_string())
+                    look(name.get<std::string>());
+        for (const auto& name : missing)
+            add_warning(path, place, core::tr("check.speakers_have_no_insert", {file, name}));
     }
 
     /// A conversation graph (`start`, `nodes`).
@@ -7262,7 +7278,11 @@ private:
                 else
                     add(path, where, core::tr("check.cannot_reached_from_start_rules"));
             }
-            if (!state.speaker.empty() && !conversation.speakers.contains(state.speaker))
+            // (Whom a speaker written with a "{name}" is, and so its name, is known only as the
+            // game runs: that the graph names any is all that can be asked.)
+            const bool written = state.speaker.find('{') != std::string::npos;
+            if (!state.speaker.empty() && !conversation.speakers.contains(state.speaker) &&
+                (!written || conversation.speakers.empty()))
                 add_warning(path, where, core::tr("check.speaker_has_no_name", {state.speaker}));
             bool from = false, sure = !state.choices.empty() || !state.continue_to.empty();
             for (const auto& line : state.list) {

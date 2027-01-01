@@ -907,6 +907,10 @@ std::string conversation_screen::inserted(std::string text) const {
     }
     // (The names are set last and all at once, so that nothing in one is read as a place for a
     // word.)
+    return with_names(text);
+}
+
+std::string conversation_screen::with_names(const std::string& text) const {
     if (text.find('{') == std::string::npos)
         return text;
     auto names = names_;
@@ -916,16 +920,20 @@ std::string conversation_screen::inserted(std::string text) const {
 }
 
 std::string conversation_screen::other_speaker() const {
-    const auto* const st = runner_.current();
-    if (!st || st->speaker.empty())
+    auto who = runner_.speaker();
+    if (who.empty())
         return {};
     const auto named = runner_.speaker_name();
-    return named.empty() ? st->speaker : inserted(named);
+    return named.empty() ? who : inserted(named);
+}
+
+std::string conversation_screen::talker() const {
+    return with_names(speaker_);
 }
 
 std::string conversation_screen::speaker_now() const {
     auto other = other_speaker();
-    return other.empty() ? speaker_ : other;
+    return other.empty() ? talker() : other;
 }
 
 void conversation_screen::take_names() {
@@ -1118,7 +1126,11 @@ void conversation_screen::rebuild_menu() {
     }
     if (items.empty())
         items.push_back({"CONTINUE", true});
+    const auto count = static_cast<int>(items.size());
     answers_.set_items(std::move(items));
+    // (The answer the state lights first. The panel's pointer has places of its own to start at.)
+    const int first = runner_.current() ? runner_.entry() : 0;
+    answers_.select(first >= 0 && first < count ? first : 0);
     // (The scene's script reads the node's tune variant from its first variable, as the original
     // sets it.)
     if (scene_)
@@ -1217,7 +1229,7 @@ void conversation_screen::step_speaker() {
         const int node = runner_.node();
         if (runner_.current() && node >= 0 && static_cast<std::size_t>(node) < bin_->nodes.size())
             // (The picture is of the one talked to, whose mouth does not move for another's words.)
-            if (runner_.current()->speaker.empty())
+            if (runner_.speaker().empty())
                 speaker_view_->speak(spoken_letters(said(static_cast<std::size_t>(node))));
     }
     speaker_view_->step();
@@ -1494,9 +1506,10 @@ void conversation_screen::present() {
     for (const auto& item : answers_.items())
         offers.push_back(item.label);
     const auto* const state = runner_.current();
-    talk_presenter::spoken shown{speaker_, std::move(words), std::move(offers)};
+    talk_presenter::spoken shown{talker(), std::move(words), std::move(offers)};
+    shown.first = std::max(0, answers_.selected());
     if (state) {
-        shown.by = state->speaker;
+        shown.by = runner_.speaker();
         shown.name = inserted(runner_.speaker_name());
         shown.goes_on = state->goes_on;
     }

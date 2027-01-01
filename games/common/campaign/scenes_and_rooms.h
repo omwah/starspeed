@@ -44,6 +44,9 @@ public:
     /// to the talk's `vars` (null: none); what is wrong is written to the log.
     virtual void room_state(campaign& game, const std::string& arg,
                             std::map<std::string, std::int64_t>* vars) const = 0;
+    /// While what it answers lives, a script's function called for a talk may use the calls of the
+    /// room shown in `game` (null: no room is shown, or its script is not running).
+    virtual std::shared_ptr<void> lend_room(campaign& game) const = 0;
 };
 
 } // namespace starspeed::games::common

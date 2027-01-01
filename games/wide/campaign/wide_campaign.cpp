@@ -3,6 +3,7 @@
 #include "games/wide/campaign/wide_campaign.h"
 
 #include "core/words.h"
+#include "games/wide/room/room_script.h"
 #include "games/wide/room/room_state.h"
 
 #include <cstdio>
@@ -46,6 +47,11 @@ void wide_campaign_scenes::room_state(campaign& game, const std::string& arg,
                             {arg, done.error().message})
                        .c_str(),
                    stderr);
+}
+
+std::shared_ptr<void> wide_campaign_scenes::lend_room(campaign& game) const {
+    const auto& shown = *game.room_shown_;
+    return shown.room && shown.script ? shown.script->lend(*shown.room) : nullptr;
 }
 
 std::unique_ptr<scenes_and_rooms> make_wide_scenes_and_rooms() {

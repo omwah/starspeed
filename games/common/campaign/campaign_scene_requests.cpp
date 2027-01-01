@@ -139,7 +139,7 @@ const hooks::room_scripts* campaign::room_scripts() const {
 
 std::unique_ptr<ui::screen>
 campaign::make_room_talk(int whose, std::shared_ptr<screens::talk_presenter> presenter,
-                         std::string& why) {
+                         std::string& why, talked_with with) {
     if (!has_subsystem(subsystem_names::talks)) {
         why = core::tr("campaign_scene_requests.game_leaves_out_talks");
         return nullptr;
@@ -162,8 +162,10 @@ campaign::make_room_talk(int whose, std::shared_ptr<screens::talk_presenter> pre
         why = core::tr("campaign_scene_requests.talk_open_already_room_entered");
         return nullptr;
     }
+    talk_with_ = &with;
     auto made = make_conversation(
         whose, here != entt::null && world_.get<star_system_info>(here).kind == 2 ? 2 : 1, false);
+    talk_with_ = nullptr;
     auto* const talk = dynamic_cast<screens::conversation_screen*>(made.get());
     if (!talk) {
         why = core::tr("campaign_scene_requests.no_one_answers");

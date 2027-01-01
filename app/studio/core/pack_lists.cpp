@@ -4,10 +4,12 @@
 #include "studio/core/json_edit.h"
 #include "studio/core/made_files.h"
 #include "studio/core/strings.h"
+#include "studio/core/talk.h"
 
 #include <algorithm>
 #include <cstdint>
 #include <nlohmann/json.hpp>
+#include <set>
 
 namespace starspeed::studio {
 
@@ -75,6 +77,46 @@ std::optional<span> checksum_place(std::string_view text, std::string_view file)
     return named ? found : std::nullopt;
 }
 
+/// An entry of a ledger: its lines, from `[[file]]` to the last that is not blank.
+struct file_entry {
+    span lines;
+    std::string path;
+    bool made_by_command = false; ///< a command of a tool writes the file
+};
+
+std::vector<file_entry> entries_in(std::string_view text) {
+    std::vector<file_entry> out;
+    bool in = false;
+    for (const auto& line : lines_in(text)) {
+        const auto words = text.substr(line.at, line.size);
+        if (words.starts_with("[")) {
+            in = words.starts_with("[[file]]");
+            if (in)
+                out.push_back({line, {}, false});
+            continue;
+        }
+        if (!in || words.find_first_not_of(" \t\r\n") == std::string_view::npos ||
+            words.starts_with("#"))
+            continue;
+        auto& entry = out.back();
+        entry.lines.size = line.at + line.size - entry.lines.at;
+        if (const auto path = value_of(text, line, "path"))
+            entry.path = std::string(text.substr(path->at, path->size));
+        if (const auto command = value_of(text, line, "command"))
+            entry.made_by_command = command->size > 0;
+    }
+    return out;
+}
+
+/// The folder of `path`, with its `/`, and its name without the folder and the ending.
+std::string_view folder_of(std::string_view path) {
+    return path.substr(0, path.rfind('/') + 1);
+}
+std::string stem_of(std::string_view path) {
+    const auto name = path.substr(path.rfind('/') + 1);
+    return std::string(name.substr(0, name.rfind('.')));
+}
+
 /// The id a line of the script lists: only a text in quotes, with a comma or none.
 std::optional<std::string> id_of(std::string_view line) {
     const auto from = line.find_first_not_of(" \t");
@@ -109,6 +151,54 @@ std::string with_checksum(std::string text, std::string_view file, std::string_v
     return text;
 }
 
+std::optional<std::string> with_new_file(std::string_view text, const std::string& file,
+                                         std::string_view checksum) {
+    const auto entries = entries_in(text);
+    const file_entry* like = nullptr;
+    for (const auto& one : entries) {
+        if (one.made_by_command || folder_of(one.path) != folder_of(file) ||
+            !checksum_place(text, one.path))
+            continue;
+        // (The list of the conversations is like its graphs only where there is no graph.)
+        if (!like || stem_of(like->path) == "conversations")
+            like = &one;
+    }
+    if (!like)
+        return std::nullopt;
+    std::string made(text.substr(like->lines.at, like->lines.size));
+    if (!made.ends_with('\n'))
+        made += '\n';
+    made = with_checksum(std::move(made), like->path, checksum);
+    for (auto at = made.find(like->path); at != std::string::npos;
+         at = made.find(like->path, at + file.size()))
+        made.replace(at, like->path.size(), file);
+    // (A graph made from its words names them.)
+    const std::string was = "/" + stem_of(like->path) + ".json", is = "/" + stem_of(file) + ".json";
+    for (auto at = made.find(was); at != std::string::npos; at = made.find(was, at + is.size()))
+        made.replace(at, was.size(), is);
+    std::string out(text);
+    for (const auto& one : entries)
+        if (one.path > file && folder_of(one.path) == folder_of(file)) {
+            // (Above the comments that stand over the next entry.)
+            auto at = one.lines.at;
+            while (at > 0) {
+                const auto line = at < 2 ? std::string::npos : out.rfind('\n', at - 2);
+                const auto from = line == std::string::npos ? 0 : line + 1;
+                if (out[from] != '#')
+                    break;
+                at = from;
+            }
+            return out.insert(at, made + "\n");
+        }
+    // (After the last of its folder.)
+    const file_entry* last = like;
+    for (const auto& one : entries)
+        if (folder_of(one.path) == folder_of(file))
+            last = &one;
+    const auto end = last->lines.at + last->lines.size;
+    return out.insert(end, (out[end - 1] == '\n' ? "\n" : "\n\n") + made);
+}
+
 core::result<ledger_changes> ledgers_after(const project& pack,
                                            const std::vector<file_change>& changes) {
     const auto sum = [](const std::string& text) {
@@ -116,6 +206,12 @@ core::result<ledger_changes> ledgers_after(const project& pack,
             core::byte_view(reinterpret_cast<const std::uint8_t*>(text.data()), text.size()));
     };
     ledger_changes out;
+    // (The new files of a conversation that no ledger lists yet.)
+    std::set<std::string> unlisted;
+    for (const auto& one : changes)
+        if (!one.before && one.after && talk::is_talk_file(one.path))
+            unlisted.insert(one.path);
+    bool any_ledger = false;
     for (const auto& ledger : pack.files()) {
         if (!is_ledger(ledger) ||
             std::ranges::any_of(changes, [&](const auto& one) { return one.path == ledger; }))
@@ -127,8 +223,19 @@ core::result<ledger_changes> ledgers_after(const project& pack,
             continue;
         std::string made = **held;
         std::vector<std::string> says;
+        any_ledger = true;
         for (const auto& one : changes) {
             const auto listed = checksum_in(made, one.path);
+            if (!listed && unlisted.contains(one.path)) {
+                if (auto with = with_new_file(made, one.path, sum(*one.after))) {
+                    made = std::move(*with);
+                    unlisted.erase(one.path);
+                    says.push_back(tr("pack_lists.new_file_listed", {one.path, ledger}));
+                }
+                continue;
+            }
+            if (listed)
+                unlisted.erase(one.path);
             if (!listed || !one.after || one.before == one.after)
                 continue;
             // (One that was not the file's before the change either is for a person to look at.)
@@ -153,7 +260,31 @@ core::result<ledger_changes> ledgers_after(const project& pack,
         out.says.insert(out.says.end(), says.begin(), says.end());
         out.ledgers.push_back({ledger, **held, std::move(made)});
     }
+    if (any_ledger)
+        for (const auto& file : unlisted)
+            out.says.push_back(tr("pack_lists.new_file_not_listed", {file}));
     return out;
+}
+
+bool only_entries_added(std::string_view before, std::string_view after) {
+    std::set<std::string> had;
+    for (const auto& one : entries_in(before))
+        had.insert(one.path);
+    std::string left(after);
+    auto entries = entries_in(after);
+    for (auto one = entries.rbegin(); one != entries.rend(); ++one)
+        if (!had.contains(one->path))
+            left.erase(one->lines.at, one->lines.size);
+    // (The blank line that goes with each entry is of no account.)
+    const auto lines = [](std::string_view text) {
+        std::string out;
+        for (const auto& line : lines_in(text))
+            if (const auto words = text.substr(line.at, line.size);
+                words.find_first_not_of(" \t\r\n") != std::string_view::npos)
+                out += std::string(words.substr(0, words.find_last_not_of("\r\n") + 1)) + "\n";
+        return out;
+    };
+    return only_checksums_differ(lines(before), lines(left));
 }
 
 bool only_checksums_differ(std::string_view before, std::string_view after) {

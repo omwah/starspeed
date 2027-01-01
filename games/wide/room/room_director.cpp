@@ -843,8 +843,10 @@ std::vector<std::pair<std::string, int>> director::take_answers_told() {
 // ---- talks
 // ---------------------------------------------------------------------------------------
 
-std::uint64_t director::ask_talk(std::string name, int species, std::string talk, int object) {
-    talk_ = talk_asked{std::move(name), species, std::move(talk), object, ++talks_asked_};
+std::uint64_t director::ask_talk(std::string name, int species, std::string talk, int object,
+                                 std::string called) {
+    talk_ = talk_asked{std::move(name), species,           std::move(talk),
+                       object,          std::move(called), ++talks_asked_};
     return talk_->serial;
 }
 

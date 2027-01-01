@@ -1,6 +1,7 @@
 // starspeed-studio's conversations: every shipped one opens, and saving what it holds changes
 // nothing; a change is one the game's own readers take, and undone leaves the files to the byte.
 #include "studio/core/commands.h"
+#include "studio/core/pack_lists.h"
 #include "studio/core/project.h"
 #include "studio/core/talk.h"
 #include "temp_root.h"
@@ -244,6 +245,87 @@ TEST(StudioTalk, SpeakersTimesInsertsAndAScriptsAnswersAreEditedCheckedAndPlayed
     while (on.pack.history() && !on.pack.history()->empty())
         run(on, "undo", json::object());
     EXPECT_EQ(talk_files(on.pack.dir()), before);
+}
+
+TEST(StudioTalk, AConversationIsMadeAndItsEntryChangedAndUndone) {
+    for (const char* const pack : {"games/long_ebb", "packs/examples/small-trade"}) {
+        auto on = opened("create", pack);
+        const auto before = talk_files(on.pack.dir());
+        const json checked = run(on, "check", json::object());
+        const json made =
+            run(on, "talk.create", {{"talk", "hand"}, {"speaker", "{who}"}, {"text", "Good day."}});
+        // (The ledger of the pack has both files, as it has the others made by hand.)
+        for (const char* const file : {"dialog/hand.json", "words/hand.json"}) {
+            bool listed = false;
+            for (const auto& ledger : on.pack.files())
+                if (studio::is_ledger(ledger))
+                    listed = listed || studio::checksum_in(**on.pack.read(ledger), file);
+            EXPECT_TRUE(listed) << pack << " " << file << " " << made.dump();
+        }
+        EXPECT_TRUE(run(on, "talk.check", {{"talk", "hand"}}).dump().find("no_speaker_insert") !=
+                    std::string::npos);
+        run(on, "talk.set_names",
+            {{"talk", "hand"}, {"values", {{"inserts", {{"who", "talk.with.name"}}}}}});
+        const json step =
+            run(on, "talk.play", {{"talk", "hand"}, {"values", {{"talk.with.name", "Old Tam"}}}});
+        EXPECT_EQ(step["steps"][0]["text"], "Good day.");
+        run(on, "save", json::object());
+        EXPECT_EQ(run(on, "check", json::object()), checked) << pack;
+
+        run(on, "talk.set_entry", {{"talk", "hand"}, {"values", {{"name", "dock-hand"}}}});
+        const json entry = run(on, "talk.show", {{"talk", "hand"}})["entries"];
+        ASSERT_EQ(entry.size(), 1u);
+        EXPECT_EQ(entry[0]["values"]["name"], "dock-hand");
+        // (A species and a cluster have one conversation, and a picture must be there.)
+        EXPECT_NE(refused(on, "talk.set_entry",
+                          {{"talk", "hand"}, {"values", {{"species", 2}, {"name", nullptr}}}})
+                      .find("already has a conversation"),
+                  std::string::npos);
+        refused(on, "talk.set_entry", {{"talk", "hand"}, {"values", {{"name", nullptr}}}});
+        refused(on, "talk.set_entry", {{"talk", "hand"}, {"values", {{"pan", "nowhere"}}}});
+        refused(on, "talk.set_entry", {{"talk", "hand"}, {"values", {{"name", "Dock Hand"}}}});
+        refused(on, "talk.create", {{"talk", "hand"}, {"text", "Again."}});
+        refused(on, "talk.create", {{"talk", "conversations"}, {"text", "Again."}});
+
+        while (on.pack.history() && !on.pack.history()->empty())
+            run(on, "undo", json::object());
+        EXPECT_EQ(talk_files(on.pack.dir()), before) << pack;
+        EXPECT_EQ(run(on, "check", json::object()), checked) << pack;
+    }
+}
+
+TEST(StudioTalk, TheListIsFoundWhereItsFirstEntryHasANameAndWhereItIsNotThereYet) {
+    {
+        auto on = opened("first-name", "packs/examples/small-trade");
+        const auto count = run(on, "talk.list", json::object())["talks"].size();
+        ASSERT_GT(count, 0u);
+        const auto index = on.pack.dir() / "dialog/conversations.json";
+        std::ifstream in(index);
+        json all = json::parse(in);
+        const json keeper{{"name", "keeper"}, {"graph", all[0]["graph"]}, {"bin", all[0]["bin"]}};
+        all.insert(all.begin(), keeper);
+        in.close();
+        std::ofstream(index) << all.dump(1);
+        auto again = studio::project::open(on.pack.dir(), on.pack.dir().parent_path() / "state2");
+        ASSERT_TRUE(again);
+        studio::studio_session with{std::move(*again), {}, "test"};
+        const json talks = run(with, "talk.list", json::object())["talks"];
+        EXPECT_EQ(talks.size(), count) << "the keeper has a graph another has too";
+        EXPECT_EQ(talks[0]["of"], "keeper");
+    }
+    auto on = opened("no-list", "packs/examples/small-trade");
+    const auto dir = on.pack.dir();
+    for (const auto& [file, text] : talk_files(dir))
+        if (file.starts_with("dialog/"))
+            fs::remove(dir / file);
+    auto again = studio::project::open(dir, dir.parent_path() / "state2");
+    ASSERT_TRUE(again);
+    studio::studio_session with{std::move(*again), {}, "test"};
+    EXPECT_TRUE(run(with, "talk.list", json::object())["talks"].empty());
+    run(with, "talk.create", {{"talk", "hand"}, {"text", "Good day."}});
+    const json talks = run(with, "talk.list", json::object())["talks"];
+    ASSERT_EQ(talks.size(), 1u);
+    EXPECT_EQ(talks[0]["of"], "hand");
 }
 
 TEST(StudioTalk, AButtonThatDidNothingAndNowEndsTheTalkIsToldOf) {

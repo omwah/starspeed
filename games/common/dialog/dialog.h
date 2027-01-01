@@ -214,7 +214,7 @@ struct conv_state {
     std::string entry_var; ///< if set, the option highlighted first is this variable's value
     std::string continue_to;          ///< if set, any option leads here (the node is only read)
     /// Who says the node's words, by the id of an object of the room the talk is shown in (empty:
-    /// the one talked to).
+    /// the one talked to). It may have "{name}" in it.
     std::string speaker;
     /// The node goes on to `continue_to` by itself after so many ticks (0: after the time its
     /// words take to read, `reading_ticks`), or sooner at a key. None: it waits for the player.
@@ -313,6 +313,11 @@ std::string number_words(std::int64_t number, const std::string& thousands);
 /// and a "{name}" that is not in `words` stays as it is.
 std::string fill_names(const std::string& text, const std::map<std::string, std::string>& words);
 
+/// What each "{name}" of the conversation's words stands for, with the variables as they are.
+std::map<std::string, std::string> names_of(const conversation& c,
+                                            const std::map<std::string, std::int64_t>& variables,
+                                            const text_map& texts);
+
 /// An answer a script gives for a line of a state's list (`conv_state::line::from`).
 struct given_answer {
     std::string text;
@@ -380,6 +385,9 @@ public:
     std::vector<std::string> figures_in(const std::string& prose, bool drop_marks = false) const;
     /// What each "{name}" of the conversation's words stands for now.
     std::map<std::string, std::string> names_now() const;
+    /// Who speaks in the current state, by object id, each "{name}" in it filled: empty where it is
+    /// the one talked to.
+    std::string speaker() const;
     /// The name of who speaks in the current state: empty where it is the one talked to, or where
     /// the conversation gives the speaker no name.
     std::string speaker_name() const;

@@ -76,6 +76,8 @@ struct choice_up {
     std::vector<int> numbers;         ///< each shown answer's number in the script's list (from 1)
     /// The number the timeout and a leave key that does not leave take (-1: none).
     int fallback = -1;
+    /// The number of the answer lit as it comes up (-1: the fallback's, or else the first).
+    int lit = -1;
     std::int64_t until = -1;   ///< the tick its timeout takes the default (-1: none)
     ui::box_record look;       ///< the strip's keys, over the room's strip
     std::int64_t question = 0; ///< the line said with it (0: none), taken away with it
@@ -92,6 +94,7 @@ struct talk_asked {
     int species = 0;
     std::string talk{}; ///< the name the conversation belongs to (empty: it is the species')
     int object = -1;    ///< the object that speaks for it
+    std::string called{}; ///< the name the script gives that one (empty: the object's own)
     std::uint64_t serial = 0;
 };
 
@@ -391,7 +394,8 @@ public:
 
     // ---- talks ----------------------------------------------------------------------------------
     /// A script asks for a talk: answers its serial (the screen takes it at the tick's end).
-    std::uint64_t ask_talk(std::string name, int species, std::string talk, int object);
+    std::uint64_t ask_talk(std::string name, int species, std::string talk, int object,
+                           std::string called = {});
     /// The talk asked for and not yet taken, taken.
     std::optional<talk_asked> take_talk();
     /// The talk `serial` has ended (or was never had).

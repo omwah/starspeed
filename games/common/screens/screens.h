@@ -669,6 +669,10 @@ private:
     /// What node `n` says on the translator's panel: `said`, under the name of a speaker who is not
     /// the one talked to.
     std::string panel_words(std::size_t n) const;
+    /// `text` with each "{name}" in it filled, the pilot's among them.
+    std::string with_names(const std::string& text) const;
+    /// The name of the one talked to, as it is now.
+    std::string talker() const;
     /// The state's own speaker, by name: empty where the one talked to speaks.
     std::string other_speaker() const;
     /// The words an insert stands for, had anew.

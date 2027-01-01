@@ -22,10 +22,9 @@
 namespace starspeed::games::room {
 
 /// A talk a room shows (`r.talk`): the conversation of a species (at the cluster the ship is in),
-/// or the one that belongs to a name,
-/// its words said by an object of the room.
+/// or the one that belongs to a name, its words said by an object of the room.
 struct room_talk {
-    std::string by; ///< the id of the object that speaks
+    std::string by; ///< the id of the object that speaks (empty: each `r.talk` of it says which)
     int species = 0;
     std::string talk{}; ///< the name the conversation belongs to (empty: it is the species')
     friend bool operator==(const room_talk&, const room_talk&) = default;
@@ -98,6 +97,13 @@ public:
     /// The player asked to skip what the room plays: the script's `skip` is called, as a plain call
     /// that cannot wait, with every thread going on after it unless it leaves the room.
     virtual state skip(director& d) = 0;
+    /// While what it answers lives, the script's functions that a talk shown in the room calls (its
+    /// actions, its answers) may use the room's calls, as a plain call that cannot wait may. Null:
+    /// they may not.
+    virtual std::shared_ptr<void> lend(director& d) {
+        static_cast<void>(d);
+        return nullptr;
+    }
     /// Whether a thread that blocks is running (waiting or not): the player's pointer and keys do
     /// nothing meanwhile but leave.
     virtual bool blocking() const = 0;

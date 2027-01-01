@@ -1,7 +1,10 @@
 #include "studio/core/talk.h"
 
+#include "games/builtin_modules.h"
 #include "games/common/dialog/dialog.h"
 #include "games/wide/pack/pack_content.h"
+#include "games/wide/pack/pack_game.h"
+#include "games/wide/pack/pack_manifest.h"
 #include "games/wide/supply/dialogue_json.h"
 #include "render/raster.h"
 #include "studio/core/json_edit.h"
@@ -45,9 +48,12 @@ core::result<std::string> text_of(const project& pack, const std::string& path) 
     return std::move(**text);
 }
 
-bool starts_index(const json& value) {
-    return value.is_array() && !value.empty() && value.front().is_object() &&
-           value.front().contains("graph") && value.front().contains("species");
+/// Whether `value` is a list of conversations: each of a species, or of a name of its own.
+bool is_index(const json& value) {
+    return value.is_array() && std::ranges::any_of(value, [](const json& one) {
+               return one.is_object() && one.contains("graph") &&
+                      (one.contains("species") || one.contains("name"));
+           });
 }
 
 std::string string_of(const json& in, const char* key) {
@@ -500,10 +506,56 @@ bool is_talk_file(std::string_view path) {
     return in("dialog/") || in("words/");
 }
 
+namespace {
+
+/// Whether a conversation can belong to the name `name`, or its files have it.
+bool talk_name(const std::string& name, bool first_letter = true) {
+    return !name.empty() && (!first_letter || (name.front() >= 'a' && name.front() <= 'z')) &&
+           std::ranges::all_of(name, [](char c) {
+               return (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '_' || c == '-';
+           });
+}
+
+/// Why the game would not read the entry `at` of the index `all`; nothing where it would.
+std::optional<std::string> entry_fault(const json& all, std::size_t at) {
+    const std::string number = std::to_string(at);
+    const auto& one = all[at];
+    if (!one.is_object())
+        return tr("talk.entry_not_object", {number});
+    for (const char* key : {"cluster", "species", "terrain_number", "font"})
+        if (one.contains(key) && !one[key].is_number_integer())
+            return tr("talk.entry_key_number", {number, key});
+    for (const char* key : {"graph", "bin", "pan", "terrain", "ship_terrain"})
+        if (one.contains(key) && !one[key].is_string())
+            return tr("talk.entry_key_text", {number, key});
+    if (!one.contains("species") && one.contains("name") &&
+        (!one["name"].is_string() || !talk_name(one["name"].get<std::string>())))
+        return tr("talk.entry_name", {number, one["name"].dump()});
+    if (!string_of(one, "ship_terrain").empty() && string_of(one, "terrain").empty())
+        return tr("talk.entry_ship_terrain", {number});
+    for (std::size_t other = 0; other < all.size(); ++other) {
+        if (other == at || !all[other].is_object() || one.contains("species") ||
+            all[other].contains("species"))
+            continue;
+        if (!string_of(one, "name").empty() &&
+            string_of(one, "name") == string_of(all[other], "name"))
+            return tr("talk.entry_name_twice", {string_of(one, "name")});
+    }
+    return std::nullopt;
+}
+
+} // namespace
+
 std::optional<std::string> unreadable(const std::string& path, std::string_view text) {
     const auto value = parse_json(text);
     if (!value)
         return path + ": " + value.error().message;
+    if (path.starts_with("dialog/") && value->is_array()) {
+        for (std::size_t i = 0; i < value->size(); ++i)
+            if (const auto why = entry_fault(*value, i))
+                return path + ": " + *why;
+        return std::nullopt;
+    }
     if (path.starts_with("words/")) {
         const auto read = games::supply::read_dialogue_json(text, path);
         if (!read)
@@ -516,10 +568,31 @@ std::optional<std::string> unreadable(const std::string& path, std::string_view 
     return std::nullopt;
 }
 
-core::result<std::vector<entry>> list(const project& pack) {
-    std::vector<std::string> indexes{"dialog/conversations.json"};
+std::string index_path(const project& pack) {
+    const auto text = pack.read("game.toml");
+    if (!text || !*text)
+        return {};
+    std::vector<std::string_view> modules;
+    for (const auto& module : games::builtin_modules())
+        modules.emplace_back(module.id);
+    const auto manifest = games::pack::read_pack_manifest(**text, modules);
+    games::hooks::game_data data;
+    if (!manifest || !games::pack::apply_pack_options(data, *manifest) ||
+        data.program.conversations.empty())
+        return {};
+    return "dialog/" + data.program.conversations + ".json";
+}
+
+core::result<std::vector<entry>> entries(const project& pack) {
+    std::vector<std::string> indexes;
+    if (const auto named = index_path(pack); !named.empty())
+        indexes.push_back(named);
+    if (const std::string usual{"dialog/conversations.json"};
+        std::ranges::find(indexes, usual) == indexes.end())
+        indexes.push_back(usual);
     for (const auto& path : pack.files())
-        if (path.starts_with("dialog/") && path.ends_with(".json") && path != indexes.front())
+        if (path.starts_with("dialog/") && path.ends_with(".json") &&
+            std::ranges::find(indexes, path) == indexes.end())
             indexes.push_back(path);
     std::vector<entry> out;
     for (const auto& path : indexes) {
@@ -534,26 +607,245 @@ core::result<std::vector<entry>> list(const project& pack) {
                 return refuse(path + ": " + value.error().message);
             continue;
         }
-        if (!starts_index(*value))
+        if (!is_index(*value))
             continue;
-        for (const auto& one : *value) {
+        for (std::size_t at = 0; at < value->size(); ++at) {
+            const auto& one = (*value)[at];
             if (!one.is_object())
                 continue;
-            entry made{string_of(one, "graph"),
-                       whole_of(one, "species", 0),
-                       one.contains("species") ? std::string() : string_of(one, "name"),
-                       whole_of(one, "cluster", 1),
-                       {},
-                       string_of(one, "bin")};
+            entry made;
+            made.name = string_of(one, "graph");
+            made.species = whole_of(one, "species", 0);
+            made.of = one.contains("species") ? std::string() : string_of(one, "name");
+            made.cluster = whole_of(one, "cluster", 1);
             made.graph_file = "dialog/" + made.name + ".json";
+            made.words_file = string_of(one, "bin");
             if (made.words_file.find('/') == std::string::npos)
                 made.words_file = "words/" + made.words_file;
-            if (std::ranges::none_of(out, [&](const entry& e) { return e.name == made.name; }))
-                out.push_back(std::move(made));
+            made.font = whole_of(one, "font", std::max(0, made.species - 2));
+            made.place = at;
+            made.keys = one;
+            out.push_back(std::move(made));
         }
         break;
     }
     return out;
+}
+
+json entries_of(const project& pack, const std::string& name) {
+    json out = json::array();
+    if (const auto all = entries(pack))
+        for (const auto& one : *all)
+            if (one.name == name)
+                out.push_back({{"entry", one.place}, {"values", one.keys}});
+    return out;
+}
+
+core::result<std::vector<entry>> list(const project& pack) {
+    auto all = entries(pack);
+    if (!all)
+        return all;
+    std::vector<entry> out;
+    for (auto& one : *all)
+        if (std::ranges::none_of(out, [&](const entry& e) { return e.name == one.name; }))
+            out.push_back(std::move(one));
+    return out;
+}
+
+namespace {
+
+/// The index the studio changes, as it is: its path, its text (empty: it is not there yet) and
+/// what it holds.
+struct held_index {
+    std::string path, text;
+    json all = json::array();
+};
+
+core::result<held_index> index_of(const project& pack) {
+    held_index out;
+    out.path = index_path(pack);
+    if (out.path.empty())
+        return refuse(tr("talk.game_names_no_list"));
+    const auto text = pack.read(out.path);
+    if (!text)
+        return std::unexpected(text.error());
+    if (!*text)
+        return out;
+    out.text = **text;
+    auto value = parse_json(out.text);
+    if (!value)
+        return refuse(out.path + ": " + value.error().message);
+    if (!value->is_array())
+        return refuse(tr("talk.list_not_a_list", {out.path}));
+    out.all = std::move(*value);
+    return out;
+}
+
+/// Refused where the values given to the entry `at` of `all`, already in it, are none that the
+/// game can use.
+core::result<void> judge_entry(const project& pack, const json& all, std::size_t at,
+                               const json& values) {
+    const auto& one = all[at];
+    const auto given = [&](const char* key) {
+        return values.contains(key) && !values.at(key).is_null();
+    };
+    if (const auto why = entry_fault(all, at))
+        return refuse(*why);
+    if (!one.contains("species") && !one.contains("name"))
+        return refuse(tr("talk.entry_needs_whose"));
+    if (given("name") && one.contains("species"))
+        return refuse(tr("talk.entry_species_and_name"));
+    if (given("species") && (whole_of(one, "species", 0) < 2 || whole_of(one, "species", 0) > 99))
+        return refuse(tr("talk.entry_species_number"));
+    for (const auto& [key, least] : {std::pair{"cluster", 0}, {"font", 0}})
+        if (given(key) && whole_of(one, key, least) < least)
+            return refuse(tr("talk.entry_least", {key, std::to_string(least)}));
+    if ((given("species") || given("cluster")) && one.contains("species"))
+        for (std::size_t other = 0; other < all.size(); ++other)
+            if (other != at && all[other].is_object() && all[other].contains("species") &&
+                all[other]["species"] == one["species"] &&
+                whole_of(all[other], "cluster", 1) == whole_of(one, "cluster", 1))
+                return refuse(
+                    tr("talk.entry_species_twice", {std::to_string(whole_of(one, "species", 0)),
+                                                    std::to_string(whole_of(one, "cluster", 1)),
+                                                    string_of(all[other], "graph")}));
+    for (const char* key : {"pan", "terrain", "ship_terrain"})
+        if (given(key)) {
+            const auto file = "scenes/2d/" + string_of(one, key) + ".json";
+            const auto there = pack.read(file);
+            if (!there || !*there)
+                return refuse(tr("talk.entry_no_scene", {key, string_of(one, key), file}));
+        }
+    return {};
+}
+
+core::result<void> entry_keys(const json& values) {
+    return known_keys(
+        values,
+        {"species", "name", "cluster", "pan", "terrain", "terrain_number", "ship_terrain", "font"},
+        tr("talk.index_entry"));
+}
+
+} // namespace
+
+core::result<std::vector<file_text>> create(const project& pack, const std::string& name,
+                                            const std::string& speaker, const std::string& text,
+                                            const json& values) {
+    if (!talk_name(name, false))
+        return refuse(tr("talk.cannot_be_a_talks_name", {name}));
+    if (auto ok = entry_keys(values); !ok)
+        return std::unexpected(ok.error());
+    auto index = index_of(pack);
+    if (!index)
+        return std::unexpected(index.error());
+    const std::string graph_file = "dialog/" + name + ".json",
+                      words_file = "words/" + name + ".json";
+    for (const auto& file : {graph_file, words_file}) {
+        const auto there = pack.read(file);
+        if (!there)
+            return std::unexpected(there.error());
+        if (*there || file == index->path)
+            return refuse(tr("talk.file_is_there", {name, file}));
+    }
+    for (const auto* const words : {&speaker, &text})
+        if (auto ok = showable(*words); !ok)
+            return std::unexpected(ok.error());
+    if (text.find_first_not_of(" \n") == std::string::npos)
+        return refuse(tr("talk.new_talk_needs_words"));
+    if (speaker.find('\n') != std::string::npos)
+        return refuse(tr("talk.speaker_one_line"));
+
+    json entry = json::object();
+    for (const char* key : {"cluster", "species", "name"})
+        if (values.contains(key) && !values.at(key).is_null())
+            entry[key] = values.at(key);
+    if (!entry.contains("species") && !entry.contains("name"))
+        entry["name"] = name;
+    entry["graph"] = name;
+    entry["bin"] = words_file;
+    for (const auto& [key, value] : values.items())
+        if (!value.is_null())
+            entry[key] = value;
+    json all = index->all;
+    all.push_back(entry);
+    if (auto ok = judge_entry(pack, all, all.size() - 1, entry); !ok)
+        return std::unexpected(ok.error());
+    std::string listed;
+    if (index->all.empty()) {
+        listed = "[\n " + one_line(entry) + "\n]\n";
+    } else {
+        auto made = json_set(index->text, "-", entry);
+        if (!made)
+            return std::unexpected(made.error());
+        listed = std::move(*made);
+    }
+
+    const std::string graph = "{\n  \"bin\": " + json(words_file).dump() +
+                              ",\n  \"start\": [{\"state\": \"first\"}],\n  \"states\": {\n"
+                              "    \"first\": {\"node\": 0, \"continue\": \"$end\"}\n  }\n}\n";
+    const json node{{"name", "first"}, {"prose", prose_for(text, {})}, {"right", {"Go on"}}};
+    const std::string words = "{\n  \"speaker\": " + json(speaker.empty() ? name : speaker).dump() +
+                              ",\n  \"labels\": [\"Go on\"],\n  \"nodes\": [\n    " +
+                              laid_out(node, "    ", 0) + "\n  ]\n}\n";
+    for (const auto& [file, held] : {std::pair{&graph_file, &graph}, {&words_file, &words}})
+        if (const auto why = unreadable(*file, *held))
+            return refuse(tr("talk.change_not_made_because_game", {*why}));
+    return std::vector<file_text>{
+        {words_file, words}, {graph_file, graph}, {index->path, std::move(listed)}};
+}
+
+bool entry_key_is_number(std::string_view key) {
+    return key == "species" || key == "cluster" || key == "terrain_number" || key == "font";
+}
+
+core::result<file_text> set_entry(const project& pack, const std::string& name,
+                                  std::optional<std::size_t> place, const json& values) {
+    if (auto ok = entry_keys(values); !ok)
+        return std::unexpected(ok.error());
+    auto index = index_of(pack);
+    if (!index)
+        return std::unexpected(index.error());
+    std::vector<std::size_t> places;
+    for (std::size_t i = 0; i < index->all.size(); ++i)
+        if (index->all[i].is_object() && string_of(index->all[i], "graph") == name)
+            places.push_back(i);
+    if (places.empty())
+        return missing(tr("talk.list_has_no_talk", {index->path, name}));
+    if (place && std::ranges::find(places, *place) == places.end()) {
+        std::vector<std::string> numbers;
+        for (const auto one : places)
+            numbers.push_back(std::to_string(one));
+        return refuse(tr("talk.entry_is_another", {std::to_string(*place), name, joined(numbers)}));
+    }
+    const std::size_t at = place.value_or(places.front());
+    std::string text = index->text;
+    for (const auto& [key, value] : values.items())
+        if (auto ok = put(text, std::to_string(at) + "/" + key, value); !ok)
+            return std::unexpected(ok.error());
+    const auto now = parse_json(text);
+    if (!now)
+        return std::unexpected(now.error());
+    if (auto ok = judge_entry(pack, *now, at, values); !ok)
+        return std::unexpected(ok.error());
+    return file_text{index->path, std::move(text)};
+}
+
+core::result<file_text> set_speaker(const project& pack, const std::string& name,
+                                    const std::string& speaker) {
+    const auto talk = load(pack, name);
+    if (!talk)
+        return std::unexpected(talk.error());
+    if (auto ok = showable(speaker); !ok)
+        return std::unexpected(ok.error());
+    if (speaker.empty() || speaker.find('\n') != std::string::npos)
+        return refuse(tr("talk.speaker_one_line"));
+    work on{*talk};
+    if (auto ok = on.words("speaker", speaker); !ok)
+        return std::unexpected(ok.error());
+    auto made = on.done();
+    if (!made)
+        return std::unexpected(made.error());
+    return file_text{talk->at.words_file, std::move(made->words)};
 }
 
 core::result<conversation> load(const project& pack, const std::string& name) {
@@ -591,12 +883,7 @@ core::result<conversation> load(const project& pack, const std::string& name) {
     out.speaker = string_of(out.words, "speaker");
     if (out.speaker.empty())
         out.speaker = name;
-    out.talk_font = std::max(0, out.at.species - 2);
-    if (const auto index = pack.read("dialog/conversations.json"); index && *index)
-        if (const auto value = parse_json(**index); value && value->is_array())
-            for (const auto& one : *value)
-                if (string_of(one, "graph") == name)
-                    out.talk_font = whole_of(one, "font", out.talk_font);
+    out.talk_font = out.at.font;
     if (const auto layout = pack.read("layouts/talk.json"); layout && *layout)
         if (const auto value = parse_json(**layout); value && value->is_object()) {
             out.most_lines = whole_of(*value, "choices", 6);
@@ -678,6 +965,13 @@ std::vector<std::string> variables_of(const conversation& talk) {
             if (rule.is_object() && rule.contains("of") && rule.at("of").is_string())
                 out.insert(rule.at("of").get<std::string>());
         }
+    // (And what the names in braces stand for.)
+    if (talk.graph.contains("inserts") && talk.graph.at("inserts").is_object())
+        for (const auto& held : talk.graph.at("inserts"))
+            if (const auto name =
+                    held.is_string() ? held.get<std::string>() : string_of(held, "var");
+                !name.empty())
+                out.insert(name);
     return {out.begin(), out.end()};
 }
 
@@ -739,6 +1033,7 @@ json describe(const conversation& talk) {
                 {"speaker", talk.speaker},
                 {"species", talk.at.species},
                 {"of", talk.at.of},
+                {"entry", talk.at.keys},
                 {"graph_file", talk.at.graph_file},
                 {"words_file", talk.at.words_file},
                 {"most_lines", talk.most_lines},
@@ -767,6 +1062,15 @@ json warnings(const project& pack, const conversation& talk) {
             asks = asks || !string_of(line, "from").empty();
     const json inserts = talk.graph.value("inserts", json::object());
     const json speakers = talk.graph.value("speakers", json::object());
+
+    // (Names in braces over the words, which are of no one state.)
+    std::string named = string_of(talk.words, "speaker");
+    for (const auto& name : speakers)
+        if (name.is_string())
+            named += " " + name.get<std::string>();
+    for (const auto& word : names_in(named))
+        if (!inserts.contains(word))
+            warn("", "no_speaker_insert", tr("talk.speaker_has_no_insert", {word}), word);
 
     // never reached
     std::set<std::string> reached;
@@ -818,11 +1122,15 @@ json warnings(const project& pack, const conversation& talk) {
             continue;
         }
         nodes_used.insert(node);
-        if (const auto by = string_of(state, "speaker"); !by.empty() && !speakers.contains(by))
+        // (Whom one written with a "{name}" is, and so its name, is known only as the game runs.)
+        if (const auto by = string_of(state, "speaker");
+            !by.empty() && !speakers.contains(by) &&
+            (by.find('{') == std::string::npos || speakers.empty()))
             warn(name, "no_speaker_name", tr("talk.speaker_has_no_name", {name, by}), by);
         std::string all = flowing(prose_of(talk.words.at("nodes")[static_cast<std::size_t>(node)]));
         for (const auto& one : answers_of(talk, state))
             all += " " + one.text;
+        all += " " + string_of(state, "speaker");
         for (const auto& word : names_in(all))
             if (!inserts.contains(word))
                 warn(name, "no_insert", tr("talk.name_has_no_insert", {name, word}), word);
@@ -965,9 +1273,9 @@ core::result<json> play(const conversation& talk, const played_from& how) {
             const json& held = nodes[static_cast<std::size_t>(node)];
             const auto names = runner.names_now();
             step["text"] = dialog::fill_names(flowing(runner.filled(prose_of(held), true)), names);
-            if (!at->speaker.empty())
+            if (!runner.speaker().empty())
                 step["speaker"] = runner.speaker_name().empty()
-                                      ? at->speaker
+                                      ? runner.speaker()
                                       : dialog::fill_names(runner.speaker_name(), names);
             if (at->goes_on)
                 step["goes_on_after"] =

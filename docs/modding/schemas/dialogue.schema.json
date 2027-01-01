@@ -6,7 +6,7 @@
   "additionalProperties": false,
   "required": ["labels", "nodes"],
   "properties": {
-    "speaker": {"description": "The speaker's name (for the reader of the file; not used).", "type": "string"},
+    "speaker": {"description": "The speaker's name: shown for a conversation that belongs to a name, with a \"{name}\" of the graph's 'inserts' in it filled; a note for a species', as the species' own name is shown.", "type": "string"},
     "species": {"description": "The speaker's number (not used).", "type": "integer", "minimum": 0, "maximum": 1000},
     "face": {"description": "The speaker's talk face (not used).", "type": "integer", "minimum": 0, "maximum": 1000},
     "labels": {

@@ -215,7 +215,7 @@ core::result<void> judge(const file_change& change, const std::vector<maker>& ma
         if (const auto why = script_fault(path, *change.after))
             return refuse(tr("project.game_could_not_load_then", {*why}));
     if (is_ledger(path)) {
-        if (!change.before || !only_checksums_differ(*change.before, *change.after))
+        if (!change.before || !only_entries_added(*change.before, *change.after))
             return refuse(tr("project.studio_changes_only_checksums"));
         return {};
     }
@@ -316,9 +316,7 @@ core::result<void> judge(const file_change& change, const std::vector<maker>& ma
         return {};
     }
     if (talk::is_talk_file(path)) {
-        if (!change.before)
-            return refuse(tr("project.studio_makes_no_new_conversation"));
-        if (const auto why = talk::unreadable(path, *change.before))
+        if (const auto why = change.before ? talk::unreadable(path, *change.before) : std::nullopt)
             return refuse(tr("project.game_cannot_read_studio_leaves", {*why}));
         if (const auto why = talk::unreadable(path, *change.after))
             return refuse(tr("project.game_would_not_read", {*why}));

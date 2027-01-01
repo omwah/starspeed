@@ -185,6 +185,19 @@ TEST(pack_room_check, a_conversation_of_a_name_its_speakers_and_its_inserts_are_
               2)
         << all_of(found);
 
+    // (One conversation for several: whom a name in braces stands for is known as the game runs.)
+    write("words/ferrykeeper.json",
+          R"({"speaker": "{who}", "labels": ["Leave"], "nodes": [
+              {"prose": "Good day.", "right": ["Leave"]}]})");
+    change(pack / "scripts/wheel.lua", "by = \"wheel\", talk", "talk");
+    graph(R"("inserts": {"who": "talk.with.name", "fee": "talk.with"}, )", "{fee}");
+    found = check_pack(pack);
+    EXPECT_TRUE(found.empty()) << all_of(found);
+    graph("", "{fee}");
+    found = check_pack(pack);
+    EXPECT_NE(all_of(found).find("{who}"), std::string::npos) << all_of(found);
+    EXPECT_NE(all_of(found).find("{fee}"), std::string::npos) << all_of(found);
+
     // (A text that only a line of a list shows, by its number.)
     write("words/ferrykeeper.json",
           R"({"speaker": "The ferry keeper", "labels": ["Leave", "Pay {toll}"], "nodes": [

@@ -322,7 +322,7 @@ bool names(const named_in& in, const std::string& path, const resource& what) {
             return one_of(key, {"scene", "scene3d", "scenes", "opening"});
         });
     if (what.kind == "conversation")
-        return path == "dialog/conversations.json"
+        return path.starts_with("dialog/")
                    ? under(what.name, [](const std::string& key) { return key == "graph"; })
                    : in.lua && under(what.name, anywhere);
     if (what.kind == "encounter")

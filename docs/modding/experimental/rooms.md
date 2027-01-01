@@ -171,7 +171,7 @@ lower case letters, digits and `_`, starting with a letter; no two rooms of the 
 | `skip_hint` | words, for a room with a `skip`: a small line at the foot of the picture, `%s` in it being the name of the leave key, or of the pad's control where a pad was used last, for example `"%s to skip."` | none |
 | `leave_hint` | a line at the foot of the picture in the same way, as large as the names of things, for a room without a `skip` that the leave key leaves, for example `"%s to return to the helm."` | none |
 | `on_leave` | `function(r, args)`, run once as the room is left (by the player or by `r.leave`; not where an error ended it). It cannot wait | none |
-| `talks` | the talks of the game's the room shows, by name (as `id`s are named): each `{by = id, species = n}` (or `{by = id, talk = "<name>"}`, for a conversation of a name), the object of the room that says the talk's words and the species whose conversation it is (0 to 255): see [talks in a room](#talks-in-a-room) | none |
+| `talks` | the talks of the game's the room shows, by name (as `id`s are named): each `{by = id, species = n}` (or `{by = id, talk = "<name>"}`, for a conversation of a name), the object of the room that says the talk's words and the species whose conversation it is (0 to 255). Without `by`, each `r.talk` says which object: see [talks in a room](#talks-in-a-room) | none |
 
 A room whose set file is missing (and that does not say `set = false`) is not entered: the error stream says why.
 
@@ -414,7 +414,22 @@ end)
 A talk may be [a conversation of a name](dialogue-graph.md#a-conversation-of-a-name) instead: `{ by = "keeper",
 talk = "ferrykeeper" }`, with no `species`. It needs no system for the ship to be at.
 
-`r.talk(name)` runs the conversation of that species at the system the ship is at, as a script's `talk.open` would,
+One talk may be had with several objects. `r.talk(name, { by = thing, name = "..." })` says which one this time, by its
+handle or its id, in place of the talk's own `by` (which can then be left out as the room is registered), and the name
+to call it by, where that is not the object's own:
+
+```lua
+ss.room("quay", { talks = { hand = { talk = "hand" } } }, function(r)
+  for _, id in ipairs({ "hand_1", "hand_2", "old_hand" }) do
+    r.object(id).on_click = function() r.talk("hand", { by = id }) end
+  end
+end)
+```
+
+The conversation finds who it is with in the variables `talk.with` and `talk.with.name`, which can stand in its words
+and in the speaker's name: see [one conversation for several](dialogue-graph.md#one-conversation-for-several).
+
+`r.talk` runs the conversation of that species at the system the ship is at, as a script's `talk.open` would,
 and waits until it has ended. The talk goes on as on its own page: its states, conditions, effects and actions are the
 same, and so are the events it tells (`talk_opened`, `talk_said`, `talk_chose`, `talk_action`, `talk_closed`). What
 differs is where it is shown:
@@ -426,6 +441,9 @@ differs is where it is shown:
   speech-skip key is pressed;
 - the node's offers (its list, then its buttons; one CONTINUE where it has none) are in the strip, taken as a choice's
   answers are (no default: the leave key leaves the room, or does nothing where the room is left by its script alone);
+- the offer highlighted first is the one the state's [`entry`](dialogue-graph.md#a-state) names;
+- an action of the room's own script, and a script's answers, [may use the room's
+  calls](dialogue-graph.md#answers-a-script-gives) that do not wait;
 - a page an action opens (the trade page, a 3D scene) opens over the room, and the talk goes on as it is left; a talk
   that ends in a page of its own ends, and its page opens over the room;
 - the room's tune goes on: the talk plays none of its own.

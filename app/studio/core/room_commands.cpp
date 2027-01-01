@@ -386,7 +386,7 @@ const std::map<std::string_view, std::vector<step_key>>& step_kinds() {
         {"set", {{"var", true}, {"to", true}}},
         {"go", {{"room", true}, {"entry", false}}},
         {"leave", {}},
-        {"talk", {{"with", true}, {"species", true}}}};
+        {"talk", {{"with", true}, {"species", false}, {"talk", false}}}};
     return kinds;
 }
 
@@ -420,7 +420,7 @@ core::result<void> judge_steps(const room_view& room, const json& steps, const s
             if (key.needed && !one.contains(std::string(key.name)))
                 return refuse(tr("room.step_needs", {where, what, std::string(key.name)}));
         for (const char* key : {"text", "by", "facing", "who", "of", "state", "tag", "cue", "var",
-                                "room", "entry", "with"})
+                                "room", "entry", "with", "talk"})
             if (one.contains(key) && !one[key].is_string())
                 return refuse(tr("room.must_text", {where, key}));
         for (const char* key : {"ticks", "species"})
@@ -458,6 +458,8 @@ core::result<void> judge_steps(const room_view& room, const json& steps, const s
                 return refuse(
                     tr("room.has_no_state_named", {where, one["of"].get<std::string>(), name}));
         }
+        if (what == "talk" && one.contains("species") == one.contains("talk"))
+            return refuse(tr("room.talk_species_or_name", {where}));
         if ((what == "talk") && room.added())
             return refuse(tr("room.talks_room_own_scripts_studio", {where, room.scripts.hand}));
         if (every && (what == "talk" || what == "leave" || what == "go" || what == "walk"))

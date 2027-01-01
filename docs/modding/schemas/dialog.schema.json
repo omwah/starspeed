@@ -180,7 +180,7 @@
         },
         "node": {"description": "The node of the words file shown here, from 0.", "type": "integer", "minimum": 0},
         "node_var": {"description": "Shows node plus the value of this variable.", "$ref": "#/$defs/variable"},
-        "entry": {"description": "The option highlighted first (from 0).", "type": "integer", "default": 0},
+        "entry": {"description": "The option highlighted first: from 0 among the options offered (the list, then the buttons); on the translator's panel, a place of the panel (0 the animation, 1 the first line on the left, then the buttons after the places for lines).", "type": "integer", "default": 0},
         "entry_var": {"description": "The option highlighted first is this variable's value.", "$ref": "#/$defs/variable"},
         "music": {"description": "A number given to the scene's animation as its variable 0 (the original games' scenes choose a variant by it); 0 for a scene with none.", "type": "integer", "default": 0},
         "music_var": {"description": "Adds this variable's value to music.", "$ref": "#/$defs/variable"},
@@ -196,7 +196,7 @@
           "description": "The lines of the left-hand list that hold, in place of the node's own left list.",
           "type": "array", "items": {"$ref": "#/$defs/line"}
         },
-        "speaker": {"description": "Who says the node's words, by the id of an object of the room the talk is shown in (default: the one the talk is with). Its name is in 'speakers'.", "type": "string", "minLength": 1},
+        "speaker": {"description": "Who says the node's words, by the id of an object of the room the talk is shown in (default: the one the talk is with). Its name is in 'speakers'. A \"{name}\" of 'inserts' in it is filled.", "type": "string", "minLength": 1},
         "goes_on": {"description": "The node goes on to 'continue', which it needs, by itself: true, after the time its words take to read, or after so many ticks (70 a second). A key goes on sooner.", "anyOf": [{"type": "boolean"}, {"type": "integer", "minimum": 1}]},
         "figures": {"description": "Variables set into the node's words, one at each \"[\": the bracket and the character after it become the variable's value.", "type": "array", "items": {"type": "string"}}
       }
