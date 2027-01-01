@@ -268,6 +268,8 @@ std::unique_ptr<ui::screen> campaign::make_conversation(int whose, int kind, boo
     const int key = talks_subsystem::key_of(current_cluster_, whose);
     const int species = whose < 0 ? hooks::no_species : whose;
     const std::string own_name = talks_part().own_name(whose);
+    // (Of this talk alone, and of none that is made while it opens.)
+    const auto* const with = std::exchange(talk_with_, nullptr);
     auto it = talks_part().conversations.find(key);
     auto bin = talks_part().dialog_files.find(key);
     if (it == talks_part().conversations.end() || bin == talks_part().dialog_files.end())
@@ -291,14 +293,13 @@ std::unique_ptr<ui::screen> campaign::make_conversation(int whose, int kind, boo
                                   : bin->second->speaker.empty() ? own_name
                                                                  : bin->second->speaker;
     const bool named_by_insert = told_name.find('{') != std::string::npos;
-    const bool tells_with = talk_with_ != nullptr || asks_who(*it->second);
+    const bool tells_with = with != nullptr || asks_who(*it->second);
     if (tells_with) {
         auto& held = world_.get<variables>(player);
         const std::string plain = named_by_insert ? own_name : told_name;
         for (const auto& [variable, text] :
-             {std::pair{talk_with_variable, talk_with_ ? talk_with_->id : std::string()},
-              std::pair{talk_with_name_variable,
-                        talk_with_ && !talk_with_->name.empty() ? talk_with_->name : plain}})
+             {std::pair{talk_with_variable, with ? with->id : std::string()},
+              std::pair{talk_with_name_variable, with && !with->name.empty() ? with->name : plain}})
             if (const auto why = set_text(held.values, held.texts, variable, text); !why.empty())
                 std::fputs(core::tr("campaign_talk.who_talk_is_with", {variable, why}).c_str(),
                            stderr);

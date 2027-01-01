@@ -402,10 +402,12 @@ void talk_view::entry_fields() {
                         value = typed;
                 }
                 json values{{key, value}};
-                // (A name and a species stand in place of each other.)
+                // (A name and a species stand in place of each other. A species' entry may have a
+                // name too, which is a note: it stays.)
                 if (!text.empty() && std::string_view(key) == "name" && held.contains("species"))
                     values["species"] = json();
-                if (!text.empty() && std::string_view(key) == "species" && held.contains("name"))
+                if (!text.empty() && std::string_view(key) == "species" &&
+                    !held.contains("species"))
                     values["name"] = json();
                 command = "talk.set_entry", args = {{"entry", place}, {"values", values}};
             }

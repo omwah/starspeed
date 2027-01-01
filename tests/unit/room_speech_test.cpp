@@ -785,6 +785,100 @@ end)
     }
 }
 
+TEST(room_speech, a_talks_action_opens_a_room_leaves_its_own_or_fails_and_the_game_goes_on) {
+    for (const auto& [menus, asks] :
+         {std::pair{false, "leave()"}, {true, "leave()"}, {false, "wait(5)"}, {true, "wait(5)"}}) {
+        SCOPED_TRACE(asks);
+        SCOPED_TRACE(menus);
+        const std::string name = std::string(menus ? "menus_" : "action_") + std::string(asks, 4);
+        const auto pack = talking_copy(name);
+        const auto write = [&](const char* file, const std::string& text) {
+            std::ofstream(pack / file, std::ios::binary) << text;
+        };
+        auto list = nlohmann::json::parse(text_of(pack / "dialog/conversations.json"));
+        list.push_back({{"name", "hand"}, {"graph", "hand"}, {"bin", "words/hand.json"}});
+        write("dialog/conversations.json", list.dump());
+        write("words/hand.json", R"({"speaker": "{who}", "labels": ["Store.", "Ring.", "Leave."],
+            "nodes": [{"prose": "I am {who}."}]})");
+        write("dialog/hand.json", R"({"bin": "words/hand.json",
+            "inserts": {"who": "talk.with.name"}, "start": [{"state": "ask"}],
+            "states": {"ask": {"node": 0, "list": [
+              {"text": 0, "target": "ask", "actions": ["room:store_room", "mod.small-trade.ring"]},
+              {"text": 1, "target": "ask", "actions": ["mod.small-trade.ring"]},
+              {"text": 2, "target": ")" +
+                                      std::string(menus ? "$end" : "ask") + R"(",
+               "actions": ["mod.small-trade.go"]}]}}})");
+        auto script = text_of(pack / "scripts/wheel.lua");
+        const auto replace = [&](const std::string& was, const std::string& is) {
+            const auto at = script.find(was);
+            ASSERT_NE(at, std::string::npos) << was;
+            script.replace(at, was.size(), is);
+        };
+        replace("by = \"wheel\", species = 2", "by = \"wheel\", talk = \"hand\"");
+        replace("    r.talk(\"pell\")\n", "    held = r\n    r.talk(\"pell\")\n");
+        script += R"(
+ss.action("mod.small-trade.ring", function()
+  rung = (rung or 0) + 1
+  held.caption{text = "Bell " .. rung}
+  return {handled = true, follow_up = ""}
+end)
+ss.action("mod.small-trade.go", function()
+  held.)" + std::string(asks) +
+                  R"(
+  return {handled = true, follow_up = ""}
+end)
+)";
+        write("scripts/wheel.lua", script);
+
+        speech_run w(name, pack, "talk.input", 140, menus);
+        ASSERT_TRUE(w.walk);
+        auto* const room = w.enter();
+        ASSERT_NE(room, nullptr) << w.failure;
+        w.point(235, 135);
+        w.click();
+        const auto pick = [&](int answer) {
+            if (menus) {
+                auto* const page =
+                    dynamic_cast<screens::conversation_screen*>(w.run.session->screens().top());
+                ASSERT_NE(page, nullptr);
+                page->pick(answer);
+                ASSERT_TRUE(w.walk->run_ticks(8));
+                return;
+            }
+            for (int i = room->strip_chosen(); i < answer; ++i)
+                ASSERT_TRUE(long_ebb_tests::press(*w.walk, "key:down"));
+            ASSERT_TRUE(long_ebb_tests::press(*w.walk, "key:return"));
+        };
+        const auto rung = [&](const std::string& words) {
+            return std::ranges::any_of(room->room().captions(),
+                                       [&](const auto& one) { return one.text == words; });
+        };
+        // Another room opens over the talk; the action after it still draws in the talk's own.
+        pick(0);
+        ASSERT_TRUE(w.walk->run_ticks(2));
+        ASSERT_EQ(w.walk->screen_name(), "room.store_room");
+        EXPECT_TRUE(rung("Bell 1"));
+        ASSERT_TRUE(long_ebb_tests::press(*w.walk, "key:escape"));
+        for (int t = 0; t < 10 && w.walk->screen_name() == "room.store_room"; ++t)
+            ASSERT_TRUE(w.walk->run_ticks(1));
+        ASSERT_NE(w.walk->screen_name(), "room.store_room");
+        ASSERT_TRUE(w.walk->run_ticks(2));
+        pick(1);
+        EXPECT_TRUE(rung("Bell 2")) << "the room under is the one shown again";
+        // One may leave the room, and the talk shown in it then ends; one that would wait is an
+        // error of the script's, which closes the room. The game goes on either way.
+        pick(2);
+        for (int t = 0; t < 20 && w.room(); ++t)
+            ASSERT_TRUE(w.walk->run_ticks(1));
+        EXPECT_EQ(w.room(), nullptr);
+        EXPECT_EQ(w.failure.empty(), std::string(asks) == "leave()") << w.failure;
+        ASSERT_TRUE(w.walk->run_ticks(5));
+        auto* const vars = w.run.game->mod_variables();
+        ASSERT_NE(vars, nullptr);
+        EXPECT_EQ((*vars)["talk.hand.met"], 1) << "the talk has ended";
+    }
+}
+
 TEST(room_speech, talks_as_menus_shows_a_rooms_talk_on_its_own_page_over_the_room) {
     const auto pack = talking_copy("menus");
     speech_run w("menus", pack, "talk.input", 140, true);

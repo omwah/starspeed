@@ -69,8 +69,9 @@ held text, the number is what the name holds, and the text is gone for good.
 The variables the program keeps as numbers cannot hold text: those whose names begin `species.`, `system.`,
 `systems.`, `room.`, `score.`, `chart.`, `status.`, `trade.`, `talk.`, `ship.`, `saved.`, `hs_spare.`, `rand.`,
 `species_color.`, `drive.` or `goal.`, and `panels_broken`, `panels_mended`, `named_species`, `carries_item`,
-`escape_cost`, `event_counter` and `hostile`, but not the texts `talk.with` and `talk.with.name` (`'species.2.met' is a variable the program keeps as a whole number: it
-cannot hold text`). A game's own story keeps its texts under names of its own, such as `story.rival`.
+`escape_cost`, `event_counter` and `hostile` (`'species.2.met' is a variable the program keeps as a whole number: it
+cannot hold text`). A game's own story keeps its texts under names of its own, such as `story.rival`. The names
+`talk.with` and `talk.with.name` are the exception: both hold text.
 
 ```lua
 local ss = starspeed

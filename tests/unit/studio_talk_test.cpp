@@ -294,6 +294,70 @@ TEST(StudioTalk, AConversationIsMadeAndItsEntryChangedAndUndone) {
     }
 }
 
+TEST(StudioTalk, AConversationThatCannotBeMadeWritesNothing) {
+    auto on = opened("not-made", "packs/examples/small-trade");
+    const auto dir = on.pack.dir();
+    const auto texts = [&] {
+        auto out = talk_files(dir);
+        for (const auto& file : on.pack.files())
+            if (studio::is_ledger(file))
+                out[file] = **on.pack.read(file);
+        return out;
+    };
+    std::ofstream(dir / "words/Loud.json", std::ios::binary) << "{}";
+    std::ofstream(dir / "words/spare.json", std::ios::binary) << "{}";
+    const auto before = texts();
+    // (A name that is none, one that only differs in its capitals, and one of which a file is
+    // there.)
+    for (const char* const name : {"", "../hand", "a/b", "a\\b", "Hand", "h nd", "hand.json", "..",
+                                   "1st", "-x", "loud", "spare", "conversations"})
+        refused(on, "talk.create", {{"talk", name}, {"text", "Good day."}});
+    refused(on, "talk.create", {{"talk", std::string(300, 'a')}, {"text", "Good day."}});
+    refused(on, "talk.create", {{"talk", "hand"}, {"text", " "}});
+    refused(on, "talk.create", {{"talk", "hand"}, {"text", "x"}, {"speaker", "Two\nlines"}});
+    refused(on, "talk.create",
+            {{"talk", "hand"}, {"text", "x"}, {"values", {{"graph", "../game"}}}});
+    EXPECT_FALSE(on.pack.unsaved());
+    EXPECT_EQ(texts(), before);
+
+    // Where one of its files cannot be written none is, and it can be saved afterwards.
+    run(on, "talk.create", {{"talk", "hand"}, {"text", "Good day."}});
+    const auto shut = [&](bool closed) {
+        fs::permissions(dir / "words", fs::perms::owner_write,
+                        closed ? fs::perm_options::remove : fs::perm_options::add);
+    };
+    shut(true);
+    const bool open_all_the_same = static_cast<bool>(std::ofstream(dir / "words/probe"));
+    if (!open_all_the_same) {
+        refused(on, "save", json::object());
+        EXPECT_FALSE(fs::exists(dir / "dialog/hand.json"));
+        EXPECT_EQ(talk_files(dir), [&] {
+            auto files = before;
+            std::erase_if(files, [](const auto& one) { return studio::is_ledger(one.first); });
+            return files;
+        }());
+    }
+    shut(false);
+    fs::remove(dir / "words/probe");
+    run(on, "save", json::object());
+    EXPECT_TRUE(fs::exists(dir / "dialog/hand.json"));
+    run(on, "undo", json::object());
+    EXPECT_EQ(texts(), before) << "the ledger too";
+    run(on, "redo", json::object());
+    EXPECT_TRUE(fs::exists(dir / "words/hand.json"));
+}
+
+TEST(StudioTalk, AConversationWhoseFilesAToolWritesIsNotMade) {
+    auto on = opened("by-a-tool", "packs/examples/small-trade");
+    fs::create_directories(on.pack.dir() / "tools");
+    std::ofstream(on.pack.dir() / "tools/made_files.json", std::ios::binary)
+        << R"({"tools": [{"run": "python3 tools/talks.py", "writes": ["dialog/*.json"], "reads": []}]})";
+    EXPECT_NE(refused(on, "talk.create", {{"talk", "hand"}, {"text", "Good day."}})
+                  .find("python3 tools/talks.py"),
+              std::string::npos);
+    EXPECT_FALSE(on.pack.unsaved());
+}
+
 TEST(StudioTalk, TheListIsFoundWhereItsFirstEntryHasANameAndWhereItIsNotThereYet) {
     {
         auto on = opened("first-name", "packs/examples/small-trade");

@@ -43,12 +43,12 @@ ferry keeper, a clerk or a door that talks:
 
 It is opened by its name, in every cluster and wherever the ship is: in a room with `talk` in place of `species`
 ([`talks`](rooms.md#talks-in-a-room)), or by a script with `talk.open("ferrykeeper")`. The name shown is the words
-file's `speaker`, which may have a [`{name}`](#a-variable-in-the-words) in it, or else the entry's `name`. Its tune is the cue `talk_ferrykeeper`, where `cues.json` has one, and the
-plain page's picture `pictures/talk/<name>.png`, by the name shown or the entry's. As it ends the variable
-`talk.ferrykeeper.met` is set to 1. Nothing of a species' is done: no standing, no `species.<N>.met`, no FIGHT
-button, no flow asked at its end, and the action `trade` opens nothing and says so (a room's script opens a trade page
-with `r.trade`). The events tell of it with the `species` 0 and its `graph`. An entry that has a `species` does not use
-its `name`.
+file's `speaker`, which may have a [`{name}`](#a-variable-in-the-words) in it, or else the entry's `name`. Its tune is
+the cue `talk_ferrykeeper`, where `cues.json` has one, and the plain page's picture `pictures/talk/<name>.png`, by the
+name shown or the entry's. As it ends the variable `talk.ferrykeeper.met` is set to 1. Nothing of a species' is done:
+no standing, no `species.<N>.met`, no FIGHT button, no flow asked at its end, and the action `trade` opens nothing and
+says so (a room's script opens a trade page with `r.trade`). The events tell of it with the `species` 0 and its
+`graph`. An entry that has a `species` does not use its `name`.
 
 ## The graph
 
@@ -160,11 +160,12 @@ A state's words may be said by another than the one talked to, such as the playe
 "states": {"ask": {"node": 4, "speaker": "captain", "goes_on": true, "continue": "told"}}
 ```
 
-`speaker` is the id of an object or an actor of the room's set file. In a room the words are then over that object, which
-talks, with its name from `speakers` over them (no name where it has none there). Where the room has no such object the
-one the talk is with says them, and the error output says so once. `speaker` may have a `{name}` in it, filled as the
-state is entered: `"speaker": "{helper}"` is the object whose id that variable holds. On a page the name is shown in place of the usual
-speaker's (on the translator's panel, on a line before the words), or the id where `speakers` has none.
+`speaker` is the id of an object or an actor of the room's set file. In a room the words are then over that object,
+which talks, with its name from `speakers` over them (no name where it has none there). Where the room has no such
+object the one the talk is with says them, and the error output says so once. `speaker` may have a `{name}` in it,
+filled as the state is entered: `"speaker": "{helper}"` is the object whose id that variable holds. On a page the name
+is shown in place of the usual speaker's (on the translator's panel, on a line before the words), or the id where
+`speakers` has none.
 
 ### Answers a script gives
 
@@ -204,7 +205,8 @@ Keep a line or a button that is always there, for when the script gives nothing.
 A function that answers, and one that handles an action (`starspeed.action`), may use the calls of the room the talk is
 shown in, where its own script registered that room: `r.caption`, `r.say_background`, an object's `set_state` and the
 like, with the `r` the room was given. It cannot wait: `r.say`, `r.wait`, `r.choice` and `r.talk` raise an error there,
-which switches the script off. Start a thread with `r.thread` for what takes time.
+which switches the script off. Start a thread with `r.thread` for what takes time. `r.leave` and `r.go_to` leave the
+room at the end of the tick, and a talk shown in it ends with it; a talk on its own page over the room ends first.
 
 ```lua
 local stall
@@ -322,7 +324,8 @@ misspelt one reads 0. It tells of a variable used as a text in one place and as 
 game's conversations, naming both places: a variable a conversation compares with a text, or sets to one, holds text
 everywhere; one the program keeps ([listed](README.md#variables-that-hold-text): `species.*`, `system.*`, `room.*`,
 `score.*`, `chart.selected`, `status.congratulated`, ...) holds a number; a `copy` makes its two variables of one
-kind. What a script sets is not seen by the check. It warns of a `{name}` in the words or in a speaker's name that `inserts` does not have, of a
-`speaker` with no name in `speakers` or that a room showing the talk has no object of, and of a state that has nothing but
-a script's answers and lines with conditions. Each graph's `bin` and nodes are read by the game as it starts, and a word file with a choice
-the layout has no place for stops it (see [the words](dialogue.md)).
+kind. What a script sets is not seen by the check. It warns of a `{name}` in the words or in a speaker's name that
+`inserts` does not have, of a `speaker` with no name in `speakers` or that a room showing the talk has no object of,
+and of a state that has nothing but a script's answers and lines with conditions. Each graph's `bin` and nodes are
+read by the game as it starts, and a word file with a choice the layout has no place for stops it (see [the
+words](dialogue.md)).

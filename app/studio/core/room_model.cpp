@@ -67,6 +67,41 @@ struct writer {
     const std::vector<std::string>& actors;
     bool player;
     std::string out;
+    /// The talks the steps have: who says each one's words, whose conversation it is (a species'
+    /// number, or a name), and its name in the script.
+    struct named_talk {
+        std::string with;
+        json whose;
+        std::string name;
+    };
+    std::vector<named_talk> talks;
+
+    static json whose_talk(const json& one) {
+        return one.contains("talk") ? one["talk"] : json(one.value("species", 0));
+    }
+    const named_talk* talk_of(const json& one) const {
+        const auto found = std::ranges::find_if(talks, [&](const named_talk& t) {
+            return t.with == one.value("with", std::string()) && t.whose == whose_talk(one);
+        });
+        return found == talks.end() ? nullptr : &*found;
+    }
+    /// Gives each of the talks a name: the speaker's, and for another talk with the same speaker
+    /// one that no thing that talks has.
+    void name_talks() {
+        std::set<std::string> taken;
+        for (const auto& one : talks)
+            taken.insert(one.with);
+        std::set<std::string> met;
+        int number = 2;
+        for (auto& one : talks) {
+            one.name = one.with;
+            if (met.insert(one.with).second)
+                continue;
+            do
+                one.name = "talk_" + std::to_string(number++);
+            while (!taken.insert(one.name).second);
+        }
+    }
 
     void line(int depth, const std::string& words) {
         out += std::string(static_cast<std::size_t>(depth) * 2, ' ') + words + "\n";
@@ -143,7 +178,8 @@ struct writer {
         } else if (what == "leave") {
             line(depth, "r.leave()");
         } else if (what == "talk") {
-            line(depth, "r.talk(" + quoted(text("with")) + ")");
+            const auto* const talk = talk_of(one);
+            line(depth, "r.talk(" + quoted(talk ? talk->name : text("with")) + ")");
         }
     }
 };
@@ -298,7 +334,7 @@ core::result<room_scripts_of> scripts_of_room(const project& pack, const std::st
 
 std::string room_script(const std::string& name, const json& data, bool added,
                         const std::vector<std::string>& actors, bool player) {
-    writer w{actors, player, {}};
+    writer w{actors, player, {}, {}};
     w.out = std::string(data_line) + one_line(data) + "\n";
     w.line(0, "local ss = starspeed");
 
@@ -307,22 +343,21 @@ std::string room_script(const std::string& name, const json& data, bool added,
     const auto triggers = data.value("triggers", json::array());
 
     // the steps' needs: the game's variables, and the talks
-    json talks = json::object();
     bool variables = false;
     const auto look = [&](const json& steps) {
         for (const auto& one : steps) {
             if (one.contains("if") &&
                 one["if"].value("var", std::string()).find('.') != std::string::npos)
                 variables = true;
-            if (one.value("do", std::string()) == "talk")
-                talks[one.value("with", std::string())] =
-                    one.contains("talk") ? one["talk"] : json(one.value("species", 0));
+            if (one.value("do", std::string()) == "talk" && !w.talk_of(one))
+                w.talks.push_back({one.value("with", std::string()), writer::whose_talk(one), {}});
         }
     };
     for (const auto& [id, steps] : clicks.items())
         look(steps);
     for (const auto& one : triggers)
         look(one.value("steps", json::array()));
+    w.name_talks();
     if (variables) {
         w.line(0, "local function var(name)");
         w.line(1, "return ss.game.playing() and ss.vars.get(name) or 0");
@@ -338,11 +373,11 @@ std::string room_script(const std::string& name, const json& data, bool added,
         for (const char* key : {"music", "music_after", "leave"})
             if (data.contains(key))
                 option(std::string(key) + " = " + lua_value(data[key]));
-        if (!talks.empty()) {
+        if (!w.talks.empty()) {
             std::string held;
-            for (const auto& [id, whose] : talks.items())
-                held += (held.empty() ? "" : ", ") + std::string("[") + quoted(id) +
-                        "] = { by = " + quoted(id) +
+            for (const auto& [with, whose, name] : w.talks)
+                held += (held.empty() ? "" : ", ") + std::string("[") + quoted(name) +
+                        "] = { by = " + quoted(with) +
                         (whose.is_string() ? ", talk = " + quoted(whose.get<std::string>())
                                            : ", species = " + whose.dump()) +
                         " }";

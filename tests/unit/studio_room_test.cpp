@@ -310,6 +310,34 @@ TEST(StudioRooms, TwoFirstTriggersBothHappenAndWhatStepsNameIsNotRemoved) {
     EXPECT_TRUE(walks(on));
 }
 
+TEST(StudioRooms, TwoTalksWithTheSameThingAreBothKept) {
+    auto on = copy_of("two_talks", "packs/examples/small-rooms");
+    run(on, "room.copy", {{"room", "chandlery"}, {"to", "back_shop"}});
+    run(on, "room.set_thing", json::parse(R"({"room": "back_shop", "id": "crate",
+        "values": {"name": "A crate", "area": {"box": [120, 260, 40, 30]}}})"));
+    run(on, "room.click", json::parse(R"({"room": "back_shop", "id": "crate", "steps": [
+        {"do": "talk", "with": "crate", "talk": "first"},
+        {"do": "talk", "with": "crate", "talk": "second"},
+        {"do": "talk", "with": "crate", "talk": "first"}]})"));
+    run(on, "save", json::object());
+    const std::string script = slurp(on.pack.dir() / "scripts/studio/room_back_shop.lua");
+    EXPECT_NE(script.find(R"(["crate"] = { by = "crate", talk = "first" })"), std::string::npos)
+        << script;
+    EXPECT_NE(script.find(R"(["talk_2"] = { by = "crate", talk = "second" })"), std::string::npos)
+        << script;
+    const auto first = script.find("r.talk(\"crate\")");
+    const auto second = script.find("r.talk(\"talk_2\")");
+    ASSERT_NE(first, std::string::npos) << script;
+    ASSERT_NE(second, std::string::npos) << script;
+    EXPECT_LT(first, second);
+    EXPECT_NE(script.find("r.talk(\"crate\")", second), std::string::npos) << script;
+    for (const char* steps :
+         {R"([{"do": "talk", "with": "crate"}])",
+          R"([{"do": "talk", "with": "crate", "talk": "first", "species": 2}])"})
+        refused(on, "room.click",
+                {{"room", "back_shop"}, {"id", "crate"}, {"steps", json::parse(steps)}});
+}
+
 TEST(StudioRooms, ARoomOfTiledIsCopiedAndTheCopyIsPlayed) {
     auto on = copy_of("chandlery", "packs/examples/small-rooms");
     const auto before = everything_in(on.pack.dir());

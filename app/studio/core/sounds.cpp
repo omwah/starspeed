@@ -287,9 +287,9 @@ std::map<std::string, pack_sound> sounds_of(studio_session& on, const held_game&
     std::set<std::string> named; // (those a conversation of no species belongs to)
     if (const auto talks = talk::entries(on.pack))
         for (const auto& one : *talks) {
-            if (one.of.empty())
+            if (one.keys.contains("species"))
                 talking.insert(one.species);
-            else
+            else if (!one.of.empty())
                 named.insert(one.of);
         }
     for (const auto& whose : named) {
