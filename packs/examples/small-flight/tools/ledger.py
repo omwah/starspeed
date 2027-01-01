@@ -55,6 +55,8 @@ RULES = [
     ("models/dart.glb", "tools/models.py", "python3 tools/models.py", ["tools/kenney/craft_racer.glb"], "CC0-1.0"),
     ("models/missile.glb", "tools/models.py", "python3 tools/models.py", ["tools/kenney/ammo_rocketModern.glb"], "CC0-1.0"),
     ("models/buoy.glb", "tools/models.py", "python3 tools/models.py", ["tools/kenney/buoy.glb"], "CC0-1.0"),
+    ("models/depot.glb", "tools/models.py", "python3 tools/models.py", ["tools/kenney/satelliteDish_detailed.glb"],
+     "CC0-1.0"),
     ("models/*", "tools/models.py", "python3 tools/models.py", [], "CC0-1.0"),
     ("textures/*.png", "tools/textures.py", "python3 tools/textures.py", [], "CC0-1.0"),
     ("content/hit_boxes.json", "tools/models.py", "python3 tools/models.py", [], "CC0-1.0"),

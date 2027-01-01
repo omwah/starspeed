@@ -233,6 +233,7 @@ licence = "CC0-1.0"
 path = "models/depot.glb"
 generator = "tools/models.py"
 command = "python3 tools/models.py"
+inputs = ["tools/kenney/satelliteDish_detailed.glb"]
 sha256 = "f7d3484b87f9a60c300528a7271010f9988e254727ee4dea400b09de78df5468"
 licence = "CC0-1.0"
 
@@ -664,7 +665,7 @@ licence = "CC0-1.0"
 [[file]]
 path = "tools/ledger.py"
 generator = "hand-written"
-sha256 = "7ce06059c3f9c449481a96e7185f750dfa519a9a42457835f697c6d5973606ad"
+sha256 = "5ac4c4ca63168ec0dd85fc0daa6118e76f7306475a0f77d0c4bf202e59b67e9f"
 licence = "CC0-1.0"
 
 [[file]]
