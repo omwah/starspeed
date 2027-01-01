@@ -35,10 +35,15 @@ struct command {
 core::result<std::string> text_of(const project& pack, const std::string& path);
 
 /// Holds the change of the files of `after` (path, text) as one step of `command`, and says which
-/// files it changed. `made_from` is as `project::stage` takes it.
+/// files it changed. The checksums that the pack's ledgers have of them are brought up to date in
+/// the same step, and `says` tells of it. `made_from` is as `project::stage` takes it.
 core::result<nlohmann::ordered_json> hold(studio_session& on, const std::string& command,
                                           std::vector<std::pair<std::string, std::string>> after,
                                           const project::texts_before& made_from = {});
+
+/// Holds `change` as `hold` does, without asking whether scripts still name what it takes away.
+core::result<nlohmann::ordered_json> hold_step(studio_session& on, step change,
+                                               const project::texts_before& made_from = {});
 
 /// Adds the commands of timelines (timeline_commands.cpp).
 void add_timeline_commands(std::vector<command>& all);

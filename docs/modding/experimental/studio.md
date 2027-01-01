@@ -799,10 +799,11 @@ name's was, so the tool must do the same.
 
 ### Checksums of files
 
-A pack may keep a checksum (`sha256`) of its files in `ASSETS.toml`, or in `.toml` files in a folder `ledger/`. A change
-to the pack's data brings the checksums of the changed files up to date there, and the answer says so. One that was wrong
-before the change is left as it is, and the answer names it. Changes to rooms, and those of the
-`talk.` commands, do not do this. A file new to the pack is not added there.
+A pack may keep a checksum (`sha256`) of its files in `ASSETS.toml`, or in `.toml` files in a folder `ledger/`. Every
+change the studio makes brings the checksums of the changed files up to date there, as part of the same step, and the
+answer says so. One that was wrong before the change is left as it is, and the answer names it. Where
+[a tool writes the ledger](#files-that-a-tool-writes), the studio leaves it to that tool, and the answer says which to
+run. A file new to the pack is not added there.
 
 A tool that writes `layouts/trade.json` can also say where it reads what the page has for each item:
 
@@ -1107,7 +1108,10 @@ names cannot be removed until that step is taken out. Nothing happens yet when s
 The studio keeps a room's steps and triggers in `scripts/studio/room_<name>.lua`: plain Lua, with the same held as
 data in its second line. Where a script a person wrote registers the room, the studio's script adds to it with
 [`room_add`](rooms.md#registering-a-room): it can answer clicks on things that script does not answer (where both
-do, the person's script wins), and it cannot declare talks.
+do, the person's script wins), and it cannot declare talks. A room may also be registered by a function that is given
+its name, for example `local function shop(name) ss.room(name, ...) end`. To find such a room the studio loads the
+game's own scripts as the game does. Where they do not load, it cannot tell, so it writes no script for the room and
+says what is wrong with them.
 
 **Set files made by something else.** A set file with `made_by` (a generator writes it) or with a Tiled map beside it
 (`rooms/<name>.tmj`) would be written over, so the studio does not change it as it stands. New objects for such a

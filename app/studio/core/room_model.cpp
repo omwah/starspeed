@@ -1,6 +1,7 @@
 #include "studio/core/room_model.h"
 
 #include "games/wide/room/room_base.h"
+#include "studio/core/held_game.h"
 #include "studio/core/json_edit.h"
 #include "studio/core/strings.h"
 
@@ -169,6 +170,46 @@ bool registers(const std::string& text, const std::string& name) {
     return false;
 }
 
+/// Whether `text` has the word `name`, with no letter, digit or `_` beside it.
+bool has_word(const std::string& text, const std::string& name) {
+    const auto part_of_word = [](char c) {
+        return std::isalnum(static_cast<unsigned char>(c)) || c == '_';
+    };
+    for (auto at = text.find(name); at != std::string::npos; at = text.find(name, at + 1)) {
+        const auto end = at + name.size();
+        if ((at == 0 || !part_of_word(text[at - 1])) &&
+            (end == text.size() || !part_of_word(text[end])))
+            return true;
+    }
+    return false;
+}
+
+/// Puts the scripts of `written` (path, text) that answer for the room `name`, which a function
+/// registers, into `out`: those that name it, the one that most looks to register it first.
+void find_hands(const std::vector<std::pair<std::string, std::string>>& written,
+                const std::string& name, room_scripts_of& out) {
+    int best = -1;
+    for (const auto& [path, text] : written) {
+        if (!has_word(text, name))
+            continue;
+        out.hands.push_back(path);
+        const bool quoted = text.find("\"" + name + "\"") != std::string::npos ||
+                            text.find("'" + name + "'") != std::string::npos;
+        const int fits = (quoted ? 2 : 0) + (has_word(text, "room") ? 1 : 0);
+        if (fits > best) {
+            best = fits;
+            out.hand = path;
+        }
+    }
+    // (A name the script puts together is in none of them.)
+    if (out.hands.empty())
+        for (const auto& [path, text] : written)
+            if (has_word(text, "room"))
+                out.hands.push_back(path);
+    if (out.hand.empty() && !out.hands.empty())
+        out.hand = out.hands.front();
+}
+
 } // namespace
 
 std::string room_script_path(const std::string& name) {
@@ -206,6 +247,7 @@ core::result<room_scripts_of> scripts_of_room(const project& pack, const std::st
     room_scripts_of out;
     out.data = json::object();
     const std::string own = room_script_path(name);
+    std::vector<std::pair<std::string, std::string>> written; // (by a person)
     for (const auto& path : pack.files()) {
         if (!path.ends_with(".lua"))
             continue;
@@ -236,7 +278,20 @@ core::result<room_scripts_of> scripts_of_room(const project& pack, const std::st
             out.data = std::move(*data);
         } else if (out.hand.empty() && registers(**text, name)) {
             out.hand = path;
+            out.hands = {path};
+        } else if (!path.starts_with("scripts/studio/")) {
+            written.emplace_back(path, **text);
         }
+    }
+    // (A function may be given the name and register the room, which only the game can tell.)
+    if (out.hand.empty() && std::ranges::any_of(written, [](const auto& one) {
+            return has_word(one.second, "room");
+        })) {
+        const auto registered = rooms_registered(pack);
+        if (!registered)
+            out.unsure = registered.error().message;
+        else if (std::ranges::count(*registered, name))
+            find_hands(written, name, out);
     }
     return out;
 }

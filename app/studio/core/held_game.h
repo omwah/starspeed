@@ -58,6 +58,11 @@ core::result<held_game> read_held_game(const project& pack,
 /// `read_held_game`, with an error a person is to read.
 core::result<held_game> read_game(const project& pack);
 
+/// The rooms that the scripts of `pack` and of its bundled mods register, by name, as the game
+/// finds them: also one registered by a function that is given its name. The studio's own scripts
+/// are left out. An error where the game or its scripts cannot be loaded, which then tell nothing.
+core::result<std::vector<std::string>> rooms_registered(const project& pack);
+
 /// Whether the game has its values of `file` (`prices.json`) from the program, as the pack has no
 /// such file.
 bool from_program(const held_game& game, const std::string& file);

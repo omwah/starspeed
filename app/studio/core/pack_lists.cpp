@@ -1,9 +1,12 @@
 #include "studio/core/pack_lists.h"
 
+#include "core/sha256.h"
 #include "studio/core/json_edit.h"
 #include "studio/core/made_files.h"
+#include "studio/core/strings.h"
 
 #include <algorithm>
+#include <cstdint>
 #include <nlohmann/json.hpp>
 
 namespace starspeed::studio {
@@ -104,6 +107,53 @@ std::string with_checksum(std::string text, std::string_view file, std::string_v
     if (const auto at = checksum_place(text, file))
         text.replace(at->at, at->size, checksum);
     return text;
+}
+
+core::result<ledger_changes> ledgers_after(const project& pack,
+                                           const std::vector<file_change>& changes) {
+    const auto sum = [](const std::string& text) {
+        return core::sha256_hex(
+            core::byte_view(reinterpret_cast<const std::uint8_t*>(text.data()), text.size()));
+    };
+    ledger_changes out;
+    for (const auto& ledger : pack.files()) {
+        if (!is_ledger(ledger) ||
+            std::ranges::any_of(changes, [&](const auto& one) { return one.path == ledger; }))
+            continue;
+        const auto held = pack.read(ledger);
+        if (!held)
+            return std::unexpected(held.error());
+        if (!*held)
+            continue;
+        std::string made = **held;
+        std::vector<std::string> says;
+        for (const auto& one : changes) {
+            const auto listed = checksum_in(made, one.path);
+            if (!listed || !one.after || one.before == one.after)
+                continue;
+            // (One that was not the file's before the change either is for a person to look at.)
+            if (!one.before || *listed != sum(*one.before)) {
+                out.says.push_back(
+                    tr("data_edit.has_checksum_wrong_before_change", {ledger, one.path}));
+                continue;
+            }
+            made = with_checksum(std::move(made), one.path, sum(*one.after));
+            says.push_back(tr("data_edit.checksum_brought_up_date", {one.path, ledger}));
+        }
+        if (made == **held)
+            continue;
+        const auto makers = makers_of(pack);
+        if (!makers)
+            return std::unexpected(makers.error());
+        if (written_by_a_tool(*makers, ledger, **held, made)) {
+            out.says.push_back(tr("pack_lists.ledger_written_by_tool",
+                                  {ledger, tool_that_writes(*makers, ledger, "")}));
+            continue;
+        }
+        out.says.insert(out.says.end(), says.begin(), says.end());
+        out.ledgers.push_back({ledger, **held, std::move(made)});
+    }
+    return out;
 }
 
 bool only_checksums_differ(std::string_view before, std::string_view after) {

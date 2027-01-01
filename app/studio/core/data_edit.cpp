@@ -1,7 +1,6 @@
 #include "studio/core/data_edit.h"
 
 #include "core/bytes.h"
-#include "core/sha256.h"
 #include "studio/core/feel_facts.h"
 #include "studio/core/file_words.h"
 #include "studio/core/game_words.h"
@@ -329,33 +328,20 @@ std::vector<std::string> data_edit::tools_to_run(const std::vector<maker>& maker
 }
 
 core::result<void> data_edit::bring_ledgers_up_to_date() {
-    const auto sum = [](const std::string& text) {
-        return core::sha256_hex(
-            core::byte_view(reinterpret_cast<const std::uint8_t*>(text.data()), text.size()));
-    };
-    const auto changed = texts_;
-    for (const auto& ledger : on_.pack.files()) {
-        if (!is_ledger(ledger))
-            continue;
-        const auto held = text(ledger);
-        if (!held)
-            return std::unexpected(held.error());
-        std::string made = *held;
-        for (const auto& [file, now] : changed) {
-            const auto read = read_.find(file);
-            const auto listed = checksum_in(made, file);
-            if (!listed || (read != read_.end() && read->second == now))
-                continue;
-            // (One that was not the file's before the change either is for a person to look at.)
-            if (read == read_.end() || *listed != sum(read->second)) {
-                say(tr("data_edit.has_checksum_wrong_before_change", {ledger, file}));
-                continue;
-            }
-            made = with_checksum(std::move(made), file, sum(now));
-            say(tr("data_edit.checksum_brought_up_date", {file, ledger}));
-        }
-        if (made != *held)
-            texts_[ledger] = std::move(made);
+    std::vector<file_change> changes;
+    for (const auto& [file, now] : texts_) {
+        const auto read = read_.find(file);
+        changes.push_back(
+            {file, read == read_.end() ? std::nullopt : std::optional(read->second), now});
+    }
+    auto after = ledgers_after(on_.pack, changes);
+    if (!after)
+        return std::unexpected(after.error());
+    for (const auto& sentence : after->says)
+        say(sentence);
+    for (auto& ledger : after->ledgers) {
+        read_.emplace(ledger.path, std::move(*ledger.before));
+        texts_[ledger.path] = std::move(*ledger.after);
     }
     return {};
 }

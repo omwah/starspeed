@@ -118,6 +118,8 @@ result hold_room(studio_session& on, const std::string& command,
     if (!held)
         return held;
     more["changed"] = (*held)["changed"];
+    if (held->contains("says"))
+        more["says"] = (*held)["says"];
     return more;
 }
 
@@ -127,6 +129,8 @@ core::result<std::pair<std::string, std::string>> script_of(const room_view& roo
     const std::string path = room_script_path(room.name);
     if (room.scripts.studio && *room.scripts.studio != script_owner::studio)
         return refuse(tr("room.studio_did_not_change_because", {path}));
+    if (!room.scripts.unsure.empty())
+        return refuse(tr("room.cannot_tell_who_registers", {path, room.name, room.scripts.unsure}));
     return std::pair{path,
                      room_script(room.name, data, room.added(), actor_ids(room), has_player(room))};
 }
@@ -334,13 +338,13 @@ result remove_thing(studio_session& on, const std::string& command, const room_v
     }
     if (room.made_by)
         return refuse(not_the_studios(room));
-    if (!room.scripts.hand.empty()) {
-        const auto script = on.pack.read(room.scripts.hand);
+    for (const auto& hand : room.scripts.hands) {
+        const auto script = on.pack.read(hand);
         if (!script)
             return std::unexpected(script.error());
         if (*script && ((*script)->find("\"" + id + "\"") != std::string::npos ||
                         (*script)->find("'" + id + "'") != std::string::npos))
-            return refuse(tr("room.not_removed_because_names_would", {id, room.scripts.hand}));
+            return refuse(tr("room.not_removed_because_names_would", {id, hand}));
     }
     auto made = json_remove(room.text, in + "/" + id);
     if (!made)
@@ -640,11 +644,11 @@ merge_plan plan_merge(const json& base, const json& mine, const json& now) {
 
 result info(const project& pack, const room_view& room) {
     std::string hand;
-    if (!room.scripts.hand.empty()) {
-        const auto text = pack.read(room.scripts.hand);
+    for (const auto& path : room.scripts.hands) {
+        const auto text = pack.read(path);
         if (!text)
             return std::unexpected(text.error());
-        hand = text->value_or(std::string());
+        hand += text->value_or(std::string()) + "\n";
     }
     const json clicks = room.scripts.data.value("clicks", json::object());
     json things = json::array(), problems = json::array();
@@ -652,7 +656,10 @@ result info(const project& pack, const room_view& room) {
     if (changed)
         problems.push_back(
             tr("room.changed_hand_studio_only_reads", {room_script_path(room.name)}));
-    if (room.scripts.hand.empty() && !room.scripts.studio)
+    if (!room.scripts.unsure.empty())
+        problems.push_back(tr("room.cannot_tell_who_registers",
+                              {room_script_path(room.name), room.name, room.scripts.unsure}));
+    else if (room.scripts.hand.empty() && !room.scripts.studio)
         problems.push_back(tr("room.no_script_registers_room_game"));
     const auto reach = [&](const json& at, const std::string& who) {
         if (at.is_array() && at.size() == 2 &&
@@ -744,6 +751,9 @@ core::result<void> free_name(const project& pack, const std::string& to) {
         return std::unexpected(scripts.error());
     if (!scripts->hand.empty())
         return refuse(tr("room.already_registers_room_named_choose", {scripts->hand, to}));
+    if (!scripts->unsure.empty())
+        return refuse(
+            tr("room.cannot_tell_who_registers", {room_script_path(to), to, scripts->unsure}));
     return {};
 }
 

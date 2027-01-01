@@ -1,5 +1,6 @@
 #include "studio/core/talk_commands.h"
 
+#include "studio/core/command_table.h"
 #include "studio/core/commands.h"
 #include "studio/core/strings.h"
 #include "studio/core/talk.h"
@@ -53,20 +54,17 @@ result hold(studio_session& on, const std::string& command, const conversation& 
     if (!made)
         return std::unexpected(made.error());
     step change{command, on.author, {}};
-    json changed = json::array();
     if (made->words != talk.words_text) {
         change.changes.push_back({talk.at.words_file, std::nullopt, std::move(made->words)});
-        changed.push_back(talk.at.words_file);
     }
     if (made->graph != talk.graph_text) {
         change.changes.push_back({talk.at.graph_file, std::nullopt, std::move(made->graph)});
-        changed.push_back(talk.at.graph_file);
     }
-    if (!change.changes.empty())
-        if (auto ok = on.pack.stage(std::move(change)); !ok)
-            return std::unexpected(ok.error());
+    const auto held = hold_step(on, std::move(change));
+    if (!held)
+        return held;
     json out = std::move(made->note);
-    out["changed"] = changed;
+    out.update(*held);
     return out;
 }
 

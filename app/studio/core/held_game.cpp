@@ -4,6 +4,7 @@
 #include "games/builtin_modules.h"
 #include "games/common/campaign/save_description.h"
 #include "games/common/campaign/travel.h"
+#include "games/common/hooks/room_scripts.h"
 #include "games/common/old_names.h"
 #include "games/wide/pack/pack_content.h"
 #include "games/wide/pack/pack_game.h"
@@ -160,9 +161,11 @@ std::vector<std::pair<int, int>> held_game::leg_lengths(int number, int distance
 
 namespace {
 
-core::result<held_game> read_game_of(const project& pack,
+/// The pack's game with its modules and scripts loaded (but for the studio's own scripts, without
+/// `studio_scripts`), before its content is read.
+core::result<held_game> load_game_of(const project& pack,
                                      const std::map<std::string, std::string>& with,
-                                     std::vector<vfs::file_read>& asked) {
+                                     std::vector<vfs::file_read>& asked, bool studio_scripts) {
     held_game out;
     out.files = std::make_unique<vfs::vfs>();
     out.texts = std::make_shared<std::map<std::string, std::string>>();
@@ -181,6 +184,13 @@ core::result<held_game> read_game_of(const project& pack,
     auto script = gp::own_script_mod(pack.dir(), *manifest);
     if (!script)
         return std::unexpected(script.error());
+    if (!studio_scripts && script->has_value()) {
+        auto& own = (*script)->manifest;
+        std::erase_if(own.then_required,
+                      [](const std::string& name) { return name.starts_with("scripts.studio."); });
+        if (own.entry.empty() && own.then_required.empty())
+            script->reset();
+    }
     const auto dirs = gp::bundled_mod_dirs(pack.dir(), *manifest);
     if (!dirs)
         return std::unexpected(dirs.error());
@@ -213,7 +223,17 @@ core::result<held_game> read_game_of(const project& pack,
             return std::unexpected(ok.error());
     if (auto ok = out.host->load_modules(games::builtin_modules(), mods); !ok)
         return std::unexpected(ok.error());
+    return out;
+}
 
+core::result<held_game> read_game_of(const project& pack,
+                                     const std::map<std::string, std::string>& with,
+                                     std::vector<vfs::file_read>& asked) {
+    auto loaded = load_game_of(pack, with, asked, true);
+    if (!loaded)
+        return loaded;
+    held_game out = std::move(*loaded);
+    const auto& data = out.host->data();
     auto content = gp::read_pack_content(*out.files, data.items, data.ship_layout,
                                          data.fight_shape.launch_types.size());
     if (!content)
@@ -267,6 +287,21 @@ core::result<held_game> read_game(const project& pack) {
         return core::fail(core::errc::invalid,
                           tr("held_game.game_cannot_read_pack", {game.error().message}));
     return game;
+}
+
+core::result<std::vector<std::string>> rooms_registered(const project& pack) {
+    std::vector<vfs::file_read> asked;
+    const auto game = load_game_of(pack, {}, asked, false);
+    if (!game)
+        return std::unexpected(game.error());
+    game->files->log_reads(nullptr);
+    if (const auto& skipped = game->host->skipped(); !skipped.empty())
+        return core::fail(core::errc::unsupported,
+                          tr("held_game.scripts_not_run", {skipped.front()}));
+    auto& services = game->host->services();
+    if (!services.has<games::hooks::room_scripts>())
+        return std::vector<std::string>{};
+    return ext::service_ref<games::hooks::room_scripts>(services)->names();
 }
 
 bool from_program(const held_game& game, const std::string& file) {

@@ -15,6 +15,7 @@
 #include <optional>
 #include <string>
 #include <string_view>
+#include <vector>
 
 namespace starspeed::studio {
 
@@ -32,8 +33,16 @@ std::string why_not_the_studios(const std::string& path, const std::string& made
 
 /// Who registers a room, and what the studio keeps for it.
 struct room_scripts_of {
-    /// A script a person wrote that registers the room (empty: none).
+    /// A script a person wrote that registers the room (empty: none). Where a function that is
+    /// given the name registers it, that is the script that names the room in its call, as far as
+    /// can be told.
     std::string hand;
+    /// Every script a person wrote that may answer for the room's things: `hand`, and where a
+    /// function registers the room, the others that name it.
+    std::vector<std::string> hands;
+    /// Why it cannot be told whether a person's script registers the room, as the game's scripts do
+    /// not load (empty: it can).
+    std::string unsure;
     /// Whose the studio's script is, where it is there.
     std::optional<script_owner> studio;
     /// What it holds (an empty data block where it is not there or was changed by hand).

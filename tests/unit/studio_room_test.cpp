@@ -2,9 +2,12 @@
 // room, and that the game plays what it wrote.
 
 #include "content/content.h"
+#include "core/sha256.h"
 #include "formats/modern/png.h"
 #include "studio/core/commands.h"
+#include "studio/core/held_game.h"
 #include "studio/core/ownership.h"
+#include "studio/core/pack_lists.h"
 #include "studio/core/room_model.h"
 #include "temp_root.h"
 #include "wide/formats/png_read.h"
@@ -20,6 +23,8 @@
 #include <nlohmann/json.hpp>
 #include <span>
 #include <string>
+#include <utility>
+#include <vector>
 
 namespace {
 
@@ -161,6 +166,102 @@ TEST(StudioRooms, ARoomIsMadeOnAPictureInFullColourAndShownInItsColours) {
     EXPECT_GT(same, 640u * 360 * 95 / 100);
 }
 
+/// A copy of small-trade whose script registers its rooms through a function that is given the
+/// name.
+studio::studio_session registered_by_a_function(const std::string& name) {
+    auto on = copy_of(name, "packs/examples/small-trade");
+    const auto path = on.pack.dir() / "scripts/wheel.lua";
+    auto script = slurp(path);
+    const std::string call = "ss.room(\"lamp_wheel\", ";
+    const auto at = script.find(call);
+    EXPECT_NE(at, std::string::npos);
+    script.replace(at, call.size(),
+                   "local function open_up(name, ...)\n  ss.room(name, ...)\nend\n"
+                   "open_up(\"annex\", { set = false }, function(r) end)\n"
+                   "open_up(\"lamp_wheel\", ");
+    std::ofstream(path, std::ios::binary) << script;
+    return on;
+}
+
+TEST(StudioRooms, ARoomThatAFunctionRegistersIsAddedToAndNotRegisteredAgain) {
+    auto on = registered_by_a_function("by_function");
+    const auto info = run(on, "room.info", {{"room", "lamp_wheel"}});
+    EXPECT_EQ(info["script"]["hand"], "scripts/wheel.lua");
+    EXPECT_NE(refused(on, "room.new", {{"room", "annex"}, {"backdrop", "none"}})
+                  .find("already registers"),
+              std::string::npos);
+    // (Also where a script of the studio's is there that registers it a second time, which keeps
+    // the game's own script from loading.)
+    const auto own = on.pack.dir() / studio::room_script_path("lamp_wheel");
+    fs::create_directories(own.parent_path());
+    std::ofstream(own, std::ios::binary)
+        << studio::room_script("lamp_wheel", json::object(), false, {}, false);
+    EXPECT_FALSE(studio::read_game(on.pack));
+    run(on, "room.click", {{"room", "lamp_wheel"}, {"id", "wheel"}, {"steps", words("It turns.")}});
+    run(on, "save", json::object());
+    EXPECT_NE(slurp(own).find("ss.room_add(\"lamp_wheel\""), std::string::npos) << slurp(own);
+    const auto game = studio::read_game(on.pack);
+    EXPECT_TRUE(game) << game.error().message;
+}
+
+TEST(StudioRooms, NoScriptIsWrittenWhereItCannotBeToldWhoRegistersTheRoom) {
+    auto on = registered_by_a_function("unsure");
+    std::ofstream(on.pack.dir() / "scripts/wheel.lua", std::ios::binary | std::ios::app)
+        << "\nerror(\"the lamp is out\")\n";
+    const auto why = refused(
+        on, "room.click", {{"room", "lamp_wheel"}, {"id", "wheel"}, {"steps", words("It turns.")}});
+    EXPECT_NE(why.find("the lamp is out"), std::string::npos) << why;
+    EXPECT_FALSE(on.pack.unsaved());
+}
+
+std::string sum_of(const std::string& text) {
+    return starspeed::core::sha256_hex(starspeed::core::byte_view(
+        reinterpret_cast<const std::uint8_t*>(text.data()), text.size()));
+}
+
+TEST(StudioRooms, AChangeOfARoomOrATalkBringsTheLedgersChecksumsUpToDate) {
+    auto on = copy_of("ledger", "packs/examples/small-trade");
+    const auto dir = on.pack.dir();
+    const auto list = [&](const std::vector<std::pair<std::string, std::string>>& files) {
+        std::ofstream out(dir / "ASSETS.toml", std::ios::binary);
+        for (const auto& [path, sum] : files)
+            out << "[[file]]\npath = \"" << path << "\"\nsha256 = \"" << sum << "\"\n\n";
+    };
+    const std::string room = "rooms/lamp_wheel.json", talk = "words/quayfolk.json";
+    list({{room, sum_of(slurp(dir / room))}, {talk, sum_of(slurp(dir / talk))}});
+    const auto before = everything_in(dir);
+    const json outline{{"room", "lamp_wheel"}, {"values", {{"outline", false}}}};
+    const json line{{"talk", "quayfolk"}, {"state", "first"}, {"text", "Mind the step."}};
+
+    auto done = run(on, "room.set", outline);
+    EXPECT_NE(done["says"].dump().find("The checksum of " + room), std::string::npos) << done;
+    done = run(on, "talk.set_words", line);
+    EXPECT_NE(done["says"].dump().find("The checksum of " + talk), std::string::npos) << done;
+    run(on, "save", json::object());
+    const auto ledger = slurp(dir / "ASSETS.toml");
+    for (const auto& file : {room, talk}) {
+        EXPECT_NE(slurp(dir / file), before.at(file)) << file;
+        EXPECT_EQ(studio::checksum_in(ledger, file), sum_of(slurp(dir / file))) << file;
+    }
+    run(on, "undo", json::object());
+    run(on, "undo", json::object());
+    EXPECT_EQ(everything_in(dir), before);
+
+    // One that was wrong before is left and told of, and a ledger that a tool writes is the tool's.
+    list({{room, std::string(64, '0')}});
+    done = run(on, "room.set", outline);
+    EXPECT_NE(done["says"].dump().find("wrong before this change"), std::string::npos) << done;
+    EXPECT_EQ(done["changed"], json::array({room}));
+    run(on, "discard", json::object());
+    list({{room, sum_of(slurp(dir / room))}});
+    fs::create_directories(dir / "tools");
+    std::ofstream(dir / "tools/made_files.json", std::ios::binary)
+        << R"({"tools": [{"run": "python3 tools/list.py", "writes": ["ASSETS.toml"], "reads": []}]})";
+    done = run(on, "room.set", outline);
+    EXPECT_NE(done["says"].dump().find("python3 tools/list.py"), std::string::npos) << done;
+    EXPECT_EQ(done["changed"], json::array({room}));
+}
+
 TEST(StudioRooms, AStudioScriptThatIsNoRoomsIsNotWrittenOver) {
     auto on = copy_of("no_data", "packs/examples/small-rooms");
     const fs::path script = on.pack.dir() / "scripts/studio/room_chandlery.lua";
@@ -212,7 +313,7 @@ TEST(StudioRooms, TwoFirstTriggersBothHappenAndWhatStepsNameIsNotRemoved) {
 TEST(StudioRooms, ARoomOfTiledIsCopiedAndTheCopyIsPlayed) {
     auto on = copy_of("chandlery", "packs/examples/small-rooms");
     const auto before = everything_in(on.pack.dir());
-    refused(on, "room.set", {{"room", "chandlery"}, {"values", {{"outline", false}}}});
+    refused(on, "room.set", {{"room", "lamp_wheel"}, {"values", {{"outline", false}}}});
     run(on, "room.copy", {{"room", "chandlery"}, {"to", "back_shop"}});
     run(on, "room.set_thing", json::parse(R"({"room": "back_shop", "id": "crate",
         "values": {"name": "A crate", "area": {"box": [120, 260, 40, 30]}}})"));

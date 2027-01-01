@@ -10,6 +10,7 @@
 #include "studio/core/json_edit.h"
 #include "studio/core/looks.h"
 #include "studio/core/ownership.h"
+#include "studio/core/pack_lists.h"
 #include "studio/core/preview.h"
 #include "studio/core/scratch.h"
 #include "studio/core/sounds.h"
@@ -252,6 +253,29 @@ core::result<void> keeps_names(const project& pack, const file_change& file, con
 
 } // namespace
 
+result hold_step(studio_session& on, step change, const project::texts_before& made_from) {
+    for (auto& file : change.changes) {
+        auto before = on.pack.read(file.path);
+        if (!before)
+            return std::unexpected(before.error());
+        file.before = std::move(*before);
+    }
+    auto lists = ledgers_after(on.pack, change.changes);
+    if (!lists)
+        return std::unexpected(lists.error());
+    std::ranges::move(lists->ledgers, std::back_inserter(change.changes));
+    json changed = json::array();
+    for (const auto& file : change.changes)
+        if (file.before != file.after)
+            changed.push_back(file.path);
+    if (auto ok = on.pack.stage(std::move(change), made_from); !ok)
+        return std::unexpected(ok.error());
+    json out{{"changed", changed}};
+    if (!lists->says.empty())
+        out["says"] = lists->says;
+    return out;
+}
+
 result hold(studio_session& on, const std::string& command,
             std::vector<std::pair<std::string, std::string>> after,
             const project::texts_before& made_from) {
@@ -261,17 +285,7 @@ result hold(studio_session& on, const std::string& command,
     for (const auto& file : change.changes)
         if (auto ok = keeps_names(on.pack, file, change); !ok)
             return std::unexpected(ok.error());
-    json changed = json::array();
-    for (const auto& file : change.changes) {
-        const auto before = on.pack.read(file.path);
-        if (!before)
-            return std::unexpected(before.error());
-        if (*before != file.after)
-            changed.push_back(file.path);
-    }
-    if (auto ok = on.pack.stage(std::move(change), made_from); !ok)
-        return std::unexpected(ok.error());
-    return json{{"changed", changed}};
+    return hold_step(on, std::move(change), made_from);
 }
 
 namespace {
