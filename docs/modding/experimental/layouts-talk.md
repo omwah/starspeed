@@ -158,7 +158,7 @@ clear.
 
 A conversation's index (`dialog/<name>.json`, named by `[program] conversations` of `game.toml`) gives each entry
 `pan`, the name of the species' scene (`scenes/2d/<name>.json`, kind `speaker`, or kind `sprite` for a
-[speaker that is a sprite](sprites.md), drawn over the terrain), and may give `terrain`, the name of a
+[speaker that is a sprite](sprites.md) or a [3D model](sprites.md#a-speaker-that-is-a-3d-model), drawn over the terrain), and may give `terrain`, the name of a
 terrain scene (`scenes/2d/<name>.json`, kind `terrain`) with `terrain_number` (default 1), the number the layout's
 `terrains` turn colours under. A terrain scene is `{"kind": "terrain", "picture": "<file>.png", ...}`: a
 picture [in full colour](#a-terrain-in-full-colour) or a palette picture on [the game's palette](packs.md#the-games-palette), the size the scene is drawn at (the game draws it whole, at its own size, from the layout's `scene` corner, and cuts off what lies past the page's space; `starspeed-pack check` warns of a picture that is larger than the page's space there or is not the `size` note's); `sprites` gives [what moves in it](#what-moves-in-a-terrain); the other keys (`system`, `space`, `size`, `at`, `turns`) are
@@ -185,7 +185,8 @@ neither has a built-in set. The speaker's palette then sets the layout's first `
 give fewer than 256 where the words' colours are to stay the game's.
 A picture made of 256 colours alone shows the nearest colour of that palette for each pixel; it is worked out by the game.
 
-A speaker of either kind is drawn over it: a [sprite](sprites.md), which may be in full colour too, or a flip-book
+A speaker of any kind is drawn over it: a [sprite](sprites.md), which may be in full colour too, a
+[3D model](sprites.md#a-speaker-that-is-a-3d-model), or a flip-book
 (`kind: "speaker"`), whose frames may be [in full colour](ship-content.md#scenes2dnamejson-a-flip-book-scene) as well.
 
 The colours of such a terrain do not turn (the layout's `terrains`): what moves in it is a sprite.

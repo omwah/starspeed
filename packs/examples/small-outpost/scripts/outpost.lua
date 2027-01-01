@@ -129,7 +129,10 @@ end)
 
 -- The bay: the same kind of room, whose people are the 3D models themselves (rooms/bay.json names a model of
 -- models/ships.json where the hangar names a sprite), so they turn to any side, and have faces and hands.
-ss.room("bay", function(r)
+-- The officer's words are a conversation (dialog/officer.json), which says the look each of them is said with. The room
+-- shows it over the officer. On a page of its own (`starspeed --talk officer`) the speaker is the same model, near by:
+-- scenes/2d/officer.json.
+ss.room("bay", { talks = { officer = { by = "officer", talk = "officer" } } }, function(r)
   local crew, mate, hammer = r.object("crew"), r.object("mate"), r.object("hammer")
   local officer, door = r.object("officer"), r.object("door")
   local screen, crates = r.object("screen"), r.object("crates")
@@ -145,11 +148,7 @@ ss.room("bay", function(r)
 
   function officer:on_click()
     self:turn(-60)
-    self:express("happy", { ticks = 20, ease = "in_out" })
-    r.say({ by = self, text = "Good morning! All doors are shut, and the coffee is hot." })
-    self:express("worried", { ticks = 15, ease = "in_out" })
-    r.say({ by = self, text = "Could you stop that hammering, though?" })
-    self:express(false, { ticks = 30 })
+    r.talk("officer")
     self:turn(20)
   end
 

@@ -206,14 +206,9 @@ public:
             }
         }
         if (const auto at = doc.find("light"); at != doc.end()) {
-            auto& l = out.light;
             if (!at->is_object())
                 return in_.fail("", core::tr("room_set.light_must_be"));
-            return in_.keys(*at, {"round", "up", "strength", "everywhere"}, "light") &&
-                   in_.number(*at, "round", -360, 360, l.round, "light") &&
-                   in_.number(*at, "up", -90, 90, l.up, "light") &&
-                   in_.number(*at, "strength", 0, 1000, l.strength, "light") &&
-                   in_.number(*at, "everywhere", 0, 100, l.everywhere, "light");
+            return read_light(in_, *at, out.light);
         }
         return true;
     }
@@ -615,6 +610,14 @@ bool silent_name(std::string_view name) {
 
 std::string set_path(std::string_view name) {
     return "rooms/" + std::string(name) + ".json";
+}
+
+bool read_light(sequence::json_reader& in, const json& value, figure_light& out) {
+    return in.keys(value, {"round", "up", "strength", "everywhere"}, "light") &&
+           in.number(value, "round", -360, 360, out.round, "light") &&
+           in.number(value, "up", -90, 90, out.up, "light") &&
+           in.number(value, "strength", 0, 1000, out.strength, "light") &&
+           in.number(value, "everywhere", 0, 100, out.everywhere, "light");
 }
 
 core::result<object_record> read_object(const json& in, const std::string& file,

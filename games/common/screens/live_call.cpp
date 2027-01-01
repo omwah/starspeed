@@ -231,6 +231,8 @@ live_call::step live_call::update(ui::screen_context& ctx) {
         if (page_ + 1 < pages()) {
             ++page_;
             page_ticks_ = 0;
+            if (auto* const conversation = talk())
+                conversation->caption_heard(page_);
         } else if (const auto* const conversation = talk();
                    conversation && conversation->only_goes_on()) {
             go_on_ = true;

@@ -1,0 +1,19 @@
+{
+  "bin": "words/officer.json",
+  "start": [{"state": "morning"}],
+  "states": {
+    "morning": {"node": 0, "expression": "happy", "continue": "ask"},
+    "ask": {
+      "node": 1,
+      "remember": true,
+      "list": [
+        {"text": 0, "target": "chest"},
+        {"text": 1, "target": "yard"}
+      ],
+      "choices": [{"target": "$end"}]
+    },
+    "chest": {"node": 2, "expression": "worried", "continue": "open"},
+    "open": {"node": 3, "expression": "surprised", "continue": "$previous"},
+    "yard": {"node": 4, "expression": "happy", "continue": "$previous"}
+  }
+}

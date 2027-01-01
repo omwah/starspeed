@@ -1222,17 +1222,71 @@ void conversation_screen::tell_state() const {
 
 // The sprite speaker takes a step at every tick of the game's clock; it says the words a node shows
 // as they come up.
-void conversation_screen::step_speaker() {
+void conversation_screen::step_speaker(const screen_context& ctx) {
     if (!speaker_view_)
         return;
-    if (std::exchange(speak_due_, false)) {
-        const int node = runner_.node();
-        if (runner_.current() && node >= 0 && static_cast<std::size_t>(node) < bin_->nodes.size())
-            // (The picture is of the one talked to, whose mouth does not move for another's words.)
-            if (runner_.speaker().empty())
-                speaker_view_->speak(spoken_letters(said(static_cast<std::size_t>(node))));
+    const int node = runner_.node();
+    const bool due = std::exchange(speak_due_, false);
+    // (The picture is of the one talked to, whose mouth does not move for another's words.)
+    if (runner_.current() && node >= 0 && static_cast<std::size_t>(node) < bin_->nodes.size() &&
+        runner_.speaker().empty()) {
+        const auto at = static_cast<std::size_t>(node);
+        if (!speaker_view_->live()) {
+            if (due)
+                speaker_view_->speak(spoken_letters(said(at)));
+        } else if (due) {
+            spoken_page_ = 0;
+            express_state();
+            speaker_view_->speak(page_words(ctx, at, 0));
+        } else if (const int page = shown_page(); page > spoken_page_) {
+            spoken_page_ = page;
+            speaker_view_->speak(page_words(ctx, at, page));
+        }
     }
     speaker_view_->step();
+}
+
+void conversation_screen::express_state() {
+    const auto look = runner_.expression();
+    if (!speaker_view_->express(look) && untold_looks_.insert(look).second)
+        std::fputs(
+            core::tr("screens.speaker_has_no_expression", {speaker_view_->speaker().sprite, look})
+                .c_str(),
+            stderr);
+}
+
+int conversation_screen::shown_page() const {
+    if (presenter_ && !scene_runs_)
+        return 0;
+    if (tr_ && scene_)
+        return tr_->layout.captions ? std::max(caption_page_, page_heard_) : 0;
+    return metrics_ ? words_.page() : 0;
+}
+
+std::string conversation_screen::page_words(const screen_context& ctx, std::size_t node, int page) {
+    const auto all = formats::unwrap_text(said(node));
+    std::vector<std::string> lines;
+    std::size_t a_page = 0;
+    if (presenter_ && !scene_runs_) {
+        return all;
+    } else if (tr_ && scene_) {
+        if (!tr_->layout.captions)
+            return all;
+        lines = caption_lines_;
+        a_page = lines_of_a_caption;
+    } else if (metrics_) {
+        const auto look = default_talk_page_for(*metrics_, ctx.renderer, ctx.font, answers_)
+                              .places.words_look(*metrics_, ctx.colors);
+        lines = ui::words_box::wrap(ctx.renderer, ctx.font, look, all);
+        a_page = static_cast<std::size_t>(ui::words_box::lines_a_page(look));
+    } else {
+        return all;
+    }
+    std::string out;
+    const auto first = static_cast<std::size_t>(page) * a_page;
+    for (std::size_t i = first; i < std::min(lines.size(), first + a_page); ++i)
+        out += (out.empty() ? "" : " ") + lines[i];
+    return out;
 }
 
 void conversation_screen::draw_scene_sprite(render::renderer& r, const ui::theme& colours,
@@ -1246,9 +1300,12 @@ void conversation_screen::draw_scene_sprite(render::renderer& r, const ui::theme
     }
     ui::install_ui_palette(r); // (the default page's colours are the toolkit's)
     ui::draw_frame(r, {}, area, colours.frame);
-    // (The speaker's scene fitted to the frame, in proportion, in the middle.)
-    const auto [space_w, space_h] = speaker_view_->space();
+    // (The speaker's scene fitted to the frame, in proportion, in the middle. One that sets itself
+    // into whatever it is drawn on has all of it.)
     const int room_w = std::max(1, area.w - 2), room_h = std::max(1, area.h - 2);
+    const auto& speaker = speaker_view_->speaker();
+    const auto [space_w, space_h] =
+        speaker.framed && speaker.space_w <= 0 ? std::pair{room_w, room_h} : speaker_view_->space();
     const bool by_width =
         static_cast<long long>(room_w) * space_h <= static_cast<long long>(room_h) * space_w;
     const sprite_scale scale =
@@ -1258,7 +1315,10 @@ void conversation_screen::draw_scene_sprite(render::renderer& r, const ui::theme
     inside.origin_x = area.x + 1 + (room_w - w) / 2;
     inside.origin_y = area.y + 1 + (room_h - h) / 2;
     inside.max_x = w - 1, inside.max_y = h - 1;
-    speaker_view_->draw(r, inside, 0, 0, scale);
+    speaker_stage stage;
+    stage.area = {0, 0, w, h};
+    stage.across = space_w;
+    speaker_view_->draw(r, inside, 0, 0, scale, &stage);
 }
 
 screen_action conversation_screen::update(screen_context& ctx) {
@@ -1274,7 +1334,7 @@ screen_action conversation_screen::update(screen_context& ctx) {
     if (std::exchange(untold_, false))
         tell_words();
     make_captions(ctx.renderer);
-    step_speaker();
+    step_speaker(ctx);
     for (auto& figure : terrain_figures_)
         figure.step();
     if (scene_ && (!presenter_ || scene_runs_)) {
@@ -1512,6 +1572,7 @@ void conversation_screen::present() {
         shown.by = runner_.speaker();
         shown.name = inserted(runner_.speaker_name());
         shown.goes_on = state->goes_on;
+        shown.expression = runner_.expression();
     }
     presenter_->show(shown);
 }

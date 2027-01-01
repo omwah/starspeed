@@ -51,7 +51,7 @@ add_library(starspeed_game_wide_scenes STATIC
     scene3d/scene3d_set.cpp scene3d/scene3d_track.cpp scene3d/scene3d_world.cpp
     scene3d/scene3d_camera.cpp scene3d/scene3d_director.cpp scene3d/scene3d_screen.cpp
     scene3d/scene3d_between.cpp scene3d/scene3d_emitters.cpp scene3d/scene3d_poses.cpp scene3d/scene3d_hold.cpp
-    room/room_base.cpp room/room_set.cpp room/room_director.cpp room/room_state.cpp room/walkable.cpp room/room_screen.cpp room/room_particles.cpp room/people_look.cpp room/window_glass.cpp room/full_colour.cpp room/words_font.cpp room/room_figure.cpp room/live_pictures.cpp)
+    room/room_base.cpp room/room_set.cpp room/room_director.cpp room/room_state.cpp room/walkable.cpp room/room_screen.cpp room/room_particles.cpp room/people_look.cpp room/window_glass.cpp room/full_colour.cpp room/words_font.cpp room/room_figure.cpp room/live_pictures.cpp room/live_speaker.cpp)
 add_library(starspeed::game_wide_scenes ALIAS starspeed_game_wide_scenes)
 target_include_directories(starspeed_game_wide_scenes PUBLIC ${PROJECT_SOURCE_DIR})
 target_link_libraries(starspeed_game_wide_scenes PUBLIC starspeed::game_screens starspeed::game_wide_view starspeed::game_wide_layouts starspeed::game_wide_present
@@ -63,7 +63,7 @@ add_library(starspeed_game_wide_pack STATIC pack/pack_content.cpp pack/pack_game
 add_library(starspeed::game_wide_pack ALIAS starspeed_game_wide_pack)
 target_include_directories(starspeed_game_wide_pack PUBLIC ${PROJECT_SOURCE_DIR})
 target_link_libraries(starspeed_game_wide_pack PUBLIC starspeed::game_campaign starspeed::game_campaign_text starspeed::game_wide_layouts starspeed::game_wide_present starspeed::wide_formats)
-target_link_libraries(starspeed_game_wide_pack PRIVATE nlohmann_json::nlohmann_json tomlplusplus::tomlplusplus)
+target_link_libraries(starspeed_game_wide_pack PRIVATE starspeed::game_wide_scenes nlohmann_json::nlohmann_json tomlplusplus::tomlplusplus)
 
 # What the wide side gives the campaign: the packs' 3D scenes and rooms (and the walk, which plays them).
 add_library(starspeed_game_wide_campaign STATIC campaign/campaign_scene3d.cpp campaign/campaign_room.cpp campaign/wide_campaign.cpp

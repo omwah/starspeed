@@ -411,6 +411,11 @@ core::result<void> parse_saying(const json& sj, conv_state& st) {
             return fail(errc::bad_format, core::tr("dialog.speaker_must_object_id", {st.id}));
         st.speaker = by->get<std::string>();
     }
+    if (const auto look = sj.find("expression"); look != sj.end()) {
+        if (!look->is_string() || look->get<std::string>().empty())
+            return fail(errc::bad_format, core::tr("dialog.expression_must_be_name", {st.id}));
+        st.expression = look->get<std::string>();
+    }
     const auto on = sj.find("goes_on");
     if (on == sj.end() || (on->is_boolean() && !on->get<bool>()))
         return {};
@@ -1015,6 +1020,12 @@ std::string conversation_runner::speaker() const {
     if (!current_ || current_->speaker.find('{') == std::string::npos)
         return current_ ? current_->speaker : std::string();
     return fill_names(current_->speaker, names_now());
+}
+
+std::string conversation_runner::expression() const {
+    if (!current_ || current_->expression.find('{') == std::string::npos)
+        return current_ ? current_->expression : std::string();
+    return fill_names(current_->expression, names_now());
 }
 
 std::string conversation_runner::speaker_name() const {

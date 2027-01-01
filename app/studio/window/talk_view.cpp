@@ -369,6 +369,99 @@ void talk_view::new_talk() {
     app_.hint_bad_ = false;
 }
 
+json talk_view::look_fields() {
+    const json look = shown_.value("look", json::object());
+    const json keys = look.value("keys", json::object());
+    const std::string sprite = keys.value("sprite", std::string());
+    if (sprite.empty() && look.value("sprites", json::array()).empty() &&
+        look.value("models", json::array()).empty())
+        return {};
+    json out;
+    heading(app_.font, tr("talk.look.title"));
+    dim(tr("talk.look.sprite"));
+    ImGui::SetNextItemWidth(-1);
+    if (ImGui::BeginCombo("##sprite",
+                          sprite.empty() ? tr("talk.look.none").c_str() : sprite.c_str())) {
+        for (const char* list : {"sprites", "models"})
+            for (const auto& name : look.value(list, json::array()))
+                if (const auto one = name.get<std::string>();
+                    ImGui::Selectable(one.c_str(), one == sprite) && one != sprite) {
+                    out = {{"sprite", one}};
+                    // (What the old one played and how it looked may be nothing of the new one's.)
+                    for (const char* key : {"idle", "talk", "expression"})
+                        if (keys.contains(key))
+                            out[key] = json();
+                }
+        ImGui::EndCombo();
+    }
+    if (sprite.find(':') == std::string::npos)
+        return out;
+    dim(tr("talk.look.expression"));
+    if (const auto picked = look_combo("##face", keys.value("expression", std::string())))
+        out = {{"expression", picked->empty() ? json() : json(*picked)}};
+    const auto number = [&](const char* of, const char* key) {
+        json held = *of ? keys.value(of, json::object()) : keys;
+        std::string text = held.contains(key) ? held.at(key).dump() : std::string();
+        const std::string named = (*of ? std::string(of) + "." : std::string()) + key;
+        dim(tr("talk.look." + named));
+        if (!field(("##" + named).c_str(), text))
+            return;
+        const auto typed = json::parse(text.empty() ? "null" : text, nullptr, false);
+        if (!typed.is_null() && !typed.is_number_integer()) {
+            app_.tell(tr("talk.look.not_a_number"));
+            return;
+        }
+        if (!*of) {
+            out = {{key, typed}};
+            // (One with a height has a place: in the middle of its foot, to begin with.)
+            if (std::string_view(key) == "height" && !typed.is_null() && !keys.contains("at")) {
+                const json space = keys.value("space", json::array({320, 200}));
+                out["space"] = space;
+                out["at"] = {space[0].get<int>() / 2, space[1]};
+            }
+            return;
+        }
+        held.erase(key);
+        if (!typed.is_null())
+            held[key] = typed;
+        out = {{of, held.empty() ? json() : held}};
+    };
+    number("", "height");
+    number("", "turn");
+    if (!keys.contains("height"))
+        number("camera", "zoom");
+    for (const char* key : {"down", "wide"})
+        number("camera", key);
+    json camera = keys.value("camera", json::object());
+    bool sharp = camera.value("pixels", std::string()) == "window";
+    if (ImGui::Checkbox(tr("talk.look.camera.pixels").c_str(), &sharp)) {
+        camera.erase("pixels");
+        if (sharp)
+            camera["pixels"] = "window";
+        out = {{"camera", camera.empty() ? json() : camera}};
+    }
+    for (const char* key : {"round", "up", "strength", "everywhere"})
+        number("light", key);
+    return out;
+}
+
+std::optional<std::string> talk_view::look_combo(const char* id, const std::string& now) const {
+    std::optional<std::string> picked;
+    const auto own = tr("talk.expression.none");
+    ImGui::SetNextItemWidth(-1);
+    if (ImGui::BeginCombo(id, now.empty() ? own.c_str() : now.c_str())) {
+        if (ImGui::Selectable(own.c_str(), now.empty()) && !now.empty())
+            picked = "";
+        for (const auto& look :
+             shown_.value("look", json::object()).value("expressions", json::array()))
+            if (const auto name = look.get<std::string>();
+                ImGui::Selectable(name.c_str(), name == now) && name != now)
+                picked = name;
+        ImGui::EndCombo();
+    }
+    return picked;
+}
+
 void talk_view::entry_fields() {
     heading(app_.font, tr("talk.entry"));
     // At most one change a frame: it is made after the fields are drawn.
@@ -415,6 +508,10 @@ void talk_view::entry_fields() {
         }
         ImGui::PopID();
     }
+    ImGui::PushID("look");
+    if (const auto look = look_fields(); !look.is_null())
+        command = "talk.set_look", args = {{"values", look}};
+    ImGui::PopID();
     if (!command.empty())
         change(command, args);
 }
@@ -780,6 +877,20 @@ void talk_view::inspector() {
         if (field("##by", by))
             ask("talk.set_state",
                 {{"state", state_}, {"values", {{"speaker", by.empty() ? json() : json(by)}}}});
+        // (By the names the model has, where it is one; else one in a room may have it.)
+        std::string face = one.value("expression", std::string());
+        const auto set_face = [&](const std::string& to) {
+            ask("talk.set_state",
+                {{"state", state_}, {"values", {{"expression", to.empty() ? json() : json(to)}}}});
+        };
+        dim(tr("talk.expression"));
+        if (by.empty() &&
+            !shown_.value("look", json::object()).value("expressions", json::array()).empty()) {
+            if (const auto picked = look_combo("##expression", face))
+                set_face(*picked);
+        } else if (field("##expression", face)) {
+            set_face(face);
+        }
     }
     if (one.contains("text")) {
         std::string first = one.contains("entry") ? one.at("entry").dump() : std::string();

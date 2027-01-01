@@ -91,7 +91,7 @@ Run a game with `starspeed --data <path-to-pack>`. The repository contains origi
 | [Small Trade](packs/examples/small-trade/README.md) | Star chart, travel, trade, conversations, interactive rooms and scripted forms |
 | [Small Flight](packs/examples/small-flight/README.md) | A courier adventure demonstrating 3D flight, encounters, combat, docking and scripted scenes |
 | [Small Rooms](packs/examples/small-rooms/README.md) | A room-based adventure with walkable environments, conversation and interactive objects, without spaceflight or combat |
-| [Small Outpost](packs/examples/small-outpost/README.md) | A short 3D scene with animated models: a character, machines and a turning gun; and a 2D room with sprites made from them |
+| [Small Outpost](packs/examples/small-outpost/README.md) | A short 3D scene with animated models: a character, machines and a turning gun; a 2D room with sprites made from them, one with the models themselves, and a talk whose speaker is one |
 | [The Long Ebb](games/long_ebb/README.md) | An original game in development combining diplomacy, resource management, exploration, flight and a time-limited campaign |
 
 ```sh

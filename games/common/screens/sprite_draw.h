@@ -4,6 +4,7 @@
 // layers (a mouth) following it.
 
 #include "games/common/animation/sprite.h"
+#include "games/common/screens/live_speaker.h"
 #include "games/common/screens/sprite_colour.h"
 #include "render/renderer.h"
 
@@ -98,7 +99,7 @@ private:
     mutable sprite_pictures kept_; ///< of its frames in full colour, as they were last drawn
 };
 
-/// A talk's speaker that is a sprite, as it plays.
+/// A talk's speaker that is a sprite, or a 3D model in its place, as it plays.
 class sprite_speaker_view {
 public:
     explicit sprite_speaker_view(std::shared_ptr<const animation::sprite_speaker> speaker);
@@ -107,14 +108,23 @@ public:
     /// for as long as the speaker's `talk_ticks` give, then its `idle` tag. Words they give no
     /// ticks (a `least` of 0 and no letters) are not talked: it plays `idle`.
     void speak(int letters);
+    /// The speaker says `words`, for as long as their letters take: a model's mouth moves with
+    /// them.
+    void speak(std::string_view words);
+    /// A model's face comes to the expression `look` (empty: to the one it has of itself). False
+    /// where the model has none of that name; a sprite has no face, and nothing is done.
+    bool express(std::string_view look) { return !live_ || live_->express(look); }
+    /// Whether it is a 3D model.
+    bool live() const { return live_ != nullptr; }
     /// One tick of the game's clock.
     void step();
     bool talking() const { return talk_left_ > 0; }
 
     /// Draws the speaker on the scene whose top left corner is at (`x`, `y`) of `v`: the sprite's
-    /// origin at the speaker's `at` of the scene, its layers over it; all of it at `scale`.
-    void draw(render::renderer& r, const render::view& v, int x, int y,
-              sprite_scale scale = {}) const;
+    /// origin at the speaker's `at` of the scene, its layers over it; all of it at `scale`. A
+    /// model is drawn on `stage` (none: on the speaker's own `space`, at `scale`).
+    void draw(render::renderer& r, const render::view& v, int x, int y, sprite_scale scale = {},
+              const speaker_stage* stage = nullptr) const;
     /// The size of the scene: the speaker's `space`, or else what its first frame reaches from the
     /// scene's corner (at least a unit each way).
     std::pair<int, int> space() const;
@@ -124,8 +134,11 @@ public:
     const animation::sprite_speaker& speaker() const { return *speaker_; }
 
 private:
+    /// The tag `tag` begins. (A model that plays it already goes on in it.)
+    void show(const std::string& tag);
     std::shared_ptr<const animation::sprite_speaker> speaker_;
     sprite_figure figure_;
+    std::unique_ptr<live_speaker> live_;
     int talk_left_ = 0;
 };
 

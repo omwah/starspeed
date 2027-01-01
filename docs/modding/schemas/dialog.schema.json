@@ -197,6 +197,7 @@
           "type": "array", "items": {"$ref": "#/$defs/line"}
         },
         "speaker": {"description": "Who says the node's words, by the id of an object of the room the talk is shown in (default: the one the talk is with). Its name is in 'speakers'. A \"{name}\" of 'inserts' in it is filled.", "type": "string", "minLength": 1},
+        "expression": {"description": "(Format 13.) The look of the one who says the node's words, where that is a 3D model: an expression of its list of models/, or a shape of its mesh (default: its own). A \"{name}\" of 'inserts' in it is filled.", "type": "string", "minLength": 1},
         "goes_on": {"description": "The node goes on to 'continue', which it needs, by itself: true, after the time its words take to read, or after so many ticks (70 a second). A key goes on sooner.", "anyOf": [{"type": "boolean"}, {"type": "integer", "minimum": 1}]},
         "figures": {"description": "Variables set into the node's words, one at each \"[\": the bracket and the character after it become the variable's value.", "type": "array", "items": {"type": "string"}}
       }

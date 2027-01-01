@@ -296,6 +296,19 @@ void conversation_screen::draw_scene(render::renderer& r, const render::view& v,
     put(scene_->image());
 }
 
+speaker_stage conversation_screen::scene_stage(const render::rect& area) const {
+    speaker_stage out;
+    out.area = area;
+    const int given = speaker_view_ ? speaker_view_->speaker().space_w : 0;
+    out.across = given > 0 ? given : scene_->image().width;
+    out.in_entries = !full_colour_terrain();
+    if (const auto* const colours = terrain_colours(); colours && out.in_entries)
+        for (const auto& turn : colours->turns)
+            for (int i = 0; i < turn.count; ++i)
+                out.turning.set(static_cast<std::size_t>((turn.first + i) & 0xFF));
+    return out;
+}
+
 void conversation_screen::draw_translator(screen_context& ctx) {
     auto& r = ctx.renderer;
     const auto& l = tr_->layout;
@@ -320,7 +333,8 @@ void conversation_screen::draw_translator(screen_context& ctx) {
         // (A `space` says how wide a scene the sheet is drawn for: the scene here is this wide.)
         const int drawn_for = speaker_view_->speaker().space_w;
         const auto scale = drawn_for > 0 ? sprite_scale{scene.width, drawn_for} : sprite_scale{};
-        speaker_view_->draw(r, inside, 0, 0, scale);
+        const auto stage = scene_stage({0, 0, scene.width, scene.height});
+        speaker_view_->draw(r, inside, 0, 0, scale, &stage);
     }
     const int elapsed = static_cast<int>(static_cast<long long>(updates_) * 182065 / 700000);
     const int rel = elapsed - node_tick_;

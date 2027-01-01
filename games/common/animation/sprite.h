@@ -25,6 +25,10 @@
 #include <utility>
 #include <vector>
 
+namespace starspeed::games::screens {
+class live_speaker;
+}
+
 namespace starspeed::games::animation {
 
 /// The bounds of a sprite, in one place.
@@ -256,6 +260,9 @@ public:
     int passes() const { return passes_; }
     /// How long the frame has been shown, in ticks.
     int ticks_in_frame() const { return tick_in_frame_; }
+    /// How far into the tag's frames it is, in ticks from the first of them: all of them where the
+    /// tag has ended (0 before any tag is played).
+    int ticks_in_tag() const;
 
     /// What the last `step` (and any `play` after it) fired: the names of the frames that came up,
     /// in order; whether a pass ended and the tag went round again; whether a tag ended.
@@ -296,6 +303,11 @@ struct sprite_speaker {
     /// The size of the scene the speaker is placed in (0 by 0: not given). The plain talk page
     /// fits this to its frame for the speaker; without it, what the speaker's first frame covers.
     int space_w = 0, space_h = 0;
+    /// What draws it, where it is a 3D model (none: it is a sprite, whose frames are drawn): the
+    /// sheet then has the model's tags, in frames with no pictures. Made for each who shows it.
+    std::function<std::unique_ptr<screens::live_speaker>()> live;
+    /// It sets its head and shoulders into whatever it is drawn on, and has no place of its own.
+    bool framed = false;
     /// The ticks the speaker talks for words of `letters` letters.
     int talk_ticks(int letters) const;
 };

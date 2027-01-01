@@ -1,0 +1,7 @@
+{
+  "kind": "sprite",
+  "sprite": "ships:officer",
+  "turn": -12,
+  "camera": {"wide": 20, "pixels": "window"},
+  "light": {"round": -35, "up": 30, "strength": 60, "everywhere": 45}
+}

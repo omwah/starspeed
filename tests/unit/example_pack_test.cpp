@@ -1002,6 +1002,52 @@ TEST(example_outpost_pack, the_walk_plays_its_scene_to_its_end) {
     EXPECT_NE(said.find(" made, 0 not made"), std::string::npos) << said;
 }
 
+TEST(example_outpost_pack, the_officer_talks_on_a_page_and_a_look_the_model_has_not_is_told_of) {
+    std::string said;
+    const auto shot = starspeed::test_files::temp_root() / "outpost_talk.png";
+    const std::string talk = "--talk officer --shot-tick 60 --shot " + quoted(shot);
+    EXPECT_EQ(launch(outpost, talk, said), 0) << said;
+    EXPECT_EQ(said.find("expression"), std::string::npos) << said;
+    const fs::path pack = starspeed::test_files::temp_root() / "outpost_talk";
+    fs::remove_all(pack);
+    fs::copy(outpost, pack, fs::copy_options::recursive);
+    const auto change = [&](const char* file, const std::string& from, const std::string& to) {
+        std::ifstream in(pack / file, std::ios::binary);
+        std::string text{std::istreambuf_iterator<char>(in), {}};
+        in.close();
+        const auto at = text.find(from);
+        ASSERT_NE(at, std::string::npos) << file << ": " << from;
+        text.replace(at, from.size(), to);
+        std::ofstream(pack / file, std::ios::binary | std::ios::trunc) << text;
+    };
+    change("dialog/officer.json", "\"happy\"", "\"furious\"");
+    auto found = check_pack(pack);
+    EXPECT_NE(all_of(found).find("furious"), std::string::npos) << all_of(found);
+    EXPECT_EQ(launch(pack, talk, said), 0) << said;
+    EXPECT_NE(said.find("furious"), std::string::npos) << said;
+    // (In the room the officer says the same words, and is told of the same way.)
+    const auto file = starspeed::test_files::temp_root() / "outpost_talk.input";
+    write(file, "starspeed-input 1\nseed 3\nintro 0\n" + tap(20, "key:down") + tap(30, "key:down") +
+                    tap(40, "key:down") + tap(50, "key:return") +
+                    "110 pointer 688 338\n111 pointer 690 340\n120 down mouse:left\n"
+                    "121 up mouse:left\n400 end\n");
+    EXPECT_EQ(launch(pack, "--replay " + quoted(file), said), 0) << said;
+    EXPECT_NE(said.find("furious"), std::string::npos) << said;
+    EXPECT_EQ(launch(outpost, "--replay " + quoted(file), said), 0) << said;
+    EXPECT_EQ(said.find("error"), std::string::npos) << said;
+    // What only a model has is an error beside a sprite, and so is a model that is not there.
+    change("scenes/2d/officer.json", "ships:officer", "astronaut");
+    found = check_pack(pack);
+    EXPECT_NE(all_of(found).find("'turn' is for an object that is a 3D model"), std::string::npos)
+        << all_of(found);
+    change("scenes/2d/officer.json", "astronaut", "ships:pilot");
+    found = check_pack(pack);
+    EXPECT_NE(all_of(found).find("ships:pilot"), std::string::npos) << all_of(found);
+    change("game.toml", "format = 13", "format = 12");
+    found = check_pack(pack);
+    EXPECT_NE(all_of(found).find("format"), std::string::npos) << all_of(found);
+}
+
 TEST(example_outpost_pack, a_room_script_gives_models_looks_and_hands_and_is_told_what_cannot_be) {
     const fs::path pack = starspeed::test_files::temp_root() / "outpost_room";
     fs::remove_all(pack);

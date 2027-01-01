@@ -61,6 +61,7 @@
 #include <map>
 #include <memory>
 #include <optional>
+#include <set>
 #include <stdexcept>
 #include <string>
 #include <utility>
@@ -498,9 +499,9 @@ public:
         scene_kept_.clear();
     }
     const content::image* scene_picture() const { return scene_picture_.get(); }
-    /// The speaker, where it is a sprite: drawn in the plain page's scene frame (in place of the
-    /// picture), fitted to it; it talks while a node's words are said. (A translator's sprite is
-    /// its own: see `translator::sprite`.)
+    /// The speaker, where it is a sprite or a 3D model: drawn in the plain page's scene frame (in
+    /// place of the picture), fitted to it; it talks while a node's words are said. (A translator's
+    /// sprite is its own: see `translator::sprite`.)
     void set_scene_sprite(std::shared_ptr<const animation::sprite_speaker> speaker) {
         speaker_view_ =
             speaker ? std::make_unique<sprite_speaker_view>(std::move(speaker)) : nullptr;
@@ -559,6 +560,8 @@ public:
         make_captions(r);
         caption_page_ = std::clamp(page, 0, std::max(0, caption_pages() - 1));
     }
+    /// A call shows the page `page` of them on the view screen (the speaker says its words).
+    void caption_heard(int page) { page_heard_ = page; }
     /// The captions' lines for what is said now, broken as the full screen breaks them.
     const std::vector<std::string>& captions_now(const render::renderer& r) {
         make_captions(r);
@@ -815,7 +818,19 @@ private:
     /// The speaker that is a sprite, and whether the words shown are still to be said by it.
     std::unique_ptr<sprite_speaker_view> speaker_view_;
     bool speak_due_ = true;
-    void step_speaker();
+    void step_speaker(const screen_context& ctx);
+    /// A speaker that is a 3D model says the words of a page as the page comes up: the last page it
+    /// has said, and the words of page `page` of node `node` (from 0) as they are shown now.
+    int spoken_page_ = 0;
+    int page_heard_ = 0; ///< of the captions, the last a call has shown
+    std::string page_words(const screen_context& ctx, std::size_t node, int page);
+    /// The page of the words that is shown now.
+    int shown_page() const;
+    /// The face the state's `expression` names, or the speaker's own.
+    void express_state();
+    std::set<std::string> untold_looks_; ///< expressions the speaker has not, each told of once
+    /// Where the speaker is drawn, on the translator's scene shown in `area` of the view.
+    speaker_stage scene_stage(const render::rect& area) const;
     /// Whether the terrain is in full colour.
     bool full_colour_terrain() const {
         return tr_ && tr_->backdrop->format == content::pixel_format::rgba8;

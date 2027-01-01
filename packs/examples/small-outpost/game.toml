@@ -6,9 +6,12 @@ name = "Small Outpost"
 api = 1
 # Clips and parts of 3D models that a scene moves came with pack format 13.
 format = 13
-# The scenes and the rooms are all there is: no chart, no trade, no fights.
-subsystems = []
+# The scenes, the rooms and a talk are all there is: no chart, no trade, no fights.
+subsystems = ["talks"]
 script = "scripts/outpost.lua"
+
+[program]
+conversations = "conversations"
 
 [display]
 width = 1280

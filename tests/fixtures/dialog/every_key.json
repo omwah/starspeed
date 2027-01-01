@@ -38,6 +38,7 @@
       "actions": ["tally:4"],
       "continue": "menu",
       "speaker": "captain",
+      "expression": "{mood}",
       "goes_on": 140,
       "figures": ["a"]
     },

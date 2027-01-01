@@ -1,0 +1,36 @@
+{
+  "speaker": "Watch officer",
+  "labels": [
+    "Who is hammering?",
+    "How is the yard?",
+    "Good watch to you.",
+    "Go on"
+  ],
+  "nodes": [
+    {
+      "name": "morning",
+      "prose": "Good morning! All doors are shut, and the coffee is hot.",
+      "right": ["Go on"]
+    },
+    {
+      "name": "ask",
+      "prose": "What would you like to know?",
+      "right": ["Good watch to you."]
+    },
+    {
+      "name": "chest",
+      "prose": "One of the mates. That chest has been shut since the last crew left, and the key went with them. It has been going on since five o'clock.",
+      "right": ["Go on"]
+    },
+    {
+      "name": "open",
+      "prose": "Oh. It is quiet. Is it open?",
+      "right": ["Go on"]
+    },
+    {
+      "name": "yard",
+      "prose": "Empty, and every lamp is lit. The robot has one crate left to mend.",
+      "right": ["Go on"]
+    }
+  ]
+}

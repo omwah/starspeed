@@ -100,6 +100,8 @@ public:
     /// The lines `words` take in the box `look`, as `draw` sets them out.
     static std::vector<std::string> wrap(const render::renderer& r, const content::font& font,
                                          const words_box_look& look, std::string_view words);
+    /// How many lines a page has in the box `look`.
+    static int lines_a_page(const words_box_look& look);
     /// How many pages `lines` lines take in the box `look`.
     static int pages_of(const words_box_look& look, std::size_t lines);
 

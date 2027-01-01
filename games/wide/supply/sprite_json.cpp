@@ -684,8 +684,9 @@ core::result<anim::sprite_sheet> read_sprite_late(std::string_view text, const s
     return read_frames_of(text, where, tag, open, layers);
 }
 
-core::result<anim::sprite_speaker>
-read_sprite_speaker(std::string_view text, const std::string& where, const sprite_loader& load) {
+core::result<anim::sprite_speaker> read_sprite_speaker(std::string_view text,
+                                                       const std::string& where,
+                                                       const sprite_loader& load, bool models) {
     const auto in = json::parse(text, nullptr, false);
     if (in.is_discarded())
         return std::unexpected(
@@ -711,7 +712,7 @@ read_sprite_speaker(std::string_view text, const std::string& where, const sprit
                 return must(core::tr("sprite_json.two_whole_numbers_from_1"));
             out.space_w = value[0], out.space_h = value[1];
         } else if (key == "sprite") {
-            if (!value.is_string() || !plain(value.get<std::string>(), 64))
+            if (!value.is_string() || (!models && !plain(value.get<std::string>(), 64)))
                 return must(core::tr("sprite_json.name_sprite_sprites_files_name"));
             out.sprite = value;
         } else if (key == "at") {

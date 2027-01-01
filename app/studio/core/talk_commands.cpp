@@ -153,6 +153,7 @@ const std::vector<command>& commands() {
              json out = describe(*found);
              // (Its entries in the index: a conversation may have several, one a cluster.)
              out["entries"] = entries_of(on.pack, found->at.name);
+             out["look"] = look_of(on.pack, found->at.name);
              return out;
          }},
         {"talk.check",
@@ -222,6 +223,17 @@ const std::vector<command>& commands() {
              if (!made)
                  return std::unexpected(made.error());
              return hold_files(on, name, {std::move(*made)}, json::object());
+         }},
+        {"talk.set_look",
+         true,
+         tr("talk.changes_how_it_looks"),
+         {talk, values},
+         [](studio_session& on, const std::string& name, const json& a) -> result {
+             auto made = set_look(on.pack, text_arg(a, "talk"), a["values"]);
+             if (!made)
+                 return std::unexpected(made.error());
+             const auto file = made->back().first;
+             return hold_files(on, name, std::move(*made), {{"file", file}});
          }},
         {"talk.set_speaker",
          true,

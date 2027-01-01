@@ -216,6 +216,9 @@ struct conv_state {
     /// Who says the node's words, by the id of an object of the room the talk is shown in (empty:
     /// the one talked to). It may have "{name}" in it.
     std::string speaker;
+    /// The look of a 3D model that says the node's words, by the name its list of models gives it
+    /// (empty: its own). It may have "{name}" in it.
+    std::string expression;
     /// The node goes on to `continue_to` by itself after so many ticks (0: after the time its
     /// words take to read, `reading_ticks`), or sooner at a key. None: it waits for the player.
     std::optional<int> goes_on;
@@ -391,6 +394,8 @@ public:
     /// The name of who speaks in the current state: empty where it is the one talked to, or where
     /// the conversation gives the speaker no name.
     std::string speaker_name() const;
+    /// The look the one who speaks now has (empty: none of the state's).
+    std::string expression() const;
     /// The tune variant for the current state (its `music`, plus its `music_var` if any).
     int music() const;
     const std::string& previous() const { return previous_; }

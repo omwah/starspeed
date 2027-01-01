@@ -284,6 +284,54 @@ unit of the page. The sheet's colours take the place of the flip-book's own, as 
 fitted to the frame in proportion (`space`, scaled nearest), in place of the pack's picture of the
 speaker; the toolkit's colours keep entries 240 to 255.
 
+### A speaker that is a 3D model
+
+`sprite` may name a 3D model in the place of a sprite: `"ships:officer"` is the mesh `officer` of
+[`models/ships.json`](ship-content.md), as [in a room](rooms.md#3d-models-in-a-room). The model is drawn anew as it
+moves: it breathes and blinks as its clip has it, its mouth moves with the words, and its face
+changes with what it says. It takes `format = 13` in `game.toml`.
+
+```json
+{"kind": "sprite", "sprite": "ships:officer", "turn": -12, "expression": "happy"}
+```
+
+That is all a scene needs. The model is seen from the front, with its head and its shoulders fitted to
+whatever it is shown on: the frame of the plain talk page, or the terrain of the translator and of a page with
+[captions](layouts-talk.md), a call's among them. The head is the part of the model with "head" in its name, or the top
+quarter of the model where no part has. The other keys mean what they do for a sprite, except that `at` is not needed
+then, so a pack can put the one in the place of the other by changing `sprite` alone.
+
+A speaker that is a model may have these keys too:
+
+| Key | What it is | Default |
+|---|---|---|
+| `height` | how tall all of the model is, in units of the `space`. It is then not fitted: its foot is at `at`, which is needed, as a sprite's origin is | head and shoulders |
+| `origin` | with a `height`: `"feet"`, the middle of its foot is at `at`, or `"model"`, its own origin is | `"feet"` |
+| `turn` | how far it is turned, in whole degrees, -360 to 360: 0 with its front to the viewer, 90 to the right of the picture | 0 |
+| `expression` | the [expression](scenes-3d.md#faces) of its list, or the shape, that its face has while a state names no other | as its file leaves it |
+| `camera` | `down`, how far it is looked down on, in degrees (0); `wide`, how many degrees the width of the scene takes in (0: no perspective); `zoom`, without a `height`, how large the head and shoulders are, in per cent of what fits (100); `pixels`, `"page"` for pixels as large as the page's units or `"window"` for the window's (`"page"`); `colours`, `"palette"` for the palette's colours alone, with hard edges, or `"full"` for all colours, with soft ones | as the scene is |
+| `light` | `round`, `up`, `strength` and `everywhere`, as [of a room](rooms.md#the-camera-and-the-light) | -45, 35, 65, 35 |
+
+- **Movement.** `idle` and `talk` name clips or `actions` of the model, [as in a room](rooms.md#what-a-model-plays). A
+  model with no clip `talk` goes on with its `idle` while it speaks, and only its mouth and its face move. It goes from
+  one clip over into the other.
+- **The mouth** says the words of a page as the page comes up, over the time `talk_ticks` gives them, and is then still.
+  It needs the [`mouth`](scenes-3d.md#faces) of the model's list. Where another speaks
+  ([`speaker`](dialogue-graph.md#another-speaker)), it is still.
+- **The face** changes with the conversation: a state's [`expression`](dialogue-graph.md#the-look-of-the-speaker).
+- **Colours.** Over a terrain of 256 colours, and in a game with such a picture, the model is drawn in the
+  colours of the palette that is shown, without those that turn and without 240 to 255. Over a terrain in full colour,
+  and on the plain page of a game with `truecolour`, it has all colours, with soft edges.
+- **How fine it is.** A pixel of the model is as large as a unit of the page, so in a page of 640 by 360 units it is
+  coarse in a large window. `"pixels": "window"` has it as sharp as the window, up to 720 pixels down. That takes two to
+  three times as long to draw at each tick, which a slow machine feels with a detailed model.
+- The sounds of a clip's [marks](scenes-3d.md#marks-in-a-clip) are not heard in a talk, and the model holds nothing.
+
+The example pack `packs/examples/small-outpost` has one: `scenes/2d/officer.json`, shown by
+`starspeed --data packs/examples/small-outpost --talk officer`.
+
+### Where it shows
+
 A sprite speaker shows only in a talk: a scene of kind `sprite` named where a flip-book is wanted
 (the ending, the title) is refused with that said. The trade page has no speaker of its own.
 
@@ -318,6 +366,10 @@ kind `sprite` a conversation names. *Errors*, each naming the file and the place
 - an Aseprite file the game refuses, as [above](#a-sprite-drawn-in-aseprite-spritesnamease)
   (`sprites/odd.ase: its palette differs from the game's (that of pictures/title.png, behind the
   menus) in entries 1-255: ...`);
+- a speaker that is a 3D model the pack's lists have not or whose file cannot be read, one whose `idle`, `talk` or
+  `expression` the model has not (the message names what it has), and a key that only a 3D model takes (`height`,
+  `camera` and so on) beside a sprite;
+- a speaker that is a 3D model in a pack whose `game.toml` does not say `format = 13`;
 - a pack with a sprite or a sprite speaker whose `game.toml` does not say `format = 3` or later, or with a sprite in full colour
   whose `game.toml` does not say `format = 11` or later.
 

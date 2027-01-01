@@ -1,16 +1,20 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "sprite speaker",
-  "description": "A talk's speaker that is a sprite, in scenes/2d/<name>.json of a pack: a conversation's 'pan' may name it in place of a flip-book. Experimental.",
+  "description": "A talk's speaker that is a sprite, or (format 13) a 3D model, in scenes/2d/<name>.json of a pack: a conversation's 'pan' may name it in place of a flip-book. Experimental.",
   "type": "object",
   "additionalProperties": false,
-  "required": ["kind", "sprite", "at"],
+  "required": ["kind", "sprite"],
+  "anyOf": [
+    {"required": ["at"]},
+    {"properties": {"sprite": {"pattern": ":"}}}
+  ],
   "properties": {
     "kind": {"description": "\"sprite\".", "const": "sprite"},
-    "sprite": {"description": "The sprite (sprites/<name>.json, or sprites/<name>.ase).", "type": "string", "pattern": "^[A-Za-z0-9_-][A-Za-z0-9._-]*$", "maxLength": 64},
-    "at": {"description": "Where the sprite's origin is put on the scene (from the terrain's top left corner).", "type": "array", "minItems": 2, "maxItems": 2, "items": {"type": "integer", "minimum": -4096, "maximum": 4096}},
+    "sprite": {"description": "The sprite (sprites/<name>.json, or sprites/<name>.ase). In format 13 also a 3D model of a list of models/, as \"ships:marine\": the mesh \"marine\" of models/ships.json.", "type": "string", "pattern": "^[A-Za-z0-9_-][A-Za-z0-9._-]*(:[^:].*)?$", "maxLength": 130},
+    "at": {"description": "Where the sprite's origin is put on the scene (from the terrain's top left corner). A 3D model needs it only with a 'height': without one its head and shoulders are fitted to the scene.", "type": "array", "minItems": 2, "maxItems": 2, "items": {"type": "integer", "minimum": -4096, "maximum": 4096}},
     "idle": {"description": "The tag played while the speaker is silent (default \"idle\").", "type": "string", "pattern": "^[A-Za-z0-9_-][A-Za-z0-9._-]*$", "maxLength": 32},
-    "talk": {"description": "The tag played while the speaker says a node's words (default \"talk\").", "type": "string", "pattern": "^[A-Za-z0-9_-][A-Za-z0-9._-]*$", "maxLength": 32},
+    "talk": {"description": "The tag played while the speaker says a node's words (default \"talk\"; of a 3D model that has none, its 'idle').", "type": "string", "pattern": "^[A-Za-z0-9_-][A-Za-z0-9._-]*$", "maxLength": 32},
     "talk_ticks": {
       "description": "How long the speaker talks for a node's words, in ticks: 'least', and 'per_letter' for each letter that is not a space, at most 'most' (defaults 70, 4 and 1400; 'least' not above 'most'). Words of 0 ticks are not talked.",
       "type": "object",
@@ -24,6 +28,23 @@
     "speaker": {"description": "A note; not used.", "type": "string"},
     "species": {"description": "A note; not used.", "type": "integer", "minimum": 0, "maximum": 1000},
     "terrain": {"description": "A note; not used.", "type": "string"},
-    "space": {"description": "The size of the scene (the terrain's): the plain talk page fits it to its frame for the speaker (default: what the first frame reaches).", "type": "array", "minItems": 2, "maxItems": 2, "items": {"type": "integer", "minimum": 1, "maximum": 16384}}
+    "space": {"description": "The size of the scene (the terrain's): the plain talk page fits it to its frame for the speaker (default: what the first frame reaches; of a 3D model without a 'height', the frame itself).", "type": "array", "minItems": 2, "maxItems": 2, "items": {"type": "integer", "minimum": 1, "maximum": 16384}},
+    "height": {"description": "Of a 3D model: how tall all of it is, in units of the scene; its foot is then at 'at' (default: its head and shoulders fill the scene).", "type": "integer", "minimum": 1, "maximum": 65536},
+    "origin": {"description": "Of a 3D model with a 'height': \"feet\", the middle of its foot is at 'at' (the default), or \"model\", its own origin is.", "enum": ["feet", "model"]},
+    "turn": {"description": "Of a 3D model: how far it is turned, in whole degrees: 0 with its front to the viewer, 90 to the right (default 0).", "type": "integer", "minimum": -360, "maximum": 360},
+    "expression": {"description": "Of a 3D model: the expression (or the shape) of its list its face has where the conversation's state names none (default: as its file leaves it).", "type": "string", "minLength": 1},
+    "camera": {"description": "How a 3D model is seen.", "type": "object", "additionalProperties": false, "properties": {
+        "down": {"description": "How far it is looked down on, in whole degrees (default 0).", "type": "integer", "minimum": -90, "maximum": 90},
+        "wide": {"description": "How many degrees the scene's whole width takes in (default 0: no perspective).", "type": "integer", "minimum": 0, "maximum": 160},
+        "zoom": {"description": "Without a 'height': how large the head and shoulders are, per cent of what fits them to the scene (default 100).", "type": "integer", "minimum": 1, "maximum": 100000},
+        "pixels": {"description": "\"page\": its pixels are as large as the page's units; \"window\": as small as the window's, up to 720 down the scene, which is sharper and costs more (default \"page\").", "enum": ["page", "window"]},
+        "colours": {"description": "\"palette\": the palette's colours alone, with hard edges; \"full\": all colours, with soft ones (default: as the scene behind it is).", "enum": ["palette", "full"]}
+    }},
+    "light": {"description": "How a 3D model is lit.", "type": "object", "additionalProperties": false, "properties": {
+        "round": {"description": "Where the light comes from, in degrees round from the viewer to the right (default -45).", "type": "integer", "minimum": -360, "maximum": 360},
+        "up": {"description": "How far above it is, in degrees (default 35).", "type": "integer", "minimum": -90, "maximum": 90},
+        "strength": {"description": "How much of its colour a face has from it, per cent (default 65).", "type": "integer", "minimum": 0, "maximum": 1000},
+        "everywhere": {"description": "How much every face has without it, per cent (default 35).", "type": "integer", "minimum": 0, "maximum": 100}
+    }}
   }
 }

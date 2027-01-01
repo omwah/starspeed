@@ -102,7 +102,7 @@ void conversation_screen::make_captions(const render::renderer& r) {
     if (!look || captions_of_ == menu_serial_ || runner_.finished())
         return;
     captions_of_ = menu_serial_;
-    caption_page_ = 0;
+    caption_page_ = 0, page_heard_ = 0;
     caption_lines_.clear();
     if (const int node = runner_.node();
         runner_.current() && node >= 0 && static_cast<std::size_t>(node) < bin_->nodes.size()) {
@@ -220,9 +220,11 @@ void conversation_screen::draw_call_frame(render::renderer& r, const render::rec
     inside.origin_x = ground.x, inside.origin_y = ground.y;
     inside.max_x = ground.w - 1, inside.max_y = ground.h - 1;
     draw_scene(r, inside, s.x - ground.x, s.y - ground.y, s.w, s.h, true);
-    if (speaker_view_)
+    if (speaker_view_) {
+        const auto stage = scene_stage({s.x - ground.x, s.y - ground.y, s.w, s.h});
         speaker_view_->draw(r, inside, s.x - ground.x, s.y - ground.y,
-                            sprite_scale{s.w, scene.width});
+                            sprite_scale{s.w, scene.width}, &stage);
+    }
 
     // The bezel comes in from the edges.
     const int top = between(0, look->bezel_top / k), edge = between(0, look->bezel_edge / k);
@@ -408,7 +410,8 @@ void conversation_screen::draw_captions(screen_context& ctx) {
         render::view inside;
         inside.origin_x = look.scene.x, inside.origin_y = look.scene.y;
         inside.max_x = scene.width - 1, inside.max_y = scene.height - 1;
-        speaker_view_->draw(r, inside, 0, 0);
+        const auto stage = scene_stage({0, 0, scene.width, scene.height});
+        speaker_view_->draw(r, inside, 0, 0, {}, &stage);
     }
 
     // The bezel: the name, the light and the button that opens the list. (In person there is no

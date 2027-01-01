@@ -95,9 +95,12 @@ read_sprite_late(std::string_view text, const std::string& where, std::string_vi
 /// `sprite` names `sprites/<name>.json`, given by `load`; `at` is where its origin is put on the
 /// scene; `idle` and `talk` (by default "idle" and "talk") the tags it plays while it is silent and
 /// while it speaks, which the sprite must have. `speaker`, `species`, `terrain` and `space` are
-/// notes (`space` the size of the scene, which the plain talk page fits to its frame).
-core::result<animation::sprite_speaker>
-read_sprite_speaker(std::string_view text, const std::string& where, const sprite_loader& load);
+/// notes (`space` the size of the scene, which the plain talk page fits to its frame). With
+/// `models`, `sprite` may be a 3D model too ("ships:marine"), which `load` then gives the sheet of.
+core::result<animation::sprite_speaker> read_sprite_speaker(std::string_view text,
+                                                            const std::string& where,
+                                                            const sprite_loader& load,
+                                                            bool models = false);
 
 /// Reads the sprites that play over a terrain from the terrain's scene `text` (the file named
 /// `where`; see `read_terrain_scene`, which reads the rest of it):

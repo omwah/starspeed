@@ -9,6 +9,7 @@
 #include "games/wide/supply/body_layout_json.h"
 #include "games/wide/supply/mesh_content.h"
 #include "games/wide/supply/place_encounter_json.h"
+#include "games/wide/supply/sprite_json.h"
 #include "studio/core/held_game.h"
 #include "studio/core/hold_slots.h"
 #include "studio/core/json_edit.h"
@@ -347,6 +348,14 @@ core::result<void> judge(const file_change& change, const std::vector<maker>& ma
             return refuse(tr("project.game_cannot_read_studio_leaves", {*why}));
         if (const auto why = talk::unreadable(path, *change.after))
             return refuse(tr("project.game_would_not_read", {*why}));
+        return {};
+    }
+    // (Of the scenes in two dimensions only a talk's speaker that is a sprite or a 3D model;
+    // whether its model is there is judged where the change is made.)
+    if (path.starts_with("scenes/2d/") && path.ends_with(".json")) {
+        for (const auto* text : {&change.before, &change.after})
+            if (*text && !games::supply::is_sprite_scene(**text))
+                return refuse(tr("project.scene_is_no_sprite_speaker"));
         return {};
     }
     if (is_encounter_file(path)) {

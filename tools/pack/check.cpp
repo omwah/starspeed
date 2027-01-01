@@ -55,6 +55,7 @@
 #include "games/wide/present/ball_picture.h"
 #include "games/wide/present/mesh_painter.h"
 #include "games/wide/present/surface_looks.h"
+#include "games/wide/room/live_speaker.h"
 #include "games/wide/room/room_base.h"
 #include "games/wide/room/room_director.h"
 #include "games/wide/room/room_figure.h"
@@ -7269,6 +7270,8 @@ private:
         // (A speaker may be a sprite: it is read as the game reads one.)
         if (const auto text = read_text(dir_ / scene);
             !terrain && text && games::supply::is_sprite_scene(*text)) {
+            if (games::room::is_model_speaker(*text))
+                need_animation_format(core::tr("check.speaker_that_is_model", {scene}));
             if (lazy_->sprite_speaker(name))
                 return;
             const auto fault = lazy_->sprite_speaker_fault(name);
@@ -7316,7 +7319,32 @@ private:
                                 std::string(key) != "pan");
             if (const auto bin = in[i].find("bin"); bin != in[i].end() && bin->is_string())
                 check_inserts(path, place, graph->get<std::string>(), bin->get<std::string>());
+            if (const auto pan = in[i].find("pan"); pan != in[i].end() && pan->is_string())
+                check_expressions(graph->get<std::string>(), pan->get<std::string>());
         }
+    }
+
+    /// The expressions the states of the conversation `graph` give the one it is with, who is the
+    /// 3D model of the scene `pan`: the model has them. (One that is a sprite has no face; the
+    /// model of a room the talk is shown in is known only as the game runs.)
+    void check_expressions(const std::string& graph, const std::string& pan) {
+        const std::string file = "dialog/" + graph + ".json";
+        const auto scene = read_text(dir_ / (std::string(gp::scenes_2d) + pan + ".json"));
+        const auto text = read_text(dir_ / file);
+        const auto in = text ? json::parse(*text, nullptr, false) : json();
+        if (!scene || !games::room::is_model_speaker(*scene) || !in.is_object())
+            return;
+        const auto parsed = games::dialog::parse_conversation(in);
+        if (!parsed) // (told of with the conversation)
+            return;
+        const auto model = json::parse(*scene, nullptr, false)["sprite"].get<std::string>();
+        for (const auto& [id, state] : parsed->states)
+            if (!state.expression.empty() && state.speaker.empty() &&
+                state.expression.find('{') == std::string::npos)
+                if (const auto why = not_moved(model, state.expression, moved_kind::expression);
+                    !why.empty() && told_.insert(file + " " + id + " " + model).second)
+                    add_warning(file, "state '" + id + "'",
+                                core::tr("check.speaker_has_no_expression", {why}));
     }
 
     /// Notes whom an entry of a list of conversations is with, and its graph.
@@ -7402,8 +7430,9 @@ private:
         missing.clear();
         if (const auto states = in.find("states"); states != in.end() && states->is_object())
             for (const auto& state : *states)
-                if (state.is_object() && state.contains("speaker") && state["speaker"].is_string())
-                    look(state["speaker"].get<std::string>());
+                for (const char* key : {"speaker", "expression"})
+                    if (state.is_object() && state.contains(key) && state[key].is_string())
+                        look(state[key].get<std::string>());
         if (const auto names = in.find("speakers"); names != in.end() && names->is_object())
             for (const auto& name : *names)
                 if (name.is_string())
@@ -7502,6 +7531,8 @@ private:
             if (!state.speaker.empty() && !conversation.speakers.contains(state.speaker) &&
                 (!written || conversation.speakers.empty()))
                 add_warning(path, where, core::tr("check.speaker_has_no_name", {state.speaker}));
+            if (!state.expression.empty())
+                need_animation_format(core::tr("check.state_with_expression", {path, id}));
             bool from = false, sure = !state.choices.empty() || !state.continue_to.empty();
             for (const auto& line : state.list) {
                 from |= !line.from.empty();

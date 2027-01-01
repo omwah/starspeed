@@ -16,7 +16,7 @@ licence = "CC0-1.0"
 [[file]]
 path = "README.md"
 generator = "hand-written"
-sha256 = "8e2fc5fff676c75d9a0ccb0280a1925fe59487ac20dc7b0ad8d9b3b2bd103c1a"
+sha256 = "c1e9edd27846084a60788e5bc6225e2faef5f99039d257fdba432b0c75bdee91"
 licence = "CC0-1.0"
 
 [[file]]
@@ -108,6 +108,18 @@ sha256 = "a2fcac5e673b19f661a019ffe5e1af59a89fe85c3cabfa6c6daf52fdd675e16f"
 licence = "CC0-1.0"
 
 [[file]]
+path = "dialog/conversations.json"
+generator = "hand-written"
+sha256 = "248607aba69ec014eafd991bfc7d3b6d9034aa7097ef8e7f98cd29c1fb0a2a0e"
+licence = "CC0-1.0"
+
+[[file]]
+path = "dialog/officer.json"
+generator = "hand-written"
+sha256 = "dc37d52bd90ae80fee2983132bb40c4a34d453d8bf9854c89f664c33cfe90a12"
+licence = "CC0-1.0"
+
+[[file]]
 path = "fonts/LICENSE-DejaVu.txt"
 generator = "hand-written"
 sha256 = "840dc2cb03b4cebb0b0991e78bdd69b229c7df729d35c3fe211c5dd11aad91ea"
@@ -137,7 +149,7 @@ licence = "Bitstream-Vera"
 [[file]]
 path = "game.toml"
 generator = "hand-written"
-sha256 = "e8aa50ba885761331dcee0d249706b1fd18d839e8296d3551a7b8b83d5a896ad"
+sha256 = "4d123434996661eb95d6d99b7cdc0368c102fdc61cc54cabcd591d5ab21af540"
 licence = "CC0-1.0"
 
 [[file]]
@@ -149,7 +161,7 @@ licence = "CC0-1.0"
 [[file]]
 path = "menus.json"
 generator = "hand-written"
-sha256 = "fb5c07b6a1db196266bc4e6487ab5619a3ca2fb43879eb1cda3bebb2f8cd5e40"
+sha256 = "86ed106c22c443d43a8bc8f8c383631a018709950b9742f2913f83386b5e9876"
 licence = "CC0-1.0"
 
 [[file]]
@@ -288,6 +300,18 @@ sha256 = "b7a4aa4154cbd0d5d74f7250f1164b7d5ef62323267d2e351e729fc4bc2613b4"
 licence = "CC0-1.0"
 
 [[file]]
+path = "rules/new_game.json"
+generator = "hand-written"
+sha256 = "0979b5b5172ccde40a9bc82eda0a41795296c7084aa3722a204031f795ecdc38"
+licence = "CC0-1.0"
+
+[[file]]
+path = "scenes/2d/officer.json"
+generator = "hand-written"
+sha256 = "d2466fadee35baaf318a1006f0840a005de74c3a6f3c5eb599e37ef24eaabca7"
+licence = "CC0-1.0"
+
+[[file]]
 path = "scenes/3d/outpost.json"
 generator = "hand-written"
 sha256 = "21eed7741ccd29b46a5c8c7067e6cb31178e918caafd0ffdf0723b08ec135682"
@@ -302,7 +326,7 @@ licence = "CC0-1.0"
 [[file]]
 path = "scripts/outpost.lua"
 generator = "hand-written"
-sha256 = "01c9185814935ec2e74b4e18f52acaae89d3eac76779f3d8b88ddd852e9155eb"
+sha256 = "0d534efc5de4369d0770f8a9a9a30f53b36420812709703a30866efbcad9fc2b"
 licence = "CC0-1.0"
 
 [[file]]
@@ -465,4 +489,10 @@ licence = "CC0-1.0"
 path = "tools/survival-kit/tool-hammer.glb"
 generator = "Kenney, Survival Kit (https://kenney.nl/assets/survival-kit)"
 sha256 = "9b27f03c26dabd49a7ea358615e63fe65e1c3d0157887d4ee1ecdfa1f0e688f3"
+licence = "CC0-1.0"
+
+[[file]]
+path = "words/officer.json"
+generator = "hand-written"
+sha256 = "d693679d719b38fad02785c3c76d894a563957b0e7c8594caacfbf2135b1cae2"
 licence = "CC0-1.0"

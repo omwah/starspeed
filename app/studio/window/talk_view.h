@@ -46,6 +46,12 @@ private:
     void new_talk();
     /// Who the conversation chosen is with, and its entries in the pack's list.
     void entry_fields();
+    /// The scene that shows who the talk is with, where it is a sprite or a 3D model or may be one:
+    /// the change asked for (`talk.set_look`'s values; null: none).
+    json look_fields();
+    /// A list of the expressions of the model that shows it, `now` chosen: the one picked (empty:
+    /// its own).
+    std::optional<std::string> look_combo(const char* id, const std::string& now) const;
     void graph();
     void lines();
     void preview();

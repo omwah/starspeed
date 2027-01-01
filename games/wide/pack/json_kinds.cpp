@@ -290,9 +290,10 @@ const written_kind written[] = {
      "scenes/2d/*.json", false, "kind picture", "",
      "kind:=terrain picture:string system:string space:array size at turns sprites:objects"},
     {"2d scene (sprite speaker)", "json_kinds.what_2d_scene_sprite_speaker",
-     "sprite_speaker.schema.json", "scenes/2d/*.json", false, "kind sprite at", "",
+     "sprite_speaker.schema.json", "scenes/2d/*.json", false, "kind sprite", "",
      "kind:=sprite sprite:string at:array idle:string talk:string talk_ticks:object "
-     "speaker:string species:integer terrain:string space:array"},
+     "speaker:string species:integer terrain:string space:array height:integer origin "
+     "turn:integer expression:string camera:object light:object"},
     {"sprite", "json_kinds.what_sprite", "sprite.schema.json", "sprites/*.json", false,
      "format sheet frames tags", "",
      "format:integer sheet:string frames:objects tags:object events:object points:object "
@@ -309,7 +310,7 @@ const written_kind written[] = {
      "objects:objects "
      "walkable:objects walk_behinds:objects scale:object actors:objects entries:objects "
      "windows:objects emitters:objects arrows font:string people:object "
-     "lamps:objects"},
+     "lamps:objects camera:object light:object"},
     {"sequence", "json_kinds.what_sequence", "sequence.schema.json", "sequences/*.json", false,
      "steps", "", "space:array shape steps:array"},
     {"meshes", "json_kinds.what_meshes", "meshes.schema.json", "models/*.json", false, "meshes", "",

@@ -55,6 +55,7 @@ public:
     void show(const spoken& shown) override {
         end_line();
         auto said = line_of(shown);
+        express(said ? said->object : -1, shown.expression);
         // (Words that go on by themselves are up for their time, with no offers: the key that skips
         // speech ends them sooner.)
         if (shown.goes_on) {
@@ -124,6 +125,7 @@ public:
     /// The talk is over: its words and its offers go.
     void end() {
         end_line();
+        express(-1, {});
         if (d_.choice() && d_.choice()->serial == serial_)
             d_.drop_choice();
     }
@@ -162,6 +164,25 @@ private:
         return said;
     }
 
+    /// The face of the 3D model at `by` comes to `look`, and the one the talk changed before goes
+    /// back to its own. (A sprite has no face: nothing is done.)
+    void express(int by, const std::string& look) {
+        constexpr std::int64_t ticks = 15;
+        const bool shows =
+            !look.empty() && by >= 0 && by < d_.count() && d_.at(by).live.has_value();
+        if (changed_ >= 0 && changed_ < d_.count() && d_.at(changed_).live &&
+            !(shows && by == changed_))
+            static_cast<void>(d_.express(changed_, {}, 100, ticks, scene3d::ease::in_out));
+        changed_ = -1;
+        if (!shows)
+            return;
+        if (const auto done = d_.express(by, look, 100, ticks, scene3d::ease::in_out); done)
+            changed_ = by;
+        else if (untold_looks_.insert(look).second)
+            std::fputs(core::tr("room_screen.talk_expression", {done.error().message}).c_str(),
+                       stderr);
+    }
+
     void end_line() {
         over_ = false;
         if (line_ == 0)
@@ -177,6 +198,8 @@ private:
     std::int64_t line_ = 0;        ///< the words up that go on by themselves (0: none)
     bool over_ = false;            ///< a node that goes on by itself had nothing to show
     std::set<std::string> untold_; ///< speakers the room has not, each told of once
+    int changed_ = -1;             ///< the object whose face the talk has changed (-1: none)
+    std::set<std::string> untold_looks_; ///< expressions its models have not, each told of once
 };
 
 screen::screen(assets a) : assets_(std::move(a)), name_("room." + assets_.script->name()) {

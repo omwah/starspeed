@@ -27,6 +27,9 @@ struct figure_view {
     /// The eye's distance from the picture, in pixels (0: no perspective), and where the model's
     /// origin is from the middle of the whole view, in pixels across and down.
     double focal = 0, across = 0, below = 0;
+    /// The part of the picture that is wanted, in pixels from the origin: left, top, right and
+    /// bottom, the last two just past it (none: all of it).
+    std::optional<std::array<int, 4>> wanted{};
     friend bool operator==(const figure_view&, const figure_view&) = default;
 };
 

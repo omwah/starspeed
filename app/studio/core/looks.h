@@ -10,6 +10,7 @@
 #include <array>
 #include <cstddef>
 #include <map>
+#include <nlohmann/json_fwd.hpp>
 #include <optional>
 #include <string>
 #include <vector>
@@ -61,6 +62,10 @@ struct model_shape {
 
 /// The shape of the model `model` (`<set>:<mesh>`); an error where its file cannot be read.
 core::result<model_shape> shape_of(const held_game& game, const std::string& model);
+
+/// The 3D models of the pack, as "set:mesh", by its lists: what a room or a talk may name where a
+/// sprite goes.
+nlohmann::json models_of(const project& pack);
 
 /// What of the model `model` (`<set>:<mesh>`) can be moved, its clips and its parts, with the
 /// changes held (nothing, where the pack has no such model); an error where a file of it cannot be

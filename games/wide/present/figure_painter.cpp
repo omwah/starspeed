@@ -160,6 +160,11 @@ void figure_painter::paint(const std::vector<figure_piece>& pieces, const figure
             }
         }
     }
+    if (view.wanted) {
+        const auto of = [&](std::size_t side) { return static_cast<float>((*view.wanted)[side]); };
+        least_x = std::max(least_x, of(0)), least_y = std::max(least_y, of(1));
+        most_x = std::min(most_x, of(2)), most_y = std::min(most_y, of(3));
+    }
     if (!(most_x > least_x) || !(most_y > least_y))
         return;
     grid = std::max(grid, 1);

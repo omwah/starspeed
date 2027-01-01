@@ -1360,16 +1360,7 @@ core::result<void> director::turn(int index, int degrees) {
 
 int director::gone_in(int index) const {
     const auto& o = at(index);
-    if (!o.live || o.live->action < 0)
-        return 0;
-    const auto& action = o.live->of->actions[static_cast<std::size_t>(o.live->action)];
-    const auto& body = o.figure->body();
-    if (body.finished())
-        return action.ticks;
-    int gone = body.ticks_in_frame();
-    for (int k = action.first; k < body.frame(); ++k)
-        gone += o.sheet->frames[static_cast<std::size_t>(k)].ticks;
-    return gone;
+    return o.live && o.live->action >= 0 ? o.figure->body().ticks_in_tag() : 0;
 }
 
 void director::hear_marks(int index) {

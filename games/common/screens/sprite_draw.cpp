@@ -223,24 +223,57 @@ std::string_view sprite_figure::tag() const {
 
 sprite_speaker_view::sprite_speaker_view(std::shared_ptr<const animation::sprite_speaker> speaker)
     : speaker_(std::move(speaker)), figure_(speaker_->sheet) {
-    figure_.show(speaker_->idle);
+    if (speaker_->live)
+        live_ = speaker_->live();
+    show(speaker_->idle);
+}
+
+void sprite_speaker_view::show(const std::string& tag) {
+    if (!live_) {
+        figure_.show(tag);
+        return;
+    }
+    if (figure_.tag() == tag && !figure_.body().finished())
+        return;
+    const int gone = figure_.body().ticks_in_tag();
+    if (figure_.show(tag))
+        live_->play(figure_.body().tag(), gone);
 }
 
 void sprite_speaker_view::speak(int letters) {
     talk_left_ = speaker_->talk_ticks(letters);
     // (Words that take no time to say, with a 'least' of 0, are not talked: it rests.)
-    figure_.show(talk_left_ > 0 ? speaker_->talk : speaker_->idle);
+    show(talk_left_ > 0 ? speaker_->talk : speaker_->idle);
+}
+
+void sprite_speaker_view::speak(std::string_view words) {
+    speak(spoken_letters(words));
+    if (live_)
+        live_->say(words, talk_left_);
 }
 
 void sprite_speaker_view::step() {
     if (talk_left_ > 0 && --talk_left_ == 0)
-        figure_.show(speaker_->idle);
+        show(speaker_->idle);
     figure_.step();
+    if (live_)
+        live_->step();
 }
 
 void sprite_speaker_view::draw(render::renderer& r, const render::view& v, int x, int y,
-                               sprite_scale scale) const {
-    figure_.draw(r, v, x, y, speaker_->at_x, speaker_->at_y, scale);
+                               sprite_scale scale, const speaker_stage* stage) const {
+    if (!live_) {
+        figure_.draw(r, v, x, y, speaker_->at_x, speaker_->at_y, scale);
+        return;
+    }
+    speaker_stage own;
+    if (!stage) {
+        const auto [w, h] = space();
+        own.area = {x, y, scale.of(w), scale.of(h)};
+        own.across = w;
+        stage = &own;
+    }
+    live_->draw(r, v, *stage, figure_.body().ticks_in_tag());
 }
 
 std::pair<int, int> sprite_speaker_view::space() const {

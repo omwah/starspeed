@@ -11,6 +11,7 @@
 #include "games/common/screens/sprite_draw.h"
 #include "games/common/ui/ui.h"
 #include "games/wide/present/particles.h"
+#include "games/wide/room/live_speaker.h"
 #include "games/wide/room/room_particles.h"
 #include "gpu_frame_check.h"
 #include "gpu_fresh_targets.h"
@@ -269,6 +270,42 @@ TEST_F(gpu_frame, sprites_flipped_scaled_remapped_and_a_talking_speaker_come_out
             talker.step();
         }
     }
+}
+
+TEST_F(gpu_frame, a_talks_speaker_that_is_a_3d_model_comes_out_as_in_software) {
+    const auto models =
+        std::filesystem::path(STARSPEED_SOURCE_DIR) / "packs/examples/small-outpost/models";
+    games::room::figure_store store(
+        [&](const std::string& name) -> core::result<core::byte_vector> {
+            std::ifstream in(models / name, std::ios::binary);
+            if (!in)
+                return core::fail(core::errc::not_found, name);
+            return core::byte_vector{std::istreambuf_iterator<char>(in), {}};
+        });
+    auto made = games::room::read_model_speaker(
+        R"({"kind": "sprite", "sprite": "ships:officer", "expression": "happy"})", "officer.json",
+        store);
+    ASSERT_TRUE(made) << made.error().message;
+    const auto speaker = std::make_shared<const games::animation::sprite_speaker>(std::move(*made));
+    for (const bool entries : {false, true})
+        for (const int k : {1, 2, 3}) {
+            SCOPED_TRACE(k);
+            two_plane_renderer r(k, space_of(90, 70));
+            r.set_palette(0, ramp());
+            games::screens::sprite_speaker_view talker(speaker);
+            talker.speak("Good morning! All doors are shut.");
+            games::screens::speaker_stage stage;
+            stage.area = {8, 5, 70, 60};
+            stage.across = 70;
+            stage.in_entries = entries;
+            for (int tick = 0; tick < 24; tick += 4) {
+                r.clear(0, 5);
+                talker.draw(r, {}, 8, 5, {}, &stage);
+                expect_same(r, (entries ? "entries, tick " : "tick ") + std::to_string(tick));
+                for (int i = 0; i < 4; ++i)
+                    talker.step();
+            }
+        }
 }
 
 TEST_F(gpu_frame, a_sprite_in_full_colour_with_a_soft_shadow_comes_out_as_in_software) {

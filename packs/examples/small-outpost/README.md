@@ -3,7 +3,8 @@
 A small example pack of 3D models that move: two short scenes, a 2D room with sprites drawn from the same models, and a 2D
 room with the models themselves, made of data files and one short Lua script. It is experimental, as the pages on
 [3D scenes](../../../docs/modding/experimental/scenes-3d.md#models-that-move),
-[3D models in rooms](../../../docs/modding/experimental/rooms.md#3d-models-in-a-room) and
+[3D models in rooms](../../../docs/modding/experimental/rooms.md#3d-models-in-a-room),
+[speakers that are 3D models](../../../docs/modding/experimental/sprites.md#a-speaker-that-is-a-3d-model) and
 [sprites from 3D models](../../../docs/modding/experimental/sprites.md#sprites-from-3d-models) tell.
 
 ```
@@ -11,6 +12,7 @@ starspeed --data packs/examples/small-outpost
 starspeed --data packs/examples/small-outpost --scene3d outpost --video wave.png --shot-tick 600
 starspeed --data packs/examples/small-outpost --scene3d watch --video face.png --shot-tick 120
 starspeed --data packs/examples/small-outpost --room bay
+starspeed --data packs/examples/small-outpost --talk officer
 starspeed-pack check packs/examples/small-outpost
 ```
 
@@ -18,8 +20,10 @@ An airlock opens, an astronaut walks out, looks aside and waves, a mate hammers 
 gun turns. In the other scene the officer of the watch makes a report: the face changes with what is said, and the mouth
 moves with the words. In the hangar, the menu's third line, the astronaut walks where you click: the robot stops and
 starts its work, the window gets a wave, and the airlock (or Escape) leads back.
-In the bay, the fourth line, the people are the models: the officer turns to you, smiles and speaks, and a click on the
-mate passes the hammer from hand to hand.
+In the bay, the fourth line, the people are the models: the officer turns to you, smiles and answers what you ask, and a click
+on the mate passes the hammer from hand to hand. With `--talk officer`, or with **Talks as menus** on (Escape,
+Settings, Display), the same conversation is on a page of its own, with the officer's head and shoulders beside the
+words.
 
 | Part | Where |
 |---|---|
@@ -42,6 +46,8 @@ mate passes the hammer from hand to hand.
 | The camera of a picture made in Blender, given to the room | `camera` and `scale` in `rooms/bay.json`; `tools/bay.py` prints them |
 | A clip under another name, that goes round | `actions` of the marine in `models/ships.json`; `mate:play("hammer")` |
 | An expression and a mouth in a room | `officer:express` and `r.say` in `scripts/outpost.lua` |
+| A conversation with a look for each thing that is said | `expression` in `dialog/officer.json`; its words in `words/officer.json` |
+| The 3D model as the speaker of a talk's page, in the place of a sprite | `scenes/2d/officer.json`, which `dialog/conversations.json` names as `pan` |
 | A hammer that goes from hand to hand, saved with the game | `held` in `rooms/bay.json`; `hammer:held` in `scripts/outpost.lua` |
 
 ## The sprites
@@ -63,6 +69,7 @@ robot as large beside each other as they are in the scene. The astronaut's clips
 ## Files
 
 - `game.toml` asks for pack format 13, the first with models that move.
+- `rules/new_game.json` has the menu's fourth line begin a game, in the bay: a talk needs one. The airlock ends it.
 - `models/ships.json` names the models. A set that a game's scenes use may have any name; a game with no ships of its own
   still needs one called `ships`, an (empty) `content/hit_boxes.json` and a `content/cockpit.json` whose picture gives
   the colours, before a 3D scene can be drawn.

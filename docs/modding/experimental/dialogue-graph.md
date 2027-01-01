@@ -97,6 +97,7 @@ conversation (`end: true`); a state that is none of these, or that has a `switch
 | `continue` | any option leads here: the node is only read, and its one button ("Go on") takes the player on |
 | `goes_on` | the node goes on to `continue`, which it needs, by itself: `true`, after the time its words take to read (70 ticks and 4 for each letter, at 70 a second), or after a number of ticks. Words of more than one page have their pages turned evenly over the time. A key or a click goes on sooner. In a room no strip is shown for it |
 | `speaker` | who says the node's words, by the id of an object or actor of the room the talk is shown in: see [another speaker](#another-speaker) |
+| `expression` | the look the node's words are said with, where the one who says them is a 3D model: see [the look of the speaker](#the-look-of-the-speaker) |
 | `switch` | a state with no node: `[{"when": [...], "target": "..."}]`, the first branch whose conditions hold; the conversation ends if none does. A target is needed |
 | `on_enter` | effects applied on entering |
 | `actions` | actions run on entering, after `on_enter` |
@@ -166,6 +167,26 @@ object the one the talk is with says them, and the error output says so once. `s
 filled as the state is entered: `"speaker": "{helper}"` is the object whose id that variable holds. On a page the name
 is shown in place of the usual speaker's (on the translator's panel, on a line before the words), or the id where
 `speakers` has none.
+
+### The look of the speaker
+
+Where the one who speaks is a [3D model](sprites.md#a-speaker-that-is-a-3d-model), a state may say what its face shows:
+
+```json
+"states": {
+  "chest": {"node": 2, "expression": "worried", "continue": "open"},
+  "open": {"node": 3, "expression": "surprised", "continue": "$previous"}
+}
+```
+
+`expression` is one of the [`expressions`](scenes-3d.md#faces) of the model in its list of `models/`, or one of its shapes. The
+face comes to it as the state's words come up. In a state with none the face goes back to its own: on a page the
+`expression` of the speaker's scene, in a room how the room's script had it before the talk. In a room the one who says the words shows
+it, [another speaker](#another-speaker) too; on a page only the one talked to is seen, and keeps its face while another
+speaks. A `{name}` in it is filled, as in `speaker`: `"expression": "{mood}"`. A sprite has no face, and nothing is done for
+one. A name the model has not leaves it with its own face, and the error output says so once.
+
+It takes `format = 13` in `game.toml`.
 
 ### Answers a script gives
 

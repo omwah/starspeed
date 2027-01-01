@@ -145,10 +145,13 @@ std::vector<std::string> words_box::wrap(const render::renderer& r, const conten
     return wrap_text(r, font, words, look.area.w - 2 * look.pad - 2);
 }
 
-int words_box::pages_of(const words_box_look& look, std::size_t lines) {
-    const auto& a = look.area;
+int words_box::lines_a_page(const words_box_look& look) {
     const int head = look.speaker ? look.row : 0;
-    const long long per_page = std::max(1, (a.h - 2 * look.pad - head) / std::max(1, look.row));
+    return std::max(1, (look.area.h - 2 * look.pad - head) / std::max(1, look.row));
+}
+
+int words_box::pages_of(const words_box_look& look, std::size_t lines) {
+    const long long per_page = lines_a_page(look);
     return static_cast<int>(
         std::max<long long>(1, (static_cast<long long>(lines) + per_page - 1) / per_page));
 }

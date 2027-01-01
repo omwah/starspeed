@@ -214,6 +214,17 @@ bool sprite_player::go_on_as(int index) {
     return true;
 }
 
+int sprite_player::ticks_in_tag() const {
+    if (!sheet_ || tag_ < 0)
+        return 0;
+    const auto& t = sheet_->tags[static_cast<std::size_t>(tag_)];
+    const int until = finished_ ? t.to + 1 : frame_;
+    int gone = finished_ ? 0 : tick_in_frame_;
+    for (int k = t.from; k < until; ++k)
+        gone += sheet_->frames[static_cast<std::size_t>(k)].ticks;
+    return gone;
+}
+
 void sprite_player::enter(int frame) {
     frame_ = frame;
     tick_in_frame_ = 0;

@@ -7,6 +7,7 @@
 #include "games/wide/supply/mesh_content.h"
 #include "studio/core/command_table.h"
 #include "studio/core/json_edit.h"
+#include "studio/core/looks.h"
 #include "studio/core/preview.h"
 #include "studio/core/room_model.h"
 #include "studio/core/strings.h"
@@ -656,27 +657,6 @@ merge_plan plan_merge(const json& base, const json& mine, const json& now) {
             key != "base_print")
             judge("", key, tr("room.rooms", {key}));
     return plan;
-}
-
-/// The 3D models that a thing of a room can be, as "set:mesh", by the lists of the pack.
-json models_of(const project& pack) {
-    json out = json::array();
-    for (const auto& path : pack.files()) {
-        constexpr std::string_view folder = "models/", ending = ".json";
-        if (!path.starts_with(folder) || !path.ends_with(ending) ||
-            path.find('/', folder.size()) != std::string::npos)
-            continue;
-        const auto text = pack.read(path);
-        const auto list = text && *text ? games::supply::read_mesh_list_json(**text, path)
-                                        : std::unexpected(core::error{});
-        if (!list)
-            continue; // (the pack check tells of it)
-        const auto set =
-            path.substr(folder.size(), path.size() - folder.size() - ending.size()) + ":";
-        for (const auto& one : list->entries)
-            out.push_back(set + one.name);
-    }
-    return out;
 }
 
 result info(const project& pack, const room_view& room) {

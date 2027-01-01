@@ -294,6 +294,59 @@ TEST(StudioTalk, AConversationIsMadeAndItsEntryChangedAndUndone) {
     }
 }
 
+TEST(StudioTalk, WhoATalkIsWithMayBeAModelOrASpriteAndAStateHasALook) {
+    auto on = opened("look", "packs/examples/small-outpost");
+    const auto texts = [&] {
+        return std::pair{**on.pack.read("dialog/conversations.json"),
+                         **on.pack.read("scenes/2d/officer.json")};
+    };
+    const auto before = texts();
+    const json checked = run(on, "check", json::object());
+    json look = run(on, "talk.show", {{"talk", "officer"}})["look"];
+    EXPECT_EQ(look["keys"]["sprite"], "ships:officer");
+    EXPECT_NE(look["expressions"].dump().find("worried"), std::string::npos);
+    EXPECT_NE(look["models"].dump().find("ships:marine"), std::string::npos);
+    EXPECT_NE(look["sprites"].dump().find("astronaut"), std::string::npos);
+
+    const auto with = [&](const json& values) {
+        return json{{"talk", "officer"}, {"values", values}};
+    };
+    run(on, "talk.set_look", with({{"expression", "happy"}, {"turn", nullptr}}));
+    look = run(on, "talk.show", {{"talk", "officer"}})["look"];
+    EXPECT_EQ(look["keys"]["expression"], "happy");
+    EXPECT_FALSE(look["keys"].contains("turn"));
+    // (What the game would refuse is refused, and so is a sprite that is not there.)
+    EXPECT_NE(refused(on, "talk.set_look", with({{"expression", "furious"}})).find("surprised"),
+              std::string::npos);
+    refused(on, "talk.set_look", with({{"sprite", "ships:pilot"}}));
+    refused(on, "talk.set_look", with({{"sprite", "pilot"}}));
+    refused(on, "talk.set_look", with({{"height", 300}}));
+    refused(on, "talk.set_look", with({{"loud", true}}));
+    // A sprite in its place has none of a model's keys, and a place on the scene.
+    run(on, "talk.set_look", with({{"sprite", "astronaut"}}));
+    look = run(on, "talk.show", {{"talk", "officer"}})["look"];
+    EXPECT_FALSE(look["keys"].contains("camera")) << look.dump();
+    EXPECT_TRUE(look["keys"].contains("at"));
+    EXPECT_FALSE(look.contains("expressions"));
+    run(on, "undo", json::object());
+    run(on, "undo", json::object());
+    EXPECT_EQ(texts(), before);
+
+    const json state{{"talk", "officer"}, {"state", "ask"}, {"values", {{"expression", "happy"}}}};
+    run(on, "talk.set_state", state);
+    const json shown = run(on, "talk.show", {{"talk", "officer"}});
+    for (const auto& one : shown["states"])
+        EXPECT_EQ(one.value("expression", "") == "happy" || one["name"] != "ask", true) << one;
+
+    // One with nothing to show it is given a scene, and its entry names it.
+    run(on, "talk.create", {{"talk", "mate"}, {"text", "Mind your thumb."}});
+    refused(on, "talk.set_look", {{"talk", "mate"}, {"values", {{"turn", 10}}}});
+    run(on, "talk.set_look", {{"talk", "mate"}, {"values", {{"sprite", "ships:marine"}}}});
+    EXPECT_EQ(run(on, "talk.show", {{"talk", "mate"}})["entries"][0]["values"]["pan"], "mate");
+    run(on, "save", json::object());
+    EXPECT_EQ(run(on, "check", json::object()), checked);
+}
+
 TEST(StudioTalk, AConversationThatCannotBeMadeWritesNothing) {
     auto on = opened("not-made", "packs/examples/small-trade");
     const auto dir = on.pack.dir();

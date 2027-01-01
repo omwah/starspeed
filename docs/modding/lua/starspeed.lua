@@ -1109,7 +1109,8 @@ function r.choice(keys) end
 
 ---Shows a talk the room was registered with (`talks`): the conversation's words over its object, its offers in the
 ---strip (or, with Talks as menus, its own page over the room); waits until it has ended. For the room's function or
----an on_click only, and not in a room entered from a talk.
+---an on_click only, and not in a room entered from a talk. A 3D model that speaks has the look the talk's states give
+---(`expression` in dialog/<name>.json); its face is its own again as the talk ends.
 ---@param name string
 ---@param with? {by?: starspeed.room_object|string, name?: string} the object it is with this time, its handle or id, in place of the talk's own `by`; and the name to call it by (default: the object's). The conversation has them in `talk.with` and `talk.with.name`
 function r.talk(name, with) end

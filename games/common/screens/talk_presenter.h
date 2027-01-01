@@ -24,6 +24,8 @@ public:
         /// Who says the words, by object id, and the name given (empty: the one talked to; no name
         /// given).
         std::string by{}, name{};
+        /// The look of who says them, where that is a 3D model (empty: none of the state's).
+        std::string expression{};
         /// The node goes on by itself after so many ticks (0: the time the words take to read).
         std::optional<int> goes_on{};
         /// The offer lit first (from 0).

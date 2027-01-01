@@ -122,6 +122,7 @@ target_sources(starspeed_wide_tests PRIVATE unit/colour_places_test.cpp) # colou
 target_sources(starspeed_wide_tests PRIVATE unit/sprite_ase_test.cpp) # sprites drawn in Aseprite: the reader against the same sprite as JSON, refusals, files cut short or spoilt, the import's text
 target_sources(starspeed_wide_tests PRIVATE unit/model_sprite_test.cpp) # sprites drawn from a 3D model: clips as frames and tags, the ways, the moments, refusals
 target_link_libraries(starspeed_wide_tests PRIVATE starspeed::game_model_sprite)
+target_sources(starspeed_wide_tests PRIVATE unit/live_speaker_test.cpp) # a talk's speaker that is a 3D model: its scene file, its mouth, its face and where it stands
 target_sources(starspeed_wide_tests PRIVATE unit/room_models_test.cpp) # 3D models in 2D rooms: their set file, walking, turning, clips, mouths, what is held, saves and pictures
 target_link_libraries(starspeed_wide_tests PRIVATE starspeed::game_wide_scenes)
 target_sources(starspeed_wide_tests PRIVATE unit/wide_turned_box_test.cpp) # hit boxes turned about their own middle

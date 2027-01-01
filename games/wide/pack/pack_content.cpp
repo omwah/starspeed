@@ -14,6 +14,7 @@
 #include "games/wide/pack/json_kinds.h"
 #include "games/wide/pack/pilot_json.h"
 #include "games/wide/pack/window_layout_json.h"
+#include "games/wide/room/live_speaker.h"
 #include "games/wide/screens/cockpit_layout_json.h"
 #include "games/wide/supply/body_layout_json.h"
 #include "games/wide/supply/boxes_layout_json.h"
@@ -1052,9 +1053,16 @@ public:
     /// bad.
     std::shared_ptr<const animation::sprite_speaker>
     sprite_speaker(std::string_view name) const override {
+        // (A talk asks for it for each of its pages: it is read once while one of them has it.)
+        auto& shown = speakers_shown_[std::string(name)];
+        if (auto held = shown.lock())
+            return held;
         auto speaker = read_sprite_speaker(name);
-        return speaker ? std::make_shared<const animation::sprite_speaker>(std::move(*speaker))
-                       : nullptr;
+        if (!speaker)
+            return nullptr;
+        auto made = std::make_shared<const animation::sprite_speaker>(std::move(*speaker));
+        shown = made;
+        return made;
     }
     core::result<std::shared_ptr<const animation::sprite_sheet>>
     sprite(std::string_view name) const override {
@@ -1463,6 +1471,13 @@ private:
         if (!*text || !supply::is_sprite_scene(**text))
             return core::fail(core::errc::not_found,
                               core::tr("pack_content.there_no_sprite_speaker", {path}));
+        if (room::is_model_speaker(**text)) {
+            room::figure_store models(*this);
+            return room::read_model_speaker(**text, path, models);
+        }
+        if (const auto key = room::key_of_a_model(**text); !key.empty())
+            return core::fail(core::errc::invalid,
+                              path + ": " + core::tr("room_set.key_of_a_model_alone", {key}));
         return supply::read_sprite_speaker(
             **text, path, [this](const std::string& sprite) { return read_sprite(sprite, true); });
     }
@@ -1578,6 +1593,7 @@ private:
     screens::window_pages_layout window_pages_;
     std::shared_ptr<const screens::pilot_page> pilot_;
     mutable std::map<std::string, std::weak_ptr<const animation::sprite_sheet>> sprites_shown_;
+    mutable std::map<std::string, std::weak_ptr<const animation::sprite_speaker>> speakers_shown_;
     std::size_t items_; ///< how many items the game has (the trading page's record gives a picture
                         ///< and a name for each)
     std::shared_ptr<const trade::item_table> table_;  ///< its list, where that is known

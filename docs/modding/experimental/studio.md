@@ -149,7 +149,7 @@ sprite** shows it in the Inspector.
 
 ## What it writes and what it leaves alone
 
-- Only set files (`scenes/3d/*.json`, `rooms/*.json`), conversations (`dialog/*.json`, `words/*.json`), encounters it wrote (`encounters/*.json`), systems' layouts it wrote (`bodies/*.json`), [data files](#any-value-of-a-data-file), the `expressions` and the `mouth` of models (`models/<set>.json`) and scripts. A change to a set file keeps the rest of the
+- Only set files (`scenes/3d/*.json`, `rooms/*.json`), conversations (`dialog/*.json`, `words/*.json`), the speakers of talks that are sprites or 3D models (`scenes/2d/*.json` with `"kind": "sprite"`), encounters it wrote (`encounters/*.json`), systems' layouts it wrote (`bodies/*.json`), [data files](#any-value-of-a-data-file), the `expressions` and the `mouth` of models (`models/<set>.json`) and scripts. A change to a set file keeps the rest of the
   file as it was, byte for byte: its layout, its order, its numbers' spelling.
 - Of pictures only the small ones of suns that `starmap.make_picture` makes (`pictures/suns/*.png`). Undo takes one away
   again, or brings back the one it was put in the place of.
@@ -182,6 +182,7 @@ take both.
 starspeed-studio my-pack talk.list
 starspeed-studio my-pack talk.create talk=clerk speaker="The clerk" text="Papers, please."
 starspeed-studio my-pack talk.set_entry talk=clerk values='{"pan": "office"}'
+starspeed-studio my-pack talk.set_look talk=clerk values='{"sprite": "ships:officer", "turn": -12}'
 starspeed-studio my-pack talk.show talk=wickers
 starspeed-studio my-pack talk.add_state talk=wickers state=berth_later text="Come back when you have thought." then=hub
 starspeed-studio my-pack talk.add_answer talk=wickers state=berth values='{"text": "Let me think.", "target": "berth_later"}'
@@ -198,9 +199,10 @@ starspeed-studio my-pack talk.render talk=wickers state=berth out=berth.png
 | `talk.create` | makes a conversation: `talk=` its name, `text=` the words it opens with, `speaker=` who it is with, `values=` the keys of its [entry](dialogue-graph.md#the-index) (with neither `species` nor `name` it belongs to its own name) |
 | `talk.set_entry` | the keys of its entry in the index: `species` or `name`, `cluster`, `pan`, `terrain`, `terrain_number`, `ship_terrain`, `font`; `null` takes one away. A conversation with several entries has them numbered by `talk.show`, and `entry=` says which |
 | `talk.set_speaker` | `text=` the name of who it is with, as the words file has it |
+| `talk.set_look` | `values=` the keys of the scene that shows who it is with, where that is a [sprite](sprites.md#a-speaker-that-is-a-sprite-scenes2dnamejson) or a [3D model](sprites.md#a-speaker-that-is-a-3d-model): `sprite`, `turn`, `expression`, `camera` and so on, `null` to take one away. A conversation that shows neither gets a scene of its own, and its entries name it. `talk.show` has the scene as `look`, with the sprites and models there are and the `expressions` a model has |
 | `talk.set_words` | what a state says |
 | `talk.set_answer`, `talk.add_answer`, `talk.remove_answer` | an answer: a `line` of the list, which may have a condition (`when`) or stand for [a script's answers](dialogue-graph.md#answers-a-script-gives) (`from` in place of `text`), or a `button` |
-| `talk.add_state`, `talk.remove_state`, `talk.rename_state`, `talk.set_state`, `talk.set_start` | the states and where the talk starts |
+| `talk.add_state`, `talk.remove_state`, `talk.rename_state`, `talk.set_state`, `talk.set_start` | the states and where the talk starts. `talk.set_state` sets a state's `expression` too, [the look its words are said with](dialogue-graph.md#the-look-of-the-speaker) |
 | `talk.set_names` | what the [names in braces](dialogue-graph.md#a-variable-in-the-words) stand for (`inserts`) and the names of [those who speak](dialogue-graph.md#another-speaker) for a state (`speakers`) |
 | `talk.place` | where the window draws each state's box, kept in the graph file under `_studio`, which the game passes over |
 
@@ -208,7 +210,8 @@ In the window, the **Talk** workspace (`window talk=NAME [state=NAME]` opens it)
 to try them with, a graph of the states, their words with a mark where one caption ends and the next begins, the
 talk screen as the game draws it with the answers offered under it, and an inspector of the state chosen. An answer
 clicked under the picture goes on to where it leads. **New conversation** makes one, and **Who and where** has the name
-of who it is with and the keys of its entry in the index. It shows a talk as a call only, not as a room shows it.
+of who it is with and the keys of its entry in the index, and under **How it is seen** the sprite or the 3D model that
+shows it, with the model's size, turn, camera, light and look. The inspector of a state lists the looks the model has. It shows a talk as a call only, not as a room shows it.
 
 `talk.create` writes `dialog/NAME.json`, `words/NAME.json` and the entry as one step, which one undo takes back. The
 game's list of conversations must be named in `game.toml` (`[program] conversations`); the list's file is made where it

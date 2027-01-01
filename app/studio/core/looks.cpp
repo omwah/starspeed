@@ -10,6 +10,7 @@
 #include <cmath>
 #include <cstdint>
 #include <limits>
+#include <nlohmann/json.hpp>
 #include <regex>
 
 namespace starspeed::studio {
@@ -77,6 +78,26 @@ core::result<model_shape> shape_of(const held_game& game, const std::string& mod
             return out;
         }
     return core::fail(core::errc::not_found, tr("looks.pack_has_no_model_named", {model}));
+}
+
+nlohmann::json models_of(const project& pack) {
+    auto out = nlohmann::json::array();
+    for (const auto& path : pack.files()) {
+        constexpr std::string_view folder = "models/", ending = ".json";
+        if (!path.starts_with(folder) || !path.ends_with(ending) ||
+            path.find('/', folder.size()) != std::string::npos)
+            continue;
+        const auto text = pack.read(path);
+        const auto list = text && *text ? games::supply::read_mesh_list_json(**text, path)
+                                        : std::unexpected(core::error{});
+        if (!list)
+            continue; // (the pack check tells of it)
+        const auto set =
+            path.substr(folder.size(), path.size() - folder.size() - ending.size()) + ":";
+        for (const auto& one : list->entries)
+            out.push_back(set + one.name);
+    }
+    return out;
 }
 
 core::result<games::supply::model_moves> moves_of_model(const project& pack,

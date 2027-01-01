@@ -100,6 +100,17 @@ core::result<conversation> load(const project& pack, const std::string& name);
 /// says and offers, the pool of replies, where the boxes are drawn.
 json describe(const conversation& talk);
 
+/// How the one the conversation is with is shown, by the scene its entries name with `pan`: the
+/// `scene`, its `file` and its `keys` where it is a sprite or a 3D model, the pack's `sprites` and
+/// `models`, and, of a model, the `expressions` its states may have.
+json look_of(const project& pack, const std::string& name);
+
+/// Changes that scene: any key of a sprite speaker's file, a null to take one away. Where the
+/// entry names no such scene, one named as the conversation is made, and the entry names it. The
+/// keys a 3D model alone has go as a sprite takes its place.
+core::result<std::vector<file_text>> set_look(const project& pack, const std::string& name,
+                                              const json& values);
+
 /// What may be wrong: states never reached, dead ends, answers that do nothing, words that make
 /// many captions, replies never used. Each with its `state` (empty: of the whole conversation).
 json warnings(const project& pack, const conversation& talk);

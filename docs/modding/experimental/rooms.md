@@ -1097,7 +1097,8 @@ small letters does as well. A name may end in a way (`wave_e`), and the model th
 | `o:held{by, part, offset, turn}` | another model of the room holds it from now on: `by` is a handle or an id, and the rest is as in the key `held`. `o:held(false)` lets go of it, and it then stands where the other did. `o:held()` answers the id of the one that holds it, or nil |
 
 **The mouth** moves by itself while the object says a line (`r.say{by = ...}`, and a talk in the room), as
-[in a 3D scene](scenes-3d.md#faces), whether it has a clip to talk in or not. `tag = false` in `r.say` keeps the clip it
+[in a 3D scene](scenes-3d.md#faces), whether it has a clip to talk in or not. The states of a talk may say
+[how the face looks](dialogue-graph.md#the-look-of-the-speaker). `tag = false` in `r.say` keeps the clip it
 plays.
 
 **What is held** goes with the hand that holds it: it is drawn with its holder, in front of it or behind it as it lies, and the

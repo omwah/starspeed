@@ -22,6 +22,10 @@
 #include <utility>
 #include <vector>
 
+namespace starspeed::games::sequence {
+class json_reader;
+}
+
 namespace starspeed::games::room {
 
 /// The technical ceilings of rooms, in one place: kept only so that a damaged or hostile file or
@@ -343,6 +347,10 @@ core::result<room_set> read_set(std::string_view text, const std::string& file,
 /// one), told as being at `where` of `file`.
 core::result<object_record> read_object(const nlohmann::json& in, const std::string& file,
                                         const std::string& where);
+
+/// Reads the light on 3D models from `value`, the object at the key `light`, into `out`. False
+/// where something of it is wrong, which `in` then tells.
+bool read_light(sequence::json_reader& in, const nlohmann::json& value, figure_light& out);
 
 /// Reads one actor from `in` (an actor of a set file's `actors`, or what a script gives to make
 /// one).

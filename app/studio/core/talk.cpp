@@ -5,9 +5,12 @@
 #include "games/wide/pack/pack_content.h"
 #include "games/wide/pack/pack_game.h"
 #include "games/wide/pack/pack_manifest.h"
+#include "games/wide/room/live_speaker.h"
 #include "games/wide/supply/dialogue_json.h"
+#include "games/wide/supply/sprite_json.h"
 #include "render/raster.h"
 #include "studio/core/json_edit.h"
+#include "studio/core/looks.h"
 #include "studio/core/strings.h"
 #include "vfs/vfs.h"
 
@@ -830,6 +833,148 @@ core::result<file_text> set_entry(const project& pack, const std::string& name,
     return file_text{index->path, std::move(text)};
 }
 
+namespace {
+
+/// The scene that the first entry of the conversation `name` with a `pan` gives.
+std::string scene_of(const project& pack, const std::string& name) {
+    for (const auto& entry : entries_of(pack, name))
+        if (const auto scene = string_of(entry.value("values", json::object()), "pan");
+            !scene.empty())
+            return scene;
+    return {};
+}
+
+std::string scene_file(const std::string& scene) {
+    return "scenes/2d/" + scene + ".json";
+}
+
+/// Why the game cannot show the speaker `text` of `file` (none: it can).
+std::optional<std::string> speaker_fault(const project& pack, const std::string& file,
+                                         const std::string& text) {
+    const auto bytes = [&](const std::string& path) -> core::result<core::byte_vector> {
+        const auto held = text_of(pack, path);
+        if (!held)
+            return std::unexpected(held.error());
+        return core::byte_vector(held->begin(), held->end());
+    };
+    if (games::room::is_model_speaker(text)) {
+        games::room::figure_store models(
+            [&](const std::string& one) { return bytes("models/" + one); });
+        const auto made = games::room::read_model_speaker(text, file, models);
+        return made ? std::nullopt : std::optional(made.error().message);
+    }
+    if (const auto key = games::room::key_of_a_model(text); !key.empty())
+        return file + ": " + tr("talk.key_of_a_model", {key});
+    // (Of a sprite its keys and that it is there are judged here; its tags the pack check judges.)
+    const auto doc = nlohmann::json::parse(text, nullptr, false);
+    const auto sprite = string_of(doc, "sprite");
+    for (const char* ending : {".json", ".ase"})
+        if (const auto there = pack.read("sprites/" + sprite + ending); there && *there)
+            return std::nullopt;
+    return tr("talk.no_such_sprite", {sprite});
+}
+
+} // namespace
+
+json look_of(const project& pack, const std::string& name) {
+    json out{{"models", models_of(pack)}, {"sprites", json::array()}};
+    std::set<std::string> sprites;
+    for (const auto& path : pack.files())
+        for (const std::string_view ending : {".json", ".ase"})
+            if (constexpr std::string_view folder = "sprites/";
+                path.starts_with(folder) && path.ends_with(ending) &&
+                path.find('/', folder.size()) == std::string::npos)
+                sprites.insert(
+                    path.substr(folder.size(), path.size() - folder.size() - ending.size()));
+    out["sprites"] = sprites;
+    const auto scene = scene_of(pack, name);
+    if (scene.empty())
+        return out;
+    out["scene"] = scene, out["file"] = scene_file(scene);
+    const auto text = pack.read(scene_file(scene));
+    if (!text || !*text || !games::supply::is_sprite_scene(**text))
+        return out;
+    const auto keys = nlohmann::json::parse(**text, nullptr, false);
+    out["keys"] = keys;
+    const auto model = string_of(keys, "sprite");
+    if (model.find(':') == std::string::npos)
+        return out;
+    out["expressions"] = json::array();
+    if (const auto moves = moves_of_model(pack, model))
+        for (const auto& look : moves->expressions)
+            out["expressions"].push_back(look.name);
+    return out;
+}
+
+core::result<std::vector<file_text>> set_look(const project& pack, const std::string& name,
+                                              const json& values) {
+    if (const auto talk = load(pack, name); !talk)
+        return std::unexpected(talk.error());
+    if (auto ok = known_keys(values,
+                             {"sprite", "at", "space", "idle", "talk", "talk_ticks", "height",
+                              "origin", "turn", "expression", "camera", "light"},
+                             tr("talk.look"));
+        !ok)
+        return std::unexpected(ok.error());
+    std::vector<file_text> out;
+    auto scene = scene_of(pack, name);
+    std::string text;
+    if (!scene.empty()) {
+        const auto held = text_of(pack, scene_file(scene));
+        if (held && games::supply::is_sprite_scene(*held))
+            text = *held;
+    }
+    if (text.empty()) {
+        if (string_of(values, "sprite").empty())
+            return refuse(tr("talk.look_needs_sprite"));
+        // (A flip-book that is there stays as it is, in its own file.)
+        const auto taken = [&](const std::string& one) {
+            const auto there = pack.read(scene_file(one));
+            return !there || there->has_value();
+        };
+        scene = name;
+        for (int n = 2; taken(scene); ++n)
+            scene = name + "_" + std::to_string(n);
+        text = "{\n  \"kind\": \"sprite\"\n}\n";
+        auto entry = set_entry(pack, name, std::nullopt, json::object());
+        if (!entry)
+            return std::unexpected(entry.error());
+        const auto all = parse_json(entry->second);
+        if (!all)
+            return std::unexpected(all.error());
+        for (std::size_t i = 0; i < all->size(); ++i)
+            if ((*all)[i].is_object() && string_of((*all)[i], "graph") == name)
+                if (auto ok = put(entry->second, std::to_string(i) + "/pan", json(scene)); !ok)
+                    return std::unexpected(ok.error());
+        out.push_back(std::move(*entry));
+    }
+    for (const auto& [key, value] : values.items())
+        if (auto ok = put(text, key, value); !ok)
+            return std::unexpected(ok.error());
+    const auto doc = nlohmann::json::parse(text, nullptr, false);
+    if (string_of(doc, "sprite").find(':') == std::string::npos) {
+        for (const char* key : {"height", "origin", "turn", "expression", "camera", "light"})
+            if (doc.contains(key) && !values.contains(key))
+                if (auto ok = put(text, key, json()); !ok)
+                    return std::unexpected(ok.error());
+        // (A sprite has a place of its own on the scene: in the middle of its foot, to begin with.)
+        if (!doc.contains("at")) {
+            const auto space = doc.value("space", json::array({320, 200}));
+            if (space.is_array() && space.size() == 2 && space[0].is_number_integer() &&
+                space[1].is_number_integer())
+                if (auto ok = put(text, "at",
+                                  json::array({space[0].get<int>() / 2, space[1].get<int>()}));
+                    !ok)
+                    return std::unexpected(ok.error());
+        }
+    }
+    const auto file = scene_file(scene);
+    if (const auto why = speaker_fault(pack, file, text))
+        return refuse(tr("talk.change_not_made_because_game", {*why}));
+    out.emplace_back(file, std::move(text));
+    return out;
+}
+
 core::result<file_text> set_speaker(const project& pack, const std::string& name,
                                     const std::string& speaker) {
     const auto talk = load(pack, name);
@@ -999,8 +1144,8 @@ json describe(const conversation& talk) {
     json states = json::array();
     for (const auto& [name, state] : talk.graph.at("states").items()) {
         json one{{"name", name}};
-        for (const char* key : {"continue", "goes_on", "speaker", "switch", "end", "remember",
-                                "on_enter", "actions", "entry"})
+        for (const char* key : {"continue", "goes_on", "speaker", "expression", "switch", "end",
+                                "remember", "on_enter", "actions", "entry"})
             if (state.contains(key))
                 one[key] = state.at(key);
         if (const auto node = node_of(talk, state); node >= 0) {
@@ -1794,8 +1939,8 @@ core::result<edited> set_state(const conversation& talk, const std::string& name
     if (!state)
         return std::unexpected(state.error());
     if (auto ok = known_keys(values,
-                             {"remember", "continue", "goes_on", "speaker", "on_enter", "actions",
-                              "end", "node", "switch", "entry"},
+                             {"remember", "continue", "goes_on", "speaker", "expression",
+                              "on_enter", "actions", "end", "node", "switch", "entry"},
                              tr("talk.state"));
         !ok)
         return std::unexpected(ok.error());
