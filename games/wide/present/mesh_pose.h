@@ -143,9 +143,7 @@ public:
     /// by, and the part's own place (none: no such part).
     std::optional<part_carry> hung_on(std::string_view name) const;
     /// Keeps `owner`, which holds the model given above, for as long as this is kept.
-    void keep(std::shared_ptr<const void> owner) {
-        owner_ = std::move(owner);
-    }
+    void keep(std::shared_ptr<const void> owner) { owner_ = std::move(owner); }
 
 private:
     std::shared_ptr<const void> owner_;
