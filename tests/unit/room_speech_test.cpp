@@ -608,6 +608,47 @@ TEST(room_speech, a_talk_in_a_room_says_its_words_over_its_speaker_and_offers_th
     EXPECT_EQ(w.walk->screen_name(), "room.lamp_wheel");
 }
 
+TEST(room_speech, a_talk_in_a_room_or_on_its_own_page_over_it_does_the_state_it_ends_in) {
+    for (const bool menus : {false, true}) {
+        SCOPED_TRACE(menus);
+        const auto pack = talking_copy(menus ? "ends_page" : "ends");
+        auto graph = nlohmann::json::parse(text_of(pack / "dialog/quayfolk.json"));
+        graph["states"]["first"]["continue"] = "sold";
+        graph["states"]["hub"]["list"][0]["target"] = "sold";
+        graph["states"]["sold"] = {{"end", true},
+                                   {"on_enter", {{{"var", "quay.sold"}, {"add", 1}}}},
+                                   {"actions", {"trade"}}};
+        std::ofstream(pack / "dialog/quayfolk.json", std::ios::binary) << graph.dump();
+        speech_run w(menus ? "ends_page" : "ends", pack, "talk.input", 140, menus);
+        ASSERT_TRUE(w.walk);
+        ASSERT_NE(w.enter(), nullptr) << w.failure;
+        w.point(235, 135);
+        w.click();
+        for (int i = 0; i < 20 && w.walk->screen_name() != "trade"; ++i)
+            if (auto* const page =
+                    dynamic_cast<screens::conversation_screen*>(w.run.session->screens().top())) {
+                page->pick(0);
+                ASSERT_TRUE(w.walk->run_ticks(8));
+            } else {
+                ASSERT_TRUE(long_ebb_tests::press(*w.walk, "key:return"));
+            }
+        ASSERT_EQ(w.walk->screen_name(), "trade") << w.failure;
+        EXPECT_EQ(w.run.game->mod_variables()->at("quay.sold"), 1);
+        // The trade page left, the room is there, its talk over and its handler gone on.
+        ASSERT_TRUE(long_ebb_tests::press(*w.walk, "key:escape"));
+        for (int t = 0; t < 10 && w.walk->screen_name() != "room.lamp_wheel"; ++t)
+            ASSERT_TRUE(w.walk->run_ticks(1));
+        ASSERT_EQ(w.walk->screen_name(), "room.lamp_wheel") << w.failure;
+        ASSERT_TRUE(w.walk->run_ticks(3));
+        auto* const room = w.room();
+        ASSERT_NE(room, nullptr);
+        EXPECT_EQ(talk_in(*room), nullptr);
+        ASSERT_FALSE(room->room().captions().empty());
+        EXPECT_EQ(room->room().captions().back().text, "Pell has gone.");
+        EXPECT_EQ(w.run.game->mod_variables()->at("quay.sold"), 1);
+    }
+}
+
 TEST(room_speech, a_conversation_of_a_name_is_shown_in_a_room_with_speakers_and_a_scripts_answers) {
     const auto pack = talking_copy("named");
     const auto write = [&](const char* file, const std::string& text) {

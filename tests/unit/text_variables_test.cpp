@@ -234,6 +234,78 @@ TEST(text_variables, a_talk_resumed_from_a_saved_game_keeps_the_saved_texts_not_
     EXPECT_EQ(text_of(again), text_of(file));
 }
 
+TEST(text_variables, a_talk_loaded_at_a_state_does_not_do_again_what_its_opening_and_its_end_do) {
+    // Once Pell has been asked the talk opens at a state that ends it. A game saved in the talk
+    // after that, and loaded, makes the talk anew: that state's action, which the script counts in
+    // its store (no variable of the talk's), is not done, and is done once as the talk ends.
+    const auto pack = pack_with_an_opening("ending");
+    auto graph = nlohmann::json::parse(text_of(pack / "dialog/quayfolk.json"));
+    graph["on_start"] = {"mod.small-trade.count:opened"};
+    graph["on_end"] = {{{"actions", {"mod.small-trade.count:closed"}}}};
+    const nlohmann::json asked{{"var", "story.asked"}, {"op", "=="}, {"value", "wares"}};
+    nlohmann::json start = {{{"when", {asked}}, {"state", "over"}}};
+    for (const auto& rule : graph["start"])
+        start.push_back(rule);
+    graph["start"] = start;
+    graph["states"]["over"] = {{"end", true},
+                               {"on_enter", {{{"var", "story.over"}, {"add", 1}}}},
+                               {"actions", {"mod.small-trade.count:over"}}};
+    graph["states"]["wares"]["continue"] = "over";
+    std::ofstream(pack / "dialog/quayfolk.json") << graph.dump(2);
+    std::ofstream(pack / "scripts/wheel.lua", std::ios::app)
+        << "\nss.action('mod.small-trade.count', function(call)\n"
+           "  ss.store.counted = (ss.store.counted or '') .. call.arg .. ' '\n"
+           "  return { handled = true, follow_up = '' }\n"
+           "end)\n";
+    const auto counted = [](const fs::path& saved) {
+        const auto mods = nlohmann::json::parse(text_of(saved)).at("mod_state");
+        for (const auto& mod : mods)
+            if (mod.contains("store") && mod["store"].contains("counted"))
+                return mod["store"]["counted"].get<std::string>();
+        return std::string();
+    };
+    text_run w(pack, "ending");
+    ASSERT_TRUE(w.walk);
+    w.run.game->set_mod_states(w.run.host->mod_states()); // (the scripts' stores are saved)
+    ASSERT_EQ(w.walk->screen_name(), "talk");
+    hooks::screen_args at;
+    at.numbers["species"] = 2;
+    at.numbers["kind"] = 1;
+    at.texts["state"] = "wares";
+    at.texts["previous"] = "hub";
+    const auto file = test_files::temp_root() / "text_variables_ending.json";
+    ASSERT_TRUE(w.run.game->save_from("talk", at, file));
+    const auto before = counted(file);
+    EXPECT_TRUE(before.ends_with("opened ")) << before;
+
+    text_run other(pack, "ending_loaded", false);
+    ASSERT_TRUE(other.walk);
+    other.run.game->set_mod_states(other.run.host->mod_states());
+    auto loaded = other.run.game->load_from(file);
+    ASSERT_TRUE(loaded) << loaded.error().message;
+    ASSERT_NE(*loaded, nullptr);
+    const auto again = test_files::temp_root() / "text_variables_ending_again.json";
+    ASSERT_TRUE(other.run.game->save_from("talk", at, again));
+    EXPECT_EQ(counted(again), before);
+    EXPECT_EQ(text_of(again), text_of(file));
+    // And both games end the talk the same.
+    other.run.session->screens().push(std::move(*loaded));
+    for (auto* const run : {&w, &other}) {
+        for (int i = 0; i < 20 && run->walk->screen_name() == "talk"; ++i) {
+            auto* const talk = dynamic_cast<screens::conversation_screen*>(
+                run->run.session->screens().top()->shown_screen());
+            ASSERT_NE(talk, nullptr);
+            talk->pick(0);
+            ASSERT_TRUE(run->walk->run_ticks(8));
+        }
+        EXPECT_NE(run->walk->screen_name(), "talk");
+        EXPECT_EQ(run->run.game->mod_variables()->at("story.over"), 1);
+        const auto ended = test_files::temp_root() / "text_variables_ended.json";
+        ASSERT_TRUE(run->run.game->save_to(ended));
+        EXPECT_EQ(counted(ended), before + "over closed ");
+    }
+}
+
 TEST(text_variables, a_number_written_beside_a_text_takes_its_place_for_good) {
     const auto pack = pack_with_text("beside");
     text_run w(pack, "beside");

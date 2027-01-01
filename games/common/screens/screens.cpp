@@ -1386,7 +1386,7 @@ screen_action conversation_screen::update(screen_context& ctx) {
             return screen_action::push(std::move(over));
         }
     if (runner_.finished())
-        return ends_after_page_over_ && pending_ ? end_in_page(ctx) : leave();
+        return pending_ ? end_in_page(ctx) : leave(); // (one that ended as it opened, too)
     // (The save and load keys: not while a choice is on its way or the words scroll, nor with
     // something to hand on, for a save would keep a talk that is not at rest.)
     if (taken_ < 0 && scroll_dir_ == 0 && !pending_ && !presenter_)
@@ -1513,7 +1513,6 @@ screen_action conversation_screen::update(screen_context& ctx) {
             // (A page put over the talk by its last choice comes first; the talk ends as it goes.)
             if (pages_over_)
                 if (auto over = pages_over_()) {
-                    ends_after_page_over_ = true;
                     word_stale_ = true;
                     return screen_action::push(std::move(over));
                 }

@@ -749,8 +749,6 @@ private:
     std::function<std::unique_ptr<screen>()> after_;
     std::function<std::unique_ptr<screen>()> pages_over_;
     std::function<std::unique_ptr<screen>(std::unique_ptr<screen>)> ends_in_page_;
-    /// The talk ended with a page over it, and ends in a page of its own once that has gone.
-    bool ends_after_page_over_ = false;
     /// Leaves the talk for the page an action handed on.
     screen_action end_in_page(screen_context& ctx);
     void end_talk() {

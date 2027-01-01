@@ -220,7 +220,7 @@ void talk_view::graph() {
                          ImDrawFlags_RoundCornersTop);
         d->AddRectFilled(at, ImVec2(at.x + px(4), at.y + px(title_height)), colour::words, px(2));
         d->AddText(ImVec2(at.x + px(10), at.y + px(5)), colour::text, name.c_str());
-        if (one.contains("actions")) {
+        if (one.contains("actions") && !one["actions"].empty()) {
             const auto what = cut(one["actions"][0].get<std::string>(), 110);
             d->AddText(ImVec2(end.x - ImGui::CalcTextSize(what.c_str()).x - px(8), at.y + px(5)),
                        colour::effect, what.c_str());

@@ -60,6 +60,15 @@ bool has_problem(const std::vector<problem>& found, std::string_view file, std::
     });
 }
 
+/// Whether some problem is a warning as `has_problem` has it, not an error of the file.
+bool has_warning(const std::vector<problem>& found, std::string_view file, std::string_view place,
+                 std::string_view what) {
+    return std::ranges::any_of(found, [&](const problem& p) {
+        return p.warning && p.file == file && p.place.find(place) != std::string::npos &&
+               p.what.find(what) != std::string::npos;
+    });
+}
+
 std::string all_of(const std::vector<problem>& found) {
     std::string out;
     for (const auto& p : found)
@@ -580,6 +589,61 @@ TEST(pack_tool, a_variable_used_as_text_is_not_used_as_a_number_anywhere) {
     EXPECT_TRUE(has_problem(check_pack(pack), "dialog/numbers.json", "",
                             "a text is compared only with == or !="))
         << all_of(check_pack(pack));
+}
+
+TEST(pack_tool, what_a_state_that_ends_the_talk_cannot_do_is_a_warning) {
+    const auto pack = starspeed::test_files::temp_root() / "end_states";
+    fs::remove_all(pack);
+    fs::copy(source / "packs/examples/small-trade", pack, fs::copy_options::recursive);
+    const auto with = [&](const std::string& file, const std::string& end,
+                          const std::string& choice = "{}", const std::string& rules = "[]") {
+        write(pack / "dialog" / file, R"({"bin": "words/quayfolk.json", "on_end": )" + rules + R"(,
+          "start": [{"state": "a"}],
+          "states": {"a": {"node": 0, "choices": [)" +
+                                          choice + R"(, {"target": "over"}]},
+                     "over": {"end": true, )" +
+                                          end + "}}}");
+        return check_pack(pack);
+    };
+    const std::string talk = "dialog/quayfolk.json", over = "state 'over'";
+    // What it does as it is entered is done: nothing is said of it.
+    auto found = with("quayfolk.json", R"("on_enter": [{"var": "story.n", "set": 1}],
+        "actions": ["scene3d_after:x", "room_state:y=1", "trade"])",
+                      R"({"target": "$end", "actions": ["trade"]})");
+    EXPECT_FALSE(has_warning(found, talk, over, "")) << all_of(found);
+    // What is never used, a page another takes the place of, and the page of the choice before it.
+    found = with("quayfolk.json",
+                 R"("node": 1, "choices": [{"target": "$end", "actions": ["trade"]}])");
+    EXPECT_TRUE(has_warning(found, talk, over, "its 'node', 'choices' is never used"))
+        << all_of(found);
+    found = with("quayfolk.json", R"("actions": ["trade", "signal_colony_ship"])");
+    EXPECT_TRUE(has_warning(found, talk, over,
+                            "its action 'trade' opens nothing, because 'signal_colony_ship'"))
+        << all_of(found);
+    found = with("quayfolk.json", R"("actions": ["trade"])",
+                 R"({"target": "over", "actions": ["signal_colony_ship"]})");
+    EXPECT_TRUE(
+        has_warning(found, talk, over,
+                    "opens in place of 'signal_colony_ship', which a choice of the state 'a'"))
+        << all_of(found);
+    found = with("quayfolk.json", R"("actions": ["trade"])", "{}",
+                 R"([{"actions": ["signal_colony_ship"]}])");
+    EXPECT_TRUE(
+        has_warning(found, talk, over, "because a rule of 'on_end' runs 'signal_colony_ship'"))
+        << all_of(found);
+    found = with("quayfolk.json", R"("actions": ["trade"])", "{}",
+                 R"([{"when": [{"var": "story.n", "op": "==", "value": 1}],
+                      "actions": ["signal_colony_ship"]}])");
+    EXPECT_TRUE(has_warning(found, talk, over, "where the conditions of a rule of 'on_end' hold"))
+        << all_of(found);
+    // A conversation of a name opens no trade page.
+    auto list = nlohmann::json::parse(text_of(pack / "dialog/conversations.json"));
+    list.push_back({{"name", "keeper"}, {"graph", "keeper"}, {"bin", "words/quayfolk.json"}});
+    write(pack / "dialog/conversations.json", list.dump());
+    found = with("keeper.json", R"("actions": ["trade"])");
+    EXPECT_TRUE(has_warning(found, "dialog/keeper.json", over,
+                            "opens no trade page: the conversation belongs to the name 'keeper'"))
+        << all_of(found);
 }
 
 TEST(pack_tool, an_index_of_conversations_names_conversations_that_are_there) {
@@ -1174,15 +1238,6 @@ fs::path trade_with_buttons(const std::string& name, const std::string& buttons)
     text.insert(end, ", \"extra_buttons\": " + buttons + "\n");
     write(to / "layouts/trade.json", text);
     return to;
-}
-
-/// The problems of the check that are about the buttons and not an error of the file.
-bool has_warning(const std::vector<problem>& found, std::string_view file, std::string_view place,
-                 std::string_view what) {
-    return std::ranges::any_of(found, [&](const problem& p) {
-        return p.warning && p.file == file && p.place.find(place) != std::string::npos &&
-               p.what.find(what) != std::string::npos;
-    });
 }
 
 } // namespace

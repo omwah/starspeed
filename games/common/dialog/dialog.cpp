@@ -783,7 +783,7 @@ void conversation_runner::enter(const std::string& id) {
         }
         std::string resolved = target == "$previous" ? previous_ : target;
         const conv_state* st = conv_->find(resolved);
-        if (!st || st->ends) {
+        if (!st) {
             current_ = nullptr;
             finish();
             return;
@@ -793,6 +793,15 @@ void conversation_runner::enter(const std::string& id) {
         for (const auto& e : st->on_enter)
             apply(e, *variables_, texts_);
         run_actions(st->enter_actions);
+        if (st->ends) {
+            // (The end rules then see the computed variables after what the state has done. One
+            // that does nothing leaves them as they are, as `$end` does.)
+            if (!st->on_enter.empty() || !st->enter_actions.empty())
+                refresh_derived();
+            current_ = nullptr;
+            finish();
+            return;
+        }
         if (!st->branches.empty()) {
             refresh_derived();
             std::string next;
@@ -828,9 +837,15 @@ bool conversation_runner::resume(const std::string& id, std::string previous) {
         return false;
     current_ = st;
     previous_ = std::move(previous);
+    ended_ = false; // (the opening may have ended it: its end is still to come)
     refresh_derived();
     make_lines();
     return true;
+}
+
+void conversation_runner::jump(const std::string& id) {
+    ended_ = false;
+    enter(id);
 }
 
 void conversation_runner::make_lines() {

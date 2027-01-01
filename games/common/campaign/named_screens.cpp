@@ -149,7 +149,10 @@ std::unique_ptr<ui::screen> campaign::make_named(std::string_view name,
         // (All of them: the numbers and the texts, which the opening's effects may change too.)
         auto& vars = world_.get<variables>(ensure_player(world_));
         const auto saved = vars;
-        auto talk = meet(whose, args.number("kind", 1));
+        auto talk = [&] {
+            const untold_scope opening_done(talk_resumed_);
+            return meet(whose, args.number("kind", 1));
+        }();
         vars.values = saved.values;
         vars.texts = saved.texts;
         if (auto* const shown = dynamic_cast<screens::conversation_screen*>(talk.get())) {

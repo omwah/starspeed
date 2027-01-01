@@ -1040,6 +1040,10 @@ private:
     /// The screens made now are a saved game's being loaded: they tell nothing of the game (the
     /// saved game holds what was told before).
     bool untold_ = false;
+    /// The talk made now is put at the state a saved game has it in: the actions of its opening,
+    /// whose outcome the saved game holds, are not run again, nor does what its opening changes go
+    /// into the ship and the world.
+    bool talk_resumed_ = false;
     /// What tells the chart a journey is being taken from is left (told as the ship sets out).
     std::function<void()> chart_left_;
     /// A system's place in its cluster's file, as the events give it (-1: none).

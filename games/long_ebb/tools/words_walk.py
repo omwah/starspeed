@@ -181,12 +181,16 @@ class Talk:
                 return self.finish()
             name = self.previous if target == "$previous" else target
             st = self.graph["states"].get(name)
-            if st is None or st.get("end"):
+            if st is None:
                 return self.finish()
             if st.get("remember"):
                 self.previous = name
             apply(st.get("on_enter"), self.values)
             self.run(st.get("actions"))
+            if st.get("end"):
+                if st.get("on_enter") or st.get("actions"):
+                    refresh(self.graph, self.values)
+                return self.finish()
             if st.get("switch"):
                 refresh(self.graph, self.values)
                 target = next((b["target"] for b in st["switch"] if holds(b.get("when"), self.values)), "")

@@ -164,7 +164,7 @@
       "type": "object",
       "additionalProperties": false,
       "properties": {
-        "end": {"description": "Entering it ends the conversation.", "type": "boolean"},
+        "end": {"description": "Entering it ends the conversation, once its on_enter and its actions are done (and before the on_end rules). Nothing else of the state is used.", "type": "boolean"},
         "switch": {
           "description": "No node of its own: goes to the first branch whose conditions hold, and ends the conversation if none does. May not be given with a node or choices.",
           "type": "array",
@@ -185,8 +185,8 @@
         "music": {"description": "A number given to the scene's animation as its variable 0 (the original games' scenes choose a variant by it); 0 for a scene with none.", "type": "integer", "default": 0},
         "music_var": {"description": "Adds this variable's value to music.", "$ref": "#/$defs/variable"},
         "remember": {"description": "Entering it records it as the state \"$previous\" goes back to.", "type": "boolean"},
-        "on_enter": {"description": "Effects applied on entering.", "$ref": "#/$defs/effects"},
-        "actions": {"description": "Actions run on entering, after on_enter.", "$ref": "#/$defs/actions"},
+        "on_enter": {"description": "Effects applied on entering, in a state that ends the conversation too.", "$ref": "#/$defs/effects"},
+        "actions": {"description": "Actions run on entering, after on_enter, in a state that ends the conversation too.", "$ref": "#/$defs/actions"},
         "continue": {"description": "Any option leads here: the node is only read.", "$ref": "#/$defs/target"},
         "choices": {
           "description": "What each option does, by option number: the node's left-hand choices first, then its right-hand buttons; with list, the buttons only.",

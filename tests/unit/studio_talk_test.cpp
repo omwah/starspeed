@@ -493,6 +493,37 @@ TEST(StudioTalk, AButtonThatDidNothingAndNowEndsTheTalkIsToldOf) {
     EXPECT_EQ(two["now_end_the_talk"], (json::array({"Trade"}))) << two.dump();
 }
 
+TEST(StudioTalk, AStateThatEndsTheTalkIsPlayedWithWhatItDoes) {
+    auto on = opened("end_state", "packs/examples/small-trade");
+    const auto write = [&](const json& graph) {
+        std::ofstream(on.pack.dir() / "dialog/quayfolk.json", std::ios::binary | std::ios::trunc)
+            << graph.dump(1);
+    };
+    json graph = json::parse(std::ifstream(on.pack.dir() / "dialog/quayfolk.json"));
+    graph["on_end"] = json::array({{{"actions", {"after"}}}});
+    graph["states"]["first"]["continue"] = "sold";
+    graph["states"]["sold"] = {{"end", true},
+                               {"on_enter", json::array({{{"var", "quay.sold"}, {"add", 1}}})},
+                               {"actions", {"trade"}}};
+    write(graph);
+    const json done{"trade", "after"};
+    // By a pick, and from the state itself: the same, once.
+    for (const json& how : {json{{"state", "first"}, {"picks", {0}}}, json{{"state", "sold"}}}) {
+        json args = how;
+        args["talk"] = "quayfolk";
+        const json played = run(on, "talk.play", args);
+        EXPECT_EQ(played["actions"], done) << played.dump();
+        EXPECT_EQ(played["values"]["quay.sold"], 1) << played.dump();
+        EXPECT_EQ(played["steps"].back()["ended"], true) << played.dump();
+    }
+    // As well where the talk's own opening ends in it.
+    graph["start"] = json::array({{{"state", "sold"}}});
+    write(graph);
+    for (const json& args : {json{{"talk", "quayfolk"}, {"state", "sold"}},
+                             json{{"talk", "quayfolk"}, {"state", "first"}, {"picks", {0}}}})
+        EXPECT_EQ(run(on, "talk.play", args)["actions"], done);
+}
+
 #ifdef STARSPEED_STUDIO_HAS_WINDOW
 TEST(StudioTalk, TheGameDrawsATalkAtAState) {
     auto on = opened("draw", "games/long_ebb");

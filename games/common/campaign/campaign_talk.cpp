@@ -422,6 +422,8 @@ std::unique_ptr<ui::screen> campaign::make_conversation(int whose, int kind, boo
         return screens::conversation_screen::action_handler(
             [this, run = std::move(run)](const std::string& action,
                                          std::map<std::string, std::int64_t>& vars) {
+                if (talk_resumed_)
+                    return std::unique_ptr<ui::screen>();
                 auto next = run(action, vars);
                 const auto colon = action.find(':');
                 if (!untold_)
@@ -530,7 +532,8 @@ std::unique_ptr<ui::screen> campaign::make_conversation(int whose, int kind, boo
                  *left_at = state;
          })
                     : nullptr});
-    sync(true); // (what the talk's opening changed)
+    if (!talk_resumed_)
+        sync(true); // (what the talk's opening changed)
     talk->set_sync(sync);
     // After it the species is one the ship has met (the chart and the lines of an approach name
     // only those), and the standings are held within their bounds again.

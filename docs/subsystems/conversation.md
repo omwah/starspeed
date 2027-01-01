@@ -15,7 +15,8 @@ A conversation is JSON that holds structure only; the words come from the user's
   - a menu: `node`, `entry`, `music`, `choices` (by option number, each with a `target`, `effects`, `actions`),
   - a branch: `switch` of `when`/`target`, with no node of its own,
   - a reading: `continue` (any option leads on; the node is only read),
-  - an end: `end: true`.
+  - an end: `end: true`. Its `on_enter` and `actions` are done as it is entered, before the `on_end` rules; the
+    originals' have none.
 - Targets may be a state id, `$previous` (the last state marked `remember`) or `$end`.
 
 `conversation_runner` walks it (switch chains are bounded at 64 hops, so a bad file cannot hang the

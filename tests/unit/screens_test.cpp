@@ -596,6 +596,38 @@ TEST(conversation_screen, a_page_over_it_comes_as_it_opens_and_with_its_last_cho
     EXPECT_EQ(t.names(), std::vector<std::string>{"under"});
 }
 
+TEST(conversation_screen,
+     a_state_that_ends_the_talk_opens_its_page_from_a_choice_and_as_the_talk_opens) {
+    for (const bool at_once : {false, true}) {
+        SCOPED_TRACE(at_once);
+        auto c = dialog::parse_conversation(
+            nlohmann::json::parse(std::string(R"({ "bin": "x.bin", "start": [ { "state": ")") +
+                                  (at_once ? "sold" : "menu") + R"(" } ],
+              "states": { "menu": { "node": 0, "choices": [ { "target": "sold" } ] },
+                          "sold": { "end": true, "on_enter": [ { "var": "sold", "add": 1 } ],
+                                    "actions": ["page"] } } })"));
+        ASSERT_TRUE(c) << c.error().message;
+        fixture f;
+        std::map<std::string, std::int64_t> vars;
+        int pages = 0, ends = 0;
+        auto talk = std::make_unique<screens::conversation_screen>(
+            std::make_shared<const dialog::conversation>(*c), make_bin(), vars, "WANDERER",
+            [&](const std::string&,
+                std::map<std::string, std::int64_t>&) -> std::unique_ptr<ui::screen> {
+                return std::make_unique<marker_screen>(++pages);
+            });
+        talk->set_ended([&] { ++ends; });
+        f.s.screens().push(std::move(talk));
+        EXPECT_EQ(pages, at_once ? 1 : 0);
+        f.s.tap("key:return");
+        EXPECT_EQ(f.s.screens().names(), std::vector<std::string>{"marker"})
+            << "the page is in the talk's place";
+        EXPECT_EQ(pages, 1);
+        EXPECT_EQ(ends, 1);
+        EXPECT_EQ(vars["sold"], 1);
+    }
+}
+
 TEST(conversation_screen, a_talk_that_ends_in_a_page_of_its_own_has_it_put_in_place_as_asked) {
     for (const bool also_over : {false, true}) {
         SCOPED_TRACE(also_over);

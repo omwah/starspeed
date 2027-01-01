@@ -99,16 +99,37 @@ conversation (`end: true`); a state that is none of these, or that has a `switch
 | `speaker` | who says the node's words, by the id of an object or actor of the room the talk is shown in: see [another speaker](#another-speaker) |
 | `expression` | the look the node's words are said with, where the one who says them is a 3D model: see [the look of the speaker](#the-look-of-the-speaker) |
 | `switch` | a state with no node: `[{"when": [...], "target": "..."}]`, the first branch whose conditions hold; the conversation ends if none does. A target is needed |
-| `on_enter` | effects applied on entering |
-| `actions` | actions run on entering, after `on_enter` |
+| `on_enter` | effects applied on entering, in a state of any of the three kinds |
+| `actions` | actions run on entering, after `on_enter`, in a state of any of the three kinds |
 | `remember` | entering the state makes it what `$previous` goes back to |
-| `end` | entering the state ends the conversation |
+| `end` | entering the state ends the conversation: see [a state that ends it](#a-state-that-ends-it) |
 | `entry`, `entry_var` | the option highlighted first (or the variable's value). In a room, on the plain talk page and with a layout's `captions` it is counted from 0 among the options offered (the list, then the buttons); the first is highlighted where there are not so many. On the translator's panel it is a place of the panel: 0 is the animation, 1 the first line on the left, and with 6 lines 7 is the first button |
 | `music`, `music_var` | a number (plus the variable's value) given to the scene's animation as its variable 0, for a scene that has variants; leave out otherwise |
 | `figures` | variables set into the node's words: each `[` in them is followed by a character, and the two become the next variable's value (`"[0] of them"` is shown as `4 of them`) |
 
 A button (a `choices` entry) has no `when`: it is always offered. To offer something only once a thing is true, make it
 a `list` line, or branch to it with a `switch`.
+
+### A state that ends it
+
+A state with `end: true` does its `on_enter` and its `actions` as it is entered, as any other state does; then the
+conversation ends, and the `on_end` rules are applied. So several choices may share one ending:
+
+```json
+"hub": {"node": 1, "choices": [{"target": "sold"}, {"target": "$end"}]},
+"sold": {"end": true, "on_enter": [{"var": "trade.promised", "set": 1}], "actions": ["trade"]}
+```
+
+- Its actions are done as a last choice's are: `trade`, `signal_colony_ship` and `room:` open their page in place of the
+  conversation, and `scene3d:` plays before it goes. This holds as well where a `start` rule leads straight to such a
+  state, and nothing of the conversation is shown.
+- A conversation ends in one page at the most, the last one asked for: by the choice, then by the state, then by an
+  `on_end` rule. `starspeed-pack check` warns of an action of the state whose page is not opened for another's, of one
+  that takes the place of the choice's, and of a `trade` in [a conversation of a name](#a-conversation-of-a-name), which
+  opens no trade page.
+- Nothing else of it is used: `starspeed-pack check` warns of a `node`, `switch`, `continue`, `list` or `choices` in it.
+
+A game loaded at a state of a conversation does nothing of its opening again, neither effects nor actions.
 
 ### A variable in the words
 

@@ -1278,7 +1278,12 @@ std::unique_ptr<screens::live_call> campaign::make_live_call(entt::entity system
     auto& vars = world_.get<variables>(ensure_player(world_));
     const auto before = vars;
     std::swap(rng_, *own);
-    auto talk = make_conversation(species, info.kind, false, false, true);
+    auto talk = [&] {
+        const bool was = std::exchange(talk_resumed_, saved != nullptr);
+        auto made = make_conversation(species, info.kind, false, false, true);
+        talk_resumed_ = was;
+        return made;
+    }();
     std::swap(rng_, *own);
     auto* const conversation = dynamic_cast<screens::conversation_screen*>(talk.get());
     bool lost = false; // (the saved call's speech is not in the talk any more)

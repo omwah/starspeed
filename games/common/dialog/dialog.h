@@ -179,7 +179,9 @@ struct conv_choice {
 /// One of a conversation's states.
 struct conv_state {
     std::string id;
-    bool ends = false; ///< entering this state ends the conversation
+    /// Entering this state ends the conversation, once its `on_enter` and its `enter_actions` are
+    /// done (and before the `on_end` rules). Nothing else of it is used.
+    bool ends = false;
     /// A state with no node of its own: goes to the first branch whose conditions hold.
     struct branch {
         std::vector<condition> when;
@@ -302,7 +304,8 @@ struct conversation {
 ///                    "choices": [ { "target": "info" }, { "target": "$end" } ] },
 ///         "info":  { "switch": [ { "when": [ ... ], "target": "..." }, { "target": "..." } ] },
 ///         "parting": { "node": 8, "continue": "$end", "on_enter": [ { "var": "x", "add": 6 } ] },
-///         "done": { "end": true } } }
+///         "done": { "end": true },
+///         "deal": { "end": true, "actions": [ "trade" ] } } }
 core::result<conversation> parse_conversation(const nlohmann::json& document);
 
 /// The ticks (70 a second) a node that goes on by itself is shown for: 70, and 4 for each letter.
@@ -413,8 +416,9 @@ public:
     /// Takes option `n` of the current state's node. @return false if there is no such option, or
     /// it is a line whose conditions no longer hold (nothing is then applied).
     bool choose(std::size_t n);
-    /// Enters a state as if the conversation had come to it (for scripts and tests).
-    void jump(const std::string& id) { enter(id); }
+    /// Enters a state as if the conversation had come to it (for scripts and tests), one that has
+    /// ended too: it then ends again.
+    void jump(const std::string& id);
     /// Puts the conversation at the state `id` as a loaded game has it, with `previous` as the last
     /// state that was remembered: what entering the state does (its effects, its actions) is not
     /// done again, the saved game's variables already hold it. False (nothing changes) if there is

@@ -7141,6 +7141,7 @@ private:
                     add(index_path, "(file)", core::tr("check.there_no_such_file_program"));
             }
         }
+        const auto of_names = graphs_of_names(index_path);
         for (const auto& path : in_folder("dialog", ".json")) {
             if (lfs_.contains(vfs::normalise_path(path)))
                 continue;
@@ -7173,10 +7174,13 @@ private:
                 add(path, "(file)", core::tr("check.not_json_object"));
                 continue;
             }
-            if (in.contains("states"))
+            if (in.contains("states")) {
                 check_conversation(path, in);
-            else
+                const auto name = of_names.find(stem_of(path));
+                check_end_states(path, in, name == of_names.end() ? std::string() : name->second);
+            } else {
                 check_graph(path, in);
+            }
         }
         check_variable_kinds();
     }
@@ -7588,6 +7592,95 @@ private:
             };
             for (std::size_t i = 0; i < state.choices.size(); ++i)
                 check(state.choices[i].target, "choice " + std::to_string(i + 1));
+        }
+    }
+
+    /// The conversations the list `index` gives to names alone, and to no species, each with its
+    /// (first) name.
+    std::map<std::string, std::string> graphs_of_names(const std::string& index) {
+        std::map<std::string, std::string> out;
+        const auto text = has(index) ? read_text(dir_ / index) : std::nullopt;
+        const auto list = text ? json::parse(*text, nullptr, false) : json();
+        if (!list.is_array())
+            return out;
+        std::set<int> species;
+        std::set<std::string> names;
+        std::map<std::string, std::set<std::string>> graphs; // (by whom each is with)
+        for (const auto& entry : list)
+            if (entry.is_object())
+                talking_to(entry, species, names, graphs);
+        for (const auto& name : names)
+            for (const auto& graph : graphs[name])
+                out.emplace(graph, name);
+        for (const auto& [whose, given] : graphs)
+            if (!names.contains(whose))
+                for (const auto& graph : given)
+                    out.erase(graph);
+        return out;
+    }
+
+    /// The states that end the conversation: what of each is never used, and the actions of each
+    /// that the end of a talk cannot carry out. (It opens one page at the most, the last one asked
+    /// for.) `name` is the name the conversation belongs to, where it is with no species.
+    void check_end_states(const std::string& path, const json& in, const std::string& name) {
+        const auto parsed = games::dialog::parse_conversation(in);
+        if (!parsed) // (told of with the conversation)
+            return;
+        const auto trades = [](const std::string& action) {
+            return action == "trade" || action.starts_with("trade_special:");
+        };
+        const auto opens_page = [&](const std::string& action) {
+            return trades(action) || action == "signal_colony_ship" || action.starts_with("room:");
+        };
+        /// The last of `actions` that opens a page (empty: none does).
+        const auto page_of = [&](const std::vector<std::string>& actions) {
+            const auto last = std::ranges::find_if(actions.rbegin(), actions.rend(), opens_page);
+            return last == actions.rend() ? std::string() : *last;
+        };
+        for (const auto& [id, state] : parsed->states) {
+            if (!state.ends)
+                continue;
+            const std::string where = "state '" + id + "'";
+            std::string unused;
+            for (const char* const key : {"node", "switch", "continue", "list", "choices"})
+                if (in.at("states").at(id).contains(key))
+                    unused += (unused.empty() ? "'" : ", '") + std::string(key) + "'";
+            if (!unused.empty())
+                add_warning(path, where, core::tr("check.end_state_never_uses", {unused, id}));
+            for (const auto& action : state.enter_actions)
+                if (!name.empty() && trades(action))
+                    add_warning(path, where, core::tr("check.end_trade_of_name", {action, name}));
+            const auto page = page_of(state.enter_actions);
+            if (page.empty())
+                continue;
+            const auto last =
+                std::ranges::find(state.enter_actions.rbegin(), state.enter_actions.rend(), page);
+            for (auto before = std::next(last); before != state.enter_actions.rend(); ++before)
+                if (opens_page(*before))
+                    add_warning(path, where, core::tr("check.end_opens_one_page", {*before, page}));
+            for (const auto& rule : parsed->on_end)
+                if (const auto after = page_of(rule.actions); !after.empty())
+                    add_warning(path, where,
+                                core::tr(rule.when.empty() ? "check.end_rule_opens_page"
+                                                           : "check.end_rule_may_open_page",
+                                         {page, after}));
+            // (And the page the choice that leads here asks for, which is dropped for this one.)
+            const auto led_by = [&](const std::string& from,
+                                    const games::dialog::conv_choice& choice) {
+                if (choice.target != id)
+                    return;
+                if (const auto before = page_of(choice.actions); !before.empty())
+                    add_warning(path, where,
+                                core::tr("check.end_page_in_place", {page, before, from}));
+            };
+            for (const auto& [from, other] : parsed->states) {
+                if (other.ends)
+                    continue;
+                for (const auto& choice : other.choices)
+                    led_by(from, choice);
+                for (const auto& line : other.list)
+                    led_by(from, line.choice);
+            }
         }
     }
 

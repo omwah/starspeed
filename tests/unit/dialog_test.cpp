@@ -4,6 +4,7 @@
 #include <gtest/gtest.h>
 #include <limits>
 #include <map>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -320,6 +321,79 @@ TEST(conversation_runner, end_rules_run_once_when_the_conversation_ends_and_mask
     ASSERT_TRUE(r.choose(0));
     EXPECT_EQ(seen, std::vector<std::string>{"bit2"});
     EXPECT_EQ(v["ended"], 1);
+}
+
+TEST(conversation_runner,
+     a_state_that_ends_the_talk_does_what_entering_it_does_once_before_the_end_rules) {
+    // Each way a state is come to: a choice, a line, a `continue`, a switch, and the start rules.
+    auto c = parse_conversation(json::parse(R"({"bin":"x",
+      "derived": { "twice": { "of": "done", "plus": ["done"] } },
+      "on_end": [ { "when": [ { "var": "twice", "op": "==", "value": 2 } ], "actions": ["after:2"] },
+                  { "when": [ { "var": "twice", "op": "!=", "value": 2 } ], "actions": ["after"] } ],
+      "start": [ { "when": [ { "var": "at", "op": "==", "value": 1 } ], "state": "over" },
+                 { "when": [ { "var": "at", "op": "==", "value": 2 } ], "state": "read" },
+                 { "when": [ { "var": "at", "op": "==", "value": 3 } ], "state": "way" },
+                 { "state": "menu" } ],
+      "states": {
+        "menu": { "node": 0, "list": [ { "text": 0, "target": "over", "actions": ["line"] } ],
+                  "choices": [ { "target": "over", "actions": ["choice"] }, { "target": "way" },
+                               { "target": "bare" }, { "target": "$end" } ] },
+        "read": { "node": 1, "continue": "over" },
+        "way": { "actions": ["way"], "switch": [ { "target": "over" } ] },
+        "over": { "end": true, "on_enter": [ { "var": "done", "add": 1 } ], "actions": ["one", "two"] },
+        "bare": { "end": true } } })"));
+    ASSERT_TRUE(c) << c.error().message;
+    using list = std::vector<std::string>;
+    const auto played = [&](std::int64_t at, std::optional<std::size_t> pick) {
+        std::map<std::string, std::int64_t> v{{"at", at}};
+        list seen;
+        conversation_runner r(*c, v, [&](const std::string& a, auto& vars) {
+            seen.push_back(a);
+            if (a == "one") {
+                EXPECT_EQ(vars["done"], 1) << "the effects come before the actions";
+            }
+        });
+        EXPECT_EQ(r.finished(), !pick);
+        if (pick) {
+            EXPECT_TRUE(r.choose(*pick));
+        }
+        EXPECT_TRUE(r.finished());
+        EXPECT_FALSE(r.choose(0)) << "nothing more is done in a talk that has ended";
+        return seen;
+    };
+    EXPECT_EQ(played(0, 0), (list{"line", "one", "two", "after:2"}));
+    EXPECT_EQ(played(0, 1), (list{"choice", "one", "two", "after:2"}));
+    EXPECT_EQ(played(0, 2), (list{"way", "one", "two", "after:2"}));
+    EXPECT_EQ(played(1, {}), (list{"one", "two", "after:2"}));
+    EXPECT_EQ(played(2, 0), (list{"one", "two", "after:2"}));
+    EXPECT_EQ(played(3, {}), (list{"way", "one", "two", "after:2"}));
+    // One that does nothing ends the talk as `$end` does.
+    EXPECT_EQ(played(0, 3), list{"after"});
+    EXPECT_EQ(played(0, 4), list{"after"});
+}
+
+TEST(conversation_runner, a_talk_put_at_a_state_does_its_end_though_its_opening_had_ended) {
+    auto c = parse_conversation(json::parse(R"({"bin":"x", "on_end": [ { "actions": ["after"] } ],
+      "start": [ { "state": "over" } ],
+      "states": { "menu": { "node": 0, "choices": [ { "target": "over" } ] },
+                  "over": { "end": true, "actions": ["over"] } } })"));
+    ASSERT_TRUE(c) << c.error().message;
+    std::map<std::string, std::int64_t> v;
+    std::vector<std::string> seen;
+    conversation_runner r(*c, v, [&](const std::string& a, auto&) { seen.push_back(a); });
+    ASSERT_TRUE(r.finished());
+    const std::vector<std::string> end{"over", "after"};
+    EXPECT_EQ(seen, end);
+    seen.clear();
+    EXPECT_FALSE(r.resume("over", {})) << "no saved game is at a state that ends the talk";
+    EXPECT_TRUE(seen.empty());
+    ASSERT_TRUE(r.resume("menu", {}));
+    EXPECT_TRUE(seen.empty());
+    ASSERT_TRUE(r.choose(0));
+    EXPECT_EQ(seen, end);
+    seen.clear();
+    r.jump("over");
+    EXPECT_EQ(seen, end);
 }
 
 TEST(conversation_runner, clamp_effects_keep_a_variable_in_range) {
