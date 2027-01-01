@@ -312,7 +312,6 @@ A body:
 | `lights` | the eight optional surfaces' bits, 0 to 255 | 0 |
 | `radius` | whole units | the mesh's |
 | `eye` | where a pilot's eye is in it, `[x, y, z]` whole units from its centre along its own axes (right, ahead, up) | the cockpit layout's `eye` for the player's ship, its centre for the others |
-
 | `animate` | a [clip of its model](#models-that-move) it plays from the scene's start: `{"clip": "Walk", "loop": true, "speed": 100, "start": 0}`, only `clip` needed (`format = 13`) | none: it stands as its file leaves it |
 
 The player's ship (the first ship whose owner is `"player"`) is body 0, as in a fight; the others are from 2 on.

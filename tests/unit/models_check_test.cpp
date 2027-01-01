@@ -150,3 +150,15 @@ TEST(models_check, the_clips_and_parts_named_are_the_models_and_need_their_forma
     EXPECT_TRUE(find(found, "content/model_looks.json", "no part 'doorway'")) << all(found);
     EXPECT_TRUE(find(found, "game.toml", "needs pack format 13")) << all(found);
 }
+
+TEST(models_check, a_scripts_own_method_called_animate_asks_for_no_format) {
+    const pack_of_models pack("own_method");
+    pack.model(test::gate_maker().file());
+    const std::string calls = "local open = starspeed.scene3d\nlocal t = {" +
+                              std::string(300000, '1') + "}\nlocal spark = {}\n";
+    pack.write("scripts/a.lua",
+               calls + "function spark:animate(n) end\nspark:animate(3)\n--[[\nb:animate(1)\n]]\n");
+    EXPECT_FALSE(find(pack.check(), "game.toml", "needs pack format 13")) << all(pack.check());
+    pack.write("scripts/a.lua", calls + "local b = s.body('x')\nb:animate('Walk')\n");
+    EXPECT_TRUE(find(pack.check(), "game.toml", "needs pack format 13")) << all(pack.check());
+}

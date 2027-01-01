@@ -5308,19 +5308,20 @@ private:
     /// names. (Reading the text finds no name that a script puts together, and no body but by its
     /// id: playing the scenes, `--walk`, finds what this does not.)
     void check_script_moves(const std::map<std::string, std::string>& sets) {
-        static const std::regex table(R"(\{[^{}]*kind\s*=\s*["']animate["'][^{}]*\})");
+        static const std::regex animates(R"(\bkind\s*=\s*["']animate["'])");
         static const std::regex body_key(R"(\bbody\s*=\s*["']([^"']*)["'])");
         static const std::regex clip_key(R"(\bclip\s*=\s*["']([^"']*)["'])");
         static const std::regex call(
             R"(\bbody\(\s*["']([^"']*)["']\s*\)\s*:\s*(animate|turn_part|slide_part)\s*\(\s*["']([^"']*)["'])");
         static const std::regex any_call(
             R"(:\s*(animate|turn_part|slide_part)\s*\(|\.\s*(wait_clip|wait_part)\s*\()");
-        static const std::regex comment(R"(--[^\n]*)");
+        // (A script may have a method of such a name of its own, which is none of the scene's.)
+        static const std::regex own_method(
+            R"(\bfunction\s+[\w.]+[.:](animate|turn_part|slide_part|wait_clip|wait_part)\b|\b(animate|turn_part|slide_part|wait_clip|wait_part)\s*=\s*function\b)");
         for (const auto& name : names_) {
             if (!name.ends_with(".lua") || lfs_.contains(vfs::normalise_path(name)))
                 continue;
-            const auto text =
-                std::regex_replace(read_text(dir_ / name).value_or(std::string()), comment, "");
+            const auto text = without_comments(read_text(dir_ / name).value_or(std::string()));
             if (text.find("scene3d") == std::string::npos &&
                 text.find("timeline") == std::string::npos)
                 continue;
@@ -5345,15 +5346,22 @@ private:
                     add(name, "'" + body + "'", why);
             };
             const std::sregex_iterator none;
-            for (std::sregex_iterator at(text.begin(), text.end(), table); at != none; ++at) {
+            // (A table with none inside it, found by its brackets: a pattern for all of one would
+            // go a call deeper for each letter of a long table.)
+            for (auto at = text.find('{'); at != std::string::npos; at = text.find('{', at + 1)) {
+                const auto end = text.find_first_of("{}", at + 1);
+                if (end == std::string::npos || text[end] != '}')
+                    continue;
+                const std::string one = text.substr(at, end + 1 - at);
+                if (!std::regex_search(one, animates))
+                    continue;
                 need_animation_format(core::tr("check.script_that_animates", {name}));
-                const std::string one = at->str();
                 std::smatch body, clip;
                 if (std::regex_search(one, body, body_key) &&
                     std::regex_search(one, clip, clip_key))
                     judge(body[1].str(), clip[1].str(), true);
             }
-            if (std::regex_search(text, any_call))
+            if (std::regex_search(text, any_call) && !std::regex_search(text, own_method))
                 need_animation_format(core::tr("check.script_that_animates", {name}));
             for (std::sregex_iterator at(text.begin(), text.end(), call); at != none; ++at)
                 judge((*at)[1].str(), (*at)[3].str(), (*at)[2].str() == "animate");
