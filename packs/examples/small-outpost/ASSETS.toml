@@ -1,0 +1,263 @@
+# Every file of this pack, with what made it ("hand-written" for what no script made), its SHA-256 and its
+# licence. Written by tools/ledger.py; read by `starspeed-pack check packs/examples/small-outpost --provenance
+# packs/examples/small-outpost/ASSETS.toml`. The models are Pocket Hearth's, CC0 1.0; the font atlases are drawn
+# from the DejaVu typefaces.
+
+[ledger]
+version = 1
+allowed = ["CC0-1.0", "Bitstream-Vera"]
+
+[[file]]
+path = "LICENSE"
+generator = "hand-written"
+sha256 = "9fb1fe93461d93a5655d7167d20d55c0f3b9c27a0717dc9e052225028b831226"
+licence = "CC0-1.0"
+
+[[file]]
+path = "README.md"
+generator = "hand-written"
+sha256 = "83c984c1dfdaad7f2c4a75c06c6b80ecdd0b4b4d656e8849a747b6f6d5427058"
+licence = "CC0-1.0"
+
+[[file]]
+path = "clusters/1.json"
+generator = "hand-written"
+sha256 = "4aa6c93c05c17b21b091bef08a82993109562b5e78f99ef5cc3a6ae780c003aa"
+licence = "CC0-1.0"
+
+[[file]]
+path = "content/cockpit.json"
+generator = "hand-written"
+sha256 = "3167914a27b552ce9cd330f967be12217dcbb85107fb656b5a55dded4b21477f"
+licence = "CC0-1.0"
+
+[[file]]
+path = "content/hit_boxes.json"
+generator = "hand-written"
+sha256 = "ca3d163bab055381827226140568f3bef7eaac187cebd76878e0b63e9e442356"
+licence = "CC0-1.0"
+
+[[file]]
+path = "content/lighting.json"
+generator = "hand-written"
+sha256 = "aa2600354822b8f131ae9f993387b673b0ca1aea5d4dd84bdb564119f928b876"
+licence = "CC0-1.0"
+
+[[file]]
+path = "content/model_looks.json"
+generator = "hand-written"
+sha256 = "ad6131b322557f56dbe157c09f4fe70d51ec62e5984f3b1075c02d097858ec51"
+licence = "CC0-1.0"
+
+[[file]]
+path = "content/particles.json"
+generator = "hand-written"
+sha256 = "942b2d9e9a2d63b41de3da105ab5b2230dd2e45e06b90752794302e28a15b7ea"
+licence = "CC0-1.0"
+
+[[file]]
+path = "content/screen_words.json"
+generator = "hand-written"
+sha256 = "f80299fb3c78c88f69ab6ed9aaa0c082b1269c3a30d83acb7c923c1129b6a937"
+licence = "CC0-1.0"
+
+[[file]]
+path = "fonts/LICENSE-DejaVu.txt"
+generator = "hand-written"
+sha256 = "840dc2cb03b4cebb0b0991e78bdd69b229c7df729d35c3fe211c5dd11aad91ea"
+licence = "Bitstream-Vera"
+
+[[file]]
+path = "fonts/body.json"
+generator = "packs/examples/small-flight/tools/fonts.py"
+command = "python3 packs/examples/small-flight/tools/fonts.py"
+sha256 = "050802cb354f13ce8e24c315d86ea2e904dc20d9276fcac34b74613b876e6675"
+licence = "CC0-1.0"
+
+[[file]]
+path = "fonts/body_large.png"
+generator = "packs/examples/small-flight/tools/fonts.py"
+command = "python3 packs/examples/small-flight/tools/fonts.py"
+sha256 = "27e9411e2f05497a0614f7633e7465807a430bccde98a4720107aea4d4f9b639"
+licence = "Bitstream-Vera"
+
+[[file]]
+path = "fonts/body_small.png"
+generator = "packs/examples/small-flight/tools/fonts.py"
+command = "python3 packs/examples/small-flight/tools/fonts.py"
+sha256 = "4547adc3ba2246556f5562c304634e1fad2fef19a377f92eba3959a3a898250f"
+licence = "Bitstream-Vera"
+
+[[file]]
+path = "game.toml"
+generator = "hand-written"
+sha256 = "71abcf2a75300b5664f28ac605fdcdd6cc43413cc1d9241e23fadb7a53474ebf"
+licence = "CC0-1.0"
+
+[[file]]
+path = "layouts/cockpit.json"
+generator = "hand-written"
+sha256 = "58a117185ea401eabbb263396fadfd465fb6758fcd14cf9703b1f18e01208797"
+licence = "CC0-1.0"
+
+[[file]]
+path = "menus.json"
+generator = "hand-written"
+sha256 = "194238ae4dd5745d5f76b5e17b1b0f1de33c75545e992c7158d38c6e630ec553"
+licence = "CC0-1.0"
+
+[[file]]
+path = "models/astronaut.glb"
+generator = "tools/models.py"
+command = "python3 tools/models.py"
+inputs = ["tools/space-armada/astronaut.glb"]
+sha256 = "4154f2e35f7aa32fcdd6e960f6dcad13d8967bfe207b8413d63f24c804b5532f"
+licence = "CC0-1.0"
+
+[[file]]
+path = "models/base_airlock.glb"
+generator = "tools/models.py"
+command = "python3 tools/models.py"
+inputs = ["tools/space-armada/base_airlock.glb"]
+sha256 = "ad37897734da63a0ab26e64b3e460a78b2214f8ac03a9ca78b9d4dcb9fa5eca1"
+licence = "CC0-1.0"
+
+[[file]]
+path = "models/base_landing_pad.glb"
+generator = "tools/models.py"
+command = "python3 tools/models.py"
+inputs = ["tools/space-armada/base_landing_pad.glb"]
+sha256 = "2d103510f137d1c2a0c161885d907dd28aaf06afe4f9503e6ec53fb0424e3610"
+licence = "CC0-1.0"
+
+[[file]]
+path = "models/base_light.glb"
+generator = "tools/models.py"
+command = "python3 tools/models.py"
+inputs = ["tools/space-armada/base_light.glb"]
+sha256 = "15ccccf0f93f4b679588eacf4f009250d1b97c28d6ffcc853eae6fff49e5b760"
+licence = "CC0-1.0"
+
+[[file]]
+path = "models/base_turret_gun.glb"
+generator = "tools/models.py"
+command = "python3 tools/models.py"
+inputs = ["tools/space-armada/base_turret_gun.glb"]
+sha256 = "8f1fa67f57b905b79005e399522b8bbf57cef0e2a68d683e8e71912cd9c119df"
+licence = "CC0-1.0"
+
+[[file]]
+path = "models/cargo_crate.glb"
+generator = "tools/models.py"
+command = "python3 tools/models.py"
+inputs = ["tools/space-armada/cargo_crate.glb"]
+sha256 = "9a243105d7a5ab0b1d19e3d4005978f7fd82b8c3f2f3268ed9270b8f7a637ffd"
+licence = "CC0-1.0"
+
+[[file]]
+path = "models/repair_bot.glb"
+generator = "tools/models.py"
+command = "python3 tools/models.py"
+inputs = ["tools/space-armada/repair_bot.glb"]
+sha256 = "b36eb350d757f0126014fb3b955449b6394dd1c222418a191105620e99e2e34e"
+licence = "CC0-1.0"
+
+[[file]]
+path = "models/ships.json"
+generator = "hand-written"
+sha256 = "9d84c9b34c22550b962c5725d1e8ee90b8e1d70098a6fd40882e2023857f2bff"
+licence = "CC0-1.0"
+
+# the scene itself, made smaller
+[[file]]
+path = "pictures/title.png"
+generator = "starspeed"
+command = "starspeed --data packs/examples/small-outpost --scene3d outpost --video title.png --shot-tick 200"
+sha256 = "b17f5e275319b7407e8f0a98fa9cca9d5877648a37dc6b8d586ea0610e1eb8f9"
+licence = "CC0-1.0"
+
+[[file]]
+path = "rules/fight_world.json"
+generator = "hand-written"
+sha256 = "b7a4aa4154cbd0d5d74f7250f1164b7d5ef62323267d2e351e729fc4bc2613b4"
+licence = "CC0-1.0"
+
+[[file]]
+path = "scenes/3d/outpost.json"
+generator = "hand-written"
+sha256 = "d8537a7654d16c5d003c450255694dec2a17ba078928147cd3e7d51ed7105e53"
+licence = "CC0-1.0"
+
+[[file]]
+path = "scripts/outpost.lua"
+generator = "hand-written"
+sha256 = "54aecf7b23ffa9c4d2542263c712aa887975c7f470abe6df636a9f79ed49701d"
+licence = "CC0-1.0"
+
+[[file]]
+path = "tools/ledger.py"
+generator = "hand-written"
+sha256 = "d86d46e18a22ac87b4d583966a0e625c49b1921b05e300b3ae78e42f1ea7abdc"
+licence = "CC0-1.0"
+
+[[file]]
+path = "tools/models.py"
+generator = "hand-written"
+sha256 = "50621dea1ce1ae5a38f9efbd63954ae7cfe63ce42d02a2f79354a0f139a829ba"
+licence = "CC0-1.0"
+
+# as its maker released it
+[[file]]
+path = "tools/space-armada/LICENSE.txt"
+generator = "Pocket Hearth, Space Armada Sampler (https://pocket-heart.itch.io/space-armada-sampler)"
+sha256 = "66821c2f3ded28a1c7b7766bd1c1a2d7eeb2e570e9c49a27114d75a8cc67a5b1"
+licence = "CC0-1.0"
+
+# as its maker released it
+[[file]]
+path = "tools/space-armada/astronaut.glb"
+generator = "Pocket Hearth, Space Armada Sampler (https://pocket-heart.itch.io/space-armada-sampler)"
+sha256 = "316a4276ca82774e0b9017e5a1f155c74ac999bf48a1dd41fd95146ccaaff7a3"
+licence = "CC0-1.0"
+
+# as its maker released it
+[[file]]
+path = "tools/space-armada/base_airlock.glb"
+generator = "Pocket Hearth, Space Armada Sampler (https://pocket-heart.itch.io/space-armada-sampler)"
+sha256 = "a60a379443ee8e38656cd52b4c823cb03bfa4d092c648cee982ff5012e582bcd"
+licence = "CC0-1.0"
+
+# as its maker released it
+[[file]]
+path = "tools/space-armada/base_landing_pad.glb"
+generator = "Pocket Hearth, Space Armada Sampler (https://pocket-heart.itch.io/space-armada-sampler)"
+sha256 = "322d9bb233d97f58c519217b4f2731952cf353fa4a8aa6ebc063f1775cff396c"
+licence = "CC0-1.0"
+
+# as its maker released it
+[[file]]
+path = "tools/space-armada/base_light.glb"
+generator = "Pocket Hearth, Space Armada Sampler (https://pocket-heart.itch.io/space-armada-sampler)"
+sha256 = "3778fa4fc6612b495458fc3b776aa3a1151c6560b28620cf6fa802ae0d2c23eb"
+licence = "CC0-1.0"
+
+# as its maker released it
+[[file]]
+path = "tools/space-armada/base_turret_gun.glb"
+generator = "Pocket Hearth, Space Armada Sampler (https://pocket-heart.itch.io/space-armada-sampler)"
+sha256 = "f4f5386c37fa75585a6856cfbafd7b5b2218cbc4116b59ce074da4699044bf72"
+licence = "CC0-1.0"
+
+# as its maker released it
+[[file]]
+path = "tools/space-armada/cargo_crate.glb"
+generator = "Pocket Hearth, Space Armada Sampler (https://pocket-heart.itch.io/space-armada-sampler)"
+sha256 = "43641408611b0fe4761b2477bf5caa5756d8442404159dbf5379d07177c140f4"
+licence = "CC0-1.0"
+
+# as its maker released it
+[[file]]
+path = "tools/space-armada/repair_bot.glb"
+generator = "Pocket Hearth, Space Armada Sampler (https://pocket-heart.itch.io/space-armada-sampler)"
+sha256 = "cb1a9b3e48b12bd8e5677cb47d0a8ceeefa5c34a5f6a34c12992382c9ee7c02d"
+licence = "CC0-1.0"

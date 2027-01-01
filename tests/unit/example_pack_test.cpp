@@ -1,10 +1,11 @@
-// The example packs, packs/examples/small-trade, small-flight and small-rooms: small games that a new author copies,
-// the first of files and one short script that runs its lamp wheel (a room), the second of files and one script that
-// flies and fights, the third the sprite and room layer in one place (its rooms played through their screens in
-// room_example_test.cpp). Each passes the pack tool's
-// check and its provenance check, every screen the game can be asked for is made, and each recording in its
-// recordings/ ends on the screen its first line names. (small-trade's ending is made too; small-flight's fight
-// and the way the check judges what a flying pack must give are tried at the end.)
+// The example packs, packs/examples/small-trade, small-flight, small-rooms and small-outpost: small
+// games that a new author copies, the first of files and one short script that runs its lamp wheel
+// (a room), the second of files and one script that flies and fights, the third the sprite and room
+// layer in one place (its rooms played through their screens in room_example_test.cpp). Each passes
+// the pack tool's check and its provenance check, every screen the game can be asked for is made,
+// and each recording in its recordings/ ends on the screen its first line names. (small-trade's
+// ending is made too; small-flight's fight and the way the check judges what a flying pack must
+// give are tried at the end.)
 #include "pack/pack_tool.h"
 #include "run_program.h"
 #include "temp_root.h"
@@ -31,6 +32,7 @@ const fs::path source = STARSPEED_SOURCE_DIR;
 const fs::path example = source / "packs/examples/small-trade";
 const fs::path flight = source / "packs/examples/small-flight";
 const fs::path rooms = source / "packs/examples/small-rooms";
+const fs::path outpost = source / "packs/examples/small-outpost";
 
 std::string text_of(const fs::path& file) {
     std::ifstream in(file, std::ios::binary);
@@ -980,6 +982,66 @@ TEST(example_pack,
 }
 
 // ---------------------------------------------------------------------------------------------------------------
+// small-outpost: models that move, in a 3D scene.
+
+TEST(example_outpost_pack, the_pack_passes_the_check_and_every_file_is_in_the_ledger) {
+    ASSERT_TRUE(fs::is_regular_file(outpost / "game.toml")) << outpost;
+    const auto found = check_pack(outpost);
+    EXPECT_TRUE(found.empty()) << all_of(found);
+    const auto provenance = check_provenance(outpost, outpost / "ASSETS.toml");
+    EXPECT_TRUE(provenance.empty()) << all_of(provenance);
+}
+
+TEST(example_outpost_pack, the_walk_plays_its_scene_to_its_end) {
+    std::string said;
+    EXPECT_EQ(launch(outpost, "--walk", said), 0) << said;
+    EXPECT_NE(said.find("walk: scene3d (outpost): made"), std::string::npos) << said;
+    EXPECT_NE(said.find(" made, 0 not made"), std::string::npos) << said;
+}
+
+TEST(example_outpost_pack, a_scene_plays_clips_by_their_length_and_is_told_what_a_model_has_not) {
+    const fs::path pack = starspeed::test_files::temp_root() / "outpost_calls";
+    fs::remove_all(pack);
+    fs::copy(outpost, pack, fs::copy_options::recursive);
+    std::ofstream(pack / "scripts/outpost.lua", std::ios::binary | std::ios::trunc) << R"lua(
+local ss = starspeed
+ss.scene3d("outpost", {}, function(s)
+  local crew, crate, airlock = s.body("crew"), s.body("crate"), s.body("airlock")
+  local function told(what, call)
+    local fine, why = pcall(call)
+    assert(not fine, what .. " was not refused")
+    ss.log(what .. ": " .. tostring(why))
+  end
+  told("clip", function() crew:animate("Swim") end)
+  told("no clips", function() crate:animate("Open") end)
+  told("part", function() crew:turn_part("tail", { to = { 1, 0, 0 } }) end)
+  told("speed", function() crew:animate("Walk", { speed = 0 }) end)
+  told("neither", function() crew:animate(true) end)
+  told("no turn", function() crew:turn_part("head", { ticks = 3 }) end)
+  told("no place", function() crew:slide_part("head", { ticks = 3 }) end)
+  crew:animate("Walk", { loop = true })
+  told("loop", function() s.wait_clip(crew) end)
+  local before = s.tick()
+  local long = airlock:animate("Open", { speed = 200 })
+  s.wait_clip(airlock)
+  ss.log("open " .. long .. " " .. (s.tick() - before))
+  s.wait_clip(airlock)
+  ss.log("again " .. (s.tick() - before))
+  crew:turn_part("head", { to = { 30, 0, 0 }, ticks = 12 })
+  s.wait_part(crew, "head")
+  ss.log("turned " .. (s.tick() - before))
+  crew:animate(false)
+  s.wait_clip(crew)
+end)
+)lua";
+    std::string said;
+    EXPECT_EQ(launch(pack, "--scene3d outpost --log --ticks 200", said), 0) << said;
+    for (const char* words : {"clip: ", "'Swim'", "no clips: ", "part: ", "'tail'", "speed: ",
+                              "loop: ", "open 35 35", "again 36", "turned 48", "ended at tick"})
+        EXPECT_NE(said.find(words), std::string::npos) << words << "\n" << said;
+    EXPECT_EQ(said.find("%s"), std::string::npos) << said;
+}
+
 // small-rooms: the sprite and room layer in one place, files and one script.
 
 TEST(example_rooms_pack, the_pack_passes_the_check_and_every_file_is_in_the_ledger) {

@@ -1,0 +1,4 @@
+{
+  "weld_sparks": {"shape": "streak", "colours": [[236, 246, 255], [255, 206, 120]], "size": [0.5, 0.3], "length": 5,
+                  "life": 0.35, "speed": [30, 90], "spread": 50, "rate": 40, "gusts": 3}
+}

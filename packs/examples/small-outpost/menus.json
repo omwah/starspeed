@@ -1,0 +1,15 @@
+{
+  "first": "main_menu",
+  "pages": {
+    "main_menu": {
+      "space": [640, 360],
+      "shape": "square",
+      "words": [{"text": "SMALL OUTPOST", "x": 28, "y": 24, "colour": [225, 230, 238]}],
+      "buttons": {"x": 24, "y": 94, "width": 170},
+      "choices": [
+        {"label": "Watch the outpost", "action": "scene3d", "scene3d": "outpost"},
+        {"label": "Quit", "action": "quit"}
+      ]
+    }
+  }
+}

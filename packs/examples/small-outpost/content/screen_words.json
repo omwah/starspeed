@@ -1,0 +1,4 @@
+{
+  "file_dialog": ["Name:", "", "No such game.", "The game cannot be saved here.", "Save game", "", "Load game", "",
+                  "That is not a saved game.", "", "The game could not be saved."]
+}

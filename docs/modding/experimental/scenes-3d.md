@@ -476,7 +476,8 @@ be one of the [places found from a body](#places-found-from-a-body).
 
 A `.glb` model may hold clips (animations: a walk, a door that opens) and named parts (the nodes of the file, and the
 joints of a skinned character). A scene plays the clips and turns and slides the parts. It needs `format = 13` in
-`game.toml`.
+`game.toml`. The example pack [`packs/examples/small-outpost`](../../../packs/examples/small-outpost/README.md) has a scene
+of it.
 
 | Call | What it does |
 |---|---|

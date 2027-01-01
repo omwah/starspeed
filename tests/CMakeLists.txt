@@ -378,6 +378,11 @@ if(UNIX)
   add_test(NAME small_rooms_ledger_is_as_written COMMAND ${CMAKE_COMMAND} -E env PYTHONDONTWRITEBYTECODE=1 python3 -I ${PROJECT_SOURCE_DIR}/packs/examples/small-rooms/tools/ledger.py --check)
 endif()
 
+# So is small-outpost's ledger.
+if(UNIX)
+  add_test(NAME small_outpost_ledger_is_as_written COMMAND ${CMAKE_COMMAND} -E env PYTHONDONTWRITEBYTECODE=1 python3 -I ${PROJECT_SOURCE_DIR}/packs/examples/small-outpost/tools/ledger.py --check)
+endif()
+
 # The MT-32 render tool (its arguments and files; a render only where the player's own ROMs are named).
 add_executable(starspeed_mt32_render_tests unit/mt32_render_test.cpp)
 target_include_directories(starspeed_mt32_render_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
@@ -453,7 +458,8 @@ set_tests_properties(layers.links_genex_source PROPERTIES
 foreach(check long_ebb.economy_solver long_ebb.no_json_key_twice long_ebb.layouts_are_as_written long_ebb.box_coverage
         long_ebb.log_words_are_as_written long_ebb.system_pictures long_ebb.compass_pictures long_ebb.sound_levels
         wide_tables_are_as_written aseprite_fixtures_are_as_written small_trade_tiled_rooms_are_as_written
-        small_rooms_tiled_rooms_are_as_written small_rooms_ledger_is_as_written)
+        small_rooms_tiled_rooms_are_as_written small_rooms_ledger_is_as_written
+        small_outpost_ledger_is_as_written)
   if(TEST ${check})
     set_tests_properties(${check} PROPERTIES LABELS wide)
   endif()

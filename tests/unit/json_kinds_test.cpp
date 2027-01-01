@@ -356,8 +356,11 @@ TEST(JsonKinds, EveryFileOfTheReposPacksAndModsIsWhereItIsRead) {
     const std::set<std::string> own = {"games/long_ebb/words/screens.json",
                                        "games/long_ebb/content/ships.json",
                                        "games/long_ebb/content/stations.json"};
-    std::vector<fs::path> trees = {"games/long_ebb", "packs/examples/small-trade",
-                                   "packs/examples/small-flight", "packs/examples/small-rooms",
+    std::vector<fs::path> trees = {"games/long_ebb",
+                                   "packs/examples/small-trade",
+                                   "packs/examples/small-flight",
+                                   "packs/examples/small-rooms",
+                                   "packs/examples/small-outpost",
                                    "tests/fixtures/own_data_pack",
                                    "tests/fixtures/pack"};
     for (const auto& e : fs::directory_iterator(source / "mods/examples"))
