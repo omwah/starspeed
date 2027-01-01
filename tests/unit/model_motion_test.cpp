@@ -151,6 +151,101 @@ TEST(model_motion, a_damaged_motion_is_told_of_and_the_model_stays_whole_and_sti
     }
 }
 
+TEST(model_motion, a_file_whose_numbers_add_up_past_the_largest_there_is_is_refused) {
+    // (Sums of these come round to a few bytes: taken at their word they lie in the file.)
+    constexpr std::int64_t huge = std::numeric_limits<std::int64_t>::max();
+    {
+        auto maker = test::gate_maker();
+        const int at = maker.floats({0, 0, 0, 1, 0, 0, 0, 1, 0}, 3);
+        maker.json["accessors"][static_cast<std::size_t>(at)]["byteOffset"] = huge;
+        maker.json["bufferViews"][static_cast<std::size_t>(at)]["byteStride"] = std::int64_t{1}
+                                                                                << 62;
+        maker.json["meshes"][0]["primitives"][0] = {{"attributes", {{"POSITION", at}}}};
+        EXPECT_FALSE(formats::decode_gltf(maker.file()));
+        EXPECT_FALSE(formats::decode_gltf_motion(maker.file()));
+    }
+    {
+        auto maker = test::gate_maker();
+        const int at = maker.floats({0, 2}, 1);
+        auto& times = maker.json["accessors"][static_cast<std::size_t>(at)];
+        times["count"] = 3;
+        times["byteOffset"] = huge;
+        maker.json["bufferViews"][static_cast<std::size_t>(at)]["byteStride"] = std::int64_t{1}
+                                                                                << 62;
+        maker.json["animations"][0]["samplers"][0]["input"] = at;
+        EXPECT_FALSE(formats::decode_gltf_motion(maker.file()));
+    }
+}
+
+TEST(model_motion, a_small_file_that_asks_for_countless_joints_of_each_point_stays_still) {
+    auto maker = test::arm_maker();
+    auto& attributes = maker.json["meshes"][0]["primitives"][0]["attributes"];
+    const int joints = attributes["JOINTS_0"], weights = attributes["WEIGHTS_0"];
+    for (int n = 1; n < 2000; ++n) {
+        attributes["JOINTS_" + std::to_string(n)] = joints;
+        attributes["WEIGHTS_" + std::to_string(n)] = weights;
+    }
+    for (int n = 0; n < 1000; ++n)
+        maker.json["nodes"].push_back({{"mesh", 0}, {"skin", 0}});
+    const auto read = formats::decode_gltf(maker.file());
+    ASSERT_TRUE(read) << read.error().message;
+    EXPECT_FALSE(read->motion);
+    EXPECT_FALSE(read->motion_fault.empty());
+}
+
+TEST(model_motion, a_clip_that_sends_a_part_past_all_numbers_does_no_harm) {
+    const float far = std::numeric_limits<float>::max();
+    auto maker = test::gate_maker();
+    maker.json["animations"][0]["samplers"][0]["output"] =
+        maker.floats({far, -far, far, -far, far, -far}, 3);
+    maker.json["animations"][1]["channels"][0]["target"]["path"] = "scale";
+    maker.json["animations"][1]["samplers"][0]["output"] =
+        maker.floats({far, far, far, -far, -far, -far}, 3);
+    const auto model = made(maker, 1000);
+    for (const char* const clip : {"open", "swing"})
+        for (const double seconds : {0.0, 0.3, 1.0, 2.0}) {
+            present::model_pose pose;
+            pose.clip = clip, pose.seconds = seconds;
+            present::posed_mesh posed;
+            ASSERT_TRUE(present::pose_mesh(model, nullptr, pose, posed));
+            for (const auto& part : posed.model.parts)
+                for (const auto& p : part.points)
+                    for (const float v : {p.x, p.y, p.z, p.nx, p.ny, p.nz})
+                        ASSERT_TRUE(std::isfinite(v) && std::abs(v) <= 1e12f) << clip << v;
+            (void)drawn(model, &pose);
+            const present::carried_parts parts(*model.rig->motion, 1000, pose);
+            if (const auto door = parts.of("door")) {
+                for (const auto& at : {door->place({1, 2, 3}), door->way({0, 1, 0})})
+                    for (const float v : at)
+                        EXPECT_TRUE(std::isfinite(v));
+            }
+        }
+}
+
+TEST(model_motion, names_written_with_numbers_for_their_letters_are_read_as_meant) {
+    auto maker = test::gate_maker();
+    maker.json["animations"][0]["name"] = "ouvr\xC3\xA9 \"1\"";
+    maker.json["nodes"][2]["name"] = "t\xC3\xBCr \xF0\x9F\x9A\xAA";
+    // (As Blender writes them: every letter past ASCII as \\u and its number.)
+    const auto read = formats::decode_gltf_motion(maker.file(true));
+    ASSERT_TRUE(read && read->motion);
+    EXPECT_TRUE(read->motion->clip("ouvr\xC3\xA9 \"1\""));
+    EXPECT_GE(read->motion->node("t\xC3\xBCr \xF0\x9F\x9A\xAA"), 0);
+}
+
+TEST(model_motion, a_model_put_where_another_was_is_posed_from_its_own_points) {
+    auto model = made(test::gate_maker());
+    present::model_pose pose;
+    pose.clip = "open", pose.seconds = 2;
+    present::posed_meshes poses;
+    poses.begin();
+    ASSERT_TRUE(poses.take(model, nullptr, pose));
+    model = made(test::gate_maker(), 2);
+    const auto again = poses.take(model, nullptr, pose);
+    ASSERT_TRUE(again && again->model.box);
+    EXPECT_NEAR(again->model.box->hi[1], 20, 1e-4);
+}
+
 TEST(model_motion, a_model_in_a_pose_that_moves_nothing_is_drawn_as_without_one) {
     for (const auto& model : {made(test::gate_maker()), made(test::arm_maker())}) {
         ASSERT_TRUE(model.rig);

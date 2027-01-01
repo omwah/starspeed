@@ -2037,6 +2037,7 @@
   "gltf_read.clip_times_go_back": "the times of the clip '{0}' for the part '{1}' go back, or start before 0. Each must be at or after the one before it, for example 0, 0.25, 0.5",
   "gltf_read.clip_values_cannot_read": "the values of the clip '{0}' for the part '{1}' cannot be read. There must be three finite numbers for each time, or four for a turn",
   "gltf_read.more_motion_than_game": "its clips hold more than the 64 million numbers the game reads. Export them with fewer keys, or split the model's clips over several files",
+  "gltf_read.more_joints_than_game": "the mesh '{0}' and those before it give their points more than the 64 million joints and weights the game reads. Export the model with at most 4 joints to a point, or with fewer points",
   "gltf_read.clip_too_long": "the clip '{0}' is longer than a million seconds. Its last time must be less, for example 2.5",
   "gltf_read.joints_without_weights": "the mesh '{0}' has joints without their weights, or weights without their joints. Each point needs both: export the model again",
   "gltf_read.joints_cannot_read": "the joints and weights of the mesh '{0}' cannot be read. There must be four of each for every point: export the model again",

@@ -10,6 +10,7 @@
 #include <iterator>
 #include <memory>
 #include <new>
+#include <set>
 #include <stdexcept>
 #include <string>
 #include <string_view>
@@ -134,6 +135,103 @@ core::result<gltf_motion> decode_gltf_motion(std::span<const std::uint8_t> file)
 
 namespace {
 
+/// Text of the file as it is meant: JSON may write a letter as its number (\u00e9), which the
+/// reader of the file leaves so.
+std::string plain_text(const char* text) {
+    std::string out;
+    if (!text)
+        return out;
+    const std::string_view in(text);
+    // (The four hex digits at `at` as a number, or -1.)
+    const auto unit = [in](std::size_t at) {
+        int value = 0;
+        for (std::size_t n = at; n < at + 4; ++n) {
+            const char c = n < in.size() ? in[n] : ' ';
+            const int digit = c >= '0' && c <= '9'   ? c - '0'
+                              : c >= 'a' && c <= 'f' ? c - 'a' + 10
+                              : c >= 'A' && c <= 'F' ? c - 'A' + 10
+                                                     : -1;
+            if (digit < 0)
+                return -1;
+            value = value * 16 + digit;
+        }
+        return value;
+    };
+    for (std::size_t at = 0; at < in.size(); ++at) {
+        if (in[at] != '\\' || at + 1 == in.size()) {
+            out += in[at];
+            continue;
+        }
+        const char kind = in[++at];
+        if (kind != 'u') {
+            constexpr std::string_view names = "bfnrt", meant = "\b\f\n\r\t";
+            const auto which = names.find(kind);
+            out += which == std::string_view::npos ? kind : meant[which];
+            continue;
+        }
+        int letter = unit(at + 1);
+        if (letter < 0)
+            continue;
+        at += 4;
+        // (One past the first 65536 is written as two numbers; half of one is no letter.)
+        if (letter >= 0xD800 && letter < 0xDC00 && in.substr(at + 1, 2) == "\\u")
+            if (const int low = unit(at + 3); low >= 0xDC00 && low < 0xE000) {
+                letter = 0x10000 + (letter - 0xD800) * 0x400 + (low - 0xDC00);
+                at += 6;
+            }
+        if (letter >= 0xD800 && letter < 0xE000)
+            letter = 0xFFFD;
+        const auto put = [&out](int byte) { out += static_cast<char>(byte); };
+        if (letter < 0x80) {
+            put(letter);
+        } else if (letter < 0x800) {
+            put(0xC0 | letter >> 6), put(0x80 | (letter & 0x3F));
+        } else if (letter < 0x10000) {
+            put(0xE0 | letter >> 12), put(0x80 | (letter >> 6 & 0x3F)), put(0x80 | (letter & 0x3F));
+        } else {
+            put(0xF0 | letter >> 18), put(0x80 | (letter >> 12 & 0x3F));
+            put(0x80 | (letter >> 6 & 0x3F)), put(0x80 | (letter & 0x3F));
+        }
+    }
+    return out;
+}
+
+/// Whether `count` elements of `element` bytes, `stride` apart from `offset` on, lie in `size`
+/// bytes.
+bool fits(cgltf_size offset, cgltf_size stride, cgltf_size count, cgltf_size element,
+          cgltf_size size) {
+    if (count == 0)
+        return true;
+    if (element > size || offset > size - element)
+        return false;
+    return stride == 0 || count - 1 <= (size - element - offset) / stride;
+}
+
+/// Whether all the numbers of the file lie in its data. (`cgltf_validate` asks the same, but in
+/// sums that huge numbers in a file carry round past the largest there is to a small one.)
+bool data_in_reach(const cgltf_data& data) {
+    for (cgltf_size i = 0; i < data.buffer_views_count; ++i) {
+        const auto& view = data.buffer_views[i];
+        if (!fits(view.offset, 1, view.size, 1, view.buffer->size))
+            return false;
+    }
+    for (cgltf_size i = 0; i < data.accessors_count; ++i) {
+        const auto& a = data.accessors[i];
+        const auto element = cgltf_calc_size(a.type, a.component_type);
+        if (a.buffer_view && !fits(a.offset, a.stride, a.count, element, a.buffer_view->size))
+            return false;
+        if (!a.is_sparse)
+            continue;
+        const auto index = cgltf_component_size(a.sparse.indices_component_type);
+        if (!fits(a.sparse.indices_byte_offset, index, a.sparse.count, index,
+                  a.sparse.indices_buffer_view->size) ||
+            !fits(a.sparse.values_byte_offset, element, a.sparse.count, element,
+                  a.sparse.values_buffer_view->size))
+            return false;
+    }
+    return true;
+}
+
 /// The file opened, with its data in reach and its parts judged to fit together.
 core::result<gltf_file> open_file(std::span<const std::uint8_t> file) {
     cgltf_options options{};
@@ -152,7 +250,7 @@ core::result<gltf_file> open_file(std::span<const std::uint8_t> file) {
     }
     if (const auto r = cgltf_load_buffers(&options, data.get(), nullptr); r != cgltf_result_success)
         return std::unexpected(bad(core::tr("gltf_read.data_cannot_read")));
-    if (cgltf_validate(data.get()) != cgltf_result_success)
+    if (!data_in_reach(*data) || cgltf_validate(data.get()) != cgltf_result_success)
         return std::unexpected(bad(core::tr("gltf_read.parts_do_not_fit_together")));
     return data;
 }
@@ -191,7 +289,7 @@ core::result<model_motion> read_motion(const cgltf_data& data) {
     for (cgltf_size n = 0; n < data.nodes_count; ++n) {
         const cgltf_node& node = data.nodes[n];
         motion_node made;
-        made.name = node.name ? node.name : "";
+        made.name = plain_text(node.name);
         made.parent = node.parent ? static_cast<int>(node.parent - data.nodes) : -1;
         if (node.has_matrix)
             made.whole = place_in(node.matrix);
@@ -243,7 +341,7 @@ core::result<model_motion> read_motion(const cgltf_data& data) {
         const cgltf_animation& animation = data.animations[a];
         motion_clip made;
         made.name = animation.name && *animation.name
-                        ? std::string(animation.name)
+                        ? plain_text(animation.name)
                         : core::tr("gltf_read.clip_with_no_name", {std::to_string(a + 1)});
         for (cgltf_size c = 0; c < animation.channels_count; ++c) {
             const cgltf_animation_channel& from = animation.channels[c];
@@ -296,8 +394,9 @@ void add_motion(const cgltf_data& data, std::shared_ptr<const model_motion>& mot
 }
 
 /// How much each joint of its skin has of each point of the mesh, or a sentence that says what is
-/// wrong of it.
-std::string read_pulls(const cgltf_primitive& prim, std::size_t joints, gltf_mesh& mesh) {
+/// wrong of it. `held` counts those of all the meshes together.
+std::string read_pulls(const cgltf_primitive& prim, std::size_t joints, gltf_mesh& mesh,
+                       std::size_t& held) {
     struct set {
         const cgltf_accessor *joints = nullptr, *weights = nullptr;
     };
@@ -323,11 +422,15 @@ std::string read_pulls(const cgltf_primitive& prim, std::size_t joints, gltf_mes
             cgltf_num_components(one.joints->type) != 4 ||
             cgltf_num_components(one.weights->type) != 4)
             return core::tr("gltf_read.joints_cannot_read", {mesh.name});
+    // (A small file may give many points the same numbers many times over.)
+    held += mesh.positions.size() * 4 * sets.size();
+    if (held > most_motion)
+        return core::tr("gltf_read.more_joints_than_game", {mesh.name});
     mesh.pulls_from.reserve(mesh.positions.size() + 1);
     mesh.pulls_from.push_back(0);
     for (std::size_t i = 0; i < mesh.positions.size(); ++i) {
         const std::size_t first = mesh.pulls.size();
-        float sum = 0;
+        double sum = 0;
         for (const auto& one : sets) {
             std::array<cgltf_uint, 4> which{};
             std::array<float, 4> weight{};
@@ -343,11 +446,12 @@ std::string read_pulls(const cgltf_primitive& prim, std::size_t joints, gltf_mes
                     return core::tr("gltf_read.joint_beyond_skin",
                                     {mesh.name, std::to_string(which[n]), std::to_string(joints)});
                 mesh.pulls.push_back({which[n], weight[n]});
-                sum += weight[n];
+                sum += static_cast<double>(weight[n]);
             }
         }
         for (std::size_t n = first; n < mesh.pulls.size(); ++n)
-            mesh.pulls[n].weight /= sum;
+            mesh.pulls[n].weight =
+                static_cast<float>(static_cast<double>(mesh.pulls[n].weight) / sum);
         mesh.pulls_from.push_back(static_cast<std::uint32_t>(mesh.pulls.size()));
     }
     return {};
@@ -356,7 +460,7 @@ std::string read_pulls(const cgltf_primitive& prim, std::size_t joints, gltf_mes
 /// What the file holds that the game makes nothing of, a sentence each.
 std::vector<std::string> left_out(const cgltf_data& data) {
     std::vector<std::string> out;
-    const auto named = [](const char* name) { return std::string(name ? name : ""); };
+    const auto named = [](const char* name) { return plain_text(name); };
     for (cgltf_size m = 0; m < data.meshes_count; ++m) {
         const auto& mesh = data.meshes[m];
         std::size_t shapes = 0, other = 0;
@@ -375,14 +479,13 @@ std::vector<std::string> left_out(const cgltf_data& data) {
         out.push_back(core::tr("gltf_read.left_cameras", {std::to_string(data.cameras_count)}));
     if (data.lights_count > 0)
         out.push_back(core::tr("gltf_read.left_lights", {std::to_string(data.lights_count)}));
-    std::vector<const cgltf_node*> told;
+    std::set<const cgltf_node*> told;
     for (cgltf_size a = 0; a < data.animations_count; ++a)
         for (cgltf_size c = 0; c < data.animations[a].channels_count; ++c) {
             const auto& channel = data.animations[a].channels[c];
             if (channel.target_node && channel.target_node->has_matrix &&
                 channel.target_path != cgltf_animation_path_type_weights &&
-                std::ranges::find(told, channel.target_node) == told.end()) {
-                told.push_back(channel.target_node);
+                told.insert(channel.target_node).second) {
                 out.push_back(
                     core::tr("gltf_read.left_matrix",
                              {named(data.animations[a].name), named(channel.target_node->name)}));
@@ -489,7 +592,7 @@ core::result<gltf_model> read_model(std::span<const std::uint8_t> file) {
         if (model.motion_fault.empty())
             model.motion_fault = why;
     };
-    std::size_t triangles = 0, points = 0, image_bytes = 0;
+    std::size_t triangles = 0, points = 0, image_bytes = 0, held = 0;
     for (cgltf_size n = 0; n < data->nodes_count; ++n) {
         const cgltf_node& node = data->nodes[n];
         if (!node.mesh)
@@ -550,7 +653,7 @@ core::result<gltf_model> read_model(std::span<const std::uint8_t> file) {
             mesh.node = static_cast<int>(n);
             if (node.skin) {
                 mesh.skin = static_cast<int>(node.skin - data->skins);
-                if (const auto why = read_pulls(prim, node.skin->joints_count, mesh);
+                if (const auto why = read_pulls(prim, node.skin->joints_count, mesh, held);
                     !why.empty()) {
                     still(why);
                     mesh.skin = -1;
@@ -616,13 +719,14 @@ core::result<gltf_model> read_model(std::span<const std::uint8_t> file) {
             if (bytes.empty())
                 fault = core::tr("gltf_read.picture_data_cannot_read");
         } else if (image.uri) {
-            fault = core::tr("gltf_read.picture_in_another_file", {image.uri});
+            fault = core::tr("gltf_read.picture_in_another_file", {plain_text(image.uri)});
         } else {
             fault = core::tr("gltf_read.picture_data_cannot_read");
         }
         model.images.push_back(std::move(bytes));
         model.image_faults.push_back(std::move(fault));
-        model.image_names.push_back(image.name && *image.name ? image.name : std::to_string(i + 1));
+        model.image_names.push_back(image.name && *image.name ? plain_text(image.name)
+                                                              : std::to_string(i + 1));
     }
     return model;
 }

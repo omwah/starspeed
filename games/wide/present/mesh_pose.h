@@ -63,6 +63,7 @@ void bound_rig(mesh_model& model);
 /// are those of `of`, in order; it has neither its pictures nor its coarser forms.
 struct posed_mesh {
     const mesh_model* of = nullptr;
+    std::shared_ptr<const mesh_rig> rig; ///< that of `of`: another there now is another model
     model_pose pose;
     mesh_model model;
     std::vector<bool> moved;   ///< of each part: whether any of its points is not as in `of`

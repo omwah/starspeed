@@ -57,13 +57,14 @@ struct glb_maker {
     int words(const std::vector<std::uint16_t>& v, std::size_t width = 1) {
         return add(v.data(), v.size() * 2, 5123, v.size() / width, width == 1 ? "SCALAR" : "VEC4");
     }
-    std::vector<std::uint8_t> file() const {
+    /// The file's bytes; `ascii`: each letter past ASCII written as its number.
+    std::vector<std::uint8_t> file(bool ascii = false) const {
         auto data = bin;
         while (data.size() % 4)
             data.push_back(0);
         auto head = json;
         head["buffers"] = {{{"byteLength", data.size()}}};
-        std::string text = head.dump();
+        std::string text = head.dump(-1, ' ', ascii);
         while (text.size() % 4)
             text += ' ';
         std::vector<std::uint8_t> out;

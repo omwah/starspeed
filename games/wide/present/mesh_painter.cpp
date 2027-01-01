@@ -3398,7 +3398,8 @@ std::vector<std::array<float, 4>> face_colours(const mesh_model::part& part,
         }
     // (The picture is repeated past its edges, as the GPU has it.)
     const auto pixel = [](float place, int size) {
-        const float part_of = place - std::floor(place);
+        // (Places far enough apart have none between them that is a number.)
+        const float part_of = std::isfinite(place) ? place - std::floor(place) : 0.0f;
         return static_cast<std::size_t>(
             std::clamp(static_cast<int>(part_of * static_cast<float>(size)), 0, size - 1));
     };

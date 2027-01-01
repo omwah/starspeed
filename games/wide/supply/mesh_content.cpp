@@ -212,12 +212,13 @@ core::result<model_moves> read_model_moves(std::span<const std::uint8_t> file, f
     out.motion = std::move(read->motion);
     if (!out.motion)
         return out;
+    std::set<std::string_view> clips, parts;
     for (const auto& clip : out.motion->clips)
-        if (!out.clip_of(clip.name))
+        if (clips.insert(clip.name).second)
             out.clips.push_back(
                 {clip.name, static_cast<std::int64_t>(std::llround(clip.seconds * 1e6))});
     for (const auto& node : out.motion->nodes)
-        if (!node.name.empty() && !out.has_part(node.name))
+        if (!node.name.empty() && parts.insert(node.name).second)
             out.parts.push_back(node.name);
     return out;
 }

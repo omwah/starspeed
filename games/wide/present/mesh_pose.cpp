@@ -85,11 +85,18 @@ mover mover_of(const affine& a) {
     return out;
 }
 
+/// `v`, held to where the points of a model's file must be (`supply::farthest_point`): a clip may
+/// send a part anywhere, and what is worked out from a point is to stay a number.
+float in_reach(float v) {
+    constexpr float farthest = 1e12f;
+    return v > -farthest ? std::min(v, farthest) : -farthest; // (no number: as if far below)
+}
+
 std::array<float, 3> moved_to(const mover& by, const std::array<float, 3>& p) {
     const auto& m = by.m;
-    return {m[0] * p[0] + m[3] * p[1] + m[6] * p[2] + m[9],
-            m[1] * p[0] + m[4] * p[1] + m[7] * p[2] + m[10],
-            m[2] * p[0] + m[5] * p[1] + m[8] * p[2] + m[11]};
+    return {in_reach(m[0] * p[0] + m[3] * p[1] + m[6] * p[2] + m[9]),
+            in_reach(m[1] * p[0] + m[4] * p[1] + m[7] * p[2] + m[10]),
+            in_reach(m[2] * p[0] + m[5] * p[1] + m[8] * p[2] + m[11])};
 }
 
 /// Where each holder takes its points (in the painters' space of the model), and whether it leaves
@@ -153,9 +160,8 @@ void give_rig(mesh_model& out, const formats::gltf_model& model, float scale) {
     rig->motion = model.motion;
     rig->scale = scale;
     const auto rest = formats::rest_places(*model.motion);
-    std::map<std::pair<int, int>, std::uint32_t>
-        joints;                       // (the mesh's part and the joint of a skin)
-    std::map<int, std::uint32_t> own; // a part's way of holding its own mesh
+    std::map<std::array<int, 3>, std::uint32_t> joints; // (the mesh's part, a skin and its joint)
+    std::map<int, std::uint32_t> own;                   // a part's way of holding its own mesh
     std::map<std::vector<mesh_rig::pull>, std::uint32_t> ways;
     for (std::size_t p = 0; p < model.meshes.size() && p < out.parts.size(); ++p) {
         const auto& mesh = model.meshes[p];
@@ -187,9 +193,7 @@ void give_rig(mesh_model& out, const formats::gltf_model& model, float scale) {
                 const auto& pull = mesh.pulls[n];
                 // (The same joint of two skins is taken to two places: told apart by the skin.)
                 const auto [at, added] = joints.try_emplace(
-                    {mesh.node * static_cast<int>(model.motion->skins.size()) + mesh.skin,
-                     static_cast<int>(pull.joint)},
-                    0u);
+                    std::array{mesh.node, mesh.skin, static_cast<int>(pull.joint)}, 0u);
                 if (added) {
                     at->second = static_cast<std::uint32_t>(rig->holders.size());
                     rig->holders.push_back({skin.joints[pull.joint],
@@ -241,9 +245,10 @@ bool pose_mesh(const mesh_model& of, const formats::model_motion* clips, const m
     if (!of.rig)
         return false;
     const auto& rig = *of.rig;
-    if (out.of != &of || out.model.parts.size() != of.parts.size() ||
+    if (out.of != &of || out.rig != of.rig || out.model.parts.size() != of.parts.size() ||
         out.model.panes.size() != of.panes.size()) {
         out.of = &of;
+        out.rig = of.rig;
         out.model.parts = of.parts;
         out.model.panes = of.panes;
         out.model.patterns = of.patterns;
@@ -298,8 +303,11 @@ bool pose_mesh(const mesh_model& of, const formats::model_motion* clips, const m
                         ny = n[1] * p.nx + n[4] * p.ny + n[7] * p.nz,
                         nz = n[2] * p.nx + n[5] * p.ny + n[8] * p.nz;
             const float length = std::sqrt(nx * nx + ny * ny + nz * nz);
-            const float k = length > 0 ? 1 / length : 0;
-            q.nx = nx * k, q.ny = ny * k, q.nz = nz * k;
+            // (Folded flat, or stretched past all numbers: it has none.)
+            const bool any = length > 0 && length <= std::numeric_limits<float>::max();
+            q.nx = any ? nx / length : 0;
+            q.ny = any ? ny / length : 0;
+            q.nz = any ? nz / length : 0;
         }
         // (A lamp's own points go with the first corner of it: a lamp is one piece.)
         for (std::size_t l = 0; l < from.lamps.size() && l < to.lamps.size(); ++l) {
@@ -386,7 +394,7 @@ std::shared_ptr<const posed_mesh> posed_meshes::take(const mesh_model& of,
     for (auto& one : kept_) {
         if (one.mesh->of != &of)
             continue;
-        if (one.mesh->pose == pose) {
+        if (one.mesh->rig == of.rig && one.mesh->pose == pose) {
             one.used = picture_;
             return one.mesh;
         }
@@ -405,9 +413,9 @@ std::shared_ptr<const posed_mesh> posed_meshes::take(const mesh_model& of,
 std::array<float, 3> part_carry::place(const std::array<float, 3>& p) const {
     std::array<float, 3> out{};
     for (std::size_t c = 0; c < 3; ++c)
-        out[c] = static_cast<float>(turn[c][0] * static_cast<double>(p[0]) +
-                                    turn[c][1] * static_cast<double>(p[1]) +
-                                    turn[c][2] * static_cast<double>(p[2]) + move[c]);
+        out[c] = in_reach(static_cast<float>(turn[c][0] * static_cast<double>(p[0]) +
+                                             turn[c][1] * static_cast<double>(p[1]) +
+                                             turn[c][2] * static_cast<double>(p[2]) + move[c]));
     return out;
 }
 
@@ -417,7 +425,9 @@ std::array<float, 3> part_carry::way(const std::array<float, 3>& d) const {
         for (std::size_t r = 0; r < 3; ++r)
             to[c] += turn[c][r] * static_cast<double>(d[r]);
     const double was = std::hypot(d[0], d[1], d[2]), is = std::hypot(to[0], to[1], to[2]);
-    const double k = is > 0 ? was / is : 0;
+    const double k = is > 0 && std::isfinite(is) ? was / is : 0;
+    if (!(k > 0))
+        return d;
     return {static_cast<float>(to[0] * k), static_cast<float>(to[1] * k),
             static_cast<float>(to[2] * k)};
 }
