@@ -7,6 +7,8 @@
 #include "studio/core/strings.h"
 
 #include <algorithm>
+#include <cstdint>
+#include <regex>
 
 namespace starspeed::studio {
 
@@ -73,6 +75,48 @@ core::result<model_shape> shape_of(const held_game& game, const std::string& mod
             return out;
         }
     return core::fail(core::errc::not_found, tr("looks.pack_has_no_model_named", {model}));
+}
+
+core::result<games::supply::model_moves> moves_of_model(const project& pack,
+                                                        const std::string& model) {
+    const auto colon = model.find(':');
+    const auto path = "models/" + model.substr(0, colon) + ".json";
+    const auto text = pack.read(path);
+    if (!text)
+        return std::unexpected(text.error());
+    if (!*text || colon == std::string::npos)
+        return games::supply::model_moves{};
+    const auto list = games::supply::read_mesh_list_json(**text, path);
+    if (!list)
+        return std::unexpected(list.error());
+    const auto* const mesh = games::supply::mesh_called(*list, model.substr(colon + 1));
+    if (!mesh)
+        return games::supply::model_moves{};
+    const auto path_of_file = "models/" + mesh->file;
+    const auto file = pack.read(path_of_file);
+    if (!file)
+        return std::unexpected(file.error());
+    if (!*file)
+        return core::fail(core::errc::not_found, tr("looks.no_model_file", {path, path_of_file}));
+    const std::vector<std::uint8_t> bytes((*file)->begin(), (*file)->end());
+    auto moves = games::supply::read_model_moves(bytes, mesh->scale);
+    if (!moves)
+        return core::fail(moves.error().code, path_of_file + ": " + moves.error().message);
+    return moves;
+}
+
+int format_of(const project& pack) {
+    const auto text = pack.read("game.toml");
+    if (!text || !*text)
+        return 0;
+    // (A key of the file's own, before its first table.)
+    static const std::regex key(R"((^|\n)[ \t]*format[ \t]*=[ \t]*([0-9]{1,6}))"),
+        table(R"((^|\n)[ \t]*\[)");
+    std::string top = **text;
+    if (std::smatch at; std::regex_search(top, at, table))
+        top.resize(static_cast<std::size_t>(at.position(0)));
+    std::smatch found;
+    return std::regex_search(top, found, key) ? std::stoi(found[2].str()) : 0;
 }
 
 std::vector<std::pair<std::string, std::string>> bodies_of_scene(const project& pack,

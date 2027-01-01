@@ -1,11 +1,14 @@
 // The commands that look at everything a pack has, all named `resource.`: see resources.h.
 
 #include "studio/core/command_table.h"
+#include "studio/core/looks.h"
 #include "studio/core/resources.h"
 #include "studio/core/strings.h"
 
 #include <algorithm>
 #include <cctype>
+#include <cmath>
+#include <cstdint>
 #include <system_error>
 
 namespace starspeed::studio {
@@ -102,6 +105,20 @@ result show(studio_session& on, const std::string&, const json& args) {
             entry["bytes"] = bytes;
         out["files"].push_back(std::move(entry));
     }
+    if (one->kind == "model") {
+        out["clips"] = out["parts"] = json::array();
+        if (const auto moves = moves_of_model(on.pack, one->name); !moves) {
+            out["says"] = json::array({moves.error().message});
+        } else {
+            for (const auto& clip : moves->clips)
+                out["clips"].push_back(
+                    {{"clip", clip.name},
+                     {"seconds", std::round(static_cast<double>(clip.microseconds) / 1e4) / 100}});
+            out["parts"] = moves->parts;
+            if (!moves->fault.empty())
+                out["says"] = json::array({moves->fault});
+        }
+    }
     const auto uses = uses_of(on.pack, list);
     const auto users = uses.find(one->id());
     out["used_by"] = users == uses.end() ? json::array() : json(users->second);
@@ -148,9 +165,26 @@ result preview(studio_session& on, const std::string&, const json& args) {
         return std::unexpected(ok.error());
     if (auto ok = turned("down", look.down, -89, 89); !ok)
         return std::unexpected(ok.error());
+    if (args.contains("clip")) {
+        look.clip = text_arg(args, "clip");
+        if (one->kind != "model")
+            return refuse(tr("resource.only_model_has_clips", {one->id()}));
+        const auto moves = moves_of_model(on.pack, one->name);
+        if (!moves)
+            return std::unexpected(moves.error());
+        if (!moves->clip_of(look.clip)) {
+            std::string have;
+            for (const auto& clip : moves->clips)
+                have += (have.empty() ? "" : ", ") + clip.name;
+            return refuse(have.empty()
+                              ? tr("resource.model_has_no_clips", {one->id()})
+                              : tr("resource.model_has_no_clip", {one->id(), look.clip, have}));
+        }
+    }
     if (args.contains("tick")) {
         look.tick = args["tick"].get<std::int64_t>();
-        if (one->kind != "scene" && one->kind != "movement" && one->kind != "particle")
+        if (one->kind != "scene" && one->kind != "movement" && one->kind != "particle" &&
+            look.clip.empty())
             return refuse(tr("resource.only_scene_movement_particles_have", {one->id()}));
         if (look.tick < 0 || look.tick > 360000)
             return refuse(tr("resource.tick_must_whole_number_from"));
@@ -202,6 +236,7 @@ void add_resource_commands(std::vector<command>& all) {
                     {"size", type::whole, false, tr("resource.pictures_longer_side_most_16")},
                     {"yaw", type::any, false, tr("resource.model_star_system_degrees_round")},
                     {"down", type::any, false, tr("resource.model_star_system_degrees_above")},
+                    {"clip", type::text, false, tr("resource.model_clip_plays")},
                     {"tick", type::whole, false, tr("resource.scene_movement_particles_tick_70")}},
                    preview});
     all.push_back({"resource.star",

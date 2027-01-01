@@ -309,3 +309,15 @@ TEST(StudioDrop, WhatATimelineCannotPlayIsRefusedInWords) {
     refused(on, "timeline.drop", {{"scene", "ashgate_hail"}, {"name", "sound:" + cue}, {"at", 0}},
             "no timeline");
 }
+
+TEST(StudioResources, AModelTellsItsClipsAndParts) {
+    auto on = opened("resources_moving", "packs/examples/small-outpost");
+    const json shown = run(on, "resource.show", {{"name", "model:ships:astronaut"}});
+    std::set<std::string> clips, parts;
+    for (const auto& clip : shown["clips"])
+        clips.insert(clip["clip"].get<std::string>());
+    for (const auto& part : shown["parts"])
+        parts.insert(part.get<std::string>());
+    EXPECT_TRUE(clips.contains("Walk") && clips.contains("Wave")) << shown.dump(1);
+    EXPECT_TRUE(parts.contains("head") && parts.contains("arm_r")) << shown.dump(1);
+}

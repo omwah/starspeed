@@ -685,7 +685,7 @@ void ship_view::model_panel() {
         try {
             if (!viewer_)
                 viewer_ = std::make_unique<resource_viewer>(on_.pack, owner_.gpu());
-            const auto drawn = viewer_->picture(*model, {960, yaw_, down_, away_, -1});
+            const auto drawn = viewer_->picture(*model, {960, yaw_, down_, away_, -1, {}});
             if (!drawn) {
                 picture_trouble_ = drawn.error().message;
             } else if (drawn->format == content::pixel_format::rgba8 && drawn->width > 0) {

@@ -3,6 +3,7 @@
 // scene's set, the movements and the pack's sounds, before it is held.
 
 #include "core/sha256.h"
+#include "games/wide/pack/pack_manifest.h"
 #include "games/wide/scene3d/scene3d_set.h"
 #include "studio/core/command_table.h"
 #include "studio/core/json_edit.h"
@@ -120,7 +121,10 @@ struct world {
     json movements;
     std::vector<std::pair<std::string, bool>> cues;
     games::supply::model_looks looks;
-    std::vector<json> particles_before; ///< the clips of particles the scene's script has now
+    std::vector<json> clips_before; ///< the clips of particles and of models the script has now
+    /// What of the models of its bodies can be moved, by the model; and the pack's format.
+    std::map<std::string, core::result<games::supply::model_moves>> moves;
+    int format = 0;
     double length = 0;
 };
 
@@ -295,6 +299,7 @@ const std::vector<std::string>* keys_of_kind(const std::string& kind) {
         {"glow", {"beats", "body", "level"}},
         {"light", {"beats", "body", "light", "level", "fade_in", "fade_out"}},
         {"particles", {"beats", "body", "emitter", "level"}},
+        {"animate", {"beats", "body", "clip", "loop", "speed"}},
         {"end", {}},
         {"drive", {"beats", "level", "ease", "along"}},
         {"blow", {"body", "weapon", "result", "from", "damage"}},
@@ -366,7 +371,8 @@ core::result<void> judge_types(const std::string& who, const json& clip) {
         {"body", "tug"},        {"movement", "starspeed.fly_to"},
         {"camera", "wide"},     {"cockpit", "seat"},
         {"cue", "music.title"}, {"from", "tug"},
-        {"along", "tug"},       {"light", "work"}};
+        {"along", "tug"},       {"light", "work"},
+        {"clip", "Walk"}};
     for (const auto& [key, example] : texts)
         if (clip.contains(key) && !clip[key].is_string())
             return refuse(tr("timeline.must_text", {who, key, example}));
@@ -498,7 +504,7 @@ core::result<void> judge_lamp(const world& w, const std::string& who, const json
 core::result<void> judge_emitter(const world& w, const std::string& who, const json& clip) {
     // (One that was there before is left: a scene written by hand, or before the studio looked at
     // these, can then be put right a clip at a time.)
-    if (std::ranges::find(w.particles_before, clip) != w.particles_before.end())
+    if (std::ranges::find(w.clips_before, clip) != w.clips_before.end())
         return {};
     const std::string body = clip.value("body", std::string());
     const auto found =
@@ -519,6 +525,46 @@ core::result<void> judge_emitter(const world& w, const std::string& who, const j
     if (std::ranges::none_of(*emitters, [&](const auto& one) { return one.id == emitter; }))
         return refuse(tr("timeline.body_has_no_emitter_named", {who, body, emitter, have}));
     return judge_whole(who, clip.value("level", json()), "level", 0, 100);
+}
+
+/// The clip of its body's model that an "animate" clip plays, and how.
+core::result<void> judge_animation(const world& w, const std::string& who, const json& clip) {
+    if (std::ranges::find(w.clips_before, clip) != w.clips_before.end())
+        return {}; // (as an emitter's)
+    if (auto ok = judge_body(w, who, clip, "body"); !ok)
+        return ok;
+    const std::string body = clip["body"].get<std::string>();
+    const auto found =
+        std::ranges::find_if(w.set.bodies, [&](const auto& b) { return b.id == body; });
+    if (found == w.set.bodies.end())
+        return refuse(tr("timeline.system_body_plays_no_clip", {who, body}));
+    const std::string model = found->set + ":" + found->entry;
+    const auto moves = w.moves.find(model);
+    if (moves == w.moves.end())
+        return {};
+    if (!moves->second)
+        return std::unexpected(moves->second.error());
+    std::string have;
+    for (const auto& one : moves->second->clips)
+        have += (have.empty() ? "" : ", ") + one.name;
+    if (have.empty())
+        return refuse(tr("timeline.model_has_no_clips", {who, body, model}));
+    const std::string played = clip.value("clip", std::string());
+    if (!moves->second->clip_of(played))
+        return refuse(tr("timeline.model_has_no_clip_named", {who, body, played, have}));
+    if (clip.contains("loop") && !clip["loop"].is_boolean())
+        return refuse(tr("timeline.loop_must_true_false", {who}));
+    if (clip.contains("speed")) {
+        constexpr int most = s3::clip_order::most_speed;
+        if (auto ok = judge_whole(who, clip["speed"], "speed", -most, most); !ok)
+            return ok;
+        if (clip["speed"] == 0)
+            return refuse(tr("timeline.speed_must_not_0", {who}));
+    }
+    if (w.format < games::pack::animation_format)
+        return refuse(tr("timeline.animate_needs_format",
+                         {who, std::to_string(games::pack::animation_format)}));
+    return {};
 }
 
 /// The longest name and note of a clip, in letters.
@@ -704,6 +750,8 @@ core::result<void> judge_clip(const world& w, const json& timeline, const json& 
         return judge_lamp(w, who, clip, beats);
     if (kind == "particles")
         return judge_emitter(w, who, clip);
+    if (kind == "animate")
+        return judge_animation(w, who, clip);
     if (kind == "drive") {
         if (auto ok = judge_word(who, clip, "ease", {"linear", "in", "out", "in_out"}); !ok)
             return ok;
@@ -835,6 +883,8 @@ core::result<void> judge_overlaps(const json& timeline) {
                      a["emitter"] == b["emitter"] && !begins && (across || together))
                 why = tr("timeline.emitter_body_would_have_two",
                          {a["emitter"].get<std::string>(), a["body"].get<std::string>()});
+            else if (kind == "animate" && a["body"] == b["body"] && together)
+                why = tr("timeline.model_would_play_two_clips", {a["body"].get<std::string>()});
             else if (kind == "drive" && !begins && (across || together))
                 why = tr("timeline.drive_would_do_two_things");
             if (!why.empty())
@@ -875,12 +925,17 @@ core::result<world> world_of(const project& pack, const std::string& scene) {
     if (!looks)
         return std::unexpected(looks.error());
     w.looks = std::move(*looks);
+    w.format = format_of(pack);
+    for (const auto& body : w.set.bodies)
+        if (const std::string model = body.set + ":" + body.entry; !w.moves.contains(model))
+            w.moves.emplace(model, moves_of_model(pack, model));
     if (const auto script = pack.read(script_path(scene)); script && *script)
         if (const auto now = read_timeline_script(**script)) {
             const auto look = [&](const json& clips) {
                 for (const auto& clip : clips)
-                    if (clip.is_object() && clip.value("kind", json()) == "particles")
-                        w.particles_before.push_back(clip);
+                    if (clip.is_object() && (clip.value("kind", json()) == "particles" ||
+                                             clip.value("kind", json()) == "animate"))
+                        w.clips_before.push_back(clip);
             };
             look((*now)["clips"]);
             for (const auto& [name, pattern] : (*now)["patterns"].items())
@@ -989,12 +1044,12 @@ core::result<std::pair<json*, std::size_t>> find_clip(json& timeline, std::int64
 json tidy(const json& clip) {
     json out = json::object();
     for (const char* key :
-         {"id",      "at",      "beats",    "over",    "kind",    "title",    "note",
-          "when",    "body",    "movement", "version", "params",  "camera",   "blend",
-          "cockpit", "hud",     "cue",      "light",   "fade_in", "fade_out", "row",
-          "text",    "speaker", "words",    "answers", "default", "name",     "timeout",
-          "fade",    "to",      "values",   "level",   "ease",    "along",    "weapon",
-          "result",  "from",    "damage",   "amount",  "pattern", "emitter"})
+         {"id",      "at",       "beats",   "over",     "kind",   "title",  "note",    "when",
+          "body",    "movement", "version", "params",   "camera", "blend",  "cockpit", "hud",
+          "cue",     "light",    "fade_in", "fade_out", "row",    "text",   "speaker", "words",
+          "answers", "default",  "name",    "timeout",  "fade",   "to",     "values",  "level",
+          "ease",    "along",    "weapon",  "result",   "from",   "damage", "amount",  "pattern",
+          "emitter", "clip",     "loop",    "speed"})
         if (clip.contains(key) && !clip[key].is_null()) {
             const json& v = clip[key];
             const std::string_view name = key;

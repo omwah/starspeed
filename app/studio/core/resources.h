@@ -89,7 +89,8 @@ struct resource_look {
     double yaw = 215, down = 22;
     double away = 1; ///< how far off, 1 being where all of it is seen
     std::int64_t tick =
-        -1; ///< a scene's, a movement's or particles' moment (-1: one that shows it)
+        -1; ///< a scene's, a movement's, particles' or a clip's moment (-1: one that shows it)
+    std::string clip; ///< a model's: the clip it plays (empty: it stands as its file leaves it)
 };
 
 } // namespace starspeed::studio

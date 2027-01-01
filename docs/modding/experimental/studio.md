@@ -104,9 +104,11 @@ starspeed-studio my-pack timeline.drop scene=fly_by name=model:ships:tug at=6
 - `resource.show` tells a resource's files, what names it (`used_by`) and what it names (`uses`). It reads the pack's
   data files and the words between quotes in its scripts. A name that a script puts together as it runs is not found, so
   an empty `used_by` is a strong hint and no proof that a thing can be taken away.
+- Of a model, `resource.show` also tells its `clips`, each with its length in seconds, and the names of its `parts`
+  (see [models that move](scenes-3d.md#models-that-move)).
 - `resource.preview` draws a picture into `out`, no more than `size` pixels (256) wide or tall. The game draws a model, a
   star system, a room, a conversation, an encounter, and a scene or a movement at `tick`. `yaw` and `down` turn a model or
-  a star system. Particles are drawn as they leave one place. A sound is drawn as its shape. A script has no picture.
+  a star system. With `clip`, a model plays that clip, over and over, and is drawn at `tick` of it. Particles are drawn as they leave one place. A sound is drawn as its shape. A script has no picture.
 - `resource.star` marks what you use often (`on=false` takes the star away). Stars are yours: they are kept beside the
   undo histories, not in the pack, and `resource.list starred=true` lists them.
 - `timeline.drop` puts a resource on a [timeline](#timeline-scenes) as one step to undo. A sound goes on the row `row`,
@@ -969,6 +971,7 @@ The kinds of clip, each with `at` (its beat) and what follows:
 | `glow` | `body`, `level`, `beats` (to go to it over a time) |
 | `light` | `body`, `light` (one of its model's lights), `level` (0 to 100), `fade_in`, `beats`, `fade_out`: goes to the level over `fade_in`; with `beats` it goes back to what it was, over `fade_out`, by the clip's end, and without it stays |
 | `particles` | `body`, `emitter` (one of its model's emitters), `level` (0 to 100), `beats`: gives off so much from then on, 0 being none; with `beats` it goes to the level over that time |
+| `animate` | `body`, `clip` (one of its model's [clips](scenes-3d.md#models-that-move)), `loop`, `speed` (per cent, below 0 backwards), `beats`: the model plays the clip; with `beats` it stands at rest again at the clip's end, unless it plays another by then. It needs `format = 13` in `game.toml` |
 | `drive` | `level`, `beats`, `ease`, `along` |
 | `blow` | `body`, `weapon`, `result`, `from`, `damage` |
 | `blast` | `body` |
@@ -1163,6 +1166,9 @@ Encounter, where the pictures need the room, it is a tab beside the Inspector.
 - A click shows a thing in the Inspector: its picture, its files and what uses it. A model turns (drag it, and use the
   wheel to come nearer), a sprite, a scene and a movement play, and a sound or a tune is heard. **Back**, or a click in
   another panel, brings back what the Inspector had.
+- Below a model are its clips, if it has any: choose one and it plays, round and round. **Parts** lists the names of its
+  parts, as a lamp, an emitter and a script call them. **Play a clip of its model**, in the menu of a body's row on the
+  playlist of a timeline scene, puts a clip there.
 - A double click opens it where it is edited: a scene in Scene, a conversation in Talk, a room in Room, an encounter in
   Encounter, a star system in Systems. The other kinds have no such screen yet.
 - Drag a sound, a tune, a movement, a model or particles onto the Playlist of a timeline scene. The rows that can take it light up

@@ -4,6 +4,7 @@
 
 #include "engine/render/sun.h"
 #include "games/common/supply/lighting.h"
+#include "games/common/supply/model_moves.h"
 #include "studio/core/project.h"
 
 #include <array>
@@ -59,6 +60,15 @@ struct model_shape {
 
 /// The shape of the model `model` (`<set>:<mesh>`); an error where its file cannot be read.
 core::result<model_shape> shape_of(const held_game& game, const std::string& model);
+
+/// What of the model `model` (`<set>:<mesh>`) can be moved, its clips and its parts, with the
+/// changes held (nothing, where the pack has no such model); an error where a file of it cannot be
+/// read.
+core::result<games::supply::model_moves> moves_of_model(const project& pack,
+                                                        const std::string& model);
+
+/// The format a pack's `game.toml` asks for (0: none).
+int format_of(const project& pack);
 
 /// The bodies of a scene's set file, each with its model as `<set>:<mesh>`.
 std::vector<std::pair<std::string, std::string>> bodies_of_scene(const project& pack,

@@ -88,6 +88,7 @@ bool dark(const content::image& picture) {
 /// What a model is shown by, shared with the scene being played.
 struct shown_model {
     std::string set, entry, trouble;
+    std::string clip; ///< the clip it plays (empty: none)
     double radius = 0;
 };
 
@@ -106,10 +107,16 @@ public:
             body.id = "studio.shown";
             body.set = on_->set;
             body.entry = on_->entry;
-            if (const auto made = d.bodies().add(body, d.setup().models, d.tick()); made)
+            if (const auto made = d.bodies().add(body, d.setup().models, d.tick()); made) {
                 on_->radius = d.bodies().radius(*made);
-            else
+                s3d::clip_order order;
+                order.clip = on_->clip;
+                order.loop = true;
+                if (const auto played = d.animate(*made, order); !played)
+                    on_->trouble = played.error().message;
+            } else {
                 on_->trouble = made.error().message;
+            }
             s3d::camera_record camera;
             camera.id = "studio";
             camera.view.at = {0, -4000, 0};
@@ -448,9 +455,10 @@ core::result<content::image> resource_viewer::state::of_model(const resource& wh
     const auto on = opened(screens);
     if (!on)
         return std::unexpected(on.error());
-    if (model != what.name) {
+    if (model != what.name || with->clip != look.clip) {
         model.clear();
         with = std::make_shared<shown_model>();
+        with->clip = look.clip;
         const auto colon = what.name.find(':');
         with->set = what.name.substr(0, colon);
         with->entry = colon == std::string::npos ? "0" : what.name.substr(colon + 1);
@@ -473,6 +481,9 @@ core::result<content::image> resource_viewer::state::of_model(const resource& wh
                               tr("assets.error.not_shown", {what.name, with->trouble}));
         model = what.name;
     }
+    if (!look.clip.empty())
+        if (const auto ran = (*on)->seek(1 + std::max<std::int64_t>(look.tick, 0)); !ran)
+            return std::unexpected(ran.error());
     constexpr int fov = 40;
     const double off = std::min(std::max(with->radius, 10.0) * radii_away(fov) * .85 *
                                     std::clamp(look.away, 0.2, 10.0),

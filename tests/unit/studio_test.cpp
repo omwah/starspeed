@@ -1200,6 +1200,51 @@ TEST(StudioTimeline, EveryKindOfClipPlaysAndAChoiceHoldsTheTimeline) {
     EXPECT_EQ(log.find("a thread ended"), std::string::npos) << log;
 }
 
+TEST(StudioTimeline, AModelPlaysItsClipsAndOneItHasNotIsRefused) {
+    const fs::path work = fresh("timeline_animate");
+    fs::copy(source / "packs/examples/small-outpost", work / "pack", fs::copy_options::recursive);
+    auto on = opened(work);
+    run(on, "timeline.new", {{"scene", "fly_by"}, {"from", "outpost"}, {"beats", 16}});
+    const auto animate = [](double at, const std::string& body, const std::string& clip) {
+        return json{{"at", at}, {"kind", "animate"}, {"body", body}, {"clip", clip}};
+    };
+    json walk = animate(0, "crew", "Walk");
+    walk["beats"] = 4, walk["loop"] = true, walk["speed"] = 150;
+    add_clip(on, walk);
+    add_clip(on, animate(8, "crew", "Wave"));
+    add_clip(on, animate(2, "airlock", "Open"));
+    const auto says = [&](const json& clip, const std::string& words) {
+        const std::string why = refused(on, "clip.add", {{"scene", "fly_by"}, {"clip", clip}});
+        EXPECT_NE(why.find(words), std::string::npos) << why;
+        EXPECT_EQ(why.back(), '.') << why;
+    };
+    says(animate(12, "crew", "Swim"), "has no clip 'Swim'. Its clips are");
+    says(animate(12, "crate", "Open"), "plays no clip");
+    says(animate(12, "tug", "Open"), "no body named");
+    says(animate(8, "crew", "Idle"), "two clips");
+    json still = animate(12, "crew", "Idle");
+    still["speed"] = 0;
+    says(still, "'speed' must not be 0");
+    run(on, "save");
+
+    const std::string log = run(on, "scene.log", {{"scene", "fly_by"}})["lines"].dump(1);
+    for (const char* call : {"body:animate crew Walk", "body:animate airlock Open",
+                             "body:animate crew Wave", "ended at tick"})
+        EXPECT_NE(log.find(call), std::string::npos) << call << "\n" << log;
+    EXPECT_EQ(log.find("a thread ended"), std::string::npos) << log;
+
+    // A pack of an older format must ask for the new one first.
+    std::string manifest = slurp(work / "pack/game.toml");
+    manifest.replace(manifest.find("format = 13"), 11, "format = 12");
+    put(work / "pack/game.toml", manifest);
+    auto old = studio::project::open(work / "pack", work / "state");
+    ASSERT_TRUE(old) << old.error().message;
+    studio::studio_session before{std::move(*old), STARSPEED_LAUNCHER, "test"};
+    const std::string why =
+        refused(before, "clip.add", {{"scene", "fly_by"}, {"clip", animate(12, "crew", "Idle")}});
+    EXPECT_NE(why.find("format = 13"), std::string::npos) << why;
+}
+
 TEST(StudioTimeline, AMovementsFileThatNeverEndsIsToldOf) {
     const fs::path work = fresh("timeline_endless");
     auto on = opened(work);

@@ -158,6 +158,7 @@ void resource_panel::make_again() {
         viewer_->renew();
     trouble_.clear();
     frames_ = nullptr;
+    moves_ = nullptr;
     big_of_.clear();
     player_.forget();
     stamp_ = stamp_of(chosen_);
@@ -695,6 +696,7 @@ void resource_panel::choose(const std::string& id) {
         ticks_ = 0;
         trouble_.clear();
         frames_ = nullptr;
+        moves_ = nullptr;
         big_of_.clear();
         stamp_ = stamp_of(id);
         stamped_ = clock_type::now();
@@ -957,7 +959,11 @@ void resource_panel::preview(const resource& one) {
     if (one.kind == "model" || one.kind == "system") {
         if (turning_ && gpu_ && one.kind == "model")
             look_.yaw = std::fmod(look_.yaw + passed * 24, 360.0);
+        if (!look_.clip.empty())
+            look_.tick = static_cast<std::int64_t>(ticks_);
         turning_preview(one);
+        if (one.kind == "model")
+            clips_of_model(one);
     } else if (one.kind == "scene" || one.kind == "movement") {
         moving_preview(one);
     } else if (one.kind == "sprite") {
@@ -981,7 +987,8 @@ void resource_panel::preview(const resource& one) {
 /// A model or a star system: turned by dragging it, nearer and farther by the wheel.
 void resource_panel::turning_preview(const resource& one) {
     const bool same = big_of_ == one.id() && drawn_.yaw == look_.yaw && drawn_.down == look_.down &&
-                      drawn_.away == look_.away;
+                      drawn_.away == look_.away && drawn_.clip == look_.clip &&
+                      drawn_.tick == look_.tick;
     if (!same)
         if (const auto ok = draw_big(one, look_); !ok) {
             trouble_ = ok.error().message;
@@ -1008,6 +1015,56 @@ void resource_panel::turning_preview(const resource& one) {
         ImGui::Checkbox(tr("assets.turns").c_str(), &turning_);
     if (one.radius > 0)
         dim(tr("assets.radius", {std::to_string(one.radius)}));
+}
+
+/// The clips of a model, of which one is played, and the names of its parts.
+void resource_panel::clips_of_model(const resource& one) {
+    if (moves_.is_null()) {
+        const auto told = run_command(on_, "resource.show", {{"name", one.id()}});
+        moves_ = told ? *told : json::object();
+    }
+    const json clips = moves_.value("clips", json::array()),
+               parts = moves_.value("parts", json::array());
+    if (!clips.empty()) {
+        ImGui::AlignTextToFramePadding();
+        ImGui::TextUnformatted(tr("assets.clip").c_str());
+        ImGui::SameLine();
+        ImGui::SetNextItemWidth(px(190));
+        if (ImGui::BeginCombo("##clip", look_.clip.empty() ? tr("assets.at_rest").c_str()
+                                                           : look_.clip.c_str())) {
+            const auto choose = [&](const std::string& name) {
+                look_.clip = name;
+                look_.tick = name.empty() ? -1 : 0;
+                ticks_ = 0;
+                running_ = !name.empty();
+            };
+            if (ImGui::Selectable(tr("assets.at_rest").c_str(), look_.clip.empty()))
+                choose({});
+            for (const auto& clip : clips) {
+                const std::string name = clip.value("clip", std::string());
+                const std::string line =
+                    name + "   " +
+                    tr("assets.at", {seconds(static_cast<std::int64_t>(clip.value("seconds", 0.0) *
+                                                                       ticks_a_second),
+                                             2)});
+                if (ImGui::Selectable(line.c_str(), look_.clip == name))
+                    choose(name);
+            }
+            ImGui::EndCombo();
+        }
+        if (!look_.clip.empty()) {
+            ImGui::SameLine();
+            if (ImGui::Button(tr(running_ ? "assets.pause" : "assets.play").c_str()))
+                running_ = !running_;
+        }
+    }
+    if (!parts.empty() && ImGui::TreeNode(tr("assets.parts").c_str())) {
+        for (const auto& part : parts)
+            ImGui::BulletText("%s", part.get<std::string>().c_str());
+        ImGui::TreePop();
+    }
+    for (const auto& why : moves_.value("says", json::array()))
+        dim(why.get<std::string>());
 }
 
 /// A scene or a movement, played as the game plays it.

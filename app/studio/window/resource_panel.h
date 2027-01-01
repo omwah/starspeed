@@ -129,6 +129,7 @@ private:
     void preview(const resource& one);
     void moving_preview(const resource& one);
     void turning_preview(const resource& one);
+    void clips_of_model(const resource& one);
     void sprite_preview(const resource& one);
     sound_player::maker made_of(const resource& one) const;
     void links(const char* heading_key, const std::vector<std::string>& ids);
@@ -158,6 +159,7 @@ private:
     std::chrono::steady_clock::time_point last_, busy_, stamped_;
     std::string stamp_; ///< what its files were when it was last made
     nlohmann::ordered_json frames_;
+    nlohmann::ordered_json moves_; ///< a model's clips and parts, as `resource.show` tells them
     double ticks_ = 0;
     sound_player player_; ///< its sound
     // the small pictures

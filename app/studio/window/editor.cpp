@@ -59,7 +59,7 @@ std::string row_of(const json& clip) {
     if (kind == "move")
         return "body:" + clip.value("body", std::string());
     if (kind == "glow" || kind == "light" || kind == "particles" || kind == "blow" ||
-        kind == "blast" || (kind == "values" && clip.contains("body")))
+        kind == "animate" || kind == "blast" || (kind == "values" && clip.contains("body")))
         return "fx:" + clip.value("body", std::string());
     if (kind == "values")
         return "values:" + clip.value("cockpit", std::string());
@@ -536,6 +536,13 @@ void app::add_menu(const std::string& row, double beat) {
                     add({{"kind", "particles"}, {"body", body}, {"emitter", id}, {"level", 100}});
             ImGui::EndMenu();
         }
+        if (const auto clips = clips_of_body(body);
+            !clips.empty() && ImGui::BeginMenu(tr("add.animate").c_str())) {
+            for (const auto& id : clips)
+                if (ImGui::MenuItem(id.c_str()))
+                    add({{"kind", "animate"}, {"body", body}, {"clip", id}, {"beats", beats}});
+            ImGui::EndMenu();
+        }
         if (ImGui::MenuItem(tr("add.blow").c_str()))
             add({{"kind", "blow"}, {"body", body}});
         if (ImGui::MenuItem(tr("add.blast").c_str()))
@@ -864,6 +871,7 @@ void app::timeline_playlist() {
         } else {
             label = kind == "light"       ? clip.value("light", std::string())
                     : kind == "particles" ? clip.value("emitter", std::string())
+                    : kind == "animate"   ? clip.value("clip", std::string())
                                           : tr("label." + kind);
             if (clip.contains("level"))
                 label += " " + clip["level"].dump();
@@ -1107,7 +1115,7 @@ void app::clip_inspector() {
                             &over_time))
             values["beats"] = over_time ? json(1) : json();
     }
-    if (kind == "light") {
+    if (kind == "light" || kind == "animate") {
         bool goes_back = clip.contains("beats");
         if (ImGui::Checkbox(tr("clip.goes_back").c_str(), &goes_back)) {
             // (Long enough for its fade.)
@@ -1494,6 +1502,28 @@ void app::other_clip_fields(const json& clip, json& values) const {
     } else if (kind == "glow") {
         pick("body", "clip.body", ids("bodies"), "", false);
         whole("level", "clip.level", 100);
+    } else if (kind == "animate") {
+        // A clip of the body's model, of the bodies whose models have any.
+        std::vector<std::pair<std::string, std::string>> bodies, clips;
+        for (const auto& [id, words] : ids("bodies"))
+            if (!clips_of_body(id).empty())
+                bodies.emplace_back(id, words);
+        std::string body = clip.value("body", std::string());
+        for (const auto& id : clips_of_body(body))
+            clips.emplace_back(id, id);
+        std::string played = clip.value("clip", std::string());
+        if (choice_field(tr("clip.body").c_str(), body, bodies)) {
+            values["body"] = body;
+            const auto there = clips_of_body(body);
+            if (std::ranges::find(there, played) == there.end())
+                values["clip"] = there.front();
+        }
+        if (choice_field(tr("clip.animation").c_str(), played, clips))
+            values["clip"] = played;
+        bool loop = clip.value("loop", false);
+        if (ImGui::Checkbox(tr("clip.loop").c_str(), &loop))
+            values["loop"] = loop ? json(true) : json();
+        whole("speed", "clip.speed", 100);
     } else if (kind == "light" || kind == "particles") {
         // A lamp or an emitter of a body, and how strongly it is to run.
         const bool lamp = kind == "light";

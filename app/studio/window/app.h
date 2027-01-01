@@ -401,6 +401,10 @@ private:
     bool edit_light(const std::string& command, const json& args);
     std::vector<std::string> lights_of_body(const std::string& body) const;
     std::vector<std::string> emitters_of_body(const std::string& body) const;
+    /// The clips of the model of a body of the set.
+    std::vector<std::string> clips_of_body(const std::string& body) const;
+    /// (By the model, each read once.)
+    mutable std::map<std::string, std::vector<std::string>> model_clips_;
     std::vector<std::string> pieces_of_body(const std::string& body, const char* list) const;
     void lights_choice();
     void strengths_inspector();

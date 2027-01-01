@@ -288,6 +288,7 @@ void app::read_scene() {
     timeline_ = {};
     timeline_trouble_.clear();
     lights_.read = false;
+    model_clips_.clear();
     ship_path_ = {}; // (flown again: the pack, or what the scene is given, may be another)
     shown_ = -1;
     set_time_.reset();

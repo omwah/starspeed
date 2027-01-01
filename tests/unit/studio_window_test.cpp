@@ -2670,6 +2670,35 @@ TEST(StudioBrowser, EveryKindOfPictureIsDrawnAndASoundIsHeard) {
     }
 }
 
+TEST(StudioBrowser, AModelIsDrawnInTheClipItPlays) {
+    const auto work = fresh("studio_browser_clips");
+    auto pack = studio::project::open(source / "packs/examples/small-outpost", work / "state");
+    ASSERT_TRUE(pack);
+    studio::studio_session on{std::move(*pack), STARSPEED_LAUNCHER, "test"};
+    const auto list = studio::resources_of(on);
+    const auto drawn = [&](const char* model, const char* clip, std::int64_t tick) {
+        studio::resource_viewer viewer(on.pack, nullptr);
+        studio::resource_look look;
+        look.clip = clip, look.tick = tick;
+        return viewer.picture(*list.find(model), look);
+    };
+    const auto rest = drawn("model:ships:astronaut", "", -1);
+    const auto early = drawn("model:ships:astronaut", "Walk", 10);
+    const auto later = drawn("model:ships:astronaut", "Walk", 25);
+    ASSERT_TRUE(rest && early && later);
+    EXPECT_NE(early->pixels, rest->pixels);
+    EXPECT_NE(early->pixels, later->pixels);
+
+    const auto none = drawn("model:ships:astronaut", "Swim", 0);
+    ASSERT_FALSE(none);
+    EXPECT_NE(none.error().message.find("has no clip 'Swim'. Its clips are"), std::string::npos)
+        << none.error().message;
+    const auto crate = drawn("model:ships:crate", "Walk", 0);
+    ASSERT_FALSE(crate);
+    EXPECT_NE(crate.error().message.find("has no clips"), std::string::npos)
+        << crate.error().message;
+}
+
 TEST(StudioLayout, TheShipsAreDrawnWithTheirModels) {
     auto on = laid_out("studio_layout_models");
     panels_alone window(on);
