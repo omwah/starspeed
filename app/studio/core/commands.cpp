@@ -1052,6 +1052,7 @@ const std::vector<command>& commands() {
         add_light_commands(made);
         add_particle_commands(made);
         add_resource_commands(made);
+        add_model_commands(made);
         add_sound_commands(made);
         return made;
     }();

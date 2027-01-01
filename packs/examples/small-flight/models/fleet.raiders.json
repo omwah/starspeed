@@ -5,7 +5,20 @@
    "file": "raider.glb",
    "scale": 24,
    "radius": 126,
-   "closed": true
+   "closed": true,
+   "moves": [
+    {
+     "part": "guns",
+     "slide": [
+      0,
+      -18,
+      0
+     ],
+     "ticks": 10,
+     "ease": "out",
+     "on": "fire"
+    }
+   ]
   }
  ]
 }

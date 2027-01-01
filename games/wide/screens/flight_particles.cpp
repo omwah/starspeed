@@ -116,7 +116,7 @@ void flight_particles::clear() {
 }
 
 void flight_particles::note(const wide::wide_world& world, std::int64_t frame, int ship_damage,
-                            const emitters_of& of) {
+                            const emitters_of& of, const parts_of& parts) {
     if (!sources_)
         return;
     decltype(were_) are;
@@ -138,9 +138,15 @@ void flight_particles::note(const wide::wide_world& world, std::int64_t frame, i
         const bool made =
             (told_ && !here) ||
             (here && (was->second.model != b.model || was->second.category != b.category));
-        for (const auto& e : *on_model) {
+        const bool fixed =
+            parts && std::ranges::any_of(*on_model, [](const auto& e) { return !e.node.empty(); });
+        const auto carried = fixed ? parts(i) : nullptr;
+        for (const auto& on_rest : *on_model) {
             if (followed++ >= most_emitters)
                 break;
+            auto e = on_rest;
+            if (const auto carry = carried && !e.node.empty() ? carried->of(e.node) : std::nullopt)
+                e.at = carry->place(e.at), e.facing = carry->way(e.facing);
             const int level =
                 e.drive ? drive_level(world, i)
                 : e.from_damage

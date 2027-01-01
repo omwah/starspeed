@@ -2,6 +2,7 @@
 
 #include "core/json_fault.h"
 #include "core/words.h"
+#include "games/wide/supply/flight_moves_json.h"
 
 #include <algorithm>
 #include <cctype>
@@ -126,6 +127,105 @@ core::result<void> read_marks(const json& in, mesh_list& out, const std::string&
     return {};
 }
 
+/// Reads what of a set's list is not its meshes into `out`.
+core::result<void> read_list_keys(const json& in, mesh_list& out, const std::string& where) {
+    for (const auto& [key, value] : in.items())
+        if (key == "lamp_glow") {
+            if (auto read = read_lamp_glow(value, out.lamp_glow, where); !read)
+                return read;
+        } else if (key == "marks") {
+            if (auto read = read_marks(value, out, where); !read)
+                return read;
+        } else if (key != "meshes")
+            return std::unexpected(
+                bad(where, core::tr("mesh_content.must_meshes_lamp_glow_neither", {key})));
+    return {};
+}
+
+/// Reads one mesh of the list, which `here` names.
+core::result<mesh_entry> read_entry(const json& entry, const std::string& where,
+                                    const std::string& here) {
+    if (!entry.is_object())
+        return std::unexpected(bad(where, core::tr("mesh_content.must_object", {here})));
+    for (const auto& [key, value] : entry.items())
+        if (key != "name" && key != "file" && key != "scale" && key != "radius" &&
+            key != "decal_gap" && key != "closed" && key != "smooth" && key != "ball" &&
+            key != "ball_night" && key != "levels" && key != "clips" && key != "moves")
+            return std::unexpected(bad(where, core::tr("mesh_content.not_key_mesh", {here, key})));
+    mesh_entry made;
+    if (!entry.contains("name") || !entry.at("name").is_string() ||
+        entry.at("name").get<std::string>().empty() ||
+        entry.at("name").get<std::string>().size() > 64)
+        return std::unexpected(bad(where, core::tr("mesh_content.name_must_text_1_64", {here})));
+    made.name = entry.at("name").get<std::string>();
+    if (!entry.contains("file") || !entry.at("file").is_string() ||
+        !plain_file(entry.at("file").get<std::string>(), ".glb"))
+        return std::unexpected(
+            bad(where, core::tr("mesh_content.file_must_plain_name_glb", {here})));
+    made.file = entry.at("file").get<std::string>();
+    if (entry.contains("scale")) {
+        const auto& s = entry.at("scale");
+        if (!s.is_number() || !(s.get<double>() > 0.0) || s.get<double>() > 1000.0)
+            return std::unexpected(
+                bad(where, core::tr("mesh_content.scale_must_number_above_0", {here})));
+        made.scale = static_cast<float>(s.get<double>());
+    }
+    if (!entry.contains("radius") || !entry.at("radius").is_number_integer() ||
+        entry.at("radius").get<long long>() < 1 || entry.at("radius").get<long long>() > 32767)
+        return std::unexpected(
+            bad(where, core::tr("mesh_content.radius_must_whole_number_from", {here})));
+    made.radius = static_cast<int>(entry.at("radius").get<long long>());
+    if (entry.contains("decal_gap")) {
+        const auto& g = entry.at("decal_gap");
+        if (!g.is_number() || !(g.get<double>() >= 0.0) || g.get<double>() > 1.0)
+            return std::unexpected(
+                bad(where, core::tr("mesh_content.decal_gap_must_number_from", {here})));
+        made.decal_gap = g.get<double>();
+    }
+    if (entry.contains("closed")) {
+        if (!entry.at("closed").is_boolean())
+            return std::unexpected(
+                bad(where, core::tr("mesh_content.closed_must_true_false_closed", {here})));
+        made.closed = entry.at("closed").get<bool>();
+    }
+    if (entry.contains("smooth")) {
+        if (!entry.at("smooth").is_boolean())
+            return std::unexpected(
+                bad(where, core::tr("mesh_content.smooth_must_true_false_smooth", {here})));
+        made.smooth = entry.at("smooth").get<bool>();
+    }
+    if (entry.contains("ball")) {
+        if (!entry.at("ball").is_string() ||
+            !plain_file(entry.at("ball").get<std::string>(), ".png"))
+            return std::unexpected(
+                bad(where, core::tr("mesh_content.ball_must_plain_name_png", {here})));
+        made.ball = entry.at("ball").get<std::string>();
+    }
+    if (entry.contains("ball_night")) {
+        const auto& n = entry.at("ball_night");
+        if (made.ball.empty() || !n.is_number_integer() || n.get<long long>() < 0 ||
+            n.get<long long>() > 100)
+            return std::unexpected(
+                bad(where, core::tr("mesh_content.ball_night_must_per_cent", {here})));
+        made.ball_night = n.get<int>();
+    }
+    if (entry.contains("levels"))
+        if (auto read = read_levels(entry.at("levels"), made.levels, where, here); !read)
+            return std::unexpected(read.error());
+    if (entry.contains("clips")) {
+        const auto& files = entry.at("clips");
+        if (!files.is_array() || files.empty() || !std::ranges::all_of(files, [](const json& f) {
+                return f.is_string() && plain_file(f.get<std::string>(), ".glb");
+            }))
+            return std::unexpected(bad(where, core::tr("mesh_content.clips_must_be", {here})));
+        made.clips = files.get<std::vector<std::string>>();
+    }
+    if (entry.contains("moves"))
+        if (auto read = read_flight_moves(entry.at("moves"), made.moves, here); !read)
+            return std::unexpected(bad(where, read.error().message));
+    return made;
+}
+
 } // namespace
 
 core::result<mesh_list> read_mesh_list_json(std::string_view text, const std::string& where) {
@@ -136,105 +236,21 @@ core::result<mesh_list> read_mesh_list_json(std::string_view text, const std::st
     if (!in.is_object() || !in.contains("meshes") || !in.at("meshes").is_array())
         return std::unexpected(bad(where, core::tr("mesh_content.must_meshes")));
     mesh_list out;
-    for (const auto& [key, value] : in.items())
-        if (key == "lamp_glow") {
-            if (auto read = read_lamp_glow(value, out.lamp_glow, where); !read)
-                return std::unexpected(read.error());
-        } else if (key == "marks") {
-            if (auto read = read_marks(value, out, where); !read)
-                return std::unexpected(read.error());
-        } else if (key != "meshes")
-            return std::unexpected(
-                bad(where, core::tr("mesh_content.must_meshes_lamp_glow_neither", {key})));
+    if (auto read = read_list_keys(in, out, where); !read)
+        return std::unexpected(read.error());
     const auto& list = in.at("meshes");
     if (list.size() > mesh_list_most)
         return std::unexpected(bad(where, core::tr("mesh_content.meshes_has_more_than_128")));
     std::set<std::string> names;
     for (std::size_t i = 0; i < list.size(); ++i) {
         const std::string here = "mesh " + std::to_string(i);
-        const auto& entry = list[i];
-        if (!entry.is_object())
-            return std::unexpected(bad(where, core::tr("mesh_content.must_object", {here})));
-        for (const auto& [key, value] : entry.items())
-            if (key != "name" && key != "file" && key != "scale" && key != "radius" &&
-                key != "decal_gap" && key != "closed" && key != "smooth" && key != "ball" &&
-                key != "ball_night" && key != "levels" && key != "clips")
-                return std::unexpected(
-                    bad(where, core::tr("mesh_content.not_key_mesh", {here, key})));
-        mesh_entry made;
-        if (!entry.contains("name") || !entry.at("name").is_string() ||
-            entry.at("name").get<std::string>().empty() ||
-            entry.at("name").get<std::string>().size() > 64)
+        auto made = read_entry(list[i], where, here);
+        if (!made)
+            return std::unexpected(made.error());
+        if (!names.insert(made->name).second)
             return std::unexpected(
-                bad(where, core::tr("mesh_content.name_must_text_1_64", {here})));
-        made.name = entry.at("name").get<std::string>();
-        if (!names.insert(made.name).second)
-            return std::unexpected(
-                bad(where, core::tr("mesh_content.name_used_twice", {here, made.name})));
-        if (!entry.contains("file") || !entry.at("file").is_string() ||
-            !plain_file(entry.at("file").get<std::string>(), ".glb"))
-            return std::unexpected(
-                bad(where, core::tr("mesh_content.file_must_plain_name_glb", {here})));
-        made.file = entry.at("file").get<std::string>();
-        if (entry.contains("scale")) {
-            const auto& s = entry.at("scale");
-            if (!s.is_number() || !(s.get<double>() > 0.0) || s.get<double>() > 1000.0)
-                return std::unexpected(
-                    bad(where, core::tr("mesh_content.scale_must_number_above_0", {here})));
-            made.scale = static_cast<float>(s.get<double>());
-        }
-        if (!entry.contains("radius") || !entry.at("radius").is_number_integer() ||
-            entry.at("radius").get<long long>() < 1 || entry.at("radius").get<long long>() > 32767)
-            return std::unexpected(
-                bad(where, core::tr("mesh_content.radius_must_whole_number_from", {here})));
-        made.radius = static_cast<int>(entry.at("radius").get<long long>());
-        if (entry.contains("decal_gap")) {
-            const auto& g = entry.at("decal_gap");
-            if (!g.is_number() || !(g.get<double>() >= 0.0) || g.get<double>() > 1.0)
-                return std::unexpected(
-                    bad(where, core::tr("mesh_content.decal_gap_must_number_from", {here})));
-            made.decal_gap = g.get<double>();
-        }
-        if (entry.contains("closed")) {
-            if (!entry.at("closed").is_boolean())
-                return std::unexpected(
-                    bad(where, core::tr("mesh_content.closed_must_true_false_closed", {here})));
-            made.closed = entry.at("closed").get<bool>();
-        }
-        if (entry.contains("smooth")) {
-            if (!entry.at("smooth").is_boolean())
-                return std::unexpected(
-                    bad(where, core::tr("mesh_content.smooth_must_true_false_smooth", {here})));
-            made.smooth = entry.at("smooth").get<bool>();
-        }
-        if (entry.contains("ball")) {
-            if (!entry.at("ball").is_string() ||
-                !plain_file(entry.at("ball").get<std::string>(), ".png"))
-                return std::unexpected(
-                    bad(where, core::tr("mesh_content.ball_must_plain_name_png", {here})));
-            made.ball = entry.at("ball").get<std::string>();
-        }
-        if (entry.contains("ball_night")) {
-            const auto& n = entry.at("ball_night");
-            if (made.ball.empty() || !n.is_number_integer() || n.get<long long>() < 0 ||
-                n.get<long long>() > 100)
-                return std::unexpected(
-                    bad(where, core::tr("mesh_content.ball_night_must_per_cent", {here})));
-            made.ball_night = n.get<int>();
-        }
-        if (entry.contains("levels"))
-            if (auto read = read_levels(entry.at("levels"), made.levels, where, here); !read)
-                return std::unexpected(read.error());
-        if (entry.contains("clips")) {
-            const auto& files = entry.at("clips");
-            if (!files.is_array() || files.empty() ||
-                !std::ranges::all_of(files, [](const json& f) {
-                    return f.is_string() && plain_file(f.get<std::string>(), ".glb");
-                }))
-                return std::unexpected(bad(where, core::tr("mesh_content.clips_must_be", {here})));
-            made.clips = files.get<std::vector<std::string>>();
-        }
-        out.entries.push_back(std::move(made));
+                bad(where, core::tr("mesh_content.name_used_twice", {here, made->name})));
+        out.entries.push_back(std::move(*made));
     }
     return out;
 }
@@ -364,12 +380,14 @@ core::result<model_moves> moves_of_mesh(const mesh_list& list, const mesh_entry&
     auto out = read_model_moves(*bytes, entry.scale);
     if (!out)
         return failed(out.error());
-    if (!out->motion)
+    if (!out->motion) {
+        give_flight_moves(entry.moves, entry.name, *out);
         return out;
+    }
     give_marks(list, "", entry.file, *out->motion, *out);
-    if (entry.clips.empty())
-        return out;
-    out->motion = with_shared_clips(out->motion, list, entry, read, *out);
+    if (!entry.clips.empty())
+        out->motion = with_shared_clips(out->motion, list, entry, read, *out);
+    give_flight_moves(entry.moves, entry.name, *out);
     return out;
 }
 

@@ -49,6 +49,7 @@ kept in the history as the agent's. See [the guide](studio-guide.md#7-with-an-ai
 | `timeline.new`, `timeline.show`, `timeline.set` | a new [timeline scene](#timeline-scenes); its clips; its tempo and length |
 | `timeline.made` | marks a timeline as made by [a program](#scenes-made-by-a-program) |
 | `resource.list`, `resource.show`, `resource.preview`, `resource.star` | [everything the pack has](#everything-a-pack-has), what uses it, and pictures of it |
+| `model.set_move`, `model.remove_move` | [what a model does in flight](#what-a-model-does-in-flight) |
 | `timeline.drop` | puts a sound, music, a movement or a model [on a timeline](#everything-a-pack-has) at a time |
 | `clip.add`, `clip.set`, `clip.remove` | a clip of a timeline: a movement, a camera shot, a sound, music or a pattern's use |
 | `clip.move_cut` | moves the cut between two shots, both of them at once |
@@ -106,10 +107,11 @@ starspeed-studio my-pack timeline.drop scene=fly_by name=model:ships:tug at=6
   an empty `used_by` is a strong hint and no proof that a thing can be taken away.
 - Of a model, `resource.show` also tells its `clips`, each with its length in seconds, the file it is from
   where the model shares it with others, and its marks, and the names of its `parts`
-  (see [models that move](scenes-3d.md#models-that-move)).
+  (see [models that move](scenes-3d.md#models-that-move)), and its `moves`, [what it does in flight](#what-a-model-does-in-flight).
 - `resource.preview` draws a picture into `out`, no more than `size` pixels (256) wide or tall. The game draws a model, a
   star system, a room, a conversation, an encounter, and a scene or a movement at `tick`. `yaw` and `down` turn a model or
-  a star system. With `clip`, a model plays that clip, over and over, and is drawn at `tick` of it. Particles are drawn as they leave one place. A sound is drawn as its shape. A script has no picture.
+  a star system. With `clip`, a model plays that clip, over and over, and is drawn at `tick` of it; with `move`, it makes that one of its movements in flight, by its place in
+  `moves`. Particles are drawn as they leave one place. A sound is drawn as its shape. A script has no picture.
 - `resource.star` marks what you use often (`on=false` takes the star away). Stars are yours: they are kept beside the
   undo histories, not in the pack, and `resource.list starred=true` lists them.
 - `timeline.drop` puts a resource on a [timeline](#timeline-scenes) as one step to undo. A sound goes on the row `row`,
@@ -120,9 +122,27 @@ starspeed-studio my-pack timeline.drop scene=fly_by name=model:ships:tug at=6
   clip. Particles need the `body` that gives them off: its model's emitter of that kind runs from then on. Nothing else
   can be put on a timeline yet, and the answer says so.
 
+### What a model does in flight
+
+`model.set_move` writes [what a model does in flight](ship-content.md#what-a-model-does-in-flight-moves) into the list its
+mesh is in: a clip it plays or a part it moves, always, for as long as something lasts, or as something happens. Without
+`index` it adds one; with `index`, the place in the list `resource.show` tells, it puts `move` in place of that one.
+`model.remove_move` takes one away. A clip or a part the model does not have, or a key the game would refuse, is refused
+here in the same words, and each change is one step to undo. The pack must say `format = 13`.
+
+```
+starspeed-studio my-pack model.set_move name=model:bodies:depot move='{"part": "dish", "spin": [30, 0, 0]}'
+starspeed-studio my-pack model.set_move name=model:bodies:depot index=0 move='{"part": "dish", "spin": [45, 0, 0]}'
+starspeed-studio my-pack resource.preview name=model:bodies:depot move=0 tick=70 out=dish.png
+starspeed-studio my-pack model.remove_move name=model:bodies:depot index=0
+```
+
+In the window, the Inspector lists them under a model's picture, in "In flight": Play shows one on the picture, over and
+over, Change opens it in a form, and "Add a movement" begins a new one.
+
 ## What it writes and what it leaves alone
 
-- Only set files (`scenes/3d/*.json`, `rooms/*.json`), conversations (`dialog/*.json`, `words/*.json`), encounters it wrote (`encounters/*.json`), systems' layouts it wrote (`bodies/*.json`), [data files](#any-value-of-a-data-file) and scripts. A change to a set file keeps the rest of the
+- Only set files (`scenes/3d/*.json`, `rooms/*.json`), conversations (`dialog/*.json`, `words/*.json`), encounters it wrote (`encounters/*.json`), systems' layouts it wrote (`bodies/*.json`), lists of models (`models/*.json`), [data files](#any-value-of-a-data-file) and scripts. A change to a set file keeps the rest of the
   file as it was, byte for byte: its layout, its order, its numbers' spelling.
 - Of pictures only the small ones of suns that `starmap.make_picture` makes (`pictures/suns/*.png`). Undo takes one away
   again, or brings back the one it was put in the place of.

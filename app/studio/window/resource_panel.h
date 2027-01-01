@@ -130,6 +130,10 @@ private:
     void moving_preview(const resource& one);
     void turning_preview(const resource& one);
     void clips_of_model(const resource& one);
+    void flight_of_model(const resource& one);
+    void play_move(int index);
+    void move_form(const resource& one, const nlohmann::ordered_json& clips,
+                   const nlohmann::ordered_json& parts);
     void sprite_preview(const resource& one);
     sound_player::maker made_of(const resource& one) const;
     void links(const char* heading_key, const std::vector<std::string>& ids);
@@ -160,6 +164,8 @@ private:
     std::string stamp_; ///< what its files were when it was last made
     nlohmann::ordered_json frames_;
     nlohmann::ordered_json moves_; ///< a model's clips and parts, as `resource.show` tells them
+    nlohmann::ordered_json move_form_; ///< the movement being written (null: none)
+    int form_index_ = -1;              ///< which of the model's it is (-1: a new one)
     double ticks_ = 0;
     sound_player player_; ///< its sound
     // the small pictures

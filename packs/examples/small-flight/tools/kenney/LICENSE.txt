@@ -2,6 +2,7 @@ The models in this folder were made by Kenney (www.kenney.nl) and are released u
 (http://creativecommons.org/publicdomain/zero/1.0/). They are as published.
 
   craft_speederA.glb, craft_miner.glb, craft_racer.glb   Space Kit 2.0
+  satelliteDish_detailed.glb                             Space Kit 2.0
   ammo_rocketModern.glb                                  Weapon Pack 1.0
   buoy.glb                                               Watercraft Kit 2.1
 

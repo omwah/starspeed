@@ -10,7 +10,71 @@
    "name": "depot",
    "file": "depot.glb",
    "scale": 24,
-   "radius": 783
+   "radius": 783,
+   "moves": [
+    {
+     "part": "dish",
+     "spin": [
+      24,
+      0,
+      0
+     ]
+    },
+    {
+     "part": "shutter_left",
+     "slide": [
+      0,
+      0,
+      65
+     ],
+     "ticks": 140,
+     "ease": "in_out",
+     "while": "near_port"
+    },
+    {
+     "part": "shutter_right",
+     "slide": [
+      0,
+      0,
+      65
+     ],
+     "ticks": 140,
+     "ease": "in_out",
+     "while": "near_port"
+    },
+    {
+     "clip": "Clasp",
+     "while": "docked"
+    },
+    {
+     "id": "nod",
+     "part": "dish",
+     "turn": [
+      0,
+      -25,
+      0
+     ],
+     "ticks": 50,
+     "ease": "in_out",
+     "on": "script"
+    }
+   ]
   }
- ]
+ ],
+ "marks": {
+  "depot.glb": {
+   "Clasp": [
+    {
+     "at": 2.4,
+     "name": "held"
+    }
+   ]
+  }
+ },
+ "lamp_glow": {
+  "each": "lamp",
+  "strength": 60,
+  "reach": 70,
+  "most": 12
+ }
 }

@@ -11,6 +11,7 @@
 #include "games/common/host/game_host.h"
 #include "games/common/ui/screen.h"
 #include "games/wide/scene3d/scene3d_script.h"
+#include "games/wide/supply/flight_moves_json.h"
 #include "studio/core/json_edit.h"
 #include "studio/core/looks.h"
 #include "studio/core/movements.h"
@@ -89,6 +90,9 @@ bool dark(const content::image& picture) {
 struct shown_model {
     std::string set, entry, trouble;
     std::string clip; ///< the clip it plays (empty: none)
+    /// The movement in flight it makes over and over (none: none), and its number in the file.
+    std::optional<games::supply::flight_move> move;
+    int index = -1;
     double radius = 0;
 };
 
@@ -114,6 +118,7 @@ public:
                 order.loop = true;
                 if (const auto played = d.animate(*made, order); !played)
                     on_->trouble = played.error().message;
+                slot_ = *made, begun_at_ = d.tick();
             } else {
                 on_->trouble = made.error().message;
             }
@@ -126,6 +131,8 @@ public:
             else
                 on_->trouble = made.error().message;
         }
+        if (on_->move && on_->trouble.empty())
+            make_move(d);
         d.wait_ticks(1);
         return state::waiting;
     }
@@ -134,6 +141,43 @@ public:
     void drop() override {}
 
 private:
+    /// Makes the movement: there, a rest, back, a rest, and again.
+    void make_move(s3d::director& d) {
+        const auto& move = *on_->move;
+        constexpr std::int64_t rest = 35;
+        const std::int64_t gone = d.tick() - begun_at_;
+        if (!move.part.empty() && move.spins()) {
+            if (gone == 0)
+                d.bodies().spin_part(slot_, move.part, move.spin, d.tick());
+            return;
+        }
+        if (move.part.empty()) {
+            const auto length = d.bodies().clip_of(slot_).ticks(70).value_or(0);
+            if (gone == 0 || (!move.loop && gone % (length + rest) == 0)) {
+                s3d::clip_order order;
+                order.clip = move.clip, order.loop = move.loop, order.speed = move.speed;
+                if (const auto played = d.animate(slot_, order); !played)
+                    on_->trouble = played.error().message;
+            }
+            return;
+        }
+        const std::int64_t way = move.ticks + rest, at = gone % (2 * way);
+        if (at != 0 && at != way)
+            return;
+        const bool there = at == 0;
+        std::array<s3d::angle, 3> to{};
+        s3d::vec64 slide{};
+        if (there) {
+            for (std::size_t k = 0; k < 3; ++k)
+                to[k] = s3d::angle_of_degrees(move.turn[k]);
+            slide = {move.slide[0], move.slide[1], move.slide[2]};
+        }
+        d.bodies().turn_part(slot_, move.part, to, move.ticks, move.ease, d.tick());
+        d.bodies().slide_part(slot_, move.part, slide, move.ticks, move.ease, d.tick());
+    }
+
+    int slot_ = 0;
+    std::int64_t begun_at_ = 0;
     std::shared_ptr<shown_model> on_;
     std::string name_ = "studio_model";
     s3d::scene_options options_;
@@ -455,10 +499,21 @@ core::result<content::image> resource_viewer::state::of_model(const resource& wh
     const auto on = opened(screens);
     if (!on)
         return std::unexpected(on.error());
-    if (model != what.name || with->clip != look.clip) {
+    if (model != what.name || with->clip != look.clip || with->index != look.move) {
         model.clear();
         with = std::make_shared<shown_model>();
         with->clip = look.clip;
+        with->index = look.move;
+        if (look.move >= 0) {
+            const auto moves = flight_of_model(pack, what.name);
+            std::vector<games::supply::flight_move> read;
+            if (const auto ok =
+                    games::supply::read_flight_moves(nlohmann::json(moves), read, what.name);
+                !ok)
+                return std::unexpected(ok.error());
+            if (static_cast<std::size_t>(look.move) < read.size())
+                with->move = read[static_cast<std::size_t>(look.move)];
+        }
         const auto colon = what.name.find(':');
         with->set = what.name.substr(0, colon);
         with->entry = colon == std::string::npos ? "0" : what.name.substr(colon + 1);
@@ -481,7 +536,7 @@ core::result<content::image> resource_viewer::state::of_model(const resource& wh
                               tr("assets.error.not_shown", {what.name, with->trouble}));
         model = what.name;
     }
-    if (!look.clip.empty())
+    if (!look.clip.empty() || look.move >= 0)
         if (const auto ran = (*on)->seek(1 + std::max<std::int64_t>(look.tick, 0)); !ran)
             return std::unexpected(ran.error());
     constexpr int fov = 40;

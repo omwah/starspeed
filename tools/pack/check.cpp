@@ -1473,8 +1473,10 @@ private:
             used.insert(entry.clips.begin(), entry.clips.end());
             if (!entry.clips.empty())
                 need_animation_format(core::tr("check.mesh_with_clips", {path, entry.name}));
-            if ((entry.clips.empty() && list.marks.empty()) || pointer(entry.file) ||
-                std::ranges::any_of(entry.clips, pointer))
+            if (!entry.moves.empty())
+                need_animation_format(core::tr("check.mesh_with_moves", {path, entry.name}));
+            if ((entry.clips.empty() && list.marks.empty() && entry.moves.empty()) ||
+                pointer(entry.file) || std::ranges::any_of(entry.clips, pointer))
                 continue;
             const auto moves =
                 games::supply::moves_of_mesh(list, entry, [this](const std::string& file) {
@@ -5363,7 +5365,7 @@ private:
         const auto& moves = **at->second;
         if (clip ? moves.clip_of(name) != nullptr : moves.has_part(name))
             return {};
-        return games::scene3d::not_of_model(moves, model, name, clip);
+        return games::supply::not_of_model(moves, model, name, clip);
     }
     void check_moves(const std::string& file, const std::string& place, const std::string& model,
                      const std::string& name, bool clip) {

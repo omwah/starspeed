@@ -126,6 +126,9 @@ struct clip_moment {
     const motion_clip* clip = nullptr; ///< (null: as the file leaves it)
     double seconds = 0;
     double share = 1; ///< 0 (nothing of it) to 1 (nothing of the ones before); of the first, 1
+    /// It is laid over the parts its clip moves and no others (of the first too, by its share): the
+    /// rest stay as the ones before have them.
+    bool over = false;
 };
 
 /// The same with the clips of `moments` mixed: each part's place, turn and size go from those of

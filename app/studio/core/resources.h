@@ -91,6 +91,7 @@ struct resource_look {
     std::int64_t tick =
         -1; ///< a scene's, a movement's, particles' or a clip's moment (-1: one that shows it)
     std::string clip; ///< a model's: the clip it plays (empty: it stands as its file leaves it)
+    int move = -1;    ///< a model's: which of its movements in flight it makes, over and over
 };
 
 } // namespace starspeed::studio

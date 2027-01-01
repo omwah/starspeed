@@ -4,6 +4,7 @@
 #include "games/wide/supply/lighting_json.h"
 #include "games/wide/supply/mesh_content.h"
 #include "studio/core/held_game.h"
+#include "studio/core/json_edit.h"
 #include "studio/core/strings.h"
 
 #include <algorithm>
@@ -103,6 +104,17 @@ core::result<games::supply::model_moves> moves_of_model(const project& pack,
                                   tr("looks.no_model_file", {path, path_of_file}));
             return core::byte_vector((*file)->begin(), (*file)->end());
         });
+}
+
+nlohmann::ordered_json flight_of_model(const project& pack, const std::string& model) {
+    const auto colon = model.find(':');
+    const auto text = pack.read("models/" + model.substr(0, colon) + ".json");
+    if (colon != std::string::npos && text && *text)
+        if (auto moves =
+                json_at(**text, "meshes/" + place_part(model.substr(colon + 1)) + "/moves");
+            moves && moves->is_array())
+            return std::move(*moves);
+    return nlohmann::ordered_json::array();
 }
 
 int format_of(const project& pack) {

@@ -2,6 +2,7 @@
 #include "games/wide/scene3d/scene3d_director.h"
 
 #include "core/words.h"
+#include "games/common/supply/model_moves.h"
 #include "games/wide/combat/wide_math.h"
 #include "games/wide/scene3d/scene3d_camera.h"
 
@@ -713,34 +714,6 @@ core::result<std::shared_ptr<const supply::model_moves>> director::moves_of(int 
                         std::string_view(model).substr(colon + 1));
 }
 
-std::string not_of_model(const supply::model_moves& moves, const std::string& model,
-                         const std::string& name, bool clip) {
-    if (!moves.fault.empty())
-        return core::tr("scene3d_director.model_cannot_move", {model, moves.fault});
-    std::vector<std::string> has;
-    if (clip)
-        for (const auto& one : moves.clips)
-            has.push_back(one.name);
-    else
-        has = moves.parts;
-    if (has.empty())
-        return core::tr(clip ? "scene3d_director.model_has_no_clips"
-                             : "scene3d_director.model_has_no_parts",
-                        {model, name});
-    // (Where a file of shared clips was refused, the clip may be one of its.)
-    std::string left_out;
-    if (clip)
-        for (const auto& why : moves.left_out)
-            left_out += " " + why;
-    std::string known;
-    for (const auto& one : has)
-        known += (known.empty() ? "'" : ", '") + one + "'";
-    return core::tr(clip ? "scene3d_director.model_has_no_clip"
-                         : "scene3d_director.model_has_no_part",
-                    {model, name, known}) +
-           (left_out.empty() ? std::string() : "." + left_out);
-}
-
 core::result<void> director::animate(int slot, const clip_order& order) {
     clip_track t;
     t.begun = tick_;
@@ -751,8 +724,9 @@ core::result<void> director::animate(int slot, const clip_order& order) {
             return std::unexpected(moves.error());
         const auto* const clip = (*moves)->clip_of(order.clip);
         if (!clip)
-            return core::fail(core::errc::not_found,
-                              not_of_model(**moves, world_.model_of(slot), order.clip, true));
+            return core::fail(
+                core::errc::not_found,
+                supply::not_of_model(**moves, world_.model_of(slot), order.clip, true));
         t.clip = order.clip;
         t.loop = order.loop, t.speed = order.speed;
         if (!clip->marks.empty())
@@ -787,7 +761,7 @@ core::result<void> director::has_part(int slot, const std::string& part) const {
     if ((*moves)->has_part(part))
         return {};
     return core::fail(core::errc::not_found,
-                      not_of_model(**moves, world_.model_of(slot), part, false));
+                      supply::not_of_model(**moves, world_.model_of(slot), part, false));
 }
 
 const std::vector<supply::model_emitter>* director::emitters_of(int slot) const {

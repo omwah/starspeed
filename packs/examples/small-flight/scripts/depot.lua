@@ -27,6 +27,17 @@ ss.on("docked", function(e)
   end
 end)
 
+-- What the depot does by itself as a ship comes (the dish turns, the shutters open, the clasps take hold) is data:
+-- `moves` in models/bodies.json. The clip of the clasps has a named moment, when they have come to, and there the dish
+-- nods to the courier: a movement the list leaves to scripts. (As the courier leaves, the clip plays back and comes to
+-- the same moment from the other side: nothing is held then.)
+ss.on("flight_mark", function(e)
+  if e.body == "sys.second" and e.mark == "held" and ss.docked_port() == PORT then
+    ss.notice("The depot's clasps have hold.")
+    ss.flight.move(e.body, "nod")
+  end
+end)
+
 ss.on("undocked", function(e) print("left the port " .. e.port) end)
 
 -- The room behind the airlock: rules/ports.json has the board key (B) open it while the port holds the courier, and

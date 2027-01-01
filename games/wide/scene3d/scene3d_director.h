@@ -261,11 +261,6 @@ struct spot {
     std::optional<std::array<angle, 3>> turn;
 };
 
-/// Why the model `model` has no clip (or else no part) of the name, in words that list those it
-/// has; or why nothing of it can be moved.
-std::string not_of_model(const supply::model_moves& moves, const std::string& model,
-                         const std::string& name, bool clip);
-
 class director {
 public:
     explicit director(director_setup setup);

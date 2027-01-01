@@ -275,6 +275,9 @@ void wide_view_painter::draw_scenery_body(const seen_wide& item, const flight::m
     o.light = light_of_body(body.eye_lit ? std::nullopt : std::optional(body.light), camera);
     if (body.id == "sys.second")
         light_by_sun(item, o);
+    const auto pose = assets_.scenery_pose ? assets_.scenery_pose(item) : std::nullopt;
+    if (pose)
+        o.pose = &*pose;
     painter_->draw(o);
 }
 

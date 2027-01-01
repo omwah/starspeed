@@ -30,9 +30,8 @@ using combat::wide::vec64;
 /// One whole of a motion's share (Q16).
 inline constexpr std::int64_t whole_share = 65536;
 
-/// How a timed motion goes from its start to its end: evenly (`linear`), starting slowly (`in`),
-/// ending slowly (`out`), or both (`in_out`).
-enum class ease { linear, in, out, in_out };
+/// How a timed motion goes from its start to its end.
+using ease = supply::move_ease;
 
 /// The easing named (`linear`, `in`, `out`, `in_out`), or none.
 std::optional<ease> ease_named(std::string_view name);

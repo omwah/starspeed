@@ -443,13 +443,24 @@ std::unique_ptr<ui::screen> campaign::make_combat(int species, int level, bool a
     if (auto lighting = content_->lighting()) {
         a.lighting = std::make_shared<const supply::pack_lighting>(std::move(*lighting));
         a.lighting_chosen = lights_;
-        a.model_names = [this](const std::string& set) {
-            std::vector<std::string> names;
-            for (const auto& [name, radius] : content_->mesh_names(set))
-                names.push_back(name);
-            return names;
-        };
     }
+    a.model_names = [this](const std::string& set) {
+        std::vector<std::string> names;
+        for (const auto& [name, radius] : content_->mesh_names(set))
+            names.push_back(name);
+        return names;
+    };
+    // (Each model is read once a game: the cockpits after it find it there.)
+    a.model_moves = [this](const std::string& set, const std::string& mesh,
+                           bool in_flight) -> std::shared_ptr<const supply::model_moves> {
+        if (in_flight && !content_->moves_in_flight(set, mesh))
+            return nullptr;
+        const auto [at, fresh] = fights_part().model_moves.try_emplace(set + ":" + mesh);
+        if (fresh)
+            if (auto moves = content_->moves_of_model(set, mesh))
+                at->second = std::move(*moves);
+        return at->second;
+    };
     a.sprites = blow_art_for(data().fight_effects);
     // (A game that gives its own kinds of launched craft has them in place of the program's table.)
     if (!a.shape.launch_types.empty())
@@ -1002,6 +1013,11 @@ std::unique_ptr<ui::screen> campaign::make_combat(int species, int level, bool a
         else
             publish(hooks::craft_recalled{type, index});
     };
+    if (events_ && events_->heard<hooks::flight_mark>())
+        a.on_mark = [this](int index, const std::string& body, const std::string& clip,
+                           const std::string& move, const std::string& mark) {
+            publish(hooks::flight_mark{index, body, clip, move, mark});
+        };
     if (!practising_) // (a practice fight of a game with no ship of its own for it included)
         a.on_clock = [this, at = system_number(system)](int frames, bool ran, bool fight) {
             run_timers();
@@ -1167,7 +1183,7 @@ std::unique_ptr<ui::screen> campaign::make_combat(int species, int level, bool a
         // flow is not done, and it is not told of.)
         a.on_end = {}, a.after_end = {}, a.on_pod = {}, a.after_pod = {}, a.on_outcome = {};
         a.on_destroyed = {}, a.on_docking = {}, a.on_craft = {}, a.adopt_chart = {};
-        a.on_ship_hit = {}, a.on_enemy_destroyed = {}, a.on_clock = {};
+        a.on_ship_hit = {}, a.on_enemy_destroyed = {}, a.on_clock = {}, a.on_mark = {};
         a.on_hostilities = {}, a.on_engine_room = {}, a.on_emergency = {}, a.on_drive_trap = {};
         a.take_given = {};
         a.ring = {}, a.answer_offer = {};

@@ -56,6 +56,9 @@ public:
         scenery; ///< the far-off body of a system (`content/cockpit.json`)
     std::shared_ptr<const content::image> bracket; ///< the target bracket, cut from a picture
     std::shared_ptr<const combat::hit_boxes> hit_boxes;
+    /// What of the models can be moved that a cockpit has asked for, by `<set>:<mesh>` (null: its
+    /// file cannot be read).
+    std::map<std::string, std::shared_ptr<const supply::model_moves>> model_moves;
     std::uint16_t hit_box_table =
         0; ///< where the collision boxes' table of box lists is in its block
     std::shared_ptr<const formats::model_catalog> shield_box;

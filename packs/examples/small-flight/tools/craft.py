@@ -1,9 +1,10 @@
-"""Turns the five models of tools/kenney/ into the pack's own: the courier, the raider, the launched dart, the missile and
-the buoy. tools/models.py calls it (`parts_of`); it writes nothing itself. Standard library only.
+"""Turns the six models of tools/kenney/ into the pack's own: the courier, the raider, the launched dart, the missile, the
+buoy and the dish on Haven's depot. tools/models.py calls it (`parts_of`); it writes nothing itself. Standard library only.
 
 The models are by Kenney (www.kenney.nl), released under CC0 1.0, and lie in tools/kenney/ as they were published:
 
   craft_speederA.glb, craft_miner.glb, craft_racer.glb   Space Kit 2.0
+  satelliteDish_detailed.glb                             Space Kit 2.0
   ammo_rocketModern.glb                                  Weapon Pack 1.0
   buoy.glb                                               Watercraft Kit 2.1
 
@@ -55,6 +56,18 @@ def normal_of(p):
     return [a / length for a in n] if length > 1e-9 else None
 
 
+def guns(points):
+    """The raider's: the last of each boom is a gun's barrel, which kicks back into the boom (models/fleet.raiders.json)."""
+    return "guns" if all(p[2] < -0.99 for p in points) else None
+
+
+def dish(points):
+    """The dish turns on its stalk: what is above the foot, but for the stalk itself."""
+    high = max(p[1] for p in points)
+    about = max((p[0] ** 2 + p[2] ** 2) ** 0.5 for p in points)
+    return "dish" if high > 0.13 and not (about < 0.075 and high < 0.351) else None
+
+
 def place(point, model):
     """A point of Kenney's model in the pack's: its middle at the origin, metres, and the nose along +z (`turned`: the
     Space Kit's craft have theirs along -z)."""
@@ -65,6 +78,7 @@ def place(point, model):
 # What each model is made of. `scale`: metres to one of Kenney's units. `middle`: the point that becomes the origin.
 # `paint`: the pack's material for each of Kenney's. `pick`: names the material of a face the paint does not settle, from
 # Kenney's name, the face's middle and its normal (Kenney's axes) and its texture coordinates; None leaves it to `paint`.
+# `moves`: names the part of the model that a face belongs to and that can be moved by itself (None: the hull).
 # `fire`: the material of its engines' fires. `boxes`: what a shot is tested against, each its two corners, in Kenney's
 # axes, close about the hull.
 
@@ -108,7 +122,7 @@ MODELS = {
                     ((-1.0, 0.08, 0.1), (1.0, 0.32, 0.65)),       # the wings
                 ]},
     "raider": {"from": "craft_miner", "scale": 3.6, "middle": (0, 0.32, 0), "turned": True, "closed": True,
-               "paint": {"metal": "iron", "metalDark": "soot", "metalRed": "rust"}, "pick": miner, "fire": "ember",
+               "paint": {"metal": "iron", "metalDark": "soot", "metalRed": "rust"}, "pick": miner, "fire": "ember", "moves": guns,
                "boxes": [
                    ((-0.3, 0.05, -0.4), (0.3, 0.7, 0.0)),         # the cabin
                    ((-0.6, 0.05, 0.0), (0.6, 0.65, 1.3)),         # the body and the engines
@@ -120,6 +134,8 @@ MODELS = {
              "pick": engines("burn", "glass", 0.7), "fire": "burn"},
     "missile": {"from": "ammo_rocketModern", "scale": 3.9, "middle": (0, 0.1, 0),
                 "paint": {"green": "hull", "gold": "trim", "dark": "steel", "_defaultMat": "steel"}, "pick": None},
+    "dish": {"from": "satelliteDish_detailed", "scale": 11.0, "middle": (0, 0, 0), "moves": dish,
+             "paint": {"metal": "hull", "metalDark": "iron", "metalRed": "trim", "dark": "dark", "_defaultMat": "dark"}, "pick": None},
     "buoy": {"from": "buoy", "scale": 0.75, "middle": (0, 0.62, 0), "paint": {}, "pick": buoy},
 }
 
@@ -145,7 +161,8 @@ def fires(faces, burn):
 
 
 def parts_of(name):
-    """The parts of the pack's model `name`, as tools/models.py takes them: a colour and its faces."""
+    """The parts of the pack's model `name`, as tools/models.py takes them: a colour and its faces, and with `node` the
+    part of the model that moves by itself."""
     model = MODELS[name]
     parts = {}
     for kenney, points, uv in triangles(model["from"]):
@@ -155,15 +172,18 @@ def parts_of(name):
         middle = [sum(p[k] for p in points) / 3 for k in range(3)]
         colour = model["pick"] and model["pick"](kenney, middle, normal, uv)
         placed = [place(p, model) for p in points]
-        parts.setdefault(colour or model["paint"][kenney], []).append((placed, normal_of(placed)))
+        node = model["moves"](points) if model.get("moves") else None
+        parts.setdefault((colour or model["paint"][kenney], node), []).append((placed, normal_of(placed)))
     burn = model.get("fire")
     if burn:
         # (Astern of the middle, that is; the raider's guns are of the same colour, at its bow.)
-        walls = [f for f in parts[burn] if f[0][0][2] < 0]
-        parts[burn] = [f for f in parts[burn] if f[0][0][2] >= 0]
+        hull = parts[burn, None]
+        walls = [f for f in hull if f[0][0][2] < 0]
+        parts[burn, None] = [f for f in hull if f[0][0][2] >= 0]
         for colour, faces in fires(walls, burn).items():
-            parts.setdefault(colour, []).extend(faces)
-    return [{"colour": colour, "faces": faces} for colour, faces in parts.items()]
+            parts.setdefault((colour, None), []).extend(faces)
+    return [{"colour": colour, "faces": faces, **({"node": node} if node else {})}
+            for (colour, node), faces in parts.items() if faces]
 
 
 def boxes_of(name):

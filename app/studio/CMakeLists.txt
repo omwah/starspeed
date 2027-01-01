@@ -17,7 +17,7 @@ add_library(starspeed_studio_core STATIC
     core/scratch.cpp core/ship_tool_commands.cpp core/trial.cpp
     core/feel_facts.cpp core/kept_sets.cpp core/feel_commands.cpp
     core/looks.cpp core/looks_edit.cpp core/light_commands.cpp core/particles.cpp core/particle_commands.cpp
-    core/resources.cpp core/resource_commands.cpp
+    core/resources.cpp core/resource_commands.cpp core/model_commands.cpp
     core/sounds.cpp core/sound_commands.cpp core/strings.cpp)
 add_library(starspeed::studio_core ALIAS starspeed_studio_core)
 target_include_directories(starspeed_studio_core PUBLIC ${PROJECT_SOURCE_DIR}/app ${PROJECT_SOURCE_DIR})
@@ -83,7 +83,7 @@ if(TARGET starspeed::platform)
               window/window.cpp window/editor.cpp window/encounter_view.cpp
               window/camera_path.cpp window/camera_view.cpp window/light_view.cpp
               window/particle_view.cpp window/path_model.cpp
-              window/video_panel.cpp window/resource_panel.cpp
+              window/video_panel.cpp window/resource_panel.cpp window/resource_moves.cpp
               window/layout_view.cpp window/layout_boxes.cpp window/layout_composed.cpp
               window/layout_draw.cpp window/encounter_picture.cpp window/view_controls.cpp window/layout_panel.cpp window/body_panel.cpp
               window/system_view.cpp window/system_chart.cpp window/system_goods.cpp window/system_map.cpp

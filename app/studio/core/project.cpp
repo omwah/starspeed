@@ -7,6 +7,7 @@
 #include "games/wide/room/room_set.h"
 #include "games/wide/scene3d/scene3d_set.h"
 #include "games/wide/supply/body_layout_json.h"
+#include "games/wide/supply/mesh_content.h"
 #include "games/wide/supply/place_encounter_json.h"
 #include "studio/core/held_game.h"
 #include "studio/core/hold_slots.h"
@@ -313,6 +314,15 @@ core::result<void> judge(const file_change& change, const std::vector<maker>& ma
         }
         if (*was != *is)
             return refuse(tr("project.studio_changes_only_systems_lines"));
+        return {};
+    }
+    if (path.starts_with("models/") && path.ends_with(".json")) {
+        if (!change.before)
+            return refuse(tr("project.studio_makes_no_new_data"));
+        if (const auto was = games::supply::read_mesh_list_json(*change.before, path); !was)
+            return refuse(tr("project.game_cannot_read_studio_leaves", {was.error().message}));
+        if (const auto read = games::supply::read_mesh_list_json(*change.after, path); !read)
+            return refuse(tr("project.game_would_not_read", {read.error().message}));
         return {};
     }
     if (talk::is_talk_file(path)) {

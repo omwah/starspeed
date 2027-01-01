@@ -110,6 +110,9 @@ void add_feel_commands(std::vector<command>& all);
 /// Adds the commands of the values of any data file (data_commands.cpp).
 void add_data_commands(std::vector<command>& all);
 
+/// Adds the commands of what models do in flight (model_commands.cpp).
+void add_model_commands(std::vector<command>& all);
+
 /// Adds the commands of lighting, lamps and shine (light_commands.cpp).
 void add_light_commands(std::vector<command>& all);
 

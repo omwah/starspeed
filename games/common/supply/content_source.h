@@ -188,6 +188,12 @@ public:
         (void)set, (void)mesh;
         return std::make_shared<const model_moves>();
     }
+    /// Whether the set gives the mesh something to do in flight (`model_moves::flight`), which is
+    /// known without reading the mesh's file.
+    virtual bool moves_in_flight(std::string_view set, std::string_view mesh) const {
+        (void)set, (void)mesh;
+        return false;
+    }
     /// Why `model_set(name)` is null where the game has such a set, as `animation_fault` says it of
     /// a scene (empty: nothing is wrong with it, or the game has none).
     virtual std::string model_set_fault(std::string_view name) const {

@@ -10,6 +10,7 @@
 #include "games/common/supply/lighting.h"
 #include "games/wide/combat/wide_world.h"
 #include "games/wide/present/mesh_painter.h"
+#include "games/wide/present/mesh_pose.h"
 #include "games/wide/screens/fight_view_wide.h"
 
 #include <array>
@@ -148,6 +149,9 @@ public:
         /// models of a set in their order.
         std::vector<const formats::model_catalog*> catalogs;
         std::function<std::vector<std::string>(const std::string& set)> names;
+        /// Where the parts of the model of a body are now, for the lamps fixed to them (not given,
+        /// or null: where the model's file leaves them).
+        std::function<std::unique_ptr<present::carried_parts>(int body)> carried;
     };
     void set_source(source from);
     settings::lights_choice level() const;
@@ -180,6 +184,9 @@ private:
         bool own_light = false;
     };
     const model_look& look_of(std::uint16_t model) const;
+    /// The lamps `own` of the model of the body, those fixed to its parts with them.
+    std::vector<supply::model_light> placed_lamps(const std::vector<supply::model_light>& own,
+                                                  int body) const;
     /// Adds the lamps of the system's second body, seen from `eye`, to `lamps`.
     void add_scenery(std::vector<render::lamp>& lamps, const placed_bodies& placed,
                      const combat::wide::wide_world& world, const combat::wide::vec& eye) const;

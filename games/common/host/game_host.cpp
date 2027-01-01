@@ -313,6 +313,11 @@ core::result<void> game_host::load_modules(std::span<const builtin_module> table
     sources.dock_ship = [this](std::string_view port, std::string& why) {
         return campaign_ && campaign_->mod_variables() && campaign_->dock_ship(port, why);
     };
+    sources.order_model = [this](const screens::model_order& order) -> screens::model_answer {
+        if (campaign_ && campaign_->mod_variables())
+            return campaign_->order_model(order);
+        return {screens::model_answer::result::not_now, core::tr("flight_moves.no_moving_models")};
+    };
     sources.offer_call = [this](int species, bool story, int system, int ring_ticks,
                                 int again_ticks, std::string& why) {
         if (!campaign_) {

@@ -2799,6 +2799,10 @@ screen_action combat_screen::step(screen_context& ctx) {
     return screen_action::none();
 }
 
+model_answer combat_screen::order_model(const model_order& /*order*/) {
+    return {model_answer::result::not_now, core::tr("flight_moves.no_moving_models")};
+}
+
 void combat_screen::run_clock(screen_context& ctx) {
     // (The clock of the views from outside counts the ticks of the fight's clock, not the game's:
     // a tick in which the fight's clock stands (a warning, a meeting, a blow in the drive, a page

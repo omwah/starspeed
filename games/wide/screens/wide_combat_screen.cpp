@@ -467,6 +467,7 @@ std::optional<content::image> wide_combat_screen::outside_picture(std::string_vi
     auto* const fight = sim_->wide();
     if (host < 0 || !fight)
         return std::nullopt;
+    particles_at_ = static_cast<double>(particle_frame()); // (as things stand)
     outside_assets with;
     with.view = wide_view_.assets();
     with.lights = lights_source();
@@ -565,6 +566,10 @@ void wide_combat_screen::note_frame_ran() {
     // (The frame the world now stands at, on the render clock.)
     if (sim_->wide())
         outside_clock_.frame_ran(smoothed_.frames(), outside_tick_);
+    // (Coming out of the drive, the last frame of it leaves the ship standing in the system.)
+    if (std::exchange(was_coming_in_, coming_in()) && !was_coming_in_)
+        moves_.tell(0, supply::flight_cue::arrive);
+    move_models();
     note_particles();
 }
 
@@ -584,12 +589,136 @@ void wide_combat_screen::note_particles() {
         particles_.clear();
         return;
     }
+    flight_particles::parts_of parts;
+    if (assets_.model_moves)
+        parts = [this](int body) {
+            return parts_of_body(body, static_cast<double>(particle_frame()));
+        };
+    particles_.note(
+        sim_->wide()->world_ref(), particle_frame(), ship_damage(),
+        [this](std::uint16_t model) { return view_lights_.emitters_of(model); }, parts);
+}
+
+int wide_combat_screen::ship_damage() const {
     const auto* const ship = std::as_const(*ship_).declared();
-    const int damage = ship && ship->layout && ship->layout->hull
-                           ? std::clamp(combat::ship_shape::full_hull - ship->hull, 0, 100)
-                           : 0;
-    particles_.note(sim_->wide()->world_ref(), particle_frame(), damage,
-                    [this](std::uint16_t model) { return view_lights_.emitters_of(model); });
+    return ship && ship->layout && ship->layout->hull
+               ? std::clamp(combat::ship_shape::full_hull - ship->hull, 0, 100)
+               : 0;
+}
+
+// ---- the movements of the models ----------------------------------------------------------------
+
+std::optional<std::pair<std::string, std::string>>
+wide_combat_screen::model_of_body(int body) const {
+    if (!assets_.model_names)
+        return std::nullopt;
+    const auto named =
+        [this](const std::string& set,
+               std::size_t mesh) -> std::optional<std::pair<std::string, std::string>> {
+        auto names = assets_.model_names(set);
+        if (mesh >= names.size())
+            return std::nullopt;
+        return std::pair{set, std::move(names[mesh])};
+    };
+    for (std::size_t k = 0; k < scenery_index_.size() && k < assets_.scenery_bodies.items.size();
+         ++k)
+        if (scenery_index_[k] == body)
+            return named(assets_.scenery_bodies.set,
+                         static_cast<std::size_t>(assets_.scenery_bodies.items[k].mesh));
+    const auto& b = sim_->wide()->world_ref().bodies[static_cast<std::size_t>(body)];
+    const auto* const set =
+        b.category == 8 || (b.model & 0x80) ? nullptr : wide_view_.assets().catalog_of(b.model);
+    return set ? named(set->name, b.model & 0x7F) : std::nullopt;
+}
+
+flight_moves::moves wide_combat_screen::moves_of_body(int body) {
+    const auto& b = sim_->wide()->world_ref().bodies[static_cast<std::size_t>(body)];
+    // (The model of a ship is known by its number, and of a body of the scenery by its place.)
+    const auto [at, added] = model_moves_.try_emplace(b.category == 8 ? -1 - body : b.model);
+    if (added)
+        if (const auto model = model_of_body(body))
+            at->second = assets_.model_moves(model->first, model->second, true);
+    return at->second;
+}
+
+void wide_combat_screen::move_models() {
+    if (!assets_.model_moves || !sim_->wide())
+        return;
+    const auto& world = sim_->wide()->world_ref();
+    const auto come = moves_.step({world, particle_frame(), ship_damage(), holds_a_fight()},
+                                  [this](int body) { return moves_of_body(body); });
+    // (A moment photo mode steps on to has not come yet: nothing hears of it.)
+    if (photo_held_)
+        return;
+    for (const auto& one : come) {
+        // (Heard is what the pilot flies, and the port that holds the ship.)
+        if (!one.mark.sound.empty() &&
+            (one.body == 0 || one.body == sim_->viewpoint() || world.is_docked(one.body)))
+            cues_.emplace_back(one.mark.sound);
+        if (!assets_.on_mark)
+            continue;
+        std::string id = one.body == 0 ? "ship" : "";
+        for (std::size_t k = 0;
+             k < scenery_index_.size() && k < assets_.scenery_bodies.items.size(); ++k)
+            if (scenery_index_[k] == one.body)
+                id = assets_.scenery_bodies.items[k].id;
+        assets_.on_mark(one.body, id, one.clip, one.id, one.mark.name);
+    }
+}
+
+std::optional<present::model_pose> wide_combat_screen::pose_of_body(int body, double frames) const {
+    const auto& world = sim_->wide()->world_ref();
+    if (moves_.empty() || body < 0 || body >= world.count)
+        return std::nullopt;
+    return moves_.pose(body, world.bodies[static_cast<std::size_t>(body)], frames);
+}
+
+std::unique_ptr<present::carried_parts> wide_combat_screen::parts_of_body(int body,
+                                                                          double frames) const {
+    const auto pose = pose_of_body(body, frames);
+    if (!pose)
+        return nullptr;
+    const auto own =
+        moves_.of_body(body, sim_->wide()->world_ref().bodies[static_cast<std::size_t>(body)]);
+    if (!own || !own->motion)
+        return nullptr;
+    auto parts = std::make_unique<present::carried_parts>(*own->motion,
+                                                          static_cast<float>(own->scale), *pose);
+    parts->keep(own);
+    return parts;
+}
+
+model_answer wide_combat_screen::order_model(const model_order& order) {
+    const auto* const wide = sim_->wide();
+    if (!assets_.model_moves || !wide)
+        return combat_screen::order_model(order);
+    const auto& world = wide->world_ref();
+    int body = -1;
+    if (const auto* const id = std::get_if<std::string>(&order.body)) {
+        if (*id == "ship")
+            body = 0;
+        for (std::size_t k = 0;
+             k < scenery_index_.size() && k < assets_.scenery_bodies.items.size(); ++k)
+            if (assets_.scenery_bodies.items[k].id == *id)
+                body = scenery_index_[k];
+    } else {
+        body = std::get<int>(order.body);
+    }
+    const auto model =
+        body >= 0 && body < world.count && world.bodies[static_cast<std::size_t>(body)].state() != 0
+            ? model_of_body(body)
+            : std::nullopt;
+    if (!model)
+        return {model_answer::result::not_now,
+                core::tr("flight_moves.no_such_body",
+                         {std::holds_alternative<int>(order.body)
+                              ? std::to_string(std::get<int>(order.body))
+                              : "\"" + std::get<std::string>(order.body) + "\""})};
+    const auto& b = world.bodies[static_cast<std::size_t>(body)];
+    auto own = moves_.of_body(body, b);
+    if (!own)
+        own = assets_.model_moves(model->first, model->second, false);
+    return moves_.take(order, world, body, own, "'" + model->first + ":" + model->second + "'");
 }
 
 std::vector<burst_effects::blast> wide_combat_screen::blasts_now() const {
@@ -1403,6 +1532,9 @@ void wide_combat_screen::leave_photo() {
         sim_ = std::move(photo_held_);
     if (photo_particles_held_)
         particles_ = std::move(*photo_particles_held_);
+    if (photo_moves_held_)
+        moves_ = std::move(*photo_moves_held_);
+    photo_moves_held_.reset();
     photo_particles_held_.reset();
     photo_frames_ = 0;
     photo_ = false;
@@ -1425,6 +1557,7 @@ void wide_combat_screen::step_photo_time() {
         sim_ = photo_held_->clone();
         sim_->wide()->world_ref().env().rng = &photo_chance_;
         photo_particles_held_ = particles_;
+        photo_moves_held_ = moves_;
         photo_bursts_ = burst_view_;
     }
     combat::frame_input in;
@@ -1449,6 +1582,7 @@ void wide_combat_screen::step_photo_time() {
     if (hit_effects_shown())
         for (const auto& blow : sim_->strikes())
             burst_of_blow(blow);
+    move_models();
     note_particles();
 }
 
@@ -1569,6 +1703,8 @@ void wide_combat_screen::end_automatic() {
 }
 
 void wide_combat_screen::note_cinematic_event(cinematic_event what, int body) {
+    if (what == cinematic_event::recall_home)
+        moves_.tell(0, supply::flight_cue::recalled);
     if (assets_.cinematic && !assets_.cinematic->views.empty())
         cinematic_notes_.push_back({what, body});
 }

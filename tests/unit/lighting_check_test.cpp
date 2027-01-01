@@ -127,7 +127,7 @@ TEST(lighting_check, a_part_of_glass_is_a_part_of_a_model_and_no_lamp_and_needs_
         std::ifstream in(pack / "game.toml", std::ios::binary);
         manifest.assign(std::istreambuf_iterator<char>(in), {});
     }
-    const auto at = manifest.find("\nformat = 11");
+    const auto at = manifest.find("\nformat = 13");
     ASSERT_NE(at, std::string::npos);
     const auto say = [&](const char* format) {
         std::ofstream(pack / "game.toml", std::ios::binary) << manifest.replace(at, 12, format);

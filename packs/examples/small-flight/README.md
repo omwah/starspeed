@@ -94,6 +94,7 @@ A port is mostly data. From the ground up:
    frame). Bodies are placed only together: `directions`, `world`, `models` and `bodies` are all needed, and
    `rules/fight_world.json` must allow as many (`"scenery_bodies": 2`). The models and their list
    (`models/bodies.json`) are written by `tools/models.py`; the hull boxes are the boxes of its parts.
+   What moves on it is for the eye alone: a ship runs into the boxes, wherever the clasps are.
 2. **The terms.** `rules/ports.json`, by the port's full name `haven.arm`: how near, how straight and how slow
    (`tolerance`, `lined`, `speed`, `hold`), where the readout begins (`guide`), that the port holds the ship
    (`capture`), how it lets go (`release_speed`, `release_frames`), what the console says (`docked`), the room going
@@ -107,6 +108,13 @@ A port is mostly data. From the ground up:
 5. **The script** (`scripts/depot.lua`), for what data cannot say: `starspeed.dock_ship` berths the courier the first
    time it arrives at Haven, the events `dock_approach`, `docked` and `undocked` say what the pilot does (the dockings
    are counted in a variable), and `starspeed.docked_port` tells the room whether the courier is still held.
+
+6. **What it does as you come.** `moves` in `models/bodies.json`: the dish on a tank turns all the time, the shutters
+   of its two guide lights slide up while the courier is near enough for the readout, and while it is docked two clasps swing
+   round and take hold of it (a clip of `depot.glb`; the rest are parts of the model, turned and slid). When the clasps
+   have come to, at the clip's mark `held`, the script hears `flight_mark`, says so on the message bar and has the dish
+   nod (`starspeed.flight.move`). The raiders' guns kick back as they fire, from `models/fleet.raiders.json`. See
+   [what a model does in flight](../../../docs/modding/experimental/ship-content.md#what-a-model-does-in-flight-moves).
 
 Every key and call is in [docking ports](../../../docs/modding/experimental/ports.md). Things to know when you make
 your own:
@@ -141,10 +149,10 @@ your own:
   sheet of the parts and a sheet of the marks): a band for each bay, the sockets in it, the spare part at the end.
 - `models/`: the 3D models, as glTF binaries (`.glb`) with their lists. `models/ships.json` is the list of the player's
   side, in a fixed order the program knows (see below); `models/fleet.raiders.json` is the raiders' own list. Written by
-  `tools/models.py` with the Python standard library alone. The courier, the raider, the dart, the missile and the buoy
-  are models by [Kenney](https://www.kenney.nl) (CC0), which lie in `tools/kenney/` as they were published:
+  `tools/models.py` with the Python standard library alone. The courier, the raider, the dart, the missile, the buoy
+  and the depot's dish are models by [Kenney](https://www.kenney.nl) (CC0), which lie in `tools/kenney/` as they were published:
   `tools/craft.py` turns and sizes them, gives each face one of the pack's materials (a dark face is the canopy, or the
-  wall of an engine's mouth with a fire in it) and says where their hit boxes are. The depot, the moon, the shots and the
+  wall of an engine's mouth with a fire in it) and says where their hit boxes are. The rest of the depot, the moon, the shots and the
   explosions are built from boxes and wedges.
 - `textures/`, `content/model_looks.json`: what the models wear. Kenney's craft have plain colours and no pictures, so
   their plates, seams, rivets and scratches are the pack's own patterns, drawn by `tools/textures.py` and laid on each

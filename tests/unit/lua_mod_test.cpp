@@ -352,7 +352,7 @@ TEST_F(lua_mods, hear_every_event_with_what_it_tells) {
                               "ending_reached", "chart_opened", "chart_closed", "journey_chosen",
                               "departed", "time_passed", "meeting", "drive_exit", "arrived",
                               "dock_approach", "docked", "undocked", "craft_launched",
-                              "craft_recalled", "flight_frame", "timer_ended",
+                              "craft_recalled", "flight_mark", "flight_frame", "timer_ended",
                               "cockpit_opened", "ship_destroyed",
                               "ship_lost", "ship_hit", "enemy_destroyed", "talk_left",
                               "trade_opened", "trade_closed", "trade_refused", "mining_failed",
@@ -396,6 +396,7 @@ TEST_F(lua_mods, hear_every_event_with_what_it_tells) {
     publish(hooks::undocked{4, "sys.bay", ""});
     publish(hooks::craft_launched{2, 7});
     publish(hooks::craft_recalled{2, 7});
+    publish(hooks::flight_mark{3, "sys.second", "Open", "gate", "held"});
     publish(hooks::flight_frame{30, 4, true});
     publish(hooks::timer_ended{"m", "gate"});
     publish(hooks::cockpit_opened{4, true});
@@ -461,6 +462,7 @@ TEST_F(lua_mods, hear_every_event_with_what_it_tells) {
                         "m: undocked\tbody=sys.bay port= system=4",
                         "m: craft_launched\tindex=7 launch_type=2",
                         "m: craft_recalled\tindex=7 launch_type=2",
+                        "m: flight_mark\tbody=sys.second clip=Open index=3 mark=held move=gate",
                         "m: flight_frame\tfight=true frame=30 system=4",
                         "m: timer_ended\tmod=m name=gate",
                         "m: cockpit_opened\tquiet=true system=4",
@@ -3997,18 +3999,50 @@ TEST(modding_guide, lists_the_rules_the_events_and_the_fight_as_the_program_has_
     EXPECT_TRUE(experimental.contains("talk_said") && experimental.contains("screen_opened") &&
                 experimental.contains("arrived"));
     EXPECT_FALSE(experimental.contains("leg_flown"));
-    EXPECT_EQ(
-        guide::table(unsettled, "## Functions"),
-        (std::set<std::string>{"answers",        "menu_line",    "page",        "species_traits",
-                               "emit",           "screen.open",  "talk.open",   "flow.raise",
-                               "sound",          "music",        "scene3d",     "play_scene3d",
-                               "room",           "room_add",     "room_open",   "system_name",
-                               "system_visited", "ship_system",  "has_model",   "has_sound",
-                               "vars.set_any",   "vars.add_any", "dock_ship",   "offer_call",
-                               "offered_call",   "cancel_call",  "notice",      "control_schemes",
-                               "docked_port",    "system",       "fleet_ships", "autosave",
-                               "chart_mark",     "main_menu",    "page_open",   "ship_move",
-                               "timer.start",    "timer.stop",   "timer.left"}));
+    const std::set<std::string> functions{"answers",
+                                          "menu_line",
+                                          "page",
+                                          "species_traits",
+                                          "emit",
+                                          "screen.open",
+                                          "talk.open",
+                                          "flow.raise",
+                                          "sound",
+                                          "music",
+                                          "scene3d",
+                                          "play_scene3d",
+                                          "room",
+                                          "room_add",
+                                          "room_open",
+                                          "system_name",
+                                          "system_visited",
+                                          "ship_system",
+                                          "has_model",
+                                          "has_sound",
+                                          "vars.set_any",
+                                          "vars.add_any",
+                                          "dock_ship",
+                                          "offer_call",
+                                          "offered_call",
+                                          "cancel_call",
+                                          "notice",
+                                          "control_schemes",
+                                          "docked_port",
+                                          "system",
+                                          "fleet_ships",
+                                          "autosave",
+                                          "chart_mark",
+                                          "main_menu",
+                                          "page_open",
+                                          "ship_move",
+                                          "timer.start",
+                                          "timer.stop",
+                                          "timer.left",
+                                          "flight.animate",
+                                          "flight.turn_part",
+                                          "flight.slide_part",
+                                          "flight.move"};
+    EXPECT_EQ(guide::table(unsettled, "## Functions"), functions);
     // Every rule a game's `game.json` turns on or off is named.
     std::set<std::string> written;
     guide::names_in(guide::part(stable, "**`game.json`**", "**`prices.json`**"), written);
@@ -4032,7 +4066,7 @@ TEST_F(lua_mods, are_given_the_functions_the_modding_guide_lists_and_no_others) 
     ASSERT_TRUE(load_one(R"(
         for name in pairs(starspeed.game) do assert(({module = 1, api = 1, clusters = 1, species_list = 1, items = 1, playing = 1})[name], name) end
         for name, value in pairs(starspeed) do
-            if name == "vars" or name == "ship" or name == "hold" or name == "screen" or name == "talk" or name == "flow" or name == "timer" then
+            if name == "vars" or name == "ship" or name == "hold" or name == "screen" or name == "talk" or name == "flow" or name == "timer" or name == "flight" then
                 for inner in pairs(value) do print(name .. "." .. inner) end
             else
                 print(name)

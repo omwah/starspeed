@@ -35,6 +35,7 @@
 #include "games/common/screens/file_keys.h"
 #include "games/common/screens/instruments.h"
 #include "games/common/screens/live_call.h"
+#include "games/common/screens/model_order.h"
 #include "games/common/screens/page_draw.h"
 #include "games/common/screens/scenery_bodies.h"
 #include "games/common/screens/sprite_draw.h"
@@ -1387,6 +1388,12 @@ public:
         std::shared_ptr<const supply::pack_lighting> lighting;
         std::shared_ptr<const settings::lights_choice> lighting_chosen;
         std::function<std::vector<std::string>(const std::string& set)> model_names;
+        /// What of a mesh of a set can be moved, and what it does in flight (not given: nothing
+        /// moves). With `in_flight` it is asked only what the set gives something to do in flight:
+        /// null for any other.
+        std::function<std::shared_ptr<const supply::model_moves>(
+            const std::string& set, const std::string& mesh, bool in_flight)>
+            model_moves;
         /// The sprites the effects' pictures are cut from (null: the pack has none, or they
         /// are missing).
         std::shared_ptr<const screens::blow_art> sprites;
@@ -1518,6 +1525,12 @@ public:
         /// script hears them: without them the step does nothing of the kind.
         std::function<void(const ship_blow&)> on_ship_hit;
         std::function<void(int species, int model, int index)> on_enemy_destroyed;
+        /// Told of each named moment of a clip that the model of a body came to: the body's number
+        /// and its id (`ship`, one of the system's, or empty), the clip, the movement that plays it
+        /// (empty: none, or one without an id) and the moment.
+        std::function<void(int index, const std::string& body, const std::string& clip,
+                           const std::string& move, const std::string& mark)>
+            on_mark;
         /// Where everything of the cockpit is, and the space it is drawn in (its pictures are that
         /// size).
         cockpit_layout layout = original_cockpit_layout();
@@ -1571,6 +1584,8 @@ public:
     /// Puts the ship, at rest, in the port, which holds it from now on; its docking is not told.
     /// (False: this world has no such port.)
     virtual bool dock_now(const assets::held_port& /*port*/) { return false; }
+    /// Has the model of a body of this world move as `order` says (this one moves none).
+    virtual model_answer order_model(const model_order& order);
     /// The ship comes out of the spindrive into this cockpit: before anything else happens the view
     /// runs in from far off, the stars streaming, and the ship then stands still. No orders are
     /// taken meanwhile.

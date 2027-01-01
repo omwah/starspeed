@@ -1,15 +1,17 @@
 #pragma once
 // A part of the scripts' API that a side of the program gives, beside what every game's scripts
-// have: the wide side gives the packs' 3D scenes (`ss.scene3d`, lua_scene3d.h) and rooms
-// (`ss.room`, lua_room.h). The loader makes each part once, from what all mods' parts share, in the
-// order the top level gives them (`lua_sources::parts`), gives each mod each part's functions in
-// that order, and asks them for the scenes and rooms the scripts registered.
+// have: the wide side gives the packs' 3D scenes (`ss.scene3d`, lua_scene3d.h), rooms
+// (`ss.room`, lua_room.h) and the models in flight (`ss.flight`, lua_flight.h). The loader makes
+// each part once, from what all mods' parts share, in the order the top level gives them
+// (`lua_sources::parts`), gives each mod each part's functions in that order, and asks them for the
+// scenes and rooms the scripts registered.
 
 #include "games/common/hooks/campaign_view.h"
 #include "games/common/hooks/game_data.h"
 #include "games/common/hooks/room_scripts.h"
 #include "games/common/hooks/scene3d_scripts.h"
 #include "games/common/hooks/script_requests.h"
+#include "games/common/screens/model_order.h"
 
 #include <functional>
 #include <memory>
@@ -34,6 +36,8 @@ struct lua_part_sources {
     std::weak_ptr<const void> there; ///< gone when the loader is
     /// The place of the system the ship is at (`ss.ship_system`; none: no game is being played).
     std::function<std::optional<int>()> ship_system{};
+    /// Has a model of the cockpit's world move (`lua_sources::order_model`).
+    std::function<screens::model_answer(const screens::model_order&)> order_model{};
 };
 
 class lua_part {

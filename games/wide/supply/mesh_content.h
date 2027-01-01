@@ -64,6 +64,8 @@ struct mesh_entry {
     /// Files of clips it plays beside its own (plain names, `.glb`), made for the same skeleton. Of
     /// two clips of a name, its own goes first, and then the file named first.
     std::vector<std::string> clips{};
+    /// What it does in flight, in the order it is laid over the model.
+    std::vector<flight_move> moves{};
 };
 
 /// How the lamps of a set's meshes glow: how strongly and how far (`look`), and whether one glow
@@ -93,13 +95,13 @@ struct mesh_list {
 /// `scale` (above 0, at most 1000) may be left out (1); so may a mesh's `decal_gap` (0 to 1, in
 /// the file's own units: 0, the default, raises no face), its `closed` (false), its `ball` and its
 /// `levels` (at most `mesh_levels_most`, each `{"file": "hull_far.glb", "under": 40}` with `under`
-/// 1 to 100000 and less than the one before), and its `clips` (names of `.glb` files). `marks`, by
-/// a
-/// `.glb` file and a clip in it, is a list of moments: `at` (seconds from the clip's start), `name`
-/// and, where it is heard, `sound` (a cue). `lamp_glow` may be left out, and each of its keys:
-/// `strength` (0 to 100 per cent of the glow's weight, 100), `reach` (10 to 400 per cent of its
-/// size, 100), `most` (0 to 1000 pixels a glow reaches at most past the lamp's own size, 0: no
-/// limit) and `each` ("triangle", the default, or "lamp"). A key not named, a value of the wrong
+/// 1 to 100000 and less than the one before), its `clips` (names of `.glb` files) and its `moves`
+/// (what it does in flight, a `flight_move` each: docs/modding/experimental/ship-content.md).
+/// `marks`, by a `.glb` file and a clip in it, is a list of moments: `at` (seconds from the clip's
+/// start), `name` and, where it is heard, `sound` (a cue). `lamp_glow` may be left out, and each of
+/// its keys: `strength` (0 to 100 per cent of the glow's weight, 100), `reach` (10 to 400 per cent
+/// of its size, 100), `most` (0 to 1000 pixels a glow reaches at most past the lamp's own size, 0:
+/// no limit) and `each` ("triangle", the default, or "lamp"). A key not named, a value of the wrong
 /// kind or out of range, a file name that is not a plain `.glb`, a name used twice or more than
 /// `mesh_list_most` meshes is refused, naming `where` and the place.
 core::result<mesh_list> read_mesh_list_json(std::string_view text, const std::string& where);

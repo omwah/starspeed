@@ -258,20 +258,26 @@ std::vector<affine> places_at(const model_motion& model, std::span<const clip_mo
         for (std::size_t m = 0; m < moments.size(); ++m) {
             const auto& moment = moments[m];
             const double share = std::clamp(moment.share, 0.0, 1.0);
-            if (m > 0 && share <= 0)
+            if ((m > 0 || moment.over) && share <= 0)
                 continue;
+            if (moment.over && moved.empty())
+                moved = still;
             auto now = still;
             if (moment.clip)
                 lay_clip(model, *moment.clip, moment.seconds, parts, now);
-            if (m == 0 || share >= 1) {
+            if (!moment.over && (m == 0 || share >= 1)) {
                 moved = std::move(now);
                 continue;
             }
             for (std::size_t n = 0; n < moved.size(); ++n) {
                 auto& was = moved[n];
                 const auto& next = now[n];
-                if (!was.touched && !next.touched)
+                if (!next.touched && (moment.over || !was.touched))
                     continue;
+                if (share >= 1) {
+                    was = next;
+                    continue;
+                }
                 for (std::size_t k = 0; k < 3; ++k) {
                     was.place[k] += (next.place[k] - was.place[k]) * share;
                     was.size[k] += (next.size[k] - was.size[k]) * share;
@@ -281,6 +287,8 @@ std::vector<affine> places_at(const model_motion& model, std::span<const clip_mo
             }
         }
     }
+    if (moved.size() != model.nodes.size())
+        moved.clear();
     const auto rest = changes.empty() ? std::vector<affine>{} : rest_places(model);
     std::vector<affine> out(model.nodes.size());
     for (const int n : model.order) {

@@ -179,6 +179,8 @@ is clean has none. It reads and judges:
   - **A suit's cloths** ([`pilot.json`](pilot.md#a-suits-colours)). *Warning*: a cloth whose `mask` colour the costume's dye mask
     shows nowhere, as its schemes then change nothing.
   - **The lists of meshes** (`models/*.json`): one that cannot be read is an *error*, in the reader's words.
+  - **What a model does in flight** ([`moves`](ship-content.md#what-a-model-does-in-flight-moves) of a mesh): a clip or a part the
+    model does not have is an *error* that names those it has, and a pack that has any must say `format = 13`.
   - **A ball's picture** (`ball` in a list of `models/`, see [the lists](ship-content.md)). *Errors*: one that is not there, is
     no PNG, is damaged or is not the six sides of a cube, and one in full colour, or a `ball_night`, in a pack that does not say
     `format = 11` or later. *Warning*: a `ball_night` beside a picture with a palette, which does not use it.
