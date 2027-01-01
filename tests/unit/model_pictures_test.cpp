@@ -1,6 +1,7 @@
 // The pictures a glTF model is painted with: a PNG or a JPEG in the file, and the words about each
 // that cannot be used.
 #include "games/wide/present/mesh_painter.h"
+#include "unit/mesh_scenes.h"
 #include "unit/moving_models.h"
 #include "wide/formats/gltf_read.h"
 #include "wide/formats/picture_read.h"
@@ -90,4 +91,46 @@ TEST(model_pictures, a_picture_that_cannot_be_used_is_named_with_the_reason) {
     // ("RIFF....WEBP")
     const auto other = refused({{"uri", "data:image/webp;base64,UklGRgAAAABXRUJQVlA4"}});
     EXPECT_NE(other.find("WebP"), std::string::npos) << other;
+}
+
+TEST(model_pictures, without_a_gpu_each_face_has_the_colour_of_its_picture) {
+    // Two triangles side by side: the left on the picture's red half, the right on its blue.
+    test::glb_maker maker;
+    const int at =
+        maker.floats({-20, -10, 0, 0, -10, 0, 0, 10, 0, 0, -10, 0, 20, -10, 0, 0, 10, 0}, 3);
+    const int on = maker.floats({0, 0, 0.45f, 0, 0.45f, 1, 0.55f, 0, 1, 0, 0.55f, 1}, 2);
+    maker.json["meshes"] = {
+        {{"primitives",
+          {{{"attributes", {{"POSITION", at}, {"TEXCOORD_0", on}}}, {"material", 0}}}}}};
+    maker.json["nodes"] = {{{"mesh", 0}}};
+    maker.json["materials"] = nlohmann::json::parse(
+        R"([{"pbrMetallicRoughness":{"baseColorTexture":{"index":0},"baseColorFactor":[0.5,1,1,1]}}])");
+    maker.json["textures"] = {{{"source", 0}}};
+    maker.json["images"] = {{{"uri", "data:image/jpeg;base64," + red_and_blue}}};
+    const auto read = formats::decode_gltf(maker.file());
+    ASSERT_TRUE(read) << (read ? "" : read.error().message);
+    const auto model = present::make_mesh_model(*read);
+    ASSERT_EQ(model.parts.at(0).faces.size(), 2u);
+    const auto near = [&](std::size_t face, std::array<float, 3> colour) {
+        for (std::size_t ch = 0; ch < 3; ++ch)
+            EXPECT_NEAR(model.parts[0].faces[face][ch], colour[ch] / 255, 0.05f) << face << ch;
+    };
+    near(0, {200, 40, 20});
+    near(1, {20, 60, 220});
+    // (Seen from behind or before, the two are painted in those colours times the base colour.)
+    const auto view = test::straight_view(64, 40);
+    test::rgba_canvas canvas(64, 40, 1);
+    auto painter =
+        present::make_software_painter([&](const present::model_ref&) { return &model; });
+    painter->begin(view, canvas.target());
+    painter->draw(test::object_at(0, 300, 0, test::identity_q15()));
+    painter->end();
+    bool red = false, blue = false;
+    for (int x = 0; x < 64; ++x) {
+        const auto p = canvas.at(x, 20);
+        red = red || (std::abs(p[0] - 100) < 9 && std::abs(p[1] - 40) < 9 && p[2] < 35);
+        blue = blue || (p[0] < 20 && std::abs(p[1] - 60) < 9 && std::abs(p[2] - 220) < 9);
+    }
+    EXPECT_TRUE(red);
+    EXPECT_TRUE(blue);
 }

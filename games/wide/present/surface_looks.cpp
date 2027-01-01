@@ -104,7 +104,9 @@ mesh_model::part taken(const mesh_model::part& from, const std::vector<std::size
     out.lay = from.lay, out.strength = from.strength;
     out.hold = from.hold;
     std::map<std::uint32_t, std::uint32_t> kept;
-    for (const auto first : firsts)
+    for (const auto first : firsts) {
+        if (!from.faces.empty())
+            out.faces.push_back(from.faces[first / 3]);
         for (std::size_t n = 0; n < 3; ++n) {
             const auto index = from.indices[first + n];
             const auto [at, added] =
@@ -116,6 +118,7 @@ mesh_model::part taken(const mesh_model::part& from, const std::vector<std::size
             }
             out.indices.push_back(at->second);
         }
+    }
     return out;
 }
 
@@ -327,6 +330,8 @@ private:
                 const triangle second{t.part, part.indices.size()};
                 part.indices[t.first + (n + 1) % 3] = m;
                 part.indices.insert(part.indices.end(), {m, j, k});
+                if (!part.faces.empty())
+                    part.faces.push_back(std::array(part.faces[t.first / 3]));
                 auto& after = after_[t.part];
                 after.push_back(after[t.first / 3]);
                 after[t.first / 3] = second.first;
@@ -348,9 +353,16 @@ private:
                 continue;
             std::vector<std::uint32_t> now;
             now.reserve(had.size());
-            for (std::size_t t = 0; now.size() < had.size(); t = after_[p][t / 3])
+            auto& faces = parts_[p].faces;
+            std::vector<std::array<float, 3>> faces_now;
+            faces_now.reserve(faces.size());
+            for (std::size_t t = 0; now.size() < had.size(); t = after_[p][t / 3]) {
                 now.insert(now.end(), {had[t], had[t + 1], had[t + 2]});
+                if (!faces.empty())
+                    faces_now.push_back(faces[t / 3]);
+            }
             had = std::move(now);
+            faces = std::move(faces_now);
         }
     }
 

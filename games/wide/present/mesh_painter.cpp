@@ -244,6 +244,13 @@ void fill_triangle(screen_point a, screen_point b, screen_point c,
 
 namespace {
 
+/// `of` with its base colour multiplied by `tint`.
+render::surface tinted(render::surface of, const std::array<float, 3>& tint) {
+    for (std::size_t ch = 0; ch < 3; ++ch)
+        of.colour[ch] *= tint[ch];
+    return of;
+}
+
 /// A triangle of an evenly lit part with no pattern and no marking: the colour runs from corner to
 /// corner as they are turned to the light. (What `render::patterned_colour` gives, for less: most
 /// of a world's pixels on a computer with no graphics card.)
@@ -280,6 +287,14 @@ void fill_laid_triangle(screen_point a, screen_point b, screen_point c,
                         const std::array<laid_corner, 3>& corners, const laid_paint& paint,
                         const paint_target& target, const render::rect& cut,
                         std::vector<float>& depth) {
+    if (paint.tint != std::array<float, 3>{1, 1, 1}) {
+        auto of = tinted(*paint.of, paint.tint);
+        auto plain = paint;
+        plain.of = &of;
+        plain.tint = {1, 1, 1};
+        fill_laid_triangle(a, b, c, corners, plain, target, cut, depth);
+        return;
+    }
     auto laid = corners;
     if ((b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x) < 0) {
         std::swap(b, c);
@@ -789,7 +804,11 @@ void part_triangles(const mesh_model& model, const mesh_model::part& part,
     const int level = place.level_of(part);
     const bool dimmed = level < 100;
     const auto glass = dimmed ? glass_at(part, level) : dimmed_glass{};
-    const render::surface& shown = dimmed ? glass.of : part;
+    const render::surface& whole = dimmed ? glass.of : part;
+    // (A part with a picture has a colour for each face: `mesh_model::part::faces`.)
+    const bool by_face = part.faces.size() == part.indices.size() / 3;
+    render::surface of_face = by_face ? whole : render::surface{};
+    const render::surface& shown = by_face ? of_face : whole;
     laid_piece laid;
     laid.paint.of = &part;
     laid.paint.lay = part.lay;
@@ -842,6 +861,9 @@ void part_triangles(const mesh_model& model, const mesh_model::part& part,
                           length * (sense < 0 ? -1 : 1);
             }
         }
+        if (by_face)
+            for (std::size_t ch = 0; ch < 3; ++ch)
+                of_face.colour[ch] = whole.colour[ch] * part.faces[t / 3][ch];
         std::array<std::uint8_t, 3> colour = render::face_colour(shown, lit, towards);
         if (dimmed && !shown.lamp) {
             const auto full = render::face_colour(shown, false, std::nullopt);
@@ -853,6 +875,8 @@ void part_triangles(const mesh_model& model, const mesh_model::part& part,
         std::array<laid_corner, 3> worn{};
         if (wears) {
             laid.paint.towards = towards;
+            if (by_face)
+                laid.paint.tint = part.faces[t / 3];
             laid.paint.strength = strength_of(part, lit) * static_cast<float>(place.patterned);
             if (part.lay == render::pattern_lay::round && towards && !laid.paint.from_corners)
                 laid.paint.strength *= lit_share(*towards);
@@ -3332,6 +3356,54 @@ void add_panes(const mesh_model& model, const mesh_placement& place,
     }
 }
 
+namespace {
+
+/// The colour the stretch of `picture` on each triangle of `part` comes to (see
+/// `mesh_model::part::faces`): the mean of sixteen places spread evenly over the triangle.
+std::vector<std::array<float, 3>> face_colours(const mesh_model::part& part,
+                                               const content::image& picture) {
+    std::vector<std::array<float, 3>> out;
+    if (!well_formed(part) || picture.width <= 0 || picture.height <= 0)
+        return out;
+    // (The middles of the triangles it falls into with each side cut in four.)
+    constexpr int cuts = 4;
+    std::vector<std::array<float, 2>> spots;
+    for (int row = 0; row < cuts; ++row)
+        for (int at = 0; at < cuts - row; ++at) {
+            const auto x = static_cast<float>(at), y = static_cast<float>(row);
+            spots.push_back({(x + 1.0f / 3) / cuts, (y + 1.0f / 3) / cuts});
+            if (at + 1 < cuts - row)
+                spots.push_back({(x + 2.0f / 3) / cuts, (y + 2.0f / 3) / cuts});
+        }
+    // (The picture is repeated past its edges, as the GPU has it.)
+    const auto pixel = [](float place, int size) {
+        const float part_of = place - std::floor(place);
+        return static_cast<std::size_t>(
+            std::clamp(static_cast<int>(part_of * static_cast<float>(size)), 0, size - 1));
+    };
+    out.reserve(part.indices.size() / 3);
+    for (std::size_t t = 0; t < part.indices.size(); t += 3) {
+        const auto& a = part.points[part.indices[t]];
+        const auto& b = part.points[part.indices[t + 1]];
+        const auto& c = part.points[part.indices[t + 2]];
+        std::array<float, 3> sum{};
+        for (const auto& [to_b, to_c] : spots) {
+            const auto x = pixel(a.u + (b.u - a.u) * to_b + (c.u - a.u) * to_c, picture.width);
+            const auto y = pixel(a.v + (b.v - a.v) * to_b + (c.v - a.v) * to_c, picture.height);
+            const auto* const p =
+                &picture.pixels[(y * static_cast<std::size_t>(picture.width) + x) * 4];
+            for (std::size_t ch = 0; ch < 3; ++ch)
+                sum[ch] += static_cast<float>(p[ch]);
+        }
+        for (auto& ch : sum)
+            ch /= 255.0f * static_cast<float>(spots.size());
+        out.push_back(sum);
+    }
+    return out;
+}
+
+} // namespace
+
 model_pictures pictures_of(const formats::gltf_model& model) {
     model_pictures out;
     out.of.resize(model.images.size());
@@ -3422,6 +3494,8 @@ mesh_model make_mesh_model(const formats::gltf_model& model, float scale,
             p.x = -p.x, p.z = -p.z;
             p.nx = -p.nx, p.nz = -p.nz;
         }
+        if (part.texture >= 0)
+            part.faces = face_colours(part, out.textures[static_cast<std::size_t>(part.texture)]);
         out.parts.push_back(std::move(part));
     }
     bound_mesh(out);
@@ -3856,6 +3930,8 @@ mesh_model::part piece_of(const mesh_model::part& part, const std::vector<std::s
     std::map<std::size_t, std::uint32_t> first_now; // a triangle's first index, then now
     made.indices.reserve(firsts.size() * 3);
     for (const std::size_t t : firsts) {
+        if (!part.faces.empty())
+            made.faces.push_back(part.faces[t / 3]);
         if (!part.lamps.empty())
             first_now[t] = static_cast<std::uint32_t>(made.indices.size());
         for (std::size_t n = 0; n < 3; ++n) {

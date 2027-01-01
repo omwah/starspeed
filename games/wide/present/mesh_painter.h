@@ -42,6 +42,10 @@ struct mesh_model {
         std::vector<render::gpu_vertex> points;
         std::vector<std::uint32_t> indices; ///< three a triangle
         int texture = -1;                   ///< in `textures`, or -1
+        /// What the software painter, which paints no pictures, has of the one a glTF model gives
+        /// the part: for each triangle the colour its stretch of the picture comes to (red, green
+        /// and blue, 0 to 1), which the base colour is multiplied by. Empty: nothing.
+        std::vector<std::array<float, 3>> faces;
         /// A lamp's glow colour (the emissive factor's, or the base colour where that is black
         /// and white).
         std::array<float, 3> glow{0, 0, 0};
@@ -377,6 +381,8 @@ struct laid_corner {
 
 /// What a triangle with a pattern or a marking is painted with.
 struct laid_paint {
+    /// What the base colour of `of` is multiplied by on this face (`mesh_model::part::faces`).
+    std::array<float, 3> tint{1, 1, 1};
     const render::surface* of = nullptr;
     const render::pattern* pattern = nullptr; ///< (null: none)
     const render::pattern* mark = nullptr;
