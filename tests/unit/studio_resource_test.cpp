@@ -319,5 +319,12 @@ TEST(StudioResources, AModelTellsItsClipsAndParts) {
     for (const auto& part : shown["parts"])
         parts.insert(part.get<std::string>());
     EXPECT_TRUE(clips.contains("Walk") && clips.contains("Wave")) << shown.dump(1);
+    // (Shared with the others of the crew, and its steps are marked.)
+    for (const auto& clip : shown["clips"])
+        if (clip["clip"] == "Walk") {
+            EXPECT_EQ(clip.value("from", ""), "models/crew_moves.glb") << clip.dump();
+            EXPECT_EQ(clip["marks"][0]["name"], "step") << clip.dump();
+        }
+    EXPECT_FALSE(shown.contains("says")) << shown.dump(1);
     EXPECT_TRUE(parts.contains("head") && parts.contains("arm_r")) << shown.dump(1);
 }

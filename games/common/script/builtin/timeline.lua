@@ -30,7 +30,10 @@
 --   { at = 0, beats = 1, kind = "particles", body = "tug", emitter = "valve", level = 100 }   what an emitter of the
 --     body's model gives off
 --   { at = 0, beats = 8, kind = "animate", body = "crew", clip = "Walk", loop = true, speed = 100 }   the body's
---     model plays a clip of its own; after `beats` it stands as its file leaves it, unless another clip plays by then
+--     model plays a clip of its own; after `beats` it stands as its file leaves it, unless another clip plays by then.
+--     With blend = 1 it comes to the clip over a beat from how it stood, and goes from it so
+--   { at = 4, kind = "hold", body = "tool", by = "crew", part = "hand_r", turn = { 0, 90, 0 }, offset = { 0, 2, 0 } }
+--     from then on a named part of the other body's model holds the body, until a movement takes it or another holds it
 --   { at = 0, beats = 4, kind = "drive", level = 100, ease = "out", along = "tug" }   the drive's rush
 --   { at = 2, kind = "blow", body = "tug", weapon = "bolt", result = "hull", from = "foe", damage = 5 }
 --   { at = 3, kind = "blast", body = "foe" }
@@ -321,15 +324,21 @@ function M.play(s, t, args)
       end)
       emitters[name] = clip.level
     elseif clip.kind == "animate" then
+      -- (Left out where the clip has none: a whole number of ticks, as the call takes it.)
+      local blend = clip.blend and tick(clip.at + clip.blend) - from or nil
       add(from, "move", function()
         playing_clip[clip.body] = clip
-        s.body(clip.body):animate(clip.clip, { loop = clip.loop, speed = clip.speed })
+        s.body(clip.body):animate(clip.clip, { loop = clip.loop, speed = clip.speed, blend = blend })
       end)
       if to then
         add(to, "later", function()
-          if playing_clip[clip.body] == clip then s.body(clip.body):animate(false) end
+          if playing_clip[clip.body] == clip then s.body(clip.body):animate(false, { blend = blend }) end
         end)
       end
+    elseif clip.kind == "hold" then
+      add(from, "move", function()
+        s.body(clip.body):follow{ of = s.body(clip.by), part = clip.part, offset = clip.offset, turn = clip.turn }
+      end)
     elseif clip.kind == "drive" then
       add(from, "move", function()
         s.drive(clip.level, { ticks = to and to - from or 0, ease = clip.ease, along = clip.along })

@@ -9,6 +9,9 @@
     ]}
   },
   "emitters": {
+    "hammer": [
+      {"id": "chips", "effect": "hammer_sparks", "at": [0, -2, 9], "facing": [0, -1, 0.6]}
+    ],
     "repair_bot": [
       {"id": "weld", "node": "arm_r", "effect": "weld_sparks", "at": [10.5, 12, 10], "facing": [0, 1, 0.3],
        "from_damage": 100}

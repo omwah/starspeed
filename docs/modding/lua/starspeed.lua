@@ -102,9 +102,10 @@ function body:spin(how) end
 
 ---Its model plays a clip of its own from now, in place of the one it played; with false it stands as its file leaves
 ---it. `speed` is in per cent of the clip's own (below 0: backwards, from its end); `start` is where in it it begins, in
----ticks. Without `loop` it stays at its end.
+---ticks; `blend` is how many ticks it takes to go over to it from how the model stood. Without `loop` it stays at its
+---end. With false only `blend` is taken.
 ---@param clip string|false
----@param how? {loop?: boolean, speed?: integer, start?: integer}
+---@param how? {loop?: boolean, speed?: integer, start?: integer, blend?: integer}
 ---@return integer? ticks how long it lasts (nil: a loop)
 function body:animate(clip, how) end
 
@@ -123,8 +124,9 @@ function body:slide_part(part, how) end
 ---@param how {toward: starspeed.body|string|starspeed.place, ticks?: integer}
 function body:face(how) end
 
----Keeps it `offset` from another body, in that body's own axes, until another motion.
----@param how {of: starspeed.body|string, offset?: integer[]}
+---Keeps it `offset` from another body, in that body's own axes, until another motion. With `part`, a named part of the
+---other's model holds it: it goes and turns with the part, `offset` from it in the part's axes and turned by `turn`.
+---@param how {of: starspeed.body|string, offset?: number[], part?: string, turn?: number[]}
 function body:follow(how) end
 
 function body:show() end
@@ -198,6 +200,17 @@ function s.wait_for(b) end
 ---@param b starspeed.body|string
 function s.wait_clip(b) end
 
+---Waits until the clip the body's model plays comes to its mark of that name (any mark, without one). The marks are
+---named in the list of the models, `models/<set>.json`.
+---@param b starspeed.body|string
+---@param mark? string
+---@return string? mark the mark come to (nil: the clip ended, or the body went, before)
+function s.wait_mark(b, mark) end
+
+---Has the function called at every mark a clip of a body comes to, until another is given (nil: none). It cannot wait.
+---@param handler fun(body: starspeed.body, mark: string, clip: string)|nil
+function s.on_mark(handler) end
+
 ---Waits until the turn and the slide of a named part of the body's model have ended.
 ---@param b starspeed.body|string
 ---@param part string
@@ -229,7 +242,7 @@ function s.random(n) end
 function s.body(id) end
 
 ---Makes a body with the keys of a body of the set file.
----@param keys {id: string, model: string, kind?: "ship"|"craft"|"missile"|"shot", owner?: string, radius?: integer, at?: starspeed.place, turn?: integer[], shown?: boolean, lights?: integer, eye?: integer[], animate?: {clip: string, loop?: boolean, speed?: integer, start?: integer}}
+---@param keys {id: string, model: string, kind?: "ship"|"craft"|"missile"|"shot", owner?: string, radius?: integer, at?: starspeed.place, turn?: integer[], shown?: boolean, lights?: integer, eye?: integer[], animate?: {clip: string, loop?: boolean, speed?: integer, start?: integer, blend?: integer}, held?: {by: string, part: string, offset?: number[], turn?: number[]}}
 ---@return starspeed.body
 function s.spawn(keys) end
 

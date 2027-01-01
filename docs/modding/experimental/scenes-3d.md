@@ -312,7 +312,8 @@ A body:
 | `lights` | the eight optional surfaces' bits, 0 to 255 | 0 |
 | `radius` | whole units | the mesh's |
 | `eye` | where a pilot's eye is in it, `[x, y, z]` whole units from its centre along its own axes (right, ahead, up) | the cockpit layout's `eye` for the player's ship, its centre for the others |
-| `animate` | a [clip of its model](#models-that-move) it plays from the scene's start: `{"clip": "Walk", "loop": true, "speed": 100, "start": 0}`, only `clip` needed (`format = 13`) | none: it stands as its file leaves it |
+| `animate` | a [clip of its model](#models-that-move) it plays from the scene's start: `{"clip": "Walk", "loop": true, "speed": 100, "start": 0, "blend": 20}`, only `clip` needed (`format = 13`) | none: it stands as its file leaves it |
+| `held` | the part of another body's model that [holds it](#held-by-a-part-of-a-model) from the scene's start: `{"by": "crew", "part": "hand_r", "offset": [0, 2, 0], "turn": [0, 90, 0]}`, `by` (the other body's id) and `part` needed (`format = 13`). Its `at` and `turn` are not used then | none |
 
 The player's ship (the first ship whose owner is `"player"`) is body 0, as in a fight; the others are from 2 on.
 
@@ -463,12 +464,13 @@ scene may read and write.
 | `b:spin{dps = {a, b, c}}` | turns its heading, pitch and roll by so many degrees a second, until another turn |
 | `b:face{toward = body or place, ticks = n}` | turns it to face the body (following it as it moves) or the place, in `ticks` |
 | `b:follow{of = body, offset = {x, y, z}}` | keeps it `offset` from the other body in that body's own axes, turned as it is, until another motion |
+| `b:follow{of = body, part = "hand_r", offset = {x, y, z}, turn = {heading, pitch, roll}}` | has the named part of the other body's model [hold it](#held-by-a-part-of-a-model), until another motion |
 | `b:show()`, `b:hide()`, `b:remove()` | a hidden body is in no view; a removed one is gone, and its id may be given again |
 | `b.id` | its id |
 
 A place is `{x, y, z}` in whole units of the wide world (24 to a metre): x to the right, y ahead, z up. Angles are
 whole degrees: a heading from ahead toward the right, a pitch up, a roll lowering the right side. A body handle is
-good in its own scene only. Wherever a place is given (`at`, `to`, the places of a `path` list, `toward`), it may also
+good in its own scene only; two of the same body are equal (`==`). Wherever a place is given (`at`, `to`, the places of a `path` list, `toward`), it may also
 be one of the [places found from a body](#places-found-from-a-body).
 
 ### Models that move
@@ -480,9 +482,11 @@ of it.
 
 | Call | What it does |
 |---|---|
-| `b:animate(clip, {loop = true, speed = 100, start = 0})` | the body's model plays the clip of that name from now, in place of the one it played. With `loop` it comes round for ever; without, it plays once and stays at its end. `speed` is in per cent of its own, from -100000 to 100000 and not 0: below 0 it plays backwards, from its end. `start` is where in the clip it begins, in ticks at its own speed. Gives back how many ticks it lasts, or nil for a loop. The table may be left out |
-| `b:animate(false)` | no clip: the model stands as its file leaves it |
+| `b:animate(clip, {loop = true, speed = 100, start = 0, blend = 0})` | the body's model plays the clip of that name from now, in place of the one it played. With `loop` it comes round for ever; without, it plays once and stays at its end. `speed` is in per cent of its own, from -100000 to 100000 and not 0: below 0 it plays backwards, from its end. `start` is where in the clip it begins, in ticks at its own speed. `blend` is how many ticks it takes to [go over to it](#from-one-clip-to-another) from how the model stood. Gives back how many ticks it lasts, or nil for a loop. The table may be left out |
+| `b:animate(false, {blend = 0})` | no clip: the model stands as its file leaves it, at once or after `blend` ticks |
 | `s.wait_clip(b)` | waits until the clip has come to its end (an error for one that loops) |
+| `s.wait_mark(b, mark)` | waits until the clip the body plays comes to its [mark](#marks-in-a-clip) of that name, or to any mark without one, and gives back the mark's name; nil where the clip ended, was taken away or went with its body before |
+| `s.on_mark(function(body, mark, clip) ... end)` | has the function called at every mark any body's clip comes to, until another is given; `s.on_mark(nil)` has none. It may do all but wait |
 | `b:turn_part(part, {to = {heading, pitch, roll}, ticks = n, ease = e})` | turns the named part about its own origin, the way a body is turned, in whole degrees of the model's axes, from where it has come to. `{0, 0, 0}` is as the file or the clip has it |
 | `b:turn_part(part, {dps = {a, b, c}})` | turns it on by so many degrees a second, until another turn |
 | `b:slide_part(part, {to = {right, ahead, up}, ticks = n, ease = e})` | slides it so many units of the scene from where the file or the clip has it, along the model's axes; parts of a unit are allowed |
@@ -511,6 +515,83 @@ s.body("turret"):turn_part("gun_head", { to = { 90, 20, 0 }, ticks = 70, ease = 
 - **Several at once.** Each model that plays a clip is bent by the processor for every picture, whoever draws it:
   the cost goes with its corners. Ten characters of 500 to 1500 triangles cost little on a slow machine; give a
   character of many thousand triangles [coarser forms](ship-content.md) for when it is small.
+
+#### From one clip to another
+
+Without `blend` a model changes from one clip to the next in an instant. With it, each part goes from how it stood to
+how the new clip has it, slowly at first and at last. The old clip plays on meanwhile, so that a walk does not freeze
+as it turns into a run. 10 to 20 ticks suit a character. A blend that another comes upon is not broken off: the
+third clip blends from what was seen. `s.wait_clip` and the ticks `b:animate` gives back count from the call, not
+from the blend's end.
+
+```lua
+crew:animate("Walk", { loop = true })
+s.wait(140)
+crew:animate("Idle", { loop = true, blend = 15 })
+```
+
+#### Clips that several models share
+
+Free packs of characters often put their animations in a file of their own, made for one skeleton that all the
+characters have. Name such files as `clips` of a mesh in `models/<set>.json`, and their clips are the model's too:
+
+```json
+{"meshes": [{"name": "astronaut", "file": "astronaut.glb", "clips": ["crew_moves.glb"], "scale": 24, "radius": 54},
+            {"name": "marine", "file": "marine.glb", "clips": ["crew_moves.glb"], "scale": 24, "radius": 54}]}
+```
+
+- The files are in `models/` too. What else they hold (a model to show the clips on) is not used.
+- The parts go by their names. The clips turn them as they are; where a clip moves a part from its place, the move is
+  measured by the model's own limbs, so that a short character is not stretched to a tall one's size.
+- A file whose clips are not made for the model's skeleton is refused, with the part at which they differ: one the
+  model has not and on which others hang, one that hangs on another part than in the file, or one that stands another
+  way at rest. The model then has its own clips only; `starspeed-pack check` reports it as an error.
+- A part at the end of a limb may be missing (a finger, a tail): nothing moves in its place, and the check warns.
+- Where two files have a clip of one name, the model's own comes first, and then the files in their order.
+
+#### Marks in a clip
+
+A mark is a named moment of a clip: a foot comes down, a door is open. The list of the models names them, in
+seconds from the clip's start, for the file the clip is in, so that all who share a clip share its marks:
+
+```json
+{"meshes": [...],
+ "marks": {"crew_moves.glb": {"Walk": [{"at": 0.22, "name": "step", "sound": "effect.step"},
+                                       {"at": 0.68, "name": "step", "sound": "effect.step"}]},
+           "airlock.glb": {"Open": [{"at": 1, "name": "open"}]}}}
+```
+
+- A mark's `sound`, a name of `cues.json`, is heard as the clip comes to it while the body is shown. It needs no script.
+- A script waits for a mark with `s.wait_mark`, or has a function called at each with `s.on_mark`.
+- A mark is come to on a tick of the scene, the first at which the clip is at it or past it, so it is the same in
+  every playing, however fast the pictures come. One at the clip's start is come to on the tick after the clip begins.
+- A clip that loops comes to its marks on every round, and one that plays backwards comes to them from the other side. A
+  clip so fast that it passes a mark several times in a tick comes to it once.
+- A clip that another takes the place of comes to no more marks, though it is still seen while the two blend.
+
+```lua
+lock:animate("Open")
+s.wait_mark(lock, "open")
+s.on_mark(function(body, mark)
+  if body == crew and mark == "step" then
+    s.burst{ effect = "dust", body = crew }
+  end
+end)
+```
+
+#### Held by a part of a model
+
+`held` in the set file, or `part` in `b:follow`, puts a body in the hand of another: it goes and turns with the named part,
+whatever clips and turns move it, with its lamps and its particles. `offset` is how far from the part's origin its
+middle is, in units of the scene along the part's own axes; `turn` is how it is turned there. Both are zero if left
+out. How a part's axes lie depends on who made the model: try the turns in starspeed-studio until the thing lies right.
+
+- What is held may hold or lead others itself, and may play clips.
+- It is a picture only, as a clip is. For the rest of the scene (the ends of moves, `b:where()`, what a shot aims at)
+  a held body is at the middle of the one that holds it.
+- It is let go by the next motion it is given. From the middle of its holder: give it a place first
+  (`b:place{at = ...}`), where it is to lie.
+- When the body that holds it goes, it stays where that one was.
 
 ### Movements and timelines
 

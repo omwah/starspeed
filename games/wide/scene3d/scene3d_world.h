@@ -126,7 +126,14 @@ public:
                const vec64& arriving, std::int64_t ticks, bool nose, std::int64_t now);
     /// How fast the body goes by its motion (fine units a second).
     vec64 going(int slot, std::int64_t now) const;
-    void follow(int slot, int leader, const vec64& offset, std::int64_t now);
+    /// (With a `part`, the leader's model holds it by that part: see scene3d_hold.h.)
+    void follow(int slot, int leader, const vec64& offset, std::int64_t now, std::string part = {},
+                const std::array<angle, 3>& held = {});
+    /// How the body follows another (null: it follows none), whether it has a turn of its own, and
+    /// whether any body is held by a part.
+    const place_track* following(int slot) const;
+    bool turning(int slot) const;
+    bool any_held() const;
     void turn(int slot, const std::array<angle, 3>& to, std::int64_t ticks, ease how,
               std::int64_t now);
     void spin(int slot, const std::array<std::int64_t, 3>& degrees_a_second, std::int64_t now);
@@ -139,6 +146,11 @@ public:
     // ---- how its model stands (for the picture alone) ------------------------------------------
     /// The body's model plays a clip (one with no name: it stands as its file leaves it).
     void animate(int slot, clip_track clip);
+    /// The clips its model is still coming from, the oldest first.
+    const std::vector<clip_track>& fading(int slot) const;
+    /// The marks the body's clip has come to since this was last asked, up to `now` (none at the
+    /// tick it was begun at: those of that moment come at the next).
+    std::vector<const supply::clip_mark*> reach_marks(int slot, std::int64_t now);
     /// Turns or slides a named part of its model, from where the last turn or slide of it has come
     /// to: to `to` in `ticks`, or on at `degrees_a_second`.
     void turn_part(int slot, const std::string& part, const std::array<angle, 3>& to,
@@ -248,6 +260,7 @@ private:
         place_track place;
         turn_track turn;
         clip_track clip;
+        std::vector<clip_track> fading; ///< what the clip is being come to from
         std::vector<part_track> parts; ///< of its model, each once
         vec64 at;               ///< where it is (fine units, 64 bits: the track's own)
         std::array<angle, 3> angles{}; ///< heading, pitch, roll as last set

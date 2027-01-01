@@ -1,0 +1,8 @@
+{
+  "cues": {
+    "effect.outpost.step": {"priority": 1, "volume": 0.5, "sources": [{"recording": "audio/step.ogg"}]},
+    "effect.outpost.knock": {"priority": 1, "volume": 0.35, "sources": [{"recording": "audio/knock.ogg"}]},
+    "effect.outpost.latch": {"priority": 2, "volume": 0.5, "sources": [{"recording": "audio/latch.ogg"}]},
+    "effect.outpost.door": {"priority": 2, "volume": 0.6, "sources": [{"recording": "audio/door.ogg"}]}
+  }
+}

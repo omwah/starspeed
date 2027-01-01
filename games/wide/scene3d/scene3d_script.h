@@ -45,6 +45,12 @@ public:
     /// Runs the story at the director's tick, from where it waits (from its start, the first
     /// time), until it waits again or ends. What it does takes effect at this tick.
     virtual state resume(director& d) = 0;
+    /// Tells the script's handler (`s.on_mark`) of the marks the bodies' clips have come to in this
+    /// tick, before the story goes on. False where it failed (`error` says why): the scene ends.
+    virtual bool marked(director& d) {
+        (void)d;
+        return true;
+    }
     /// The player skipped the scene: the story is dropped and the script's `on_skip` runs, once.
     virtual void skipped(director& d) = 0;
     /// The story ended by itself (or by `s.done`): the script's `on_end` runs, once.

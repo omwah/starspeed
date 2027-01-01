@@ -9,6 +9,7 @@
 #include "games/common/space3d/view.h"
 #include "games/common/ui/colour_places.h"
 #include "games/wide/combat/wide_math.h"
+#include "games/wide/scene3d/scene3d_hold.h"
 #include "games/wide/scene3d/scene3d_poses.h"
 #include "games/wide/screens/cinematic_camera.h"
 #include "games/wide/screens/dust_between.h"
@@ -939,15 +940,24 @@ ui::screen_action screen::update(ui::screen_context& ctx) {
         script.ended(scene);
         return finish(ctx, false);
     }
+    // (An error ends the scene, and runs nothing of the script's: the mod stays on.)
+    const auto failed = [&] {
+        failure_ = script.error();
+        if (failure_.empty())
+            failure_ = core::tr("scene3d_screen.script_failed");
+        return finish(ctx, false);
+    };
+    scene.reach_marks();
+    if (!scene.reached().empty() && !script.marked(scene))
+        return failed();
+    if (scene.finished()) {
+        script.ended(scene);
+        return finish(ctx, false);
+    }
     if (scene.due()) {
         const auto ran = script.resume(scene);
-        if (ran == scene_script::state::failed) {
-            // (An error ends the scene, and runs nothing of the script's: the mod stays on.)
-            failure_ = script.error();
-            if (failure_.empty())
-                failure_ = core::tr("scene3d_screen.script_failed");
-            return finish(ctx, false);
-        }
+        if (ran == scene_script::state::failed)
+            return failed();
         if (ran == scene_script::state::finished || scene.finished()) {
             script.ended(scene);
             return finish(ctx, false);
@@ -958,6 +968,8 @@ ui::screen_action screen::update(ui::screen_context& ctx) {
     if (!scene.setup().particles.empty()) {
         if (!emitters_)
             emitters_.emplace(scene);
+        // (What gives them off may be in a hand.)
+        const held_in_place held(scene, static_cast<double>(scene.tick()));
         emitters_->note(scene, scene.tick());
     }
     // The cockpits' blinking colours move on each tick, their glow and the sight each frame; the
@@ -1664,6 +1676,9 @@ void screen::draw(ui::screen_context& ctx) {
     // (A video's frame between two ticks: the bodies and the camera part of the way, until the
     // picture is made.)
     const between::picture part(between_on_ ? &between_ : nullptr, scene, ctx.sub_tick);
+    // (What is held, where the pose of this moment has it.)
+    shown_at_ = shown_at(ctx.sub_tick);
+    const held_in_place held(scene, shown_at_);
     const auto& eye_now = part.seen().eye;
     const int fov_now = part.seen().fov;
     // The colours: the bodies' over those it found, the toolkit's kept (240 to 255), the sky's; in
@@ -1716,7 +1731,6 @@ void screen::draw(ui::screen_context& ctx) {
     };
     view.sunlit = [this](const screens::seen_wide& item) { return sun_reaching(item); };
     view.lamps = [this](const screens::seen_wide& item) { return lamp_levels_of(item.index); };
-    shown_at_ = shown_at(ctx.sub_tick);
     view.pose = [this](const screens::seen_wide& item) {
         return pose_of(assets_.scene->bodies(), item.index, shown_at_);
     };

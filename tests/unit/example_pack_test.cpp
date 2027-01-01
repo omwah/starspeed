@@ -999,6 +999,66 @@ TEST(example_outpost_pack, the_walk_plays_its_scene_to_its_end) {
     EXPECT_NE(said.find(" made, 0 not made"), std::string::npos) << said;
 }
 
+TEST(example_outpost_pack, the_same_marks_come_at_the_same_ticks_in_every_playing) {
+    std::string first, second;
+    EXPECT_EQ(launch(outpost, "--scene3d outpost --log --ticks 400", first), 0) << first;
+    EXPECT_EQ(launch(outpost, "--scene3d outpost --log --ticks 400", second), 0) << second;
+    EXPECT_EQ(first, second);
+    EXPECT_NE(first.find("mark crew Walk step"), std::string::npos) << first;
+    EXPECT_NE(first.find("mark airlock Open open"), std::string::npos) << first;
+}
+
+TEST(example_outpost_pack, a_script_waits_for_marks_is_called_at_them_and_has_a_part_hold_a_body) {
+    const fs::path pack = starspeed::test_files::temp_root() / "outpost_marks";
+    fs::remove_all(pack);
+    fs::copy(outpost, pack, fs::copy_options::recursive);
+    std::ofstream(pack / "scripts/outpost.lua", std::ios::binary | std::ios::trunc) << R"lua(
+local ss = starspeed
+ss.scene3d("outpost", {}, function(s)
+  local crew, airlock, hammer = s.body("crew"), s.body("airlock"), s.body("hammer")
+  local function told(what, call)
+    local fine, why = pcall(call)
+    assert(not fine, what .. " was not refused")
+    ss.log(what .. ": " .. tostring(why))
+  end
+  assert(crew == s.body("crew") and crew ~= airlock)
+  told("no mark", function() s.wait_mark(airlock, "ajar") end)
+  told("no marks", function() s.wait_mark(s.body("crate")) end)
+  told("no part", function() hammer:follow{ of = crew, part = "tail" } end)
+  told("turn alone", function() hammer:follow{ of = crew, turn = { 0, 90, 0 } } end)
+  told("blend", function() crew:animate("Walk", { blend = -1 }) end)
+  hammer:follow{ of = crew, part = "item_r", turn = { 0, 75, 0 }, offset = { 0, 0.5, 0 } }
+  s.spawn{ id = "spare", model = "ships:hammer", held = { by = "crew", part = "head" } }
+  local heard = 0
+  s.on_mark(function(body, mark, clip)
+    if body == airlock then
+      heard = heard + 1
+      ss.log("heard " .. clip .. " " .. mark .. " " .. s.tick())
+      assert(not pcall(s.wait, 1))
+    end
+  end)
+  airlock:animate("Open")
+  ss.log("first " .. s.wait_mark(airlock))
+  ss.log("open " .. s.wait_mark(airlock, "open") .. " " .. s.tick() .. " heard " .. heard)
+  s.on_mark(nil)
+  ss.log("none " .. tostring(s.wait_mark(airlock, "open")))
+  hammer:place{ at = { 0, 0, 30 } }
+  s.wait(1)
+  ss.log("let go " .. hammer:where()[3])
+  s.on_mark(function() error("a fault of the handler") end)
+  airlock:animate("Open", { blend = 5 })
+  s.wait(200)
+end)
+)lua";
+    std::string said;
+    launch(pack, "--scene3d outpost --log --ticks 400", said);
+    for (const char* words :
+         {"no mark: ", "'ajar'", "no marks: ", "no part: ", "'tail'",
+          "turn alone: ", "blend: ", "heard Open shut 1", "first shut", "heard Open slide",
+          "open open 70 heard 3", "none nil", "let go 30", "a fault of the handler"})
+        EXPECT_NE(said.find(words), std::string::npos) << words << "\n" << said;
+}
+
 TEST(example_outpost_pack, a_scene_plays_clips_by_their_length_and_is_told_what_a_model_has_not) {
     const fs::path pack = starspeed::test_files::temp_root() / "outpost_calls";
     fs::remove_all(pack);

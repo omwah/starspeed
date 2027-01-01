@@ -14,6 +14,7 @@
 #include "games/wide/scene3d/scene3d_camera.h"
 #include "games/wide/scene3d/scene3d_director.h"
 #include "games/wide/scene3d/scene3d_emitters.h"
+#include "games/wide/scene3d/scene3d_hold.h"
 #include "games/wide/scene3d/scene3d_poses.h"
 #include "games/wide/scene3d/scene3d_screen.h"
 #include "games/wide/scene3d/scene3d_set.h"
@@ -761,10 +762,13 @@ struct gate_scene {
         s.models = any_model();
         s.moves = [](std::string_view, std::string_view) {
             const auto file = starspeed::test::gate_maker().file();
+            auto moves = *starspeed::games::supply::read_model_moves(file, 10);
+            // (The door's stop below, where it is half way up, and its stop above.)
+            moves.clips[0].marks = {
+                {0, "down"}, {1'000'000, "half", "effect.half"}, {2'000'000, "up"}};
             return starspeed::core::result<
                 std::shared_ptr<const starspeed::games::supply::model_moves>>(
-                std::make_shared<const starspeed::games::supply::model_moves>(
-                    *starspeed::games::supply::read_model_moves(file, 10)));
+                std::make_shared<const starspeed::games::supply::model_moves>(std::move(moves)));
         };
         starspeed::games::supply::particle_effect puff;
         puff.colours = {{200, 200, 200}};
@@ -884,6 +888,142 @@ TEST(scene3d_poses, lamps_and_emitters_go_with_their_part_and_others_stay) {
     ASSERT_FALSE(seen.empty());
     for (const auto& p : seen)
         EXPECT_GE(p.at[1], 39) << "it leaves from where the door has gone to";
+}
+
+TEST(scene3d_poses, a_blend_goes_from_what_was_seen_and_another_upon_it_does_not_jump) {
+    gate_scene f;
+    ASSERT_TRUE(f.d.animate(f.slot, clip_order{.clip = "open"}));
+    f.run(3 * f.d.bodies().ticks_per_second());
+    const auto now = [&] { return static_cast<double>(f.d.tick()); };
+    EXPECT_NEAR(f.door_up(now()), 40, 0.01);
+    ASSERT_TRUE(f.d.animate(f.slot, clip_order{.clip = {}, .blend = 20}));
+    EXPECT_NEAR(f.door_up(now()), 40, 0.01) << "not a step at its start";
+    EXPECT_NEAR(f.door_up(now() + 10), 20, 0.01) << "half way at half time";
+    f.run(10);
+    // Broken in upon: from where it is, never farther in a tick than the blends' steepest.
+    ASSERT_TRUE(f.d.animate(f.slot, clip_order{.clip = "swing", .loop = true, .blend = 20}));
+    double was = f.door_up(now());
+    EXPECT_NEAR(was, 20, 0.01);
+    for (int t = 0; t < 30; ++t) {
+        f.run(1);
+        const double is = f.door_up(now());
+        EXPECT_LT(std::abs(is - was), 4) << t;
+        was = is;
+    }
+    EXPECT_NEAR(was, 0, 0.01);
+    EXPECT_TRUE(f.d.bodies().fading(f.slot).empty()) << "nothing is kept of what is gone";
+}
+
+TEST(scene3d_poses, a_mark_is_come_to_once_on_its_tick_whichever_way_the_clip_goes) {
+    const auto told = [](const clip_order& order, int ticks) {
+        gate_scene f;
+        EXPECT_TRUE(f.d.animate(f.slot, order));
+        std::string out;
+        for (int t = 0; t < ticks; ++t) {
+            f.d.reach_marks();
+            for (const auto& one : f.d.reached())
+                out += one.mark + "@" + std::to_string(f.d.tick()) + " ";
+            f.run(1);
+        }
+        return out;
+    };
+    const int rate = gate_scene().d.bodies().ticks_per_second();
+    const auto at = [](const char* mark, int tick) {
+        return std::string(mark) + "@" + std::to_string(tick) + " ";
+    };
+    EXPECT_EQ(told({.clip = "open"}, 5 * rate),
+              at("down", 1) + at("half", rate) + at("up", 2 * rate));
+    EXPECT_EQ(told({.clip = "open", .speed = -100}, 5 * rate),
+              at("up", 1) + at("half", rate) + at("down", 2 * rate));
+    EXPECT_EQ(told({.clip = "open", .start = rate}, 5 * rate), at("half", 1) + at("up", rate));
+    // A loop comes to them on each round; its end and its start are one moment.
+    const auto round = told({.clip = "open", .loop = true}, 4 * rate + 2);
+    EXPECT_TRUE(round.contains(at("half", rate)) && round.contains(at("half", 3 * rate))) << round;
+    EXPECT_TRUE(round.contains(at("up", 2 * rate)) && round.contains(at("up", 4 * rate))) << round;
+    EXPECT_EQ(std::ranges::count(round, 'w'), 3) << round; // ("down": begun, and after two rounds)
+    // So fast that a tick is many rounds: each once in every tick.
+    const auto fast = told({.clip = "open", .loop = true, .speed = 100000}, 11);
+    EXPECT_EQ(std::ranges::count(fast, '@'), 30) << fast;
+}
+
+TEST(scene3d_poses, a_script_waits_for_a_mark_and_no_longer_than_it_can_come) {
+    gate_scene f;
+    const int rate = f.d.bodies().ticks_per_second();
+    const auto ticks_of = [&](const char* mark) {
+        f.d.wait_mark(f.slot, mark);
+        int ticks = 0;
+        for (; ticks < 10 * rate; ++ticks) {
+            f.d.reach_marks();
+            if (f.d.due())
+                break;
+            f.run(1);
+        }
+        return ticks;
+    };
+    ASSERT_TRUE(f.d.animate(f.slot, clip_order{.clip = "open"}));
+    EXPECT_EQ(ticks_of("half"), rate);
+    EXPECT_EQ(f.d.take_resumed().text, "half");
+    EXPECT_LE(ticks_of("half"), rate + 1) << "the clip ends and comes to it no more";
+    EXPECT_EQ(f.d.take_resumed().text, "");
+}
+
+TEST(scene3d_poses, a_held_body_goes_with_the_part_for_the_picture_alone) {
+    gate_scene f;
+    auto& w = f.d.bodies();
+    auto lamp = body("lamp");
+    const int slot = *w.add(lamp, any_model(), 0);
+    const auto bad = f.d.hold(slot, {.by = "gate", .part = "window"});
+    ASSERT_FALSE(bad);
+    EXPECT_NE(bad.error().message.find("'door'"), std::string::npos) << bad.error().message;
+    EXPECT_FALSE(f.d.hold(slot, {.by = "nobody", .part = "door"}));
+    EXPECT_FALSE(f.d.hold(slot, {.by = "lamp", .part = "door"}));
+    ASSERT_TRUE(f.d.hold(slot, {.by = "gate", .part = "door", .offset = {0, 0, 5 * 256}}));
+    // (What follows what is held goes along.)
+    const int flame = *w.add(body("flame"), any_model(), 0);
+    w.follow(flame, slot, fine_place({0, 0, 3}), 0);
+    ASSERT_TRUE(f.d.animate(f.slot, clip_order{.clip = "open"}));
+    f.run(1);
+    const auto& placed = w.fight().world_ref().bodies;
+    const auto up = [&](int of) {
+        return static_cast<double>(placed[static_cast<std::size_t>(of)].at.z -
+                                   placed[static_cast<std::size_t>(f.slot)].at.z) /
+               256;
+    };
+    const auto before = placed;
+    const double rate = w.ticks_per_second();
+    double first = 0, flame_first = 0;
+    {
+        const held_in_place held(f.d, 0);
+        first = up(slot), flame_first = up(flame);
+    }
+    {
+        const held_in_place held(f.d, rate);
+        EXPECT_NEAR(up(slot) - first, 20, 0.05) << "as far as the door has gone";
+        EXPECT_NEAR(up(flame) - flame_first, 20, 0.05);
+    }
+    for (std::size_t i = 0; i < before.size(); ++i) {
+        EXPECT_EQ(placed[i].at.z, before[i].at.z) << i;
+        EXPECT_EQ(placed[i].facing, before[i].facing) << i;
+    }
+    EXPECT_EQ(up(slot), 0) << "for the scene it is at the middle of what holds it";
+}
+
+TEST(scene3d_set, reads_what_holds_a_body) {
+    const auto read = [](const std::string& held) {
+        return read_set(R"({"format": 1, "bodies": [{"id": "a", "model": "s:m", "held": )" + held +
+                            R"(}, {"id": "b", "model": "s:m"}]})",
+                        "s.json");
+    };
+    const auto set =
+        read(R"({"by": "b", "part": "hand", "offset": [0, 1.5, 0], "turn": [0, 90, 0]})");
+    ASSERT_TRUE(set) << set.error().message;
+    EXPECT_EQ(set->bodies[0].held, (hold_order{"b", "hand", {0, 384, 0}, {0, 90, 0}}));
+    for (const char* bad :
+         {R"("b")", R"({"by": "b"})", R"({"part": "hand"})", R"({"by": "a", "part": "hand"})",
+          R"({"by": "c", "part": "hand"})", R"({"by": "b", "part": "hand", "turn": [1, 2]})",
+          R"({"by": "b", "part": "hand", "offset": [1e300, 0, 0]})",
+          R"({"by": "b", "part": "hand", "at": [0, 0, 0]})"})
+        EXPECT_FALSE(read(bad)) << bad;
 }
 
 TEST(scene3d_set, reads_the_clip_a_body_plays) {

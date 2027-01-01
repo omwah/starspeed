@@ -199,6 +199,7 @@ public:
             check_mesh_lists();
             check_glass_format();
             check_cues();
+            check_mark_sounds();
             check_front_end();
             check_save_dialog();
             check_layout_names();
@@ -1436,6 +1437,7 @@ private:
                     add_error(path, list.error());
                 continue;
             }
+            check_shared_clips(path, *list);
             for (const auto& entry : list->entries) {
                 std::vector<std::string> files{entry.file};
                 for (const auto& level : entry.levels)
@@ -1458,6 +1460,65 @@ private:
             }
         }
     }
+    /// The clips the models of a list share and the marks of its clips: the files are there and
+    /// made for the models' skeletons, and each mark is a moment of a clip, with a sound the game
+    /// has.
+    void check_shared_clips(const std::string& path, const games::supply::mesh_list& list) {
+        const auto pointer = [this](const std::string& file) {
+            return lfs_.contains(vfs::normalise_path("models/" + file));
+        };
+        std::set<std::string> told, used;
+        for (const auto& entry : list.entries) {
+            used.insert(entry.file);
+            used.insert(entry.clips.begin(), entry.clips.end());
+            if (!entry.clips.empty())
+                need_animation_format(core::tr("check.mesh_with_clips", {path, entry.name}));
+            if ((entry.clips.empty() && list.marks.empty()) || pointer(entry.file) ||
+                std::ranges::any_of(entry.clips, pointer))
+                continue;
+            const auto moves =
+                games::supply::moves_of_mesh(list, entry, [this](const std::string& file) {
+                    return files_.read("models/" + file);
+                });
+            if (!moves)
+                continue; // (told of with its file)
+            for (const auto& why : moves->left_out)
+                if (told.insert(why).second)
+                    add(path, "'" + entry.name + "'", why);
+            for (const auto& [file, parts] : moves->lacking) {
+                std::string names;
+                for (const auto& part : parts)
+                    names += (names.empty() ? "'" : ", '") + part + "'";
+                add_warning(path, "'" + entry.name + "'",
+                            core::tr("check.clips_move_parts_model_lacks", {file, names}));
+            }
+        }
+        if (!list.marks.empty())
+            need_animation_format(core::tr("check.list_with_marks", {path}));
+        for (const auto& [file, clips] : list.marks) {
+            if (!used.contains(file))
+                add(path, "marks", core::tr("check.marks_of_no_model", {file}));
+            for (const auto& [clip, marks] : clips)
+                for (const auto& mark : marks)
+                    if (!mark.sound.empty())
+                        mark_sounds_.push_back(
+                            {path, "marks: '" + file + "': '" + clip + "'", mark.sound});
+        }
+    }
+    /// The sounds of marks, each judged once `cues.json` has been read.
+    struct mark_sound {
+        std::string file, place, sound;
+    };
+    std::vector<mark_sound> mark_sounds_;
+    void check_mark_sounds() {
+        for (const auto& one : mark_sounds_)
+            if (!cues_ || !cues_->find(one.sound))
+                add(one.file, one.place,
+                    core::tr("check.sound_not_cue",
+                             {one.sound,
+                              (cues_ ? "cues.json" : core::tr("check.pack_has_no_usable_cues"))}));
+    }
+
     void check_model(const std::string& file, const formats::gltf_model& model) {
         for (const auto& why : games::present::pictures_of(model).refused)
             add_warning(file, "(model)", why);
@@ -5129,6 +5190,13 @@ private:
                 need_animation_format(core::tr("check.body_that_animates", {file, b.id}));
                 check_moves(file, at + ".animate", b.set + ":" + b.entry, b.animate.clip, true);
             }
+            if (b.held) {
+                need_animation_format(core::tr("check.body_that_is_held", {file, b.id}));
+                for (const auto& by : set.bodies)
+                    if (by.id == b.held->by)
+                        check_moves(file, at + ".held", by.set + ":" + by.entry, b.held->part,
+                                    false);
+            }
             // (The game plays a body of any owner: one that is no species is of no one's side.)
             if (b.owner != "player" && b.owner != "none" && !species_known(b.owner))
                 add_warning(file, at, core::tr("check.owner_which_not_player_none", {b.owner}));
@@ -5311,13 +5379,16 @@ private:
         static const std::regex animates(R"(\bkind\s*=\s*["']animate["'])");
         static const std::regex body_key(R"(\bbody\s*=\s*["']([^"']*)["'])");
         static const std::regex clip_key(R"(\bclip\s*=\s*["']([^"']*)["'])");
+        static const std::regex holds(R"(\bkind\s*=\s*["']hold["'])");
+        static const std::regex by_key(R"(\bby\s*=\s*["']([^"']*)["'])");
+        static const std::regex part_key(R"(\bpart\s*=\s*["']([^"']*)["'])");
         static const std::regex call(
             R"(\bbody\(\s*["']([^"']*)["']\s*\)\s*:\s*(animate|turn_part|slide_part)\s*\(\s*["']([^"']*)["'])");
         static const std::regex any_call(
-            R"(:\s*(animate|turn_part|slide_part)\s*\(|\.\s*(wait_clip|wait_part)\s*\()");
+            R"(:\s*(animate|turn_part|slide_part)\s*\(|\.\s*(wait_clip|wait_part|wait_mark|on_mark)\s*\(|:\s*follow\s*\{[^{}]*\bpart\s*=)");
         // (A script may have a method of such a name of its own, which is none of the scene's.)
         static const std::regex own_method(
-            R"(\bfunction\s+[\w.]+[.:](animate|turn_part|slide_part|wait_clip|wait_part)\b|\b(animate|turn_part|slide_part|wait_clip|wait_part)\s*=\s*function\b)");
+            R"(\bfunction\s+[\w.]+[.:](animate|turn_part|slide_part|wait_clip|wait_part|wait_mark|on_mark)\b|\b(animate|turn_part|slide_part|wait_clip|wait_part|wait_mark|on_mark)\s*=\s*function\b)");
         for (const auto& name : names_) {
             if (!name.ends_with(".lua") || lfs_.contains(vfs::normalise_path(name)))
                 continue;
@@ -5349,10 +5420,24 @@ private:
             // (A table with none inside it, found by its brackets: a pattern for all of one would
             // go a call deeper for each letter of a long table.)
             for (auto at = text.find('{'); at != std::string::npos; at = text.find('{', at + 1)) {
-                const auto end = text.find_first_of("{}", at + 1);
-                if (end == std::string::npos || text[end] != '}')
+                // (What holds a body may have its place in a list of numbers, which holds no name.)
+                auto end = text.find_first_of("{}", at + 1);
+                while (end != std::string::npos && text[end] == '{') {
+                    const auto close = text.find_first_not_of("0123456789.,- \t\r\n", end + 1);
+                    end = close == std::string::npos || text[close] != '}'
+                              ? std::string::npos
+                              : text.find_first_of("{}", close + 1);
+                }
+                if (end == std::string::npos)
                     continue;
                 const std::string one = text.substr(at, end + 1 - at);
+                if (std::regex_search(one, holds)) {
+                    need_animation_format(core::tr("check.script_that_animates", {name}));
+                    std::smatch by, part;
+                    if (std::regex_search(one, by, by_key) &&
+                        std::regex_search(one, part, part_key))
+                        judge(by[1].str(), part[1].str(), false);
+                }
                 if (!std::regex_search(one, animates))
                     continue;
                 need_animation_format(core::tr("check.script_that_animates", {name}));

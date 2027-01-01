@@ -88,6 +88,44 @@ core::result<void> read_levels(const json& in, std::vector<mesh_level_entry>& ou
     return {};
 }
 
+/// Reads `marks` into `out`.
+core::result<void> read_marks(const json& in, mesh_list& out, const std::string& where) {
+    const auto wrong = [&](const std::string& here) {
+        return std::unexpected(bad(where, core::tr("mesh_content.marks_must_be", {here})));
+    };
+    if (!in.is_object())
+        return wrong("marks");
+    for (const auto& [file, clips] : in.items()) {
+        if (!plain_file(file, ".glb") || !clips.is_object())
+            return wrong("marks: '" + file + "'");
+        for (const auto& [clip, marks] : clips.items()) {
+            const std::string here = "marks: '" + file + "': '" + clip + "'";
+            if (!marks.is_array())
+                return wrong(here);
+            auto& to = out.marks[file][clip];
+            for (const auto& mark : marks) {
+                if (!mark.is_object() || !mark.contains("at") || !mark.at("at").is_number() ||
+                    !mark.contains("name") || !mark.at("name").is_string() ||
+                    mark.at("name").get<std::string>().empty() ||
+                    (mark.contains("sound") && (!mark.at("sound").is_string() ||
+                                                mark.at("sound").get<std::string>().empty())))
+                    return wrong(here);
+                for (const auto& [key, value] : mark.items())
+                    if (key != "at" && key != "name" && key != "sound")
+                        return wrong(here);
+                const double at = mark.at("at").get<double>();
+                // (A day: past any clip, and what is worked out from it stays a whole number.)
+                if (!(at >= 0) || at > 86400)
+                    return wrong(here);
+                to.push_back({std::llround(at * 1e6), mark.at("name").get<std::string>(),
+                              mark.value("sound", std::string())});
+            }
+            std::ranges::stable_sort(to, {}, &clip_mark::at);
+        }
+    }
+    return {};
+}
+
 } // namespace
 
 core::result<mesh_list> read_mesh_list_json(std::string_view text, const std::string& where) {
@@ -101,6 +139,9 @@ core::result<mesh_list> read_mesh_list_json(std::string_view text, const std::st
     for (const auto& [key, value] : in.items())
         if (key == "lamp_glow") {
             if (auto read = read_lamp_glow(value, out.lamp_glow, where); !read)
+                return std::unexpected(read.error());
+        } else if (key == "marks") {
+            if (auto read = read_marks(value, out, where); !read)
                 return std::unexpected(read.error());
         } else if (key != "meshes")
             return std::unexpected(
@@ -117,7 +158,7 @@ core::result<mesh_list> read_mesh_list_json(std::string_view text, const std::st
         for (const auto& [key, value] : entry.items())
             if (key != "name" && key != "file" && key != "scale" && key != "radius" &&
                 key != "decal_gap" && key != "closed" && key != "smooth" && key != "ball" &&
-                key != "ball_night" && key != "levels")
+                key != "ball_night" && key != "levels" && key != "clips")
                 return std::unexpected(
                     bad(where, core::tr("mesh_content.not_key_mesh", {here, key})));
         mesh_entry made;
@@ -184,6 +225,15 @@ core::result<mesh_list> read_mesh_list_json(std::string_view text, const std::st
         if (entry.contains("levels"))
             if (auto read = read_levels(entry.at("levels"), made.levels, where, here); !read)
                 return std::unexpected(read.error());
+        if (entry.contains("clips")) {
+            const auto& files = entry.at("clips");
+            if (!files.is_array() || files.empty() ||
+                !std::ranges::all_of(files, [](const json& f) {
+                    return f.is_string() && plain_file(f.get<std::string>(), ".glb");
+                }))
+                return std::unexpected(bad(where, core::tr("mesh_content.clips_must_be", {here})));
+            made.clips = files.get<std::vector<std::string>>();
+        }
         out.entries.push_back(std::move(made));
     }
     return out;
@@ -220,6 +270,106 @@ core::result<model_moves> read_model_moves(std::span<const std::uint8_t> file, f
     for (const auto& node : out.motion->nodes)
         if (!node.name.empty() && parts.insert(node.name).second)
             out.parts.push_back(node.name);
+    return out;
+}
+
+namespace {
+
+/// Gives the clips of `out` that were read from `file` (empty: the model's own, which is `named`)
+/// their marks. (One that an earlier clip of its name went before is not there to have any.)
+void give_marks(const mesh_list& list, const std::string& file, const std::string& named,
+                const formats::model_motion& held, model_moves& out) {
+    const auto of_file = list.marks.find(named);
+    if (of_file == list.marks.end())
+        return;
+    for (const auto& [name, marks] : of_file->second) {
+        const auto* const clip = held.clip(name);
+        if (!clip) {
+            out.left_out.push_back(core::tr("mesh_content.mark_of_no_clip", {named, name}));
+            continue;
+        }
+        const auto length = static_cast<std::int64_t>(std::llround(clip->seconds * 1e6));
+        const auto one = std::ranges::find_if(out.clips, [&](const model_moves::clip& c) {
+            return c.name == name && c.file == file;
+        });
+        for (const auto& mark : marks)
+            if (mark.at > length)
+                out.left_out.push_back(
+                    core::tr("mesh_content.mark_past_end",
+                             {named, name, mark.name, std::to_string(clip->seconds)}));
+            else if (one != out.clips.end())
+                one->marks.push_back(mark);
+    }
+}
+
+} // namespace
+
+std::shared_ptr<const formats::model_motion>
+with_shared_clips(std::shared_ptr<const formats::model_motion> own, const mesh_list& list,
+                  const mesh_entry& entry, const model_file_reader& read, model_moves& out) {
+    if (!own || entry.clips.empty())
+        return own;
+    auto made = std::make_shared<formats::model_motion>(*own);
+    for (const auto& file : entry.clips) {
+        const auto refused = [&](const std::string& why) {
+            out.left_out.push_back(
+                core::tr("mesh_content.shared_clips_refused", {file, entry.name, why}));
+        };
+        const auto bytes = read(file);
+        if (!bytes) {
+            refused(bytes.error().message);
+            continue;
+        }
+        auto held = formats::decode_gltf_motion(*bytes);
+        if (!held) {
+            refused(held.error().message);
+            continue;
+        }
+        if (!held->motion) {
+            refused(held->motion_fault);
+            continue;
+        }
+        if (held->motion->clips.empty()) {
+            refused(core::tr("mesh_content.shared_file_no_clips"));
+            continue;
+        }
+        auto fitted = formats::clips_for(*own, *held->motion);
+        if (!fitted) {
+            refused(fitted.error().message);
+            continue;
+        }
+        if (!fitted->lacking.empty())
+            out.lacking.emplace_back(file, std::move(fitted->lacking));
+        for (auto& clip : fitted->clips)
+            if (!made->clip(clip.name)) {
+                out.clips.push_back({clip.name,
+                                     static_cast<std::int64_t>(std::llround(clip.seconds * 1e6)),
+                                     {},
+                                     file});
+                made->clips.push_back(std::move(clip));
+            }
+        give_marks(list, file, file, *held->motion, out);
+    }
+    return made;
+}
+
+core::result<model_moves> moves_of_mesh(const mesh_list& list, const mesh_entry& entry,
+                                        const model_file_reader& read) {
+    const auto failed = [&entry](const core::error& e) {
+        return core::fail(e.code, "models/" + entry.file + ": " + e.message);
+    };
+    const auto bytes = read(entry.file);
+    if (!bytes)
+        return failed(bytes.error());
+    auto out = read_model_moves(*bytes, entry.scale);
+    if (!out)
+        return failed(out.error());
+    if (!out->motion)
+        return out;
+    give_marks(list, "", entry.file, *out->motion, *out);
+    if (entry.clips.empty())
+        return out;
+    out->motion = with_shared_clips(out->motion, list, entry, read, *out);
     return out;
 }
 

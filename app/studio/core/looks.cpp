@@ -92,17 +92,17 @@ core::result<games::supply::model_moves> moves_of_model(const project& pack,
     const auto* const mesh = games::supply::mesh_called(*list, model.substr(colon + 1));
     if (!mesh)
         return games::supply::model_moves{};
-    const auto path_of_file = "models/" + mesh->file;
-    const auto file = pack.read(path_of_file);
-    if (!file)
-        return std::unexpected(file.error());
-    if (!*file)
-        return core::fail(core::errc::not_found, tr("looks.no_model_file", {path, path_of_file}));
-    const std::vector<std::uint8_t> bytes((*file)->begin(), (*file)->end());
-    auto moves = games::supply::read_model_moves(bytes, mesh->scale);
-    if (!moves)
-        return core::fail(moves.error().code, path_of_file + ": " + moves.error().message);
-    return moves;
+    return games::supply::moves_of_mesh(
+        *list, *mesh, [&](const std::string& name) -> core::result<core::byte_vector> {
+            const auto path_of_file = "models/" + name;
+            const auto file = pack.read(path_of_file);
+            if (!file)
+                return std::unexpected(file.error());
+            if (!*file)
+                return core::fail(core::errc::not_found,
+                                  tr("looks.no_model_file", {path, path_of_file}));
+            return core::byte_vector((*file)->begin(), (*file)->end());
+        });
 }
 
 int format_of(const project& pack) {

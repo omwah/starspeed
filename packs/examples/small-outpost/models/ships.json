@@ -1,12 +1,28 @@
 {
  "meshes": [
-  {"name": "astronaut", "file": "astronaut.glb", "scale": 24, "radius": 54},
+  {"name": "astronaut", "file": "astronaut.glb", "clips": ["crew_moves.glb"], "scale": 24, "radius": 54},
+  {"name": "marine", "file": "marine.glb", "clips": ["crew_moves.glb"], "scale": 24, "radius": 54},
+  {"name": "hammer", "file": "hammer.glb", "scale": 70, "radius": 11},
   {"name": "repair_bot", "file": "repair_bot.glb", "scale": 24, "radius": 48},
   {"name": "airlock", "file": "base_airlock.glb", "scale": 24, "radius": 120},
   {"name": "turret", "file": "base_turret_gun.glb", "scale": 24, "radius": 150},
   {"name": "pad", "file": "base_landing_pad.glb", "scale": 24, "radius": 345},
   {"name": "light", "file": "base_light.glb", "scale": 24, "radius": 142},
-  {"name": "crate", "file": "cargo_crate.glb", "scale": 24, "radius": 62}
+  {"name": "crate", "file": "cargo_crate.glb", "scale": 24, "radius": 62},
+  {"name": "chest", "file": "cargo_crate.glb", "scale": 6, "radius": 16}
  ],
+ "marks": {
+  "crew_moves.glb": {
+   "Walk": [{"at": 0.22, "name": "step", "sound": "effect.outpost.step"},
+            {"at": 0.68, "name": "step", "sound": "effect.outpost.step"}],
+   "Work": [{"at": 0.2, "name": "hit", "sound": "effect.outpost.knock"}, {"at": 0.3, "name": "raise"},
+            {"at": 1.0, "name": "hit", "sound": "effect.outpost.knock"}, {"at": 1.1, "name": "raise"}]
+  },
+  "base_airlock.glb": {
+   "Open": [{"at": 0, "name": "shut", "sound": "effect.outpost.latch"},
+            {"at": 0.25, "name": "slide", "sound": "effect.outpost.door"},
+            {"at": 1, "name": "open", "sound": "effect.outpost.latch"}]
+  }
+ },
  "lamp_glow": {"strength": 50, "reach": 60, "most": 10, "each": "lamp"}
 }

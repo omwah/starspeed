@@ -115,6 +115,10 @@ public:
     carried_parts(const formats::model_motion& motion, float scale, const model_pose& pose);
     /// Of the part called `name` (none: the model has no such part, or the file folds it flat).
     std::optional<part_carry> of(std::string_view name) const;
+    /// What takes a model that hangs on the part `name` (its file's space laid on the part's own)
+    /// to where it is then, both right, ahead and up: a turn alone, whatever the part is stretched
+    /// by, and the part's own place (none: no such part).
+    std::optional<part_carry> hung_on(std::string_view name) const;
 
 private:
     const formats::model_motion& motion_;

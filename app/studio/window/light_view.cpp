@@ -164,20 +164,41 @@ std::vector<std::string> app::emitters_of_body(const std::string& body) const {
     return pieces_of_body(body, "emitters");
 }
 
-std::vector<std::string> app::clips_of_body(const std::string& body) const {
+const app::moved_names* app::moves_of_body(const std::string& body) const {
     std::string model;
     if (set_.is_object())
         for (const auto& one : set_.value("bodies", json::array()))
             if (one.value("id", std::string()) == body)
                 model = one.value("model", std::string());
     if (model.empty())
-        return {};
-    const auto [at, fresh] = model_clips_.try_emplace(model);
+        return nullptr;
+    const auto [at, fresh] = model_moves_.try_emplace(model);
     if (fresh)
-        if (const auto moves = moves_of_model(on_.pack, model))
+        if (const auto moves = moves_of_model(on_.pack, model)) {
             for (const auto& clip : moves->clips)
-                at->second.push_back(clip.name);
-    return at->second;
+                at->second.clips.push_back(clip.name);
+            at->second.parts = moves->parts;
+        }
+    return &at->second;
+}
+
+std::vector<std::string> app::clips_of_body(const std::string& body) const {
+    const auto* const moves = moves_of_body(body);
+    return moves ? moves->clips : std::vector<std::string>{};
+}
+
+std::vector<std::string> app::parts_of_body(const std::string& body) const {
+    const auto* const moves = moves_of_body(body);
+    return moves ? moves->parts : std::vector<std::string>{};
+}
+
+std::vector<std::string> app::holders_of(const std::string& body) const {
+    std::vector<std::string> out;
+    for (const auto& one : set_.value("bodies", json::array()))
+        if (const auto id = one.value("id", std::string());
+            id != body && !parts_of_body(id).empty())
+            out.push_back(id);
+    return out;
 }
 
 std::vector<std::string> app::pieces_of_body(const std::string& body, const char* list) const {

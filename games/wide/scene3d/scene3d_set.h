@@ -115,6 +115,18 @@ struct system_record {
 /// What a body of a scene is, as a fight would have it: a ship, a craft, a missile or a shot.
 enum class body_kind { ship, craft, missile, shot };
 
+/// A body held by a named part of another's model (`held` of a body, `b:follow` with a `part`).
+struct hold_order {
+    std::string by;   ///< the other body
+    std::string part; ///< of its model
+    /// Where the body's middle is from the part's own place (right, ahead, up; fine units) and how
+    /// the body is turned there (heading, pitch, roll; whole degrees), in the axes a model has
+    /// whose file's space lies on the part's own.
+    std::array<std::int64_t, 3> offset{};
+    std::array<int, 3> turn{};
+    friend bool operator==(const hold_order&, const hold_order&) = default;
+};
+
 /// A clip of its model for a body to play (`animate` of a body, `b:animate`).
 struct clip_order {
     std::string clip; ///< (empty: none, the model stands as its file leaves it)
@@ -123,6 +135,8 @@ struct clip_order {
     /// Where in the clip it begins, in ticks at its own speed (none: at its start, or backwards at
     /// its end).
     std::optional<std::int64_t> start{};
+    /// How many ticks the model takes to come to it from how it stood (0: it is there at once).
+    std::int64_t blend = 0;
     friend bool operator==(const clip_order&, const clip_order&) = default;
     /// The fastest it may go either way.
     static constexpr int most_speed = 100000;
@@ -149,6 +163,7 @@ struct body_record {
     /// whole units (none: the cockpit layout's eye for the player's ship, its centre for others).
     std::optional<std::array<std::int64_t, 3>> eye;
     clip_order animate; ///< the clip its model plays from the scene's start
+    std::optional<hold_order> held; ///< what holds it from the scene's start
     friend bool operator==(const body_record&, const body_record&) = default;
 };
 

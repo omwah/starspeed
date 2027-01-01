@@ -104,7 +104,8 @@ starspeed-studio my-pack timeline.drop scene=fly_by name=model:ships:tug at=6
 - `resource.show` tells a resource's files, what names it (`used_by`) and what it names (`uses`). It reads the pack's
   data files and the words between quotes in its scripts. A name that a script puts together as it runs is not found, so
   an empty `used_by` is a strong hint and no proof that a thing can be taken away.
-- Of a model, `resource.show` also tells its `clips`, each with its length in seconds, and the names of its `parts`
+- Of a model, `resource.show` also tells its `clips`, each with its length in seconds, the file it is from
+  where the model shares it with others, and its marks, and the names of its `parts`
   (see [models that move](scenes-3d.md#models-that-move)).
 - `resource.preview` draws a picture into `out`, no more than `size` pixels (256) wide or tall. The game draws a model, a
   star system, a room, a conversation, an encounter, and a scene or a movement at `tick`. `yaw` and `down` turn a model or
@@ -982,7 +983,8 @@ The kinds of clip, each with `at` (its beat) and what follows:
 | `glow` | `body`, `level`, `beats` (to go to it over a time) |
 | `light` | `body`, `light` (one of its model's lights), `level` (0 to 100), `fade_in`, `beats`, `fade_out`: goes to the level over `fade_in`; with `beats` it goes back to what it was, over `fade_out`, by the clip's end, and without it stays |
 | `particles` | `body`, `emitter` (one of its model's emitters), `level` (0 to 100), `beats`: gives off so much from then on, 0 being none; with `beats` it goes to the level over that time |
-| `animate` | `body`, `clip` (one of its model's [clips](scenes-3d.md#models-that-move)), `loop`, `speed` (per cent, below 0 backwards), `beats`: the model plays the clip; with `beats` it stands at rest again at the clip's end, unless it plays another by then. It needs `format = 13` in `game.toml` |
+| `animate` | `body`, `clip` (one of its model's [clips](scenes-3d.md#models-that-move)), `loop`, `speed` (per cent, below 0 backwards), `beats`, `blend`: the model plays the clip; with `beats` it stands at rest again at the clip's end, unless it plays another by then. Over `blend` beats it goes to the clip from how it stood, and so back to rest. It needs `format = 13` in `game.toml` |
+| `hold` | `body`, `by` (another body), `part` (a part of that one's model), `offset`, `turn`: from then on the part [holds the body](scenes-3d.md#held-by-a-part-of-a-model), until a movement takes it or another part holds it. It needs `format = 13` in `game.toml` |
 | `drive` | `level`, `beats`, `ease`, `along` |
 | `blow` | `body`, `weapon`, `result`, `from`, `damage` |
 | `blast` | `body` |
@@ -1177,7 +1179,7 @@ Encounter, where the pictures need the room, it is a tab beside the Inspector.
 - A click shows a thing in the Inspector: its picture, its files and what uses it. A model turns (drag it, and use the
   wheel to come nearer), a sprite, a scene and a movement play, and a sound or a tune is heard. **Back**, or a click in
   another panel, brings back what the Inspector had.
-- Below a model are its clips, if it has any: choose one and it plays, round and round. **Parts** lists the names of its
+- Below a model are its clips, if it has any: choose one and it plays, round and round, and its marks are listed with their sounds. **Parts** lists the names of its
   parts, as a lamp, an emitter and a script call them. **Play a clip of its model**, in the menu of a body's row on the
   playlist of a timeline scene, puts a clip there.
 - A double click opens it where it is edited: a scene in Scene, a conversation in Talk, a room in Room, an encounter in

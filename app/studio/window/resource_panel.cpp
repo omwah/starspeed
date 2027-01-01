@@ -1056,6 +1056,21 @@ void resource_panel::clips_of_model(const resource& one) {
             ImGui::SameLine();
             if (ImGui::Button(tr(running_ ? "assets.pause" : "assets.play").c_str()))
                 running_ = !running_;
+            // (Where the clip is from, and its named moments with what is heard at them.)
+            for (const auto& clip : clips) {
+                if (clip.value("clip", std::string()) != look_.clip)
+                    continue;
+                if (clip.contains("from"))
+                    dim(tr("assets.shared_clip", {clip["from"].get<std::string>()}));
+                for (const auto& mark : clip.value("marks", json::array())) {
+                    const auto at = seconds(
+                        static_cast<std::int64_t>(mark.value("at", 0.0) * ticks_a_second), 2);
+                    const auto name = mark.value("name", std::string());
+                    dim(mark.contains("sound")
+                            ? tr("assets.mark_heard", {at, name, mark["sound"].get<std::string>()})
+                            : tr("assets.mark", {at, name}));
+                }
+            }
         }
     }
     if (!parts.empty() && ImGui::TreeNode(tr("assets.parts").c_str())) {

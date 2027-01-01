@@ -19,10 +19,20 @@ LEDGER = "ASSETS.toml"
 ALLOWED = ["CC0-1.0", "Bitstream-Vera"]
 
 ARMADA = "Pocket Hearth, Space Armada Sampler (https://pocket-heart.itch.io/space-armada-sampler)"
+SURVIVAL = "Kenney, Survival Kit (https://kenney.nl/assets/survival-kit)"
+IMPACT = "Kenney, Impact Sounds (https://kenney.nl/assets/impact-sounds)"
+SCI_FI = "Kenney, Sci-Fi Sounds (https://kenney.nl/assets/sci-fi-sounds)"
 # (path, generator, command, inputs, licence, comment), tried in order; `*` stands for anything.
 FONTS = ("packs/examples/small-flight/tools/fonts.py", "python3 packs/examples/small-flight/tools/fonts.py", [])
 RULES = [
     ("tools/space-armada/*", ARMADA, None, [], "CC0-1.0", "as its maker released it"),
+    ("tools/survival-kit/*", SURVIVAL, None, [], "CC0-1.0", "as its maker released it"),
+    ("audio/step.ogg", IMPACT, None, [], "CC0-1.0", "footstep_concrete_000.ogg, as its maker released it"),
+    ("audio/knock.ogg", IMPACT, None, [], "CC0-1.0", "impactMetal_light_000.ogg, as its maker released it"),
+    ("audio/latch.ogg", IMPACT, None, [], "CC0-1.0", "impactMetal_medium_000.ogg, as its maker released it"),
+    ("audio/door.ogg", SCI_FI, None, [], "CC0-1.0", "doorOpen_000.ogg, as its maker released it"),
+    ("audio/LICENSE-impact-sounds.txt", IMPACT, None, [], "CC0-1.0", None),
+    ("audio/LICENSE-sci-fi-sounds.txt", SCI_FI, None, [], "CC0-1.0", None),
     ("pictures/title.png", "starspeed", "starspeed --data packs/examples/small-outpost --scene3d outpost "
      "--video title.png --shot-tick 200", [], "CC0-1.0", "the scene itself, made smaller"),
     ("fonts/LICENSE-DejaVu.txt", "hand-written", None, [], "Bitstream-Vera", None),
@@ -54,7 +64,10 @@ def shipped():
 
 def entry(path):
     if path.startswith("models/") and path.endswith(".glb"):
-        return "tools/models.py", "python3 tools/models.py", ["tools/space-armada/" + path[7:]], "CC0-1.0", None
+        made_from = {"models/hammer.glb": ["tools/survival-kit/tool-hammer.glb", "tools/survival-kit/colormap.png"],
+                     "models/crew_moves.glb": ["tools/space-armada/astronaut.glb"]}
+        return ("tools/models.py", "python3 tools/models.py",
+                made_from.get(path, ["tools/space-armada/" + path[7:]]), "CC0-1.0", None)
     for pattern, generator, command, inputs, licence, comment in RULES:
         if match(pattern, path):
             return generator, command, inputs, licence, comment
@@ -64,8 +77,8 @@ def entry(path):
 def text():
     lines = ["# Every file of this pack, with what made it (\"hand-written\" for what no script made), its SHA-256 and its",
              "# licence. Written by tools/ledger.py; read by `starspeed-pack check packs/examples/small-outpost --provenance",
-             "# packs/examples/small-outpost/ASSETS.toml`. The models are Pocket Hearth's, CC0 1.0; the font atlases are drawn",
-             "# from the DejaVu typefaces.",
+             "# packs/examples/small-outpost/ASSETS.toml`. The models are Pocket Hearth's, but for Kenney's hammer, and",
+             "# the sounds are Kenney's, all CC0 1.0; the font atlases are drawn from the DejaVu typefaces.",
              "", "[ledger]", "version = 1", "allowed = %s" % json.dumps(ALLOWED), ""]
     for path in shipped():
         generator, command, inputs, licence, comment = entry(path)

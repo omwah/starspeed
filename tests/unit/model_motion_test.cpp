@@ -454,3 +454,88 @@ TEST(model_motion, a_stretched_parts_normals_stay_square_to_its_faces_and_one_lo
     EXPECT_NEAR(m[0], -half, 1e-5);
     EXPECT_NEAR(m[1], half, 1e-5);
 }
+
+TEST(model_motion, a_clip_is_laid_over_the_ones_before_it_by_its_share) {
+    const auto read = formats::decode_gltf(test::gate_maker().file());
+    ASSERT_TRUE(read && read->motion);
+    const auto& motion = *read->motion;
+    const auto door = static_cast<std::size_t>(motion.node("door"));
+    const auto* const open = motion.clip("open");
+    const auto at = [&](std::vector<formats::clip_moment> moments) {
+        return formats::places_at(motion, moments)[door];
+    };
+    EXPECT_NEAR(at({{open, 2, 1}, {open, 0, 0.25}}).origin()[1], 5, 1e-6);
+    EXPECT_NEAR(at({{open, 2, 1}, {open, 0, 1}}).origin()[1], 2, 1e-6);
+    // (Each over all before it, and the model as its file leaves it is one of them.)
+    EXPECT_NEAR(at({{open, 2, 1}, {open, 0, 0.5}, {nullptr, 0, 0.5}}).origin()[1], 3, 1e-6);
+    // Half way through two turns it is still a turn: nothing of the door shrinks.
+    const auto half = at({{motion.clip("swing"), 0, 1}, {motion.clip("swing"), 1, 0.5}});
+    EXPECT_NEAR(formats::determinant(half), 1, 1e-6);
+}
+
+namespace {
+
+/// The gate with a clip "shake" that moves its post as well as the door that hangs on it.
+test::glb_maker shaken_gate() {
+    auto maker = test::gate_maker();
+    const int times = maker.floats({0, 1}, 1), post = maker.floats({0, 0, 0, 3, 0, 0}, 3),
+              door = maker.floats({1, 2, 0, 1, 3, 0}, 3);
+    maker.json["animations"].push_back(
+        {{"name", "shake"},
+         {"samplers", {{{"input", times}, {"output", post}}, {{"input", times}, {"output", door}}}},
+         {"channels",
+          {{{"sampler", 0}, {"target", {{"node", 1}, {"path", "translation"}}}},
+           {{"sampler", 1}, {"target", {{"node", 2}, {"path", "translation"}}}}}}});
+    return maker;
+}
+
+formats::model_motion motion_of(const test::glb_maker& maker) {
+    const auto read = formats::decode_gltf(maker.file());
+    EXPECT_TRUE(read && read->motion);
+    return read && read->motion ? *read->motion : formats::model_motion{};
+}
+
+} // namespace
+
+TEST(model_motion, clips_made_for_the_same_skeleton_move_another_model_by_its_own_measure) {
+    const auto from = motion_of(shaken_gate());
+    auto taller = shaken_gate();
+    taller.json.erase("animations");
+    taller.json["nodes"][2]["translation"] = {2, 4, 0};
+    // (Its parts in another order: they go by their names.)
+    taller.json["nodes"].push_back({{"name", "flag"}});
+    const auto to = motion_of(taller);
+    const auto fitted = formats::clips_for(to, from);
+    ASSERT_TRUE(fitted) << fitted.error().message;
+    EXPECT_TRUE(fitted->lacking.empty());
+    ASSERT_EQ(fitted->clips.size(), 3u);
+    const auto door = static_cast<std::size_t>(to.node("door"));
+    EXPECT_NEAR(formats::places_at(to, &fitted->clips[0], 0)[door].origin()[1], 4, 1e-5);
+    EXPECT_NEAR(formats::places_at(to, &fitted->clips[0], 2)[door].origin()[1], 12, 1e-5)
+        << "twice as far for a door that hangs twice as high";
+}
+
+TEST(model_motion, clips_made_for_another_skeleton_are_refused_with_what_does_not_fit) {
+    const auto from = motion_of(shaken_gate());
+    const auto refused = [&](const test::glb_maker& maker, const char* part) {
+        const auto fitted = formats::clips_for(motion_of(maker), from);
+        ASSERT_FALSE(fitted) << part;
+        EXPECT_NE(fitted.error().message.find(part), std::string::npos) << fitted.error().message;
+    };
+    auto lacks = shaken_gate();
+    lacks.json["nodes"][1]["name"] = "pillar";
+    refused(lacks, "'post'");
+    auto apart = shaken_gate();
+    apart.json["nodes"][0]["children"] = {1, 2};
+    apart.json["nodes"][1].erase("children");
+    refused(apart, "'door'");
+    auto other_way = shaken_gate();
+    other_way.json["nodes"][2]["translation"] = {1, -2, 0};
+    refused(other_way, "'door'");
+    // A limb's end may be missing.
+    auto no_door = shaken_gate();
+    no_door.json["nodes"][2]["name"] = "hatch";
+    const auto fitted = formats::clips_for(motion_of(no_door), from);
+    ASSERT_TRUE(fitted) << fitted.error().message;
+    EXPECT_EQ(fitted->lacking, std::vector<std::string>{"door"});
+}

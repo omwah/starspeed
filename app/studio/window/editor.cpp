@@ -59,7 +59,8 @@ std::string row_of(const json& clip) {
     if (kind == "move")
         return "body:" + clip.value("body", std::string());
     if (kind == "glow" || kind == "light" || kind == "particles" || kind == "blow" ||
-        kind == "animate" || kind == "blast" || (kind == "values" && clip.contains("body")))
+        kind == "animate" || kind == "hold" || kind == "blast" ||
+        (kind == "values" && clip.contains("body")))
         return "fx:" + clip.value("body", std::string());
     if (kind == "values")
         return "values:" + clip.value("cockpit", std::string());
@@ -543,6 +544,18 @@ void app::add_menu(const std::string& row, double beat) {
                     add({{"kind", "animate"}, {"body", body}, {"clip", id}, {"beats", beats}});
             ImGui::EndMenu();
         }
+        // (Held by a part of another body whose model has any.)
+        if (const auto holders = holders_of(body);
+            !holders.empty() && ImGui::BeginMenu(tr("add.hold").c_str())) {
+            for (const auto& by : holders)
+                if (ImGui::BeginMenu(by.c_str())) {
+                    for (const auto& part : parts_of_body(by))
+                        if (ImGui::MenuItem(part.c_str()))
+                            add({{"kind", "hold"}, {"body", body}, {"by", by}, {"part", part}});
+                    ImGui::EndMenu();
+                }
+            ImGui::EndMenu();
+        }
         if (ImGui::MenuItem(tr("add.blow").c_str()))
             add({{"kind", "blow"}, {"body", body}});
         if (ImGui::MenuItem(tr("add.blast").c_str()))
@@ -872,7 +885,9 @@ void app::timeline_playlist() {
             label = kind == "light"       ? clip.value("light", std::string())
                     : kind == "particles" ? clip.value("emitter", std::string())
                     : kind == "animate"   ? clip.value("clip", std::string())
-                                          : tr("label." + kind);
+                    : kind == "hold"
+                        ? clip.value("by", std::string()) + ": " + clip.value("part", std::string())
+                        : tr("label." + kind);
             if (clip.contains("level"))
                 label += " " + clip["level"].dump();
         }
@@ -1524,6 +1539,48 @@ void app::other_clip_fields(const json& clip, json& values) const {
         if (ImGui::Checkbox(tr("clip.loop").c_str(), &loop))
             values["loop"] = loop ? json(true) : json();
         whole("speed", "clip.speed", 100);
+        json blend = clip.value("blend", 0.0);
+        if (beats_field(tr("clip.blend").c_str(), blend))
+            values["blend"] = blend.get<double>() > 0 ? blend : json();
+    } else if (kind == "hold") {
+        // Who holds the body, by which part, and where and how it is there.
+        const std::string body = clip.value("body", std::string());
+        std::vector<std::pair<std::string, std::string>> holders, parts;
+        for (const auto& id : holders_of(body))
+            holders.emplace_back(id, id);
+        std::string by = clip.value("by", std::string());
+        for (const auto& name : parts_of_body(by))
+            parts.emplace_back(name, name);
+        std::string part = clip.value("part", std::string());
+        if (choice_field(tr("clip.held_by").c_str(), by, holders)) {
+            values["by"] = by;
+            const auto there = parts_of_body(by);
+            if (std::ranges::find(there, part) == there.end())
+                values["part"] = there.front();
+        }
+        if (choice_field(tr("clip.part").c_str(), part, parts))
+            values["part"] = part;
+        const auto three = [&](const char* key, const char* label, float pace, int most) {
+            json value = clip.value(key, json::array({0, 0, 0}));
+            const bool changed = held_field(tr(label).c_str(), value, [&](json& v) {
+                float now[3] = {v[0].get<float>(), v[1].get<float>(), v[2].get<float>()};
+                const auto edge = static_cast<float>(most);
+                if (!ImGui::DragFloat3("##v", now, pace, -edge, edge, pace < 1 ? "%.2f" : "%.0f",
+                                       ImGuiSliderFlags_AlwaysClamp))
+                    return false;
+                for (std::size_t k = 0; k < 3; ++k) {
+                    // (A whole number is written as one.)
+                    const double read = std::round(static_cast<double>(now[k]) * 100) / 100;
+                    v[k] = read == std::round(read) ? json(static_cast<std::int64_t>(read))
+                                                    : json(read);
+                }
+                return true;
+            });
+            if (changed)
+                values[key] = value == json::array({0, 0, 0}) ? json() : value;
+        };
+        three("turn", "clip.held_turn", 1.0f, 360);
+        three("offset", "clip.held_offset", 0.25f, 100000);
     } else if (kind == "light" || kind == "particles") {
         // A lamp or an emitter of a body, and how strongly it is to run.
         const bool lamp = kind == "light";

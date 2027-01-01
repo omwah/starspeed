@@ -110,13 +110,26 @@ result show(studio_session& on, const std::string&, const json& args) {
         if (const auto moves = moves_of_model(on.pack, one->name); !moves) {
             out["says"] = json::array({moves.error().message});
         } else {
-            for (const auto& clip : moves->clips)
-                out["clips"].push_back(
-                    {{"clip", clip.name},
-                     {"seconds", std::round(static_cast<double>(clip.microseconds) / 1e4) / 100}});
+            for (const auto& clip : moves->clips) {
+                json entry{
+                    {"clip", clip.name},
+                    {"seconds", std::round(static_cast<double>(clip.microseconds) / 1e4) / 100}};
+                // (One it shares with other models, by the file it is in, and its named moments.)
+                if (!clip.file.empty())
+                    entry["from"] = "models/" + clip.file;
+                for (const auto& mark : clip.marks) {
+                    json one{{"at", static_cast<double>(mark.at) / 1e6}, {"name", mark.name}};
+                    if (!mark.sound.empty())
+                        one["sound"] = mark.sound;
+                    entry["marks"].push_back(std::move(one));
+                }
+                out["clips"].push_back(std::move(entry));
+            }
             out["parts"] = moves->parts;
             if (!moves->fault.empty())
                 out["says"] = json::array({moves->fault});
+            for (const auto& why : moves->left_out)
+                out["says"].push_back(why);
         }
     }
     const auto uses = uses_of(on.pack, list);

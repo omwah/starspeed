@@ -65,12 +65,13 @@ struct sound_order {
 
 /// What the script waits for.
 struct wait {
-    enum class kind { none, ticks, body, key, choice, clip, part };
+    enum class kind { none, ticks, body, key, choice, clip, part, mark };
     kind what = kind::none;
     /// ticks: the tick it is resumed at; key: the tick it is resumed at with no key (-1: none)
     std::int64_t until = 0;
-    int body = -1;      ///< body, clip, part: the slot whose motions, clip or part it waits on
-    std::string part{}; ///< part: its name
+    /// body, clip, part, mark: the slot whose motions, clip, part or marks it waits on
+    int body = -1;
+    std::string part{}; ///< part, mark: its name (empty: any mark)
 };
 
 /// Words said in a box (`s.say`).
@@ -108,11 +109,18 @@ struct answer_taken {
 };
 
 /// What a script's wait gives back as it goes on (a key wait: whether a key came; a choice: the
-/// answer's number).
+/// answer's number; a mark: its name, empty where the body's clip ended without one).
 struct resumed_with {
-    enum class kind { nothing, flag, number };
+    enum class kind { nothing, flag, number, text };
     kind what = kind::nothing;
     std::int64_t value = 0;
+    std::string text{};
+};
+
+/// A mark of a clip that a body came to in this tick.
+struct mark_reached {
+    int slot = -1;
+    std::string body, clip, mark;
 };
 
 /// A blast asked for (`s.blast`, or a shot's end).
@@ -367,6 +375,14 @@ public:
     core::result<void> animate(int slot, const clip_order& order);
     /// An error with words where the model of the body in `slot` has no part `part`.
     core::result<void> has_part(int slot, const std::string& part) const;
+    /// Has a part of another body's model hold the body: an error with words where there is no such
+    /// body or part.
+    core::result<void> hold(int slot, const hold_order& order);
+    /// Finds the marks the bodies' clips have come to since the tick before, and plays the sounds
+    /// they have (of a body that is shown). Once a tick, before the script goes on.
+    void reach_marks();
+    /// The marks come to in this tick, by the order of the bodies.
+    const std::vector<mark_reached>& reached() const { return reached_; }
     /// The emitters the model of the body in `slot` carries (null: none).
     const std::vector<supply::model_emitter>* emitters_of(int slot) const;
     /// How strongly a body's emitter `id` runs, 0 to 100: until it is set, 100, or 0 for one that
@@ -498,6 +514,9 @@ public:
     void wait_ticks(std::int64_t ticks);
     void wait_body(int slot);
     void wait_clip(int slot);
+    /// Waits until the body's clip comes to its mark `mark` (empty: to any), or can come to none:
+    /// the clip is at its end, or the body gone.
+    void wait_mark(int slot, std::string mark);
     void wait_part(int slot, std::string part);
     /// Whether what the script waits for has come at this tick.
     bool due() const;
@@ -623,6 +642,9 @@ private:
     std::string key_box_; ///< the box whose words go as the key wait ends
     std::vector<answer_taken> answers_;
     resumed_with resumed_;
+    std::vector<mark_reached> reached_;
+    /// The one the script waits for, of those come to in this tick (null: it is not among them).
+    const mark_reached* awaited_mark() const;
     core::msc_lcg rng_;
     bool log_ = false;
     std::vector<std::string> log_lines_;

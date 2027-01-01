@@ -137,7 +137,20 @@
             "clip": {"description": "The clip's name in the model.", "type": "string", "minLength": 1},
             "loop": {"description": "true: it comes round for ever (default: it plays once and stays at its end).", "type": "boolean"},
             "speed": {"description": "Per cent of its own speed (default 100); below 0 it plays backwards.", "type": "integer", "minimum": -100000, "maximum": 100000, "not": {"const": 0}},
-            "start": {"description": "Where in the clip it begins, in ticks at its own speed.", "type": "integer", "minimum": 0}
+            "start": {"description": "Where in the clip it begins, in ticks at its own speed.", "type": "integer", "minimum": 0},
+            "blend": {"description": "How many ticks it takes to go over to the clip from how the model stands at rest (default 0: at once).", "type": "integer", "minimum": 0}
+          }
+        },
+        "held": {
+          "description": "The part of another body's model that holds it from the scene's start: it goes and turns with the part. Pack format 13 brought it.",
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["by", "part"],
+          "properties": {
+            "by": {"description": "The id of the other body, one of the set's.", "type": "string", "minLength": 1},
+            "part": {"description": "The part's name in the other body's model.", "type": "string", "minLength": 1},
+            "offset": {"description": "How far its middle is from the part's origin, in units along the part's axes: right, ahead, up (default: 0, 0, 0).", "type": "array", "minItems": 3, "maxItems": 3, "items": {"type": "number"}},
+            "turn": {"description": "How it is turned there, in whole degrees: heading, pitch, roll (default: 0, 0, 0).", "type": "array", "minItems": 3, "maxItems": 3, "items": {"type": "number", "minimum": -360, "maximum": 360}}
           }
         }
       }

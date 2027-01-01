@@ -57,8 +57,15 @@ std::vector<affine> places_of(const formats::model_motion& motion,
                               const model_pose& pose) {
     if (!clips)
         clips = &motion;
-    return formats::places_at(motion, pose.clip.empty() ? nullptr : clips->clip(pose.clip),
-                              pose.seconds, changes_of(motion, scale, pose), clips);
+    const auto clip = [clips](const std::string& name) {
+        return name.empty() ? nullptr : clips->clip(name);
+    };
+    std::vector<formats::clip_moment> moments;
+    moments.reserve(pose.from.size() + 1);
+    for (const auto& one : pose.from)
+        moments.push_back({clip(one.clip), one.seconds, one.share});
+    moments.push_back({clip(pose.clip), pose.seconds, pose.share});
+    return formats::places_at(motion, moments, changes_of(motion, scale, pose), clips);
 }
 
 /// Where a holder takes the points it has, in single precision, and how it turns their normals.
@@ -436,6 +443,38 @@ carried_parts::carried_parts(const formats::model_motion& motion, float scale,
                              const model_pose& pose)
     : motion_(motion), scale_(static_cast<double>(scale)), rest_(formats::rest_places(motion)),
       now_(places_of(motion, nullptr, scale_, pose)) {}
+
+std::optional<part_carry> carried_parts::hung_on(std::string_view name) const {
+    const int node = motion_.node(name);
+    if (node < 0 || !(scale_ > 0))
+        return std::nullopt;
+    const auto whole = to_ahead(scale_) * now_[static_cast<std::size_t>(node)] * from_ahead(1);
+    // (The ways its ahead and its right go, squared: a part may be stretched, or folded flat.)
+    using way = std::array<double, 3>;
+    const auto made_one = [](way v) -> std::optional<way> {
+        const double length = std::hypot(v[0], v[1], v[2]);
+        if (!(length > 0) || !std::isfinite(length))
+            return std::nullopt;
+        return way{v[0] / length, v[1] / length, v[2] / length};
+    };
+    const auto& m = whole.m;
+    const auto ahead = made_one({m[3], m[4], m[5]});
+    part_carry out;
+    for (std::size_t c = 0; c < 3; ++c)
+        out.move[c] = std::isfinite(m[9 + c]) ? std::clamp(m[9 + c], -1e12, 1e12) : 0;
+    if (!ahead)
+        return out;
+    const auto& a = *ahead;
+    const double along = m[0] * a[0] + m[1] * a[1] + m[2] * a[2];
+    const auto right = made_one({m[0] - along * a[0], m[1] - along * a[1], m[2] - along * a[2]});
+    if (!right)
+        return out;
+    const auto& r = *right;
+    const way up{r[1] * a[2] - r[2] * a[1], r[2] * a[0] - r[0] * a[2], r[0] * a[1] - r[1] * a[0]};
+    for (std::size_t c = 0; c < 3; ++c)
+        out.turn[c] = {r[c], a[c], up[c]};
+    return out;
+}
 
 std::optional<part_carry> carried_parts::of(std::string_view name) const {
     const int node = motion_.node(name);

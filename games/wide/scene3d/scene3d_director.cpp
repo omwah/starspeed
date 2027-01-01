@@ -73,6 +73,12 @@ core::result<void> director::take_set(const set_record& set) {
             }
         }
     }
+    // (What is held, when all that may hold it are there.)
+    for (const auto& b : set.bodies)
+        if (b.held)
+            if (const auto held = hold(world_.slot_of(b.id), *b.held); !held)
+                return core::fail(core::errc::invalid,
+                                  core::tr("scene3d_director.body", {b.id, held.error().message}));
     for (const auto& c : set.cameras)
         if (auto made = add_camera(c); !made)
             return std::unexpected(made.error());
@@ -721,17 +727,24 @@ std::string not_of_model(const supply::model_moves& moves, const std::string& mo
         return core::tr(clip ? "scene3d_director.model_has_no_clips"
                              : "scene3d_director.model_has_no_parts",
                         {model, name});
+    // (Where a file of shared clips was refused, the clip may be one of its.)
+    std::string left_out;
+    if (clip)
+        for (const auto& why : moves.left_out)
+            left_out += " " + why;
     std::string known;
     for (const auto& one : has)
         known += (known.empty() ? "'" : ", '") + one + "'";
     return core::tr(clip ? "scene3d_director.model_has_no_clip"
                          : "scene3d_director.model_has_no_part",
-                    {model, name, known});
+                    {model, name, known}) +
+           (left_out.empty() ? std::string() : "." + left_out);
 }
 
 core::result<void> director::animate(int slot, const clip_order& order) {
     clip_track t;
     t.begun = tick_;
+    t.blend = order.blend;
     if (!order.clip.empty()) {
         const auto moves = moves_of(slot);
         if (!moves)
@@ -742,6 +755,8 @@ core::result<void> director::animate(int slot, const clip_order& order) {
                               not_of_model(**moves, world_.model_of(slot), order.clip, true));
         t.clip = order.clip;
         t.loop = order.loop, t.speed = order.speed;
+        if (!clip->marks.empty())
+            t.marks = {*moves, &clip->marks};
         t.length = clip->microseconds;
         t.from = order.start       ? std::min(*order.start * 1000000 / world_.ticks_per_second(),
                                               clip->microseconds)
@@ -749,6 +764,19 @@ core::result<void> director::animate(int slot, const clip_order& order) {
                                    : 0;
     }
     world_.animate(slot, std::move(t));
+    return {};
+}
+
+core::result<void> director::hold(int slot, const hold_order& order) {
+    const int by = world_.slot_of(order.by);
+    if (by < 0 || by == slot)
+        return core::fail(core::errc::not_found,
+                          core::tr("scene3d_director.held_by_no_body", {order.by}));
+    if (auto known = has_part(by, order.part); !known)
+        return known;
+    world_.follow(slot, by, {order.offset[0], order.offset[1], order.offset[2]}, tick_, order.part,
+                  {angle_of_degrees(order.turn[0]), angle_of_degrees(order.turn[1]),
+                   angle_of_degrees(order.turn[2])});
     return {};
 }
 
@@ -949,6 +977,10 @@ void director::time_out() {
 
 resumed_with director::take_resumed() {
     time_out();
+    if (wait_.what == wait::kind::mark) {
+        const auto* const mark = awaited_mark();
+        return {resumed_with::kind::text, 0, mark ? mark->mark : std::string()};
+    }
     return std::exchange(resumed_, {});
 }
 
@@ -962,6 +994,29 @@ void director::wait_body(int slot) {
 
 void director::wait_clip(int slot) {
     wait_ = {wait::kind::clip, 0, slot};
+}
+
+void director::wait_mark(int slot, std::string mark) {
+    wait_ = {wait::kind::mark, 0, slot, std::move(mark)};
+}
+
+const mark_reached* director::awaited_mark() const {
+    for (const auto& one : reached_)
+        if (one.slot == wait_.body && (wait_.part.empty() || wait_.part == one.mark))
+            return &one;
+    return nullptr;
+}
+
+void director::reach_marks() {
+    reached_.clear();
+    for (int slot = 0; slot < world_.slots(); ++slot)
+        for (const auto* const mark : world_.reach_marks(slot, tick_)) {
+            const auto& clip = world_.clip_of(slot).clip;
+            note("mark " + world_.id_of(slot) + " " + clip + " " + mark->name);
+            if (world_.shown(slot))
+                effect_sound(mark->sound, "mark");
+            reached_.push_back({slot, world_.id_of(slot), clip, mark->name});
+        }
 }
 
 void director::wait_part(int slot, std::string part) {
@@ -980,6 +1035,8 @@ bool director::due() const {
         return world_.clip_done(wait_.body, tick_);
     case wait::kind::part:
         return world_.part_done(wait_.body, wait_.part, tick_);
+    case wait::kind::mark:
+        return awaited_mark() || world_.clip_done(wait_.body, tick_);
     case wait::kind::key:
         return wait_.until >= 0 && tick_ >= wait_.until;
     case wait::kind::choice:

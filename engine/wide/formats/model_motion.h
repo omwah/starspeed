@@ -1,6 +1,8 @@
 #pragma once
 // What moves in a 3D model: its tree of parts (glTF's nodes), its skins and its clips, and the
-// place of each part at a moment of a clip.
+// place of each part at a moment of a clip, or of several mixed.
+
+#include "core/error.h"
 
 #include <array>
 #include <cstddef>
@@ -92,6 +94,22 @@ struct part_change {
     std::array<double, 3> slide{0, 0, 0};
 };
 
+/// The clips of one model made another's.
+struct shared_clips {
+    std::vector<motion_clip> clips;
+    /// The parts the clips move that the other model has not, each the end of a limb (a finger, the
+    /// place of a tool): nothing is moved for them.
+    std::vector<std::string> lacking;
+};
+
+/// The clips of `from` for `to`, a model with the same skeleton: each moves the parts of `to` that
+/// have the names of the ones it moves in `from`. A part keeps the length `to` gives it: how far a
+/// clip moves it from where it rests is taken over at that measure. Refused, with words that say
+/// what does not fit, where `to` has no part of the name of one that others hang on, where a part
+/// hangs on another one, and where one stands off the part it hangs on in quite another direction
+/// (the bones are then not laid the same way round).
+core::result<shared_clips> clips_for(const model_motion& to, const model_motion& from);
+
 /// Where each part is (its own space to the model's), with the model as its file leaves it.
 std::vector<affine> rest_places(const model_motion& model);
 
@@ -100,6 +118,19 @@ std::vector<affine> rest_places(const model_motion& model);
 /// the part of this model that has the name of the one it moves there, and those with none here are
 /// left out. A moment before the clip's first time, or past its last, is that time's.
 std::vector<affine> places_at(const model_motion& model, const motion_clip* clip, double seconds,
+                              std::span<const part_change> changes = {},
+                              const model_motion* names = nullptr);
+
+/// A moment of a clip, and how much of it is laid over the ones before it.
+struct clip_moment {
+    const motion_clip* clip = nullptr; ///< (null: as the file leaves it)
+    double seconds = 0;
+    double share = 1; ///< 0 (nothing of it) to 1 (nothing of the ones before); of the first, 1
+};
+
+/// The same with the clips of `moments` mixed: each part's place, turn and size go from those of
+/// the moments before toward those of the next by its share, the turn the short way about.
+std::vector<affine> places_at(const model_motion& model, std::span<const clip_moment> moments,
                               std::span<const part_change> changes = {},
                               const model_motion* names = nullptr);
 

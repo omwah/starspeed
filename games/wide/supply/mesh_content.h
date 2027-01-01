@@ -2,6 +2,7 @@
 // Models a game gives as meshes (glTF): a list of them by name, and the stand-in each has in the
 // catalogue of models the fights, the viewer and the cockpit ask for.
 
+#include "core/bytes.h"
 #include "core/error.h"
 #include "formats/original/model.h"
 #include "games/common/supply/model_moves.h"
@@ -10,7 +11,10 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <functional>
+#include <map>
 #include <memory>
+#include <optional>
 #include <span>
 #include <string>
 #include <string_view>
@@ -57,6 +61,9 @@ struct mesh_entry {
     std::optional<int> ball_night{};
     /// Its coarser forms, each shown under fewer pixels than the one before it.
     std::vector<mesh_level_entry> levels{};
+    /// Files of clips it plays beside its own (plain names, `.glb`), made for the same skeleton. Of
+    /// two clips of a name, its own goes first, and then the file named first.
+    std::vector<std::string> clips{};
 };
 
 /// How the lamps of a set's meshes glow: how strongly and how far (`look`), and whether one glow
@@ -72,17 +79,24 @@ struct mesh_lamp_glow {
 struct mesh_list {
     std::vector<mesh_entry> entries;
     mesh_lamp_glow lamp_glow{};
+    /// The named moments of the clips, by the file a clip is in and its name.
+    std::map<std::string, std::map<std::string, std::vector<clip_mark>, std::less<>>, std::less<>>
+        marks{};
 };
 
 /// Reads a set's list from `text` (the file named `where`):
 ///
 ///     {"meshes": [{"name": "hull", "file": "hull.glb", "scale": 1.0, "radius": 50}, ...],
-///      "lamp_glow": {"strength": 60, "reach": 70, "most": 12, "each": "lamp"}}
+///      "lamp_glow": {"strength": 60, "reach": 70, "most": 12, "each": "lamp"},
+///      "marks": {"hull.glb": {"Open": [{"at": 1.5, "name": "open", "sound": "effect.door"}]}}}
 ///
 /// `scale` (above 0, at most 1000) may be left out (1); so may a mesh's `decal_gap` (0 to 1, in
 /// the file's own units: 0, the default, raises no face), its `closed` (false), its `ball` and its
 /// `levels` (at most `mesh_levels_most`, each `{"file": "hull_far.glb", "under": 40}` with `under`
-/// 1 to 100000 and less than the one before). `lamp_glow` may be left out, and each of its keys:
+/// 1 to 100000 and less than the one before), and its `clips` (names of `.glb` files). `marks`, by
+/// a
+/// `.glb` file and a clip in it, is a list of moments: `at` (seconds from the clip's start), `name`
+/// and, where it is heard, `sound` (a cue). `lamp_glow` may be left out, and each of its keys:
 /// `strength` (0 to 100 per cent of the glow's weight, 100), `reach` (10 to 400 per cent of its
 /// size, 100), `most` (0 to 1000 pixels a glow reaches at most past the lamp's own size, 0: no
 /// limit) and `each` ("triangle", the default, or "lamp"). A key not named, a value of the wrong
@@ -101,6 +115,22 @@ core::result<formats::gltf_model> read_mesh_file(std::span<const std::uint8_t> f
 /// What of a model can be moved, from its `.glb` file with its points times `scale`: read without
 /// its meshes and pictures.
 core::result<model_moves> read_model_moves(std::span<const std::uint8_t> file, float scale);
+
+/// Reads a file of the folder of the lists (`models/`) by its plain name.
+using model_file_reader = std::function<core::result<core::byte_vector>(const std::string& file)>;
+
+/// `own`, the motion of the model of `entry` of `list`, with the clips of the files it shares
+/// beside its own: `own` itself where it shares none. `out` is given those clips and their marks.
+/// Those of a file that cannot be read, or that was made for another skeleton, are left out, and
+/// `out` told why.
+std::shared_ptr<const formats::model_motion>
+with_shared_clips(std::shared_ptr<const formats::model_motion> own, const mesh_list& list,
+                  const mesh_entry& entry, const model_file_reader& read, model_moves& out);
+
+/// What of the mesh `entry` of `list` can be moved, its shared clips and their marks among it. An
+/// error where its own file cannot be read, which it names.
+core::result<model_moves> moves_of_mesh(const mesh_list& list, const mesh_entry& entry,
+                                        const model_file_reader& read);
 
 /// The mesh of `list` called `name`, or whose number from 0 that is (null: it has none).
 const mesh_entry* mesh_called(const mesh_list& list, std::string_view name);

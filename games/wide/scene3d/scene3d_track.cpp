@@ -3,6 +3,8 @@
 
 #include <algorithm>
 #include <cstddef>
+#include <cstdlib>
+#include <utility>
 
 namespace starspeed::games::scene3d {
 
@@ -237,6 +239,48 @@ std::optional<std::int64_t> clip_track::ticks(int ticks_per_second) const {
 bool clip_track::done(std::int64_t now, int ticks_per_second) const {
     const auto lasts = ticks(ticks_per_second);
     return lasts && now >= begun + *lasts;
+}
+
+std::vector<const supply::clip_mark*> marks_reached(const clip_track& clip, std::int64_t before,
+                                                    std::int64_t now, int ticks_per_second) {
+    std::vector<const supply::clip_mark*> out;
+    if (clip.clip.empty() || !clip.marks || clip.marks->empty() || now < clip.begun)
+        return out;
+    const auto& marks = *clip.marks;
+    // The way along the clip is counted from where it began, in hundredths of a millionth of a
+    // second times the ticks in a second: whole numbers, with no tick's share ever rounded.
+    const std::int64_t rate = std::max(1, ticks_per_second);
+    const std::int64_t unit = 100 * rate, pace = std::int64_t{std::abs(clip.speed)} * 1000000;
+    const std::int64_t whole = clip.length * unit;
+    const bool from_start = before < clip.begun, around = clip.loop && whole > 0;
+    std::int64_t was = from_start ? 0 : before - clip.begun, gone = now - clip.begun;
+    std::int64_t behind = 0; // (how far into its lap a loop was)
+    if (around) {
+        // (What is left of a product past 64 bits: the whole laps in it come off it exactly.)
+        const auto laps =
+            combat::wide::mul_div(static_cast<std::uint64_t>(was), static_cast<std::uint64_t>(pace),
+                                  static_cast<std::uint64_t>(whole));
+        behind = static_cast<std::int64_t>(static_cast<std::uint64_t>(was) *
+                                               static_cast<std::uint64_t>(pace) -
+                                           laps * static_cast<std::uint64_t>(whole));
+        gone = std::min(gone - was, whole / pace + 1), was = 0;
+    } else {
+        was = std::min(was, whole / pace + 1), gone = std::min(gone, whole / pace + 1);
+    }
+    std::vector<std::pair<std::int64_t, std::size_t>> come;
+    for (std::size_t i = 0; i < marks.size(); ++i) {
+        const std::int64_t at = marks[i].at;
+        std::int64_t where = (clip.speed > 0 ? at - clip.from : clip.from - at) * unit;
+        where -= behind;
+        while (around && (from_start ? where < 0 : where <= 0))
+            where += whole;
+        if (where <= gone * pace && (from_start ? where >= 0 : where > was * pace))
+            come.emplace_back(where, i);
+    }
+    std::ranges::sort(come);
+    for (const auto& [where, i] : come)
+        out.push_back(&marks[i]);
+    return out;
 }
 
 std::array<angle, 3> turned_by(const turn_track& t, std::int64_t now, int ticks_per_second) {

@@ -386,7 +386,7 @@ private:
                                             const supply::mesh_entry& entry) const {
         const std::string path = list_path(name);
         const auto file = files_->read("models/" + entry.file);
-        const auto model =
+        auto model =
             file ? supply::read_mesh_file(*file, entry.scale) : std::unexpected(file.error());
         if (!model) {
             std::fputs(core::tr("pack_game.warning_model_unread",
@@ -395,6 +395,12 @@ private:
                        stderr);
             return std::nullopt;
         }
+        supply::model_moves shared;
+        model->motion = supply::with_shared_clips(
+            model->motion, list, entry,
+            [this](const std::string& clips) { return files_->read("models/" + clips); }, shared);
+        for (const auto& why : shared.left_out)
+            std::fputs(core::tr("pack_game.warning_shared_clips", {path, why}).c_str(), stderr);
         const auto whole = name + ":" + entry.name;
         const auto* const parts = supply::look_of(looks().parts, whole);
         auto made = finished(*model, entry, entry.file, list.lamp_glow, parts);

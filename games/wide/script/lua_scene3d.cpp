@@ -4,6 +4,7 @@
 #include "core/words.h"
 #include "games/common/screens/cockpit_layout.h"
 #include "games/common/script/lua_store.h"
+#include "games/wide/scene3d/scene3d_hold.h"
 #include "games/wide/scene3d/scene3d_script.h"
 #include "games/wide/scene3d/scene3d_set.h"
 #include "games/wide/script/lua_args.h"
@@ -70,8 +71,9 @@ struct lua_scene3d {
         scene3d::director* scene = nullptr;
         lua_mod* mod = nullptr;
         std::uint64_t serial = 0;
-        bool plain = false; ///< an `on_skip` or an `on_end`: it cannot wait
+        bool plain = false; ///< an `on_skip`, an `on_end` or a handler: it cannot wait
         std::string name;
+        int* on_mark = nullptr; ///< where the handler of the marks is kept (`s.on_mark`)
     };
     running now;
     std::uint64_t playings = 0;
@@ -222,6 +224,7 @@ public:
         lua_State* const l = scene_.mod->state();
         luaL_unref(l, LUA_REGISTRYINDEX, s_);
         luaL_unref(l, LUA_REGISTRYINDEX, args_);
+        luaL_unref(l, LUA_REGISTRYINDEX, on_mark_);
     }
     lua_playing(const lua_playing&) = delete;
     lua_playing& operator=(const lua_playing&) = delete;
@@ -255,7 +258,7 @@ public:
         }
         lua_mod& mod = *scene_.mod;
         lua_State* const l = mod.state();
-        const running_scope scope(*state_, {&d, &mod, serial_, false, name_});
+        const running_scope scope(*state_, {&d, &mod, serial_, false, name_, &on_mark_});
         if (thread_ == 0) {
             if (!make_table_values(d)) {
                 error_ = core::tr("lua_scene3d.tables_could_not_made");
@@ -272,13 +275,17 @@ public:
             }
             thread_ = *made;
         }
-        // (What the wait gives back: whether the key came, or the answer taken.)
+        // (What the wait gives back: whether the key came, the answer taken, or the mark.)
         int given = 0;
         if (const auto back = d.take_resumed(); back.what != scene3d::resumed_with::kind::nothing) {
             if (back.what == scene3d::resumed_with::kind::flag)
                 lua_pushboolean(l, back.value != 0);
-            else
+            else if (back.what != scene3d::resumed_with::kind::text)
                 lua_pushinteger(l, static_cast<lua_Integer>(back.value));
+            else if (back.text.empty())
+                lua_pushnil(l);
+            else
+                lua_pushlstring(l, back.text.data(), back.text.size());
             given = 1;
         }
         auto ran = mod.resume(thread_, given);
@@ -299,6 +306,31 @@ public:
             return state::finished;
         }
         return state::waiting;
+    }
+
+    bool marked(scene3d::director& d) override {
+        if (on_mark_ == LUA_NOREF || !live() || !scene_.mod->active())
+            return true;
+        lua_mod& mod = *scene_.mod;
+        lua_State* const l = mod.state();
+        const running_scope scope(*state_, {&d, &mod, serial_, true, name_, &on_mark_});
+        // (A copy: the handler may do what has others come.)
+        const auto reached = d.reached();
+        for (const auto& one : reached) {
+            // (One before it may have set another handler, or ended the scene.)
+            if (on_mark_ == LUA_NOREF || d.finished())
+                break;
+            lua_rawgeti(l, LUA_REGISTRYINDEX, on_mark_);
+            push_handle(l, state_->calls[scene_.mod].body, one.body, serial_);
+            lua_pushlstring(l, one.mark.data(), one.mark.size());
+            lua_pushlstring(l, one.clip.data(), one.clip.size());
+            if (const auto ran = mod.call(3, 0); !ran) {
+                error_ = "s.on_mark: " + ran.error().message;
+                state_->runtime.log(mod.id(), "3D scene '" + name_ + "': " + error_);
+                return false;
+            }
+        }
+        return true;
     }
 
     void skipped(scene3d::director& d) override {
@@ -351,7 +383,7 @@ private:
         lua_State* const l = mod.state();
         if (!make_table_values(d))
             return;
-        const running_scope scope(*state_, {&d, &mod, serial_, true, name_});
+        const running_scope scope(*state_, {&d, &mod, serial_, true, name_, &on_mark_});
         lua_rawgeti(l, LUA_REGISTRYINDEX, function);
         lua_rawgeti(l, LUA_REGISTRYINDEX, s_);
         lua_rawgeti(l, LUA_REGISTRYINDEX, args_);
@@ -368,7 +400,7 @@ private:
     nlohmann::json arguments_;
     std::uint64_t serial_;
     starspeed::script::thread_id thread_ = 0;
-    int s_ = LUA_NOREF, args_ = LUA_NOREF;
+    int s_ = LUA_NOREF, args_ = LUA_NOREF, on_mark_ = LUA_NOREF;
     std::string error_;
 };
 
@@ -728,7 +760,7 @@ void give_calls(const std::shared_ptr<lua_scene3d>& state, lua_mod& mod) {
         constexpr const char* call = "body:follow";
         const auto [d, slot] = moved_slot(l, 1, call);
         luaL_checktype(l, 2, LUA_TTABLE);
-        only_keys(l, 2, {"of", "offset"}, call);
+        only_keys(l, 2, {"of", "offset", "part", "turn"}, call);
         if (field(l, 2, "of") == LUA_TNIL)
             starspeed::script::lua_fail(l, "lua_scene3d.needed_body_keeps", {call});
         const auto id = handle_id(l, -1, st->calls[m].body, scene(l, call).serial, call, "body");
@@ -736,6 +768,24 @@ void give_calls(const std::shared_ptr<lua_scene3d>& state, lua_mod& mod) {
         const int leader = d->bodies().slot_of(id);
         if (leader < 0 || leader == slot)
             starspeed::script::lua_fail(l, "lua_scene3d.must_another_body_scene", {call});
+        // (Held by a part of the other's model.)
+        const bool held = field(l, 2, "part") != LUA_TNIL, turned = field(l, 2, "turn") != LUA_TNIL;
+        lua_pop(l, 2);
+        if (turned && !held)
+            return starspeed::script::lua_fail(l, "lua_scene3d.follow_turn_needs_part", {call});
+        if (held) {
+            auto given = json_at(l, 2, call);
+            given.erase("of");
+            given["by"] = id;
+            const auto order = scene3d::read_hold(given, call);
+            if (!order)
+                return luaL_error(l, "%s", order.error().message.c_str());
+            if (const auto done = d->hold(slot, *order); !done)
+                return luaL_error(l, "%s: %s", call, done.error().message.c_str());
+            log(*d, std::string("body:follow ") + d->bodies().id_of(slot) + " of " + id + " " +
+                        order->part);
+            return 0;
+        }
         scene3d::vec64 offset;
         if (field(l, 2, "offset") != LUA_TNIL)
             offset = place_at(l, -1, call, "'offset'");
@@ -827,7 +877,7 @@ void give_calls(const std::shared_ptr<lua_scene3d>& state, lua_mod& mod) {
             nlohmann::json given = nlohmann::json::object();
             if (!lua_isnoneornil(l, 3)) {
                 luaL_checktype(l, 3, LUA_TTABLE);
-                only_keys(l, 3, {"loop", "speed", "start"}, call);
+                only_keys(l, 3, {"loop", "speed", "start", "blend"}, call);
                 given = json_at(l, 3, call);
                 // (A table with nothing in it is a list as much as an object.)
                 if (!given.is_object())
@@ -840,6 +890,10 @@ void give_calls(const std::shared_ptr<lua_scene3d>& state, lua_mod& mod) {
             order = std::move(*read);
         } else if (lua_type(l, 2) != LUA_TBOOLEAN || lua_toboolean(l, 2)) {
             return starspeed::script::lua_fail(l, "lua_scene3d.animate_clip_or_false", {call});
+        } else if (!lua_isnoneornil(l, 3)) {
+            luaL_checktype(l, 3, LUA_TTABLE);
+            only_keys(l, 3, {"blend"}, call);
+            order.blend = whole_field(l, 3, "blend", 0, scene3d::ceilings::ticks, call).value_or(0);
         }
         if (const auto played = d->animate(slot, order); !played)
             return luaL_error(l, "%s: %s", call, played.error().message.c_str());
@@ -911,6 +965,20 @@ void give_calls(const std::shared_ptr<lua_scene3d>& state, lua_mod& mod) {
         return 0;
     });
     lua_setfield(l, -2, "__index");
+    // (A handler of the marks asks whose it is: two of the same body are equal.)
+    lua_pushcfunction(l, [](lua_State* at) {
+        const auto same = [at](const char* key) {
+            lua_getfield(at, 1, key);
+            lua_getfield(at, 2, key);
+            const bool equal = lua_rawequal(at, -1, -2) != 0;
+            lua_pop(at, 2);
+            return equal;
+        };
+        lua_pushboolean(
+            at, lua_istable(at, 1) && lua_istable(at, 2) && same("id") && same("scene") ? 1 : 0);
+        return 1;
+    });
+    lua_setfield(l, -2, "__eq");
     calls.body = luaL_ref(l, LUA_REGISTRYINDEX);
     lua_newtable(l); // camera
     lua_pushliteral(l, "scene3d camera");
@@ -989,6 +1057,46 @@ void give_calls(const std::shared_ptr<lua_scene3d>& state, lua_mod& mod) {
         d->wait_clip(slot);
         log(*d, std::string("wait_clip ") + d->bodies().id_of(slot));
         return lua_mod::yield(l, 0);
+    });
+    fn("wait_mark", [scene, body_slot, log](lua_State* l) {
+        constexpr const char* call = "s.wait_mark";
+        const auto [d, slot] = body_slot(l, 1, call);
+        const std::string mark = luaL_optstring(l, 2, "");
+        if (scene(l, "wait_mark").plain)
+            return starspeed::script::lua_fail(l, "lua_scene3d.cannot_wait_here", {call});
+        // (A name that no clip of the model has would be waited for for ever.)
+        std::string known;
+        bool has = false;
+        if (const auto moves = d->moves_of(slot))
+            for (const auto& clip : (*moves)->clips)
+                for (const auto& one : clip.marks) {
+                    has = has || mark.empty() || one.name == mark;
+                    if (const auto named = "'" + one.name + "'"; !known.contains(named))
+                        known += (known.empty() ? "" : ", ") + named;
+                }
+        if (known.empty())
+            return starspeed::script::lua_fail(l, "lua_scene3d.model_has_no_marks",
+                                               {call, d->bodies().id_of(slot).c_str()});
+        if (!has)
+            return starspeed::script::lua_fail(
+                l, "lua_scene3d.model_has_no_mark",
+                {call, d->bodies().id_of(slot).c_str(), mark.c_str(), known.c_str()});
+        log(*d, std::string("wait_mark ") + d->bodies().id_of(slot) +
+                    (mark.empty() ? std::string() : " " + mark));
+        d->wait_mark(slot, mark);
+        return lua_mod::yield(l, 0);
+    });
+    fn("on_mark", [scene, log](lua_State* l) {
+        auto& now = scene(l, "on_mark");
+        if (!lua_isnoneornil(l, 1))
+            luaL_checktype(l, 1, LUA_TFUNCTION);
+        luaL_unref(l, LUA_REGISTRYINDEX, std::exchange(*now.on_mark, LUA_NOREF));
+        if (!lua_isnoneornil(l, 1)) {
+            lua_pushvalue(l, 1);
+            *now.on_mark = luaL_ref(l, LUA_REGISTRYINDEX);
+        }
+        log(*now.scene, "on_mark");
+        return 0;
     });
     fn("wait_part", [scene, body_slot, part_of, log](lua_State* l) {
         constexpr const char* call = "s.wait_part";
@@ -1074,6 +1182,9 @@ void give_calls(const std::shared_ptr<lua_scene3d>& state, lua_mod& mod) {
         if (!record->animate.clip.empty())
             if (const auto played = now.scene->animate(*made, record->animate); !played)
                 return luaL_error(l, "s.spawn: %s", played.error().message.c_str());
+        if (record->held)
+            if (const auto held = now.scene->hold(*made, *record->held); !held)
+                return luaL_error(l, "s.spawn: %s", held.error().message.c_str());
         if (found) {
             auto turn = found->turn;
             if (!turn && record->turn != std::array<int, 3>{})

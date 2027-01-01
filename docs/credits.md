@@ -11,7 +11,8 @@ gathers the names.
 | [Kenney](https://kenney.nl) | Furniture Kit, Pirate Kit, Survival Kit, Food Kit, Graveyard Kit, Fantasy Town Kit, Watercraft Pack, Animated Characters Bundle, Retro Textures Fantasy: models and textures, drawn into pictures and sprites (none of Kenney's own files is included) | Small Rooms | CC0 1.0 |
 | [Kenney](https://kenney.nl) | Space Kit 2.0, Weapon Pack 1.0, Watercraft Kit 2.1: five models, made into the ships, the missile and the buoy, which its title picture shows too (Kenney's own files are included, in `packs/examples/small-flight/tools/kenney/`) | Small Flight | CC0 1.0 |
 | [Kenney](https://kenney.nl) | Factory, Food, Furniture, Holiday, Platformer, Space and Survival kits, Planets, Board Game Icons, Game Icons, Fantasy UI Borders: drawn into pictures (`games/common/art/LICENSE`) | the default trade and system pages | CC0 1.0 |
-| [Pocket Hearth](https://pocket-heart.itch.io/space-armada-sampler) | Space Armada Sampler: seven models and their clips (the maker's own files are included, in `packs/examples/small-outpost/tools/space-armada/`) | Small Outpost | CC0 1.0 |
+| [Kenney](https://kenney.nl) | Survival Kit 2.0: the hammer (Kenney's own file is included, in `packs/examples/small-outpost/tools/survival-kit/`) | Small Outpost | CC0 1.0 |
+| [Pocket Hearth](https://pocket-heart.itch.io/space-armada-sampler) | Space Armada Sampler: eight models and their clips (the maker's own files are included, in `packs/examples/small-outpost/tools/space-armada/`) | Small Outpost | CC0 1.0 |
 
 Some pictures of the example packs Small Flight and Small Trade were made with an image-generation tool and then
 converted; each is marked so in its pack's `ASSETS.toml`.
@@ -36,6 +37,9 @@ The Long Ebb's sound effects use these recordings, from [Freesound](https://free
 | 386203 | Ratchet - Vlc - Tighten 1 | ldezem |
 | 395041 | Turn crank_Squeak_Old_Metal_Machine_Loop | AslakHostaker |
 | 406197 | door metal big heavy close kinda slam thud echo offmic | kyles |
+
+Small Outpost's steps, knocks and door are four sounds of [Kenney](https://kenney.nl)'s Impact Sounds 1.0 and Sci-Fi Sounds
+1.0 (CC0 1.0), as they were released.
 
 The Long Ebb's General MIDI instruments are cut down from MuseScore's "MS Basic" bank (MuseScore_General, after
 FluidR3Mono and FluidR3): FluidR3 by Frank Wen; the mono conversion by Michael Cowgill; the adaptation by

@@ -4,6 +4,7 @@
 
 #include "core/sha256.h"
 #include "games/wide/pack/pack_manifest.h"
+#include "games/wide/scene3d/scene3d_hold.h"
 #include "games/wide/scene3d/scene3d_set.h"
 #include "studio/core/command_table.h"
 #include "studio/core/json_edit.h"
@@ -299,7 +300,8 @@ const std::vector<std::string>* keys_of_kind(const std::string& kind) {
         {"glow", {"beats", "body", "level"}},
         {"light", {"beats", "body", "light", "level", "fade_in", "fade_out"}},
         {"particles", {"beats", "body", "emitter", "level"}},
-        {"animate", {"beats", "body", "clip", "loop", "speed"}},
+        {"animate", {"beats", "body", "clip", "loop", "speed", "blend"}},
+        {"hold", {"body", "by", "part", "offset", "turn"}},
         {"end", {}},
         {"drive", {"beats", "level", "ease", "along"}},
         {"blow", {"body", "weapon", "result", "from", "damage"}},
@@ -372,7 +374,8 @@ core::result<void> judge_types(const std::string& who, const json& clip) {
         {"camera", "wide"},     {"cockpit", "seat"},
         {"cue", "music.title"}, {"from", "tug"},
         {"along", "tug"},       {"light", "work"},
-        {"clip", "Walk"}};
+        {"clip", "Walk"},       {"by", "crew"},
+        {"part", "hand_r"}};
     for (const auto& [key, example] : texts)
         if (clip.contains(key) && !clip[key].is_string())
             return refuse(tr("timeline.must_text", {who, key, example}));
@@ -567,6 +570,46 @@ core::result<void> judge_animation(const world& w, const std::string& who, const
     return {};
 }
 
+/// Which part of which other body's model a "hold" clip has the body held by.
+core::result<void> judge_hold(const world& w, const std::string& who, const json& clip) {
+    if (std::ranges::find(w.clips_before, clip) != w.clips_before.end())
+        return {}; // (as an emitter's)
+    for (const char* key : {"body", "by"})
+        if (auto ok = judge_body(w, who, clip, key); !ok)
+            return ok;
+    const auto model_of = [&](const std::string& body) -> const s3::body_record* {
+        const auto found =
+            std::ranges::find_if(w.set.bodies, [&](const auto& b) { return b.id == body; });
+        return found == w.set.bodies.end() ? nullptr : &*found;
+    };
+    const std::string body = clip["body"].get<std::string>(), by = clip["by"].get<std::string>();
+    const auto* const holder = model_of(by);
+    if (!model_of(body) || !holder || body == by)
+        return refuse(tr("timeline.hold_needs_two_bodies", {who, body, by}));
+    json given = clip;
+    for (const auto& [key, value] : clip.items())
+        if (key != "by" && key != "part" && key != "offset" && key != "turn")
+            given.erase(key);
+    if (const auto read = s3::read_hold(given, who); !read)
+        return std::unexpected(read.error());
+    const std::string model = holder->set + ":" + holder->entry;
+    const std::string part = clip["part"].get<std::string>();
+    if (const auto moves = w.moves.find(model); moves != w.moves.end()) {
+        if (!moves->second)
+            return std::unexpected(moves->second.error());
+        if (!moves->second->has_part(part)) {
+            std::string have;
+            for (const auto& one : moves->second->parts)
+                have += (have.empty() ? "" : ", ") + one;
+            return refuse(tr("timeline.model_has_no_part_named", {who, by, part, have}));
+        }
+    }
+    if (w.format < games::pack::animation_format)
+        return refuse(tr("timeline.animate_needs_format",
+                         {who, std::to_string(games::pack::animation_format)}));
+    return {};
+}
+
 /// The longest name and note of a clip, in letters.
 constexpr std::size_t most_title = 60, most_note = 500;
 
@@ -752,6 +795,8 @@ core::result<void> judge_clip(const world& w, const json& timeline, const json& 
         return judge_emitter(w, who, clip);
     if (kind == "animate")
         return judge_animation(w, who, clip);
+    if (kind == "hold")
+        return judge_hold(w, who, clip);
     if (kind == "drive") {
         if (auto ok = judge_word(who, clip, "ease", {"linear", "in", "out", "in_out"}); !ok)
             return ok;
@@ -885,6 +930,8 @@ core::result<void> judge_overlaps(const json& timeline) {
                          {a["emitter"].get<std::string>(), a["body"].get<std::string>()});
             else if (kind == "animate" && a["body"] == b["body"] && together)
                 why = tr("timeline.model_would_play_two_clips", {a["body"].get<std::string>()});
+            else if (kind == "hold" && a["body"] == b["body"] && together)
+                why = tr("timeline.body_would_be_held_twice", {a["body"].get<std::string>()});
             else if (kind == "drive" && !begins && (across || together))
                 why = tr("timeline.drive_would_do_two_things");
             if (!why.empty())
@@ -934,7 +981,8 @@ core::result<world> world_of(const project& pack, const std::string& scene) {
             const auto look = [&](const json& clips) {
                 for (const auto& clip : clips)
                     if (clip.is_object() && (clip.value("kind", json()) == "particles" ||
-                                             clip.value("kind", json()) == "animate"))
+                                             clip.value("kind", json()) == "animate" ||
+                                             clip.value("kind", json()) == "hold"))
                         w.clips_before.push_back(clip);
             };
             look((*now)["clips"]);
@@ -1049,7 +1097,7 @@ json tidy(const json& clip) {
           "cue",     "light",    "fade_in", "fade_out", "row",    "text",   "speaker", "words",
           "answers", "default",  "name",    "timeout",  "fade",   "to",     "values",  "level",
           "ease",    "along",    "weapon",  "result",   "from",   "damage", "amount",  "pattern",
-          "emitter", "clip",     "loop",    "speed"})
+          "emitter", "clip",     "loop",    "speed",    "by",     "part",   "offset",  "turn"})
         if (clip.contains(key) && !clip[key].is_null()) {
             const json& v = clip[key];
             const std::string_view name = key;

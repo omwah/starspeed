@@ -317,7 +317,8 @@ void world::velocity(int slot, const vec64& per_second, std::int64_t now) {
     e->place = std::move(t);
 }
 
-void world::follow(int slot, int leader, const vec64& offset, std::int64_t now) {
+void world::follow(int slot, int leader, const vec64& offset, std::int64_t now, std::string part,
+                   const std::array<angle, 3>& held) {
     auto* e = at_slot(slot);
     if (!e || e->system || leader == slot)
         return;
@@ -325,9 +326,27 @@ void world::follow(int slot, int leader, const vec64& offset, std::int64_t now) 
     t.what = place_track::kind::follow;
     t.leader = leader;
     t.offset = offset;
+    t.part = std::move(part);
+    t.held = held;
     t.begun = now;
     e->place = std::move(t);
     e->jumped = true;
+}
+
+const place_track* world::following(int slot) const {
+    const auto* const e = at_slot(slot);
+    return e && e->place.what == place_track::kind::follow ? &e->place : nullptr;
+}
+
+bool world::turning(int slot) const {
+    const auto* const e = at_slot(slot);
+    return e && e->turn.what != turn_track::kind::none;
+}
+
+bool world::any_held() const {
+    return std::ranges::any_of(slots_, [](const std::optional<entry>& e) {
+        return e && e->place.what == place_track::kind::follow && !e->place.part.empty();
+    });
 }
 
 void world::turn(int slot, const std::array<angle, 3>& to, std::int64_t ticks, ease how,
@@ -377,8 +396,27 @@ bool world::still(int slot, std::int64_t now) const {
 }
 
 void world::animate(int slot, clip_track clip) {
-    if (auto* e = at_slot(slot))
-        e->clip = std::move(clip);
+    auto* const e = at_slot(slot);
+    if (!e)
+        return;
+    if (clip.blend > 0)
+        e->fading.push_back(std::move(e->clip));
+    else
+        e->fading.clear();
+    e->clip = std::move(clip);
+}
+
+const std::vector<clip_track>& world::fading(int slot) const {
+    static const std::vector<clip_track> none;
+    const auto* const e = at_slot(slot);
+    return e ? e->fading : none;
+}
+
+std::vector<const supply::clip_mark*> world::reach_marks(int slot, std::int64_t now) {
+    auto* const e = at_slot(slot);
+    if (!e || !e->clip.marks || now <= e->clip.begun || now <= e->clip.marked)
+        return {};
+    return marks_reached(e->clip, std::exchange(e->clip.marked, now), now, rate_);
 }
 
 part_track* world::part_at(int slot, const std::string& part, std::int64_t now) {
@@ -464,7 +502,8 @@ void world::place_follower(int slot, std::int64_t now, int depth) {
     if (!l)
         return;
     const auto& leader_facing = fight_->world_ref().bodies[static_cast<std::size_t>(leader)].facing;
-    e->at = held_place(in_axes_of(l->at, leader_facing, e->place.offset));
+    e->at = e->place.part.empty() ? held_place(in_axes_of(l->at, leader_facing, e->place.offset))
+                                  : l->at;
     if (e->turn.what == turn_track::kind::none) {
         e->angles = l->angles;
         // (A body of the star system has no angles of its own: its attitude's, as it turns.)
@@ -665,6 +704,15 @@ void world::step(std::int64_t now) {
                     went(t.from.z, t.per_second.z)};
         }
         put(static_cast<int>(i));
+        // (What a clip came from is let go of when it has come. Not at its very tick: a video's
+        // picture may yet be made of the moments before it.)
+        if (!e.fading.empty()) {
+            if (e.clip.come(now - 1))
+                e.fading.clear();
+            else
+                while (e.fading.size() > 1 && e.fading[1].come(now - 1))
+                    e.fading.erase(e.fading.begin());
+        }
     }
     // The turns.
     for (std::size_t i = 0; i < slots_.size(); ++i) {

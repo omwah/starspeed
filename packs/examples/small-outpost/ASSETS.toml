@@ -1,7 +1,7 @@
 # Every file of this pack, with what made it ("hand-written" for what no script made), its SHA-256 and its
 # licence. Written by tools/ledger.py; read by `starspeed-pack check packs/examples/small-outpost --provenance
-# packs/examples/small-outpost/ASSETS.toml`. The models are Pocket Hearth's, CC0 1.0; the font atlases are drawn
-# from the DejaVu typefaces.
+# packs/examples/small-outpost/ASSETS.toml`. The models are Pocket Hearth's, but for Kenney's hammer, and
+# the sounds are Kenney's, all CC0 1.0; the font atlases are drawn from the DejaVu typefaces.
 
 [ledger]
 version = 1
@@ -16,7 +16,47 @@ licence = "CC0-1.0"
 [[file]]
 path = "README.md"
 generator = "hand-written"
-sha256 = "83c984c1dfdaad7f2c4a75c06c6b80ecdd0b4b4d656e8849a747b6f6d5427058"
+sha256 = "617b3ae85de651f8137b45126da619a94525d4414206ac1bc07000e6a21f5952"
+licence = "CC0-1.0"
+
+[[file]]
+path = "audio/LICENSE-impact-sounds.txt"
+generator = "Kenney, Impact Sounds (https://kenney.nl/assets/impact-sounds)"
+sha256 = "b49aa9c56b04528b95913de13e506a0f7c5e807b9925db9bfef86af1f91120db"
+licence = "CC0-1.0"
+
+[[file]]
+path = "audio/LICENSE-sci-fi-sounds.txt"
+generator = "Kenney, Sci-Fi Sounds (https://kenney.nl/assets/sci-fi-sounds)"
+sha256 = "a9767b25c3533f69d03af136480efad08efba19a9f0d89616992b34c79fd6186"
+licence = "CC0-1.0"
+
+# doorOpen_000.ogg, as its maker released it
+[[file]]
+path = "audio/door.ogg"
+generator = "Kenney, Sci-Fi Sounds (https://kenney.nl/assets/sci-fi-sounds)"
+sha256 = "24787fd2d0f74be67edb14d45550c7db34ad7b08a0a6948102cb4585b48f62df"
+licence = "CC0-1.0"
+
+# impactMetal_light_000.ogg, as its maker released it
+[[file]]
+path = "audio/knock.ogg"
+generator = "Kenney, Impact Sounds (https://kenney.nl/assets/impact-sounds)"
+sha256 = "3fd6289d5b23077db8607811f9f80c3a8b113434de08260d0366b24729f5b530"
+licence = "CC0-1.0"
+
+# impactMetal_medium_000.ogg, as its maker released it
+[[file]]
+path = "audio/latch.ogg"
+generator = "Kenney, Impact Sounds (https://kenney.nl/assets/impact-sounds)"
+sha256 = "6ce05d1a4788a73182b1345fcbb067c7a8d7ff2c173d8e2273b20cc79b084c54"
+licence = "CC0-1.0"
+
+# footstep_concrete_000.ogg, as its maker released it
+[[file]]
+path = "audio/step.ogg"
+generator = "Kenney, Impact Sounds (https://kenney.nl/assets/impact-sounds)"
+sha256 = "ee489cc4cb6162e2bfa3d9b5bbc46f1e8f099c9bff5d82b6698d72f45702d894"
 licence = "CC0-1.0"
 
 [[file]]
@@ -46,19 +86,25 @@ licence = "CC0-1.0"
 [[file]]
 path = "content/model_looks.json"
 generator = "hand-written"
-sha256 = "ad6131b322557f56dbe157c09f4fe70d51ec62e5984f3b1075c02d097858ec51"
+sha256 = "860f5c1cb25dd9717859ca5d04ccd8e3ad796a259547a80e0d6dafd72b094a81"
 licence = "CC0-1.0"
 
 [[file]]
 path = "content/particles.json"
 generator = "hand-written"
-sha256 = "942b2d9e9a2d63b41de3da105ab5b2230dd2e45e06b90752794302e28a15b7ea"
+sha256 = "56743b70f24fca4999307f08d5021da2b56738e39c422d9c80cc29c1250fc45b"
 licence = "CC0-1.0"
 
 [[file]]
 path = "content/screen_words.json"
 generator = "hand-written"
 sha256 = "f80299fb3c78c88f69ab6ed9aaa0c082b1269c3a30d83acb7c923c1129b6a937"
+licence = "CC0-1.0"
+
+[[file]]
+path = "cues.json"
+generator = "hand-written"
+sha256 = "a2fcac5e673b19f661a019ffe5e1af59a89fe85c3cabfa6c6daf52fdd675e16f"
 licence = "CC0-1.0"
 
 [[file]]
@@ -111,7 +157,7 @@ path = "models/astronaut.glb"
 generator = "tools/models.py"
 command = "python3 tools/models.py"
 inputs = ["tools/space-armada/astronaut.glb"]
-sha256 = "4154f2e35f7aa32fcdd6e960f6dcad13d8967bfe207b8413d63f24c804b5532f"
+sha256 = "295554ea885c3e044197d3b3c0e4c0300b74ef5a5fb495c327ab4a0b4d9929ab"
 licence = "CC0-1.0"
 
 [[file]]
@@ -155,6 +201,30 @@ sha256 = "9a243105d7a5ab0b1d19e3d4005978f7fd82b8c3f2f3268ed9270b8f7a637ffd"
 licence = "CC0-1.0"
 
 [[file]]
+path = "models/crew_moves.glb"
+generator = "tools/models.py"
+command = "python3 tools/models.py"
+inputs = ["tools/space-armada/astronaut.glb"]
+sha256 = "f189611599274b0cbf9869017a2432b7daf8a25ef601d8999ce8ddac3de69a3b"
+licence = "CC0-1.0"
+
+[[file]]
+path = "models/hammer.glb"
+generator = "tools/models.py"
+command = "python3 tools/models.py"
+inputs = ["tools/survival-kit/tool-hammer.glb", "tools/survival-kit/colormap.png"]
+sha256 = "2ca11de665ea517bec11de047236b11072d87049ae9116a6a19d338b2f045356"
+licence = "CC0-1.0"
+
+[[file]]
+path = "models/marine.glb"
+generator = "tools/models.py"
+command = "python3 tools/models.py"
+inputs = ["tools/space-armada/marine.glb"]
+sha256 = "1f7c23badbfd8d8a4a255f45e319d31c156f34490fa9913f0325952be72708dc"
+licence = "CC0-1.0"
+
+[[file]]
 path = "models/repair_bot.glb"
 generator = "tools/models.py"
 command = "python3 tools/models.py"
@@ -165,7 +235,7 @@ licence = "CC0-1.0"
 [[file]]
 path = "models/ships.json"
 generator = "hand-written"
-sha256 = "9d84c9b34c22550b962c5725d1e8ee90b8e1d70098a6fd40882e2023857f2bff"
+sha256 = "d6e456f91142ad81f953e0f7a01354ae56c84e12bfd20fa9ae3705a34be80717"
 licence = "CC0-1.0"
 
 # the scene itself, made smaller
@@ -185,25 +255,25 @@ licence = "CC0-1.0"
 [[file]]
 path = "scenes/3d/outpost.json"
 generator = "hand-written"
-sha256 = "d8537a7654d16c5d003c450255694dec2a17ba078928147cd3e7d51ed7105e53"
+sha256 = "21eed7741ccd29b46a5c8c7067e6cb31178e918caafd0ffdf0723b08ec135682"
 licence = "CC0-1.0"
 
 [[file]]
 path = "scripts/outpost.lua"
 generator = "hand-written"
-sha256 = "54aecf7b23ffa9c4d2542263c712aa887975c7f470abe6df636a9f79ed49701d"
+sha256 = "70d33f9ff064420e56bd5cce7d20f828e1f9e533ba9a19811c6f709eaa5d0d5d"
 licence = "CC0-1.0"
 
 [[file]]
 path = "tools/ledger.py"
 generator = "hand-written"
-sha256 = "d86d46e18a22ac87b4d583966a0e625c49b1921b05e300b3ae78e42f1ea7abdc"
+sha256 = "1470d3b511eefa2d27b1b79c43054fd0dec2add5db768582c00a43a8838ddb94"
 licence = "CC0-1.0"
 
 [[file]]
 path = "tools/models.py"
 generator = "hand-written"
-sha256 = "50621dea1ce1ae5a38f9efbd63954ae7cfe63ce42d02a2f79354a0f139a829ba"
+sha256 = "4a767f3c2424939820dffc12fc617632eda02d724c9c4fabcc31390940aa61ca"
 licence = "CC0-1.0"
 
 # as its maker released it
@@ -257,7 +327,35 @@ licence = "CC0-1.0"
 
 # as its maker released it
 [[file]]
+path = "tools/space-armada/marine.glb"
+generator = "Pocket Hearth, Space Armada Sampler (https://pocket-heart.itch.io/space-armada-sampler)"
+sha256 = "7993aed9448d2ee8fc98c18d8a027434371e14e555326e6188c78f4711d5ff8a"
+licence = "CC0-1.0"
+
+# as its maker released it
+[[file]]
 path = "tools/space-armada/repair_bot.glb"
 generator = "Pocket Hearth, Space Armada Sampler (https://pocket-heart.itch.io/space-armada-sampler)"
 sha256 = "cb1a9b3e48b12bd8e5677cb47d0a8ceeefa5c34a5f6a34c12992382c9ee7c02d"
+licence = "CC0-1.0"
+
+# as its maker released it
+[[file]]
+path = "tools/survival-kit/LICENSE.txt"
+generator = "Kenney, Survival Kit (https://kenney.nl/assets/survival-kit)"
+sha256 = "62c8356876481204fa4d40dc59183dfed777adf987d7f2a1390fffe8a699f3ff"
+licence = "CC0-1.0"
+
+# as its maker released it
+[[file]]
+path = "tools/survival-kit/colormap.png"
+generator = "Kenney, Survival Kit (https://kenney.nl/assets/survival-kit)"
+sha256 = "6ca023be9f12e8c2358fcf94320c8a894b4c05a3dd0bad1f5c268312053caca1"
+licence = "CC0-1.0"
+
+# as its maker released it
+[[file]]
+path = "tools/survival-kit/tool-hammer.glb"
+generator = "Kenney, Survival Kit (https://kenney.nl/assets/survival-kit)"
+sha256 = "9b27f03c26dabd49a7ea358615e63fe65e1c3d0157887d4ee1ecdfa1f0e688f3"
 licence = "CC0-1.0"

@@ -337,7 +337,8 @@ TEST(StudioWords, EveryKeyTheWindowAsksForHasEnglish) {
     for (const char* strength :
          {"sun", "shade", "flight_shade", "lamps", "shine", "particles", "shadow_edge"})
         EXPECT_TRUE(studio::has_words(std::string("lights.") + strength)) << strength;
-    EXPECT_TRUE(studio::has_words("clip.particles"));
+    for (const char* kind : {"clip.particles", "clip.animate", "clip.hold"})
+        EXPECT_TRUE(studio::has_words(kind)) << kind;
     for (const char* fact : {"surveyed", "visited", "taken"})
         EXPECT_TRUE(studio::has_words(std::string("systems.begins.") + fact)) << fact;
     for (const char* column :
@@ -2697,6 +2698,46 @@ TEST(StudioBrowser, AModelIsDrawnInTheClipItPlays) {
     ASSERT_FALSE(crate);
     EXPECT_NE(crate.error().message.find("has no clips"), std::string::npos)
         << crate.error().message;
+}
+
+TEST(StudioPanels, AClipOfAModelAndWhatHoldsABodyAreShownAndChangeNothingByThemselves) {
+    const auto work = fresh("studio_panels_models");
+    fs::copy(source / "packs/examples/small-outpost", work / "pack", fs::copy_options::recursive);
+    auto pack = studio::project::open(work / "pack", work / "state");
+    ASSERT_TRUE(pack);
+    studio::studio_session on{std::move(*pack), STARSPEED_LAUNCHER, "test"};
+    const auto run = [&on](const char* command, const json& arguments) {
+        const auto done = studio::run_command(on, command, arguments);
+        ASSERT_TRUE(done) << command << ": " << done.error().message;
+    };
+    run("timeline.new", {{"scene", "yard"}, {"from", "outpost"}, {"beats", 16}});
+    run("clip.add", {{"scene", "yard"},
+                     {"clip",
+                      {{"at", 0},
+                       {"beats", 4},
+                       {"kind", "animate"},
+                       {"body", "crew"},
+                       {"clip", "Walk"},
+                       {"blend", 0.5}}}});
+    run("clip.add", {{"scene", "yard"},
+                     {"clip",
+                      {{"at", 2},
+                       {"kind", "hold"},
+                       {"body", "hammer"},
+                       {"by", "crew"},
+                       {"part", "item_r"},
+                       {"turn", {0, 75, 0}},
+                       {"offset", {0, 1.5, 0}}}}});
+    run("save", json::object());
+    panels_alone window(on);
+    window.panels->open_scene("yard");
+    window.frame();
+    for (const auto& clip : window.panels->timeline_model()["clips"]) {
+        window.panels->select_member("clip:" + clip["id"].dump());
+        window.frame();
+        window.frame();
+    }
+    EXPECT_FALSE(on.pack.unsaved());
 }
 
 TEST(StudioLayout, TheShipsAreDrawnWithTheirModels) {

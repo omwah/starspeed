@@ -82,7 +82,7 @@ is clean has none. It reads and judges:
   craft's cockpit in a game with neither the craft's own panel nor a missile's panel the size of the cockpit's space,
   a named layout of `layouts/cockpits/` or its picture that is not there, a system no cluster has (by name, or by
   cluster and place), a box's font the game has not, a box the set gives off the scene's space (as it is laid over
-  the pack's), a clip (`animate`) the body's model has not, and a game whose fights are not in the wide world. Of the
+  the pack's), a clip (`animate`) the body's model has not, a part (`held`) the model of the body that holds it has not, and a game whose fights are not in the wide world. Of the
   scripts' text, a clip or a part named in a timeline or after `s.body("<id>"):` that the body's model has not. Warnings: an `owner` that is no species (the body
   is no one's), a craft's kind past `launch_types` (the missile's panel is shown), and a `words`, `answers` or `menu`
   box of `layouts/boxes.json` that a scene lays off its space (drawn cut at the edge). With the game's scripts loaded as the launcher loads them: a scene a

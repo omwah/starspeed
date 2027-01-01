@@ -10,10 +10,12 @@
 // angles 2^32 to the turn; times in ticks of the game's clock; a share of a motion in Q16 (65536
 // is the whole of it).
 
+#include "games/common/supply/model_moves.h"
 #include "games/wide/combat/wide_math.h"
 
 #include <array>
 #include <cstdint>
+#include <memory>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -67,7 +69,7 @@ struct place_track {
         none,     ///< it stays where it is
         path,     ///< along `points` from `begun` in `ticks`
         velocity, ///< from `from` at `per_second` fine units a second, from `begun`
-        follow,   ///< `offset` in the axes of the body `leader`
+        follow,   ///< `offset` in the axes of the body `leader`; with a `part`, at its middle
         curve     ///< from `from` going `leaving` to `points[0]` going `arriving`, in `ticks`
                   ///< ticks from `begun` (a cubic curve), and on at `arriving` after that
     };
@@ -79,6 +81,10 @@ struct place_track {
     vec64 from, per_second, offset;
     vec64 leaving, arriving; ///< (`curve`) the velocity at each end, fine units a second
     int leader = -1;
+    /// (`follow`) The part of the leader's model that holds the body (empty: none does): a picture
+    /// has it there, `offset` from it and turned by `held` (scene3d_hold.h).
+    std::string part;
+    std::array<angle, 3> held{};
     bool nose = false; ///< the body faces the way it goes (`path` only)
 
     /// Whether a timed motion is at its end at `now` (a velocity or a follow never is; nothing
@@ -124,12 +130,26 @@ struct clip_track {
     std::int64_t length = 0, from = 0; ///< the clip's, and where in it it began
     int speed = 100;                   ///< per cent; below 0 it goes backwards (never 0)
     bool loop = false;
+    /// How many ticks it takes, from `begun`, to come to it from the clips before it.
+    std::int64_t blend = 0;
+    /// Its named moments (null: none), and the tick they have been looked for up to (below
+    /// `begun`: not yet).
+    std::shared_ptr<const std::vector<supply::clip_mark>> marks;
+    std::int64_t marked = -1;
 
     /// How many ticks it lasts from `begun` (none: a loop never ends).
     std::optional<std::int64_t> ticks(int ticks_per_second) const;
     /// Whether it is at its end at `now`, where it stays (no clip always is, a loop never).
     bool done(std::int64_t now, int ticks_per_second) const;
+    /// Whether nothing is left at `now` of what it came from.
+    bool come(std::int64_t now) const { return now >= begun + blend; }
 };
+
+/// The marks of a clip that it comes to after the tick `before`, up to and with the tick `now`
+/// (with those at the moment it began at, where `before` is below the tick it was begun at), in the
+/// order it comes to them. One it comes to several times, in a short loop, is there once.
+std::vector<const supply::clip_mark*> marks_reached(const clip_track& clip, std::int64_t before,
+                                                    std::int64_t now, int ticks_per_second);
 
 /// What a script does to one named part of a body's model, over what a clip does to it: a turn
 /// about its own middle and a slide, in the model's axes. For the picture alone.

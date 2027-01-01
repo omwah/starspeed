@@ -1803,7 +1803,7 @@ void keep_place(const std::shared_ptr<kept_depths>& kept, const view3d& view,
 
 /// Whether `form`, a form of `model`, is drawn in a pose as `object` asks.
 bool posed_as(const mesh_model& form, const draw_object& object) {
-    return object.pose && form.rig && (!object.pose->clip.empty() || !object.pose->parts.empty());
+    return object.pose && form.rig && !object.pose->still();
 }
 
 /// Whether nothing of `form`, posed and placed so, can fall inside the picture's window: told

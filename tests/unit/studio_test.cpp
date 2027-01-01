@@ -1211,7 +1211,14 @@ TEST(StudioTimeline, AModelPlaysItsClipsAndOneItHasNotIsRefused) {
     json walk = animate(0, "crew", "Walk");
     walk["beats"] = 4, walk["loop"] = true, walk["speed"] = 150;
     add_clip(on, walk);
-    add_clip(on, animate(8, "crew", "Wave"));
+    json wave = animate(8, "crew", "Wave");
+    wave["blend"] = 0.5;
+    add_clip(on, wave);
+    const auto hold = [](double at, const std::string& by, const std::string& part) {
+        return json{{"at", at}, {"kind", "hold"}, {"body", "hammer"},
+                    {"by", by}, {"part", part},   {"turn", {0, 90, 0}}};
+    };
+    add_clip(on, hold(6, "crew", "item_r"));
     add_clip(on, animate(2, "airlock", "Open"));
     const auto says = [&](const json& clip, const std::string& words) {
         const std::string why = refused(on, "clip.add", {{"scene", "fly_by"}, {"clip", clip}});
@@ -1225,11 +1232,15 @@ TEST(StudioTimeline, AModelPlaysItsClipsAndOneItHasNotIsRefused) {
     json still = animate(12, "crew", "Idle");
     still["speed"] = 0;
     says(still, "'speed' must not be 0");
+    says(hold(9, "crew", "tail"), "no part named");
+    says(hold(9, "hammer", "item_r"), "cannot hold");
+    says(hold(6, "mate", "item_r"), "two parts at once");
     run(on, "save");
 
     const std::string log = run(on, "scene.log", {{"scene", "fly_by"}})["lines"].dump(1);
-    for (const char* call : {"body:animate crew Walk", "body:animate airlock Open",
-                             "body:animate crew Wave", "ended at tick"})
+    for (const char* call :
+         {"body:animate crew Walk", "body:animate airlock Open", "body:animate crew Wave",
+          "body:follow hammer of crew item_r", "ended at tick"})
         EXPECT_NE(log.find(call), std::string::npos) << call << "\n" << log;
     EXPECT_EQ(log.find("a thread ended"), std::string::npos) << log;
 

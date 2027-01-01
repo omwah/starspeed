@@ -162,3 +162,52 @@ TEST(models_check, a_scripts_own_method_called_animate_asks_for_no_format) {
     pack.write("scripts/a.lua", calls + "local b = s.body('x')\nb:animate('Walk')\n");
     EXPECT_TRUE(find(pack.check(), "game.toml", "needs pack format 13")) << all(pack.check());
 }
+
+TEST(models_check, clips_shared_with_another_skeleton_and_marks_of_nothing_are_told_in_sentences) {
+    const pack_of_models pack("shared");
+    auto still = test::gate_maker();
+    still.json.erase("animations");
+    pack.model(still.file());
+    const auto moves = test::gate_maker().file();
+    pack.write("models/moves.glb", {reinterpret_cast<const char*>(moves.data()), moves.size()});
+    const auto arm = test::arm_maker().file();
+    pack.write("models/arm.glb", {reinterpret_cast<const char*>(arm.data()), arm.size()});
+    pack.write("game.toml", "id = \"p\"\nname = \"P\"\napi = 1\nformat = 13\n");
+    const auto list = [](const std::string& clips, const std::string& marks) {
+        return R"({"meshes": [{"name": "gate", "file": "gate.glb", "radius": 9, "clips": [)" +
+               clips + "]}], \"marks\": " + marks + "}";
+    };
+    pack.write(
+        "scenes/3d/yard.json",
+        R"({"format": 1, "bodies": [{"id": "gate", "model": "props:gate", "animate": {"clip": "open"}},
+                   {"id": "lamp", "model": "props:gate", "held": {"by": "gate", "part": "door"}}]})");
+    pack.write("models/props.json",
+               list(R"("moves.glb")", R"({"moves.glb": {"open": [{"at": 1, "name": "half"}]}})"));
+    auto found = pack.check();
+    EXPECT_FALSE(find(found, "models/props.json", "")) << all(found);
+    EXPECT_FALSE(find(found, "scenes/3d/yard.json", "the model")) << all(found);
+
+    pack.write(
+        "models/props.json",
+        list(
+            R"("moves.glb", "arm.glb", "gone.glb")",
+            R"({"moves.glb": {"open": [{"at": 9, "name": "late"}, {"at": 1, "name": "half", "sound": "effect.creak"}],
+                                      "shut": [{"at": 1, "name": "x"}]},
+                        "other.glb": {"open": []}})"));
+    pack.write("scenes/3d/yard.json",
+               R"({"format": 1, "bodies": [{"id": "gate", "model": "props:gate"},
+                   {"id": "lamp", "model": "props:gate", "held": {"by": "gate", "part": "knob"}}]})");
+    found = pack.check();
+    for (const char* words :
+         {"arm.glb", "gone.glb", "'late'", "'shut'", "other.glb", "effect.creak"}) {
+        const auto* const told = find(found, "models/props.json", words);
+        ASSERT_TRUE(told) << words << "\n" << all(found);
+        EXPECT_TRUE(told->what.ends_with('.') || told->what.ends_with(')')) << told->what;
+    }
+    EXPECT_TRUE(find(found, "scenes/3d/yard.json", "no part 'knob'")) << all(found);
+
+    // An older format has none of it.
+    pack.write("game.toml", "id = \"p\"\nname = \"P\"\napi = 1\nformat = 12\n");
+    found = pack.check();
+    EXPECT_TRUE(find(found, "game.toml", "needs pack format 13")) << all(found);
+}

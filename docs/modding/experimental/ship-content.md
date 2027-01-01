@@ -47,6 +47,7 @@ own. Schema: [`meshes.schema.json`](../schemas/meshes.schema.json).
 | `ball_night` | with a `ball` in full colour: how much of the picture's colours the side turned from the light shows, in per cent, from 0 (black) to 100 (no darker than in the sun). Left out it is 35, as for any mesh. A world with a dark night wants about 8; a sun, whose rim is a little darker than its middle, about 60. It needs `format = 11` too |
 | `smooth` | `true` for a world that is a mesh of its own colours: the light moves evenly over it, along the colour runs of its materials (below) and from face to face, where otherwise each face shows one step of its run. Not for a hull, whose edges it would blur a little. A material with no colour run is lit as it is without this (false if absent; a pack that gives it must say `format = 10`, or `starspeed-pack check` reports it) |
 | `levels` | coarser forms of the mesh, for when it is small on the picture: `[{"file": "hull_mid.glb", "under": 120}, {"file": "hull_far.glb", "under": 40}]`, at most 8, each `under` less than the one before. While the radius of the sphere about the mesh is under `under` pixels of the picture, that file is drawn in its place; the finer form comes back only once the radius is 15% over that, so that a mesh at the limit does not change from picture to picture. The radius is worked out from the distance and the camera's focal length, at the picture's own size. Each file takes the mesh's `scale`, `decal_gap`, `closed` and `smooth` and the set's `lamp_glow`; give it the same lamps, or their glows will jump. Hit boxes, brackets and docking are always the mesh's own |
+| `clips` | further `.glb` files of the folder whose clips the mesh plays as its own, for characters with the same skeleton: `["crew_moves.glb"]`. See [clips that several models share](scenes-3d.md#clips-that-several-models-share) (`format = 13`) |
 | `closed` | `true` where the surface closes on itself everywhere and every face's corners run anticlockwise as seen from outside, as glTF has a front face: the faces turned away from the eye are not drawn, which saves about half the work of the mesh (default `false`). Leave it out for an open or thin model, such as a flat panel of one face, which would not be seen from behind. While the eye may be inside the mesh's box (or nearer than the game draws), every face is drawn |
 
 ### What is read of a model
@@ -78,7 +79,10 @@ must not be saved with a palette to make its file smaller: its colours would be 
 In full colour a picture takes four times the memory: 1024 x 6144 takes about 34 MB with its smaller copies, and
 2048 x 12288 about 134 MB. Take the larger only for a world that fills the screen.
 
-Beside the meshes the list may say how the glows of its models' lamps (their emissive materials) are drawn, for all of
+Beside the meshes the list may name moments of the clips its models play, with sounds: see
+[marks in a clip](scenes-3d.md#marks-in-a-clip).
+
+It may also say how the glows of its models' lamps (their emissive materials) are drawn, for all of
 them:
 
 ```json

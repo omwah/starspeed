@@ -4,6 +4,7 @@
 #include "core/json_fault.h"
 #include "core/words.h"
 #include "games/common/sequence/front_json.h"
+#include "games/wide/scene3d/scene3d_hold.h"
 #include "games/wide/supply/boxes_layout_json.h"
 #include "games/wide/supply/cinematic_layout_json.h"
 
@@ -232,7 +233,7 @@ public:
                 return in_.fail(where, quoted(later) + " " + core::tr(not_yet));
         if (!in_.keys(one,
                       {"id", "model", "kind", "owner", "radius", "at", "turn", "shown", "lights",
-                       "species", "eye", "launch_type", "animate"},
+                       "species", "eye", "launch_type", "animate", "held"},
                       where))
             return false;
         if (!one.contains("id"))
@@ -303,6 +304,12 @@ public:
         if (const auto clip = one.find("animate");
             clip != one.end() && !animate(*clip, b.animate, where))
             return false;
+        if (const auto held = one.find("held"); held != one.end()) {
+            auto read = read_hold(*held, "'held'");
+            if (!read)
+                return in_.fail(where, read.error().message);
+            b.held = std::move(*read);
+        }
         return in_.flag(one, "shown", b.shown, where) &&
                in_.number(one, "lights", 0, 255, b.lights, where);
     }
@@ -312,7 +319,7 @@ public:
         if (!one.is_object() || !one.contains("clip") || !one["clip"].is_string() ||
             one["clip"].get<std::string>().empty())
             return in_.fail(where, core::tr("scene3d_set.animate_clip_needed"));
-        if (!in_.keys(one, {"clip", "loop", "speed", "start"}, where))
+        if (!in_.keys(one, {"clip", "loop", "speed", "start", "blend"}, where))
             return false;
         c.clip = one["clip"].get<std::string>();
         if (const auto speed = one.find("speed"); speed != one.end()) {
@@ -326,6 +333,11 @@ public:
             if (!sequence::whole_between(*start, 0, ceilings::ticks))
                 return in_.fail(where, core::tr("scene3d_set.animate_start"));
             c.start = start->get<std::int64_t>();
+        }
+        if (const auto blend = one.find("blend"); blend != one.end()) {
+            if (!sequence::whole_between(*blend, 0, ceilings::ticks))
+                return in_.fail(where, core::tr("scene3d_set.animate_blend"));
+            c.blend = blend->get<std::int64_t>();
         }
         return in_.flag(one, "loop", c.loop, where);
     }
@@ -639,6 +651,13 @@ core::result<set_record> read_set(std::string_view text, const std::string& file
             }
             out.bodies.push_back(std::move(b));
         }
+        for (std::size_t i = 0; i < out.bodies.size(); ++i)
+            if (const auto& b = out.bodies[i];
+                b.held && (b.held->by == b.id || !ids.contains(b.held->by))) {
+                in.fail("bodies[" + std::to_string(i) + "]",
+                        core::tr("scene3d_set.held_by_no_body_set", {b.held->by}));
+                return bad();
+            }
     }
     if (const auto cameras = ordered.find("cameras"); cameras != ordered.end()) {
         if (!cameras->is_object()) {

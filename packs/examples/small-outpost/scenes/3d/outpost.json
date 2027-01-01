@@ -12,12 +12,17 @@
     {"id": "crate", "model": "ships:crate", "at": [120, 30, 24], "turn": [20, 0, 0]},
     {"id": "bot", "model": "ships:repair_bot", "at": [75, -5, 24], "turn": [50, 0, 0],
      "animate": {"clip": "Work", "loop": true}},
+    {"id": "chest", "model": "ships:chest", "at": [-78, 46, 24], "turn": [8, 0, 0]},
+    {"id": "mate", "model": "ships:marine", "at": [-96, 40, 24], "turn": [90, 0, 0],
+     "animate": {"clip": "Work", "loop": true}},
+    {"id": "hammer", "model": "ships:hammer", "held": {"by": "mate", "part": "item_r", "turn": [0, 75, 0]}},
     {"id": "crew", "model": "ships:astronaut", "at": [0, -140, 24], "animate": {"clip": "Idle", "loop": true}}
   ],
   "cameras": {
     "yard": {"at": [-20, 300, 130], "look_at": [0, -40, 60], "fov": 52,
              "motion": {"kind": "drift", "to": [60, 270, 110], "seconds": 7}},
     "crew": {"at": [35, 170, 74], "look_at": [0, 40, 50], "fov": 50},
+    "mate": {"at": [-40, 130, 62], "look_at": [-82, 40, 46], "fov": 45},
     "guns": {"at": [50, 230, 100], "look_at": [-150, -20, 90], "fov": 50}
   }
 }

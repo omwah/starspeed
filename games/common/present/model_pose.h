@@ -1,5 +1,6 @@
 #pragma once
-/// How a mesh model stands for one picture: a moment of one of its clips, and turns and moves of
+/// How a mesh model stands for one picture: a moment of one of its clips (or of several, as it goes
+/// from one to the next), and turns and moves of
 /// its named parts over that. It is for looks alone: no rule of a game reads it.
 
 #include <array>
@@ -19,9 +20,22 @@ struct model_pose {
         std::array<double, 3> slide{0, 0, 0}; ///< in the model's units
         friend bool operator==(const part_pose&, const part_pose&) = default;
     };
+    /// A moment of a clip that is being gone away from.
+    struct fading_clip {
+        std::string clip;   ///< (as `clip` below)
+        double seconds = 0; ///< from the clip's start
+        double share = 1;   ///< how much of it is laid over the ones before it, 0 to 1
+        friend bool operator==(const fading_clip&, const fading_clip&) = default;
+    };
     std::string clip;   ///< (empty: none, each part as the file leaves it)
     double seconds = 0; ///< from the clip's start
+    /// What the clip is being come to from, the oldest first (none: it is there alone), and how
+    /// much of it is laid over them, 0 to 1.
+    std::vector<fading_clip> from;
+    double share = 1;
     std::vector<part_pose> parts;
+    /// Whether it has the model stand in no other way than its file does.
+    bool still() const { return clip.empty() && from.empty() && parts.empty(); }
     friend bool operator==(const model_pose&, const model_pose&) = default;
 };
 

@@ -1112,13 +1112,11 @@ public:
         const auto* const entry = *list ? supply::mesh_called(**list, mesh) : nullptr;
         if (!entry)
             return std::make_shared<const supply::model_moves>();
-        const std::string path = "models/" + entry->file;
-        const auto file = files_.read(path);
-        if (!file)
-            return core::fail(file.error().code, path + ": " + file.error().message);
-        auto moves = supply::read_model_moves(*file, entry->scale);
+        auto moves = supply::moves_of_mesh(**list, *entry, [this](const std::string& file) {
+            return files_.read("models/" + file);
+        });
         if (!moves)
-            return core::fail(moves.error().code, path + ": " + moves.error().message);
+            return std::unexpected(moves.error());
         return std::make_shared<const supply::model_moves>(std::move(*moves));
     }
     /// The meshes the pack lists for the set, decoded from the glTF files beside the list.
