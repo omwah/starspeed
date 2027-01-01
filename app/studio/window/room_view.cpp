@@ -9,6 +9,7 @@
 #include "studio/core/strings.h"
 #include "studio/window/app.h"
 #include "studio/window/fields.h"
+#include "studio/window/layout_draw.h"
 #include "studio/window/particle_view.h"
 #include "studio/window/resource_panel.h"
 #include "studio/window/resource_picture.h"
@@ -611,8 +612,8 @@ void room_view::picture_panel() {
                   std::min(origin.y + shown.y, cursor.y + room.y));
     ImGui::PushClipRect(cursor, ImVec2(cursor.x + room.x, cursor.y + room.y), true);
     if (picture_)
-        d->AddImage(reinterpret_cast<ImTextureID>(picture_), origin,
-                    ImVec2(origin.x + shown.x, origin.y + shown.y));
+        drawn::picture(d, reinterpret_cast<ImTextureID>(picture_), origin,
+                       ImVec2(origin.x + shown.x, origin.y + shown.y));
     if (show_particles_ && gives_off())
         draw_particles(origin, scale);
     ImGui::SetCursorScreenPos(low_edge);
@@ -1153,8 +1154,9 @@ bool room_view::words_fields(json& step, const std::vector<std::string>& speaker
     return write;
 }
 
-bool room_view::answers_fields(json& step) {
+bool room_view::answers_fields(json& steps, std::size_t at) {
     bool write = false;
+    json& step = steps[at];
     json& answers = step["answers"];
     std::size_t remove = answers.size();
     for (std::size_t i = 0; i < answers.size(); ++i) {
@@ -1175,10 +1177,7 @@ bool room_view::answers_fields(json& step) {
         ImGui::PopID();
     }
     if (remove < answers.size()) {
-        answers.erase(remove);
-        // (The answer chosen first is still the same one, or the first where it was taken out.)
-        if (const int first = step.value("default", 1); first > static_cast<int>(remove))
-            step["default"] = std::max(1, first - 1);
+        take_answer_out(steps, at, remove);
         write = true;
     }
     if (ImGui::Button(tr("step.add_answer").c_str())) {
@@ -1272,7 +1271,7 @@ bool room_view::steps_editor(json& steps, const std::string& clicked) {
         if (kind == "say" || kind == "choice") {
             write = text_field("##text", step, "text") || write;
             if (kind == "choice")
-                write = answers_fields(step) || write;
+                write = answers_fields(steps, i) || write;
             write = words_fields(step, speakers) || write;
         } else if (kind == "caption") {
             write = text_field("##text", step, "text") || write;

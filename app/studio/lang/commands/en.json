@@ -1190,6 +1190,7 @@
   "room.has_no_state_named": "{0}'{1}' has no state named '{2}'.",
   "room.talk_not_among_rooms": "{0}the room's own script {1} registers the room and the talks it may show, and this one is not among them. It has these: {2}. Choose one of them, or add the talk where the script registers the room, for example {3}.",
   "room.cannot_tell_what_scripts_offer": "{0}the studio cannot tell which talks and actions the game's scripts offer, because they do not load: {1}. Mend that first, then give the command again.",
+  "room.action_needs_format": "{0}the pack's game.toml does not ask for format {1}, which brought actions that a room runs. Write format = {1} in game.toml, and run the command again. Nothing was written.",
   "room.no_action_of_name": "{0}the game's script has no action '{1}'. It has these: {2}. Name one of them, or register it in the script, for example starspeed.action(\"mod.my-pack.ring\", function() return {handled = true, follow_up = \"\"} end), and then {\"do\": \"action\", \"action\": \"mod.my-pack.ring\"}.",
   "room.none": "none",
   "room.at_must_be_place": "{0}'at' must be a place of the room, two whole numbers from -65536 to 65536, for example [400, 300].",

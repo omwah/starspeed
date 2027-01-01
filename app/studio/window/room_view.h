@@ -96,7 +96,8 @@ private:
     /// Edits what the steps of words have beside them: who says them or where they stand, and the
     /// box they are in. True where they are to be written.
     bool words_fields(json& step, const std::vector<std::string>& speakers);
-    bool answers_fields(json& step);
+    /// Edits the answers of the choice that is step `at` of `steps`.
+    bool answers_fields(json& steps, std::size_t at);
     /// What the game's scripts offer the steps (`room.offers`), asked for where a step needs it.
     const json& offers();
     void refresh_picture();

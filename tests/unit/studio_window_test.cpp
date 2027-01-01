@@ -3139,6 +3139,9 @@ TEST(StudioLayout, TheCommandsTellAndDrawWhatTheViewsShow) {
 
 TEST(StudioRoomWindow, EveryKindOfStepIsShownAndLeftAsItIs) {
     auto on = on_pack(fresh("studio_room_steps"), "packs/examples/small-rooms", STARSPEED_LAUNCHER);
+    auto manifest = bytes_of(on.pack.dir() / "game.toml");
+    manifest.replace(manifest.find("\nformat = 11\n"), 13, "\nformat = 13\n");
+    std::ofstream(on.pack.dir() / "game.toml", std::ios::binary) << manifest;
     std::ofstream(on.pack.dir() / "scripts/rooms.lua", std::ios::binary | std::ios::app)
         << "\nstarspeed.action(\"mod.small-rooms.ring\", function()\n"
            "  return { handled = true, follow_up = \"\" }\nend)\n";

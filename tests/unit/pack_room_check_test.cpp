@@ -750,3 +750,23 @@ TEST(pack_room_check, a_rooms_3d_models_their_clips_their_holders_and_the_packs_
     ASSERT_NE(p, nullptr) << all_of(slides);
     EXPECT_TRUE(p->warning);
 }
+
+TEST(pack_room_check, an_action_a_room_runs_needs_the_format_that_brought_it) {
+    const auto pack = copy_of("action");
+    const auto needs = [&](const std::string& more) {
+        const auto script = text_of(pack / "scripts/wheel.lua");
+        std::ofstream(pack / "scripts/wheel.lua", std::ios::binary | std::ios::app) << more;
+        const auto found = check_pack(pack);
+        std::ofstream(pack / "scripts/wheel.lua", std::ios::binary | std::ios::trunc) << script;
+        return told(found, "game.toml", "format", "an action that a room runs") != nullptr;
+    };
+    const std::string offers = "\nstarspeed.action(\"mod.small-trade.ring\", function()\n"
+                               "  return { handled = true, follow_up = \"\" }\nend)\n";
+    const std::string runs = "starspeed.room_add(\"lamp_wheel\", function(r)\n"
+                             "  r.action(\"mod.small-trade.ring\")\nend)\n";
+    // (One that conversations alone use came long before.)
+    EXPECT_FALSE(needs(offers));
+    EXPECT_TRUE(needs(offers + runs));
+    change(pack / "game.toml", "format = 11\n", "format = 13\n");
+    EXPECT_FALSE(needs(offers + runs));
+}

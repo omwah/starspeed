@@ -437,6 +437,7 @@
 
   "check.looks_with_node": "{0} with a 'node' under '{1}'",
   "check.script_that_animates": "{0} with a clip, a part or a face of a 3D model that it moves, or words that a body says or that are typed out",
+  "check.script_with_room_action": "{0} with an action that a room runs (r.action)",
   "check.mesh_with_face": "{0} with 'expressions' or 'mouth' in the mesh '{1}'",
   "check.body_with_expression": "{0} with 'expression' on the body '{1}'",
   "check.speaker_that_is_model": "{0}, a speaker that is a 3D model,",

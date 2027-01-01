@@ -390,6 +390,34 @@ const offered_talk* talk_offered(const std::vector<offered_talk>& talks, const j
     return found;
 }
 
+void take_answer_out(json& steps, std::size_t at, std::size_t answer) {
+    json& choice = steps[at];
+    choice["answers"].erase(answer);
+    const auto gone = static_cast<std::int64_t>(answer) + 1; // (as the variable counts them)
+    // (The answer chosen first is still the same one, or the one before where it was taken out.)
+    if (const auto first = choice.value("default", std::int64_t{1}); first >= gone && first > 1)
+        choice["default"] = first - 1;
+    const auto var = choice.value("var", std::string());
+    for (std::size_t i = at + 1; i < steps.size(); ++i) {
+        json& step = steps[i];
+        if (step.contains("if") && step["if"].value("var", std::string()) == var)
+            for (const char* const op : {"is", "not", "at_least", "below"}) {
+                if (!step["if"].contains(op))
+                    continue;
+                const auto number = step["if"][op].get<std::int64_t>();
+                const bool one = op == std::string_view("is") || op == std::string_view("not");
+                if (number > gone)
+                    step["if"][op] = number - 1;
+                else if (number == gone && one)
+                    step["if"][op] = 0;
+            }
+        const auto what = step.value("do", std::string());
+        if ((what == "choice" || what == "set") && !step.contains("if") &&
+            step.value("var", std::string()) == var)
+            return;
+    }
+}
+
 std::string room_script(const std::string& name, const json& data, bool added,
                         const std::vector<std::string>& actors, bool player,
                         const std::vector<offered_talk>& offered) {

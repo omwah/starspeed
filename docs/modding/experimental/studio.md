@@ -1185,7 +1185,8 @@ A click takes a list of **steps**, one after the other. Each says what it does i
 - `talk` (`with`, and `species` or `talk`): the conversation of a species' number, or of a name.
 - `action`: runs an action that the pack's own script offers with
   [`starspeed.action`](dialogue-graph.md#answers-a-script-gives), by its whole name in `action`. What follows a `:` is
-  given to it, as in `"mod.my-pack.ring:twice"`. The script needs no change to be used by conversations and rooms alike.
+  given to it, as in `"mod.my-pack.ring:twice"`. The script needs no change to be used by conversations and rooms alike. The
+  pack's `game.toml` must say `format = 13`.
 
 Any step takes `"if": {"var": name, "is": n}` (or `"not"`, `"at_least"`, `"below"`), and is passed over where that
 does not hold. A name without a `.` is a variable of the room's own, as `set` and `choice` keep them. A name with a

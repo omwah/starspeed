@@ -182,7 +182,8 @@ inline constexpr int full_colour_alone_format = 12;
 /// scripts' `animate`, `turn_part`, `slide_part`, `wait_clip` and `wait_part`, a timeline's clip of
 /// the kind "animate", and the `node` of a lamp or an emitter in `content/model_looks.json`. A pack
 /// that has one needs it, as a starspeed from before refuses the set or the looks, and stops the
-/// scene at the call.
+/// scene at the call. The same format brought the actions a room runs (`r.action`), at which one
+/// from before ends the room.
 inline constexpr int animation_format = 13;
 
 /// The pack format that brought the file of a pack's colours (`colours.json`): a pack that has it

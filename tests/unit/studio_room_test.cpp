@@ -338,9 +338,15 @@ TEST(StudioRooms, TwoTalksWithTheSameThingAreBothKept) {
                 {{"room", "back_shop"}, {"id", "crate"}, {"steps", json::parse(steps)}});
 }
 
-/// A copy of small-rooms with the room back_shop of the studio's, and a crate to click in it.
-studio::studio_session with_back_shop(const std::string& name) {
+/// A copy of small-rooms that asks for the format `format`, with the room back_shop of the
+/// studio's, and a crate to click in it.
+studio::studio_session with_back_shop(const std::string& name, const std::string& format = "13") {
     auto on = copy_of(name, "packs/examples/small-rooms");
+    auto manifest = slurp(on.pack.dir() / "game.toml");
+    const std::string asked = "\nformat = 11\n";
+    EXPECT_NE(manifest.find(asked), std::string::npos);
+    manifest.replace(manifest.find(asked), asked.size(), "\nformat = " + format + "\n");
+    std::ofstream(on.pack.dir() / "game.toml", std::ios::binary | std::ios::trunc) << manifest;
     std::ofstream(on.pack.dir() / "scripts/rooms.lua", std::ios::binary | std::ios::app) << R"(
 starspeed.action("mod.small-rooms.ring", function(call)
   starspeed.vars.set("mod.small-rooms.rung", tonumber(call.arg) or 1)
@@ -480,6 +486,64 @@ TEST(StudioRooms, ATalkTheRoomsOwnScriptLetsItShowIsHadWithAThingOfTheStudios) {
         run(on, "save", json::object());
         EXPECT_TRUE(walks(on));
     }
+}
+
+TEST(StudioRooms, AnActionIsNoStepInAPackOfAnEarlierFormat) {
+    auto on = with_back_shop("early_action", "12");
+    const auto why = refused(on, "room.click", json::parse(R"({"room": "back_shop", "id": "crate",
+        "steps": [{"do": "action", "action": "mod.small-rooms.ring"}]})"));
+    EXPECT_NE(why.find("format = 13"), std::string::npos) << why;
+}
+
+TEST(StudioRooms, TalksTheRoomsOwnScriptNoLongerHasAreTakenOutOneByOne) {
+    auto on = copy_of("stale_talks", "packs/examples/small-rooms");
+    for (const char* id : {"crate", "chest"}) {
+        run(on, "room.set_thing",
+            {{"room", "chandlery"},
+             {"id", id},
+             {"values", {{"name", id}, {"area", {{"box", {120, 260, 40, 30}}}}}}});
+        run(on, "room.click",
+            {{"room", "chandlery"},
+             {"id", id},
+             {"steps", json::parse(R"([{"do": "talk", "with": "thing", "species": 3}])")}});
+    }
+    run(on, "save", json::object());
+    const fs::path hand = on.pack.dir() / "scripts/rooms.lua";
+    auto text = slurp(hand);
+    const auto at = text.find("species = 3");
+    ASSERT_NE(at, std::string::npos);
+    text.replace(at, 11, "species = 2");
+    std::ofstream(hand, std::ios::binary | std::ios::trunc) << text;
+    const auto stale = [&] {
+        const auto told = run(on, "room.info", {{"room", "chandlery"}})["problems"].dump();
+        return std::pair{told.find("click on 'crate'") != std::string::npos,
+                         told.find("click on 'chest'") != std::string::npos};
+    };
+    EXPECT_EQ(stale(), (std::pair{true, true}));
+    run(on, "room.click", {{"room", "chandlery"}, {"id", "crate"}, {"steps", words("Empty.")}});
+    EXPECT_EQ(stale(), (std::pair{false, true}));
+    run(on, "room.click", {{"room", "chandlery"}, {"id", "chest"}, {"steps", json::array()}});
+    EXPECT_EQ(stale(), (std::pair{false, false}));
+}
+
+TEST(StudioRooms, AnAnswerTakenOutLeavesTheLaterStepsWithTheAnswersTheyAskedFor) {
+    auto steps = json::parse(R"([
+        {"do": "say", "text": "Before", "if": {"var": "a", "is": 3}},
+        {"do": "choice", "text": "Which?", "answers": ["x", "y", "z"], "var": "a", "default": 3},
+        {"do": "say", "text": "x", "if": {"var": "a", "is": 1}},
+        {"do": "say", "text": "y", "if": {"var": "a", "is": 2}},
+        {"do": "say", "text": "z", "if": {"var": "a", "is": 3}},
+        {"do": "say", "text": "y on", "if": {"var": "a", "at_least": 2}},
+        {"do": "say", "text": "another", "if": {"var": "b", "is": 3}},
+        {"do": "choice", "text": "Again?", "answers": ["p", "q", "r"], "var": "a"},
+        {"do": "say", "text": "r", "if": {"var": "a", "is": 3}}])");
+    auto after = steps;
+    after[1]["answers"] = {"x", "z"};
+    after[1]["default"] = 2;
+    after[3]["if"]["is"] = 0;
+    after[4]["if"]["is"] = 2;
+    studio::take_answer_out(steps, 1, 1);
+    EXPECT_EQ(steps, after) << steps.dump(1);
 }
 
 TEST(StudioRooms, ARoomOfTiledIsCopiedAndTheCopyIsPlayed) {

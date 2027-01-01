@@ -1,6 +1,7 @@
 // The commands of rooms: what a room holds, what a click on a thing does and what happens by
 // itself. A set file made by something else is left as it is (studio/core/room_model.h).
 
+#include "games/wide/pack/pack_manifest.h"
 #include "games/wide/room/room_base.h"
 #include "games/wide/room/room_figure.h"
 #include "games/wide/room/room_set.h"
@@ -198,17 +199,22 @@ script_of(const project& pack, const room_view& room, const json& data) {
         return refuse(tr("room.studio_did_not_change_because", {path}));
     if (!room.scripts.unsure.empty())
         return refuse(tr("room.cannot_tell_who_registers", {path, room.name, room.scripts.unsure}));
+    // (The steps given now were judged. One the room has already may ask for a talk that its own
+    // script no longer lets it show: room.info tells of it, and it does not keep the other steps
+    // from being changed.)
     std::vector<offered_talk> talks;
-    core::result<void> fits;
+    std::string untold;
     each_step(data, [&](const json& step, const std::string& clicked) {
-        if (!room.added() || step.value("do", std::string()) != "talk" || !fits)
+        if (!room.added() || step.value("do", std::string()) != "talk" || !untold.empty())
             return;
-        fits = judge_talk(pack, room, step, talk_with(step, clicked), about_step(step, clicked));
-        if (fits)
-            talks = room.offers(pack)->talks;
+        if (const auto& offers = room.offers(pack))
+            talks = offers->talks;
+        else
+            untold = tr("room.cannot_tell_what_scripts_offer",
+                        {about_step(step, clicked), offers.error().message});
     });
-    if (!fits)
-        return std::unexpected(fits.error());
+    if (!untold.empty())
+        return refuse(untold);
     return std::pair{
         path, room_script(room.name, data, room.added(), actor_ids(room), has_player(room), talks)};
 }
@@ -566,6 +572,9 @@ core::result<void> judge_choice(const json& one, const std::string& where) {
 /// Refused where the action step `one` names none the pack's own script offers.
 core::result<void> judge_action(const project& pack, const room_view& room, const json& one,
                                 const std::string& where) {
+    if (format_of(pack) < games::pack::animation_format)
+        return refuse(
+            tr("room.action_needs_format", {where, std::to_string(games::pack::animation_format)}));
     const auto& offers = room.offers(pack);
     if (!offers)
         return refuse(tr("room.cannot_tell_what_scripts_offer", {where, offers.error().message}));

@@ -222,6 +222,7 @@ public:
             check_sprites();
             check_scenes3d();
             check_rooms();
+            check_script_room_actions();
             check_forms();
             check_benchmarks();
             check_dialogs();
@@ -5547,6 +5548,35 @@ private:
             }
             if (animates_by_call && !own_method)
                 need_animation_format(core::tr("check.script_that_animates", {name}));
+        }
+    }
+
+    /// A script whose room runs an action of its conversations (`r.action("mod.my-pack.ring")`; to
+    /// register one, `starspeed.action` is given its function too) says the format that brought it:
+    /// a starspeed from before ends the room with an error at the call. (A script may have an
+    /// `action` of its own, which is not the room's.)
+    void check_script_room_actions() {
+        using token = lua_token;
+        for (const auto& name : names_) {
+            if (!name.ends_with(".lua") || lfs_.contains(vfs::normalise_path(name)))
+                continue;
+            const auto script = read_text(dir_ / name).value_or(std::string());
+            const auto tokens = lua_tokens(script);
+            const auto is = [&](std::size_t at, std::string_view word) {
+                return at < tokens.size() && tokens[at].is != token::kind::text &&
+                       tokens[at].text == word;
+            };
+            bool runs = false, own = false, rooms = false;
+            for (std::size_t at = 0; at < tokens.size(); ++at) {
+                rooms = rooms || is(at, "room") || is(at, "room_add");
+                if (!is(at, "action"))
+                    continue;
+                own = own || (is(at + 1, "=") && is(at + 2, "function")) ||
+                      (at >= 3 && is(at - 1, ".") && is(at - 3, "function"));
+                runs = runs || (at >= 2 && is(at - 1, ".") && is(at + 1, "(") && is(at + 3, ")"));
+            }
+            if (runs && rooms && !own)
+                need_animation_format(core::tr("check.script_with_room_action", {name}));
         }
     }
 

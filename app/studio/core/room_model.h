@@ -70,6 +70,12 @@ std::string talk_with(const nlohmann::ordered_json& step, const std::string& cli
 const offered_talk* talk_offered(const std::vector<offered_talk>& talks,
                                  const nlohmann::ordered_json& step, const std::string& with);
 
+/// Takes the answer `answer` (from 0) out of the choice that is step `at` of `steps`. What counts
+/// the answers follows: its `default`, and the `if` of the later steps that ask for its variable,
+/// up to the next one that sets it. One that asked for the answer taken out asks for 0, which none
+/// is.
+void take_answer_out(nlohmann::ordered_json& steps, std::size_t at, std::size_t answer);
+
 /// Whether (`x`, `y`) is on the floor of the set file `set` (its `walkable` areas less their
 /// holes); true where the room has no floor.
 bool on_floor(const nlohmann::ordered_json& set, double x, double y);

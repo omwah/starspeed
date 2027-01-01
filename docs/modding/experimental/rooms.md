@@ -338,8 +338,9 @@ is left. `r.action("mod.my-pack.ring")` (or `"mod.my-pack.ring:twice"`, with an 
 [action](dialogue-graph.md#answers-a-script-gives) that the same script registered for its conversations with
 `starspeed.action`, with no conversation, and gives back whether the action was `handled`. Its function is given
 `species` 0, and may use the room's calls that do not wait, as in a talk the room shows. An action that asks for a page
-(a `follow_up`, or `open`) ends the room with an error: open the trade page with [`r.trade`](#trade-over-a-room). A
-starspeed from before this call ends the room with an error as well. Every call checks what it is given and raises an error naming the call where something is wrong (an object the
+(a `follow_up`, or `open`) ends the room with an error: open the trade page with [`r.trade`](#trade-over-a-room). A pack
+whose script has the call says `format = 13` in `game.toml`, or `starspeed-pack check` reports it: a starspeed from
+before ends the room with an error there. Every call checks what it is given and raises an error naming the call where something is wrong (an object the
 room has not, a state or a tag its sprite has not, a key a call does not take); `r:wait(5)` (with a colon) is refused
 with words that say to write `r.wait`.
 
