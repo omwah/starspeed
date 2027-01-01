@@ -230,7 +230,11 @@ void talk_view::graph() {
         float y = at.y + px(title_height + 3);
         if (one.contains("text")) {
             d->AddText(ImVec2(at.x + px(8), y + px(1)), colour::dim,
-                       cut(one.value("text", std::string()), box_width - 16).c_str());
+                       cut((one.contains("speaker") ? one.value("speaker", std::string()) + ": "
+                                                    : std::string()) +
+                               one.value("text", std::string()),
+                           box_width - 16)
+                           .c_str());
             y += px(row_height);
         }
         const auto row = [&](const std::string& text, const std::string& target, ImU32 ink) {
@@ -244,7 +248,9 @@ void talk_view::graph() {
             y += px(row_height);
         };
         for (const auto& a : one.value("answers", json::array()))
-            row(a.value("text", std::string()), a.value("target", std::string()),
+            row(a.contains("from") ? tr("talk.script_row", {a.value("from", std::string())})
+                                   : a.value("text", std::string()),
+                a.value("target", std::string()),
                 a.contains("when") ? colour::amber : colour::text);
         for (const auto& b : one.value("switch", json::array()))
             row(tr(b.contains("when") ? "talk.if" : "talk.otherwise"),

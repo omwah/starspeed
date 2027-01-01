@@ -14,11 +14,21 @@ namespace starspeed::games::screens {
 class talk_presenter {
 public:
     virtual ~talk_presenter() = default;
-    /// The talk shows a node: the speaker's name, the words said and the offers to choose from
-    /// (the node's list, then its buttons; one "CONTINUE" where it has none). Told once each time
-    /// they change, the first at the talk's first update.
-    virtual void show(const std::string& speaker, const std::string& words,
-                      const std::vector<std::string>& offers) = 0;
+    /// What a node shows.
+    struct spoken {
+        std::string speaker; ///< the name of the one talked to
+        std::string words;
+        /// The offers to choose from: the node's list, then its buttons; one "CONTINUE" where it
+        /// has none.
+        std::vector<std::string> offers;
+        /// Who says the words, by object id, and the name given (empty: the one talked to; no name
+        /// given).
+        std::string by{}, name{};
+        /// The node goes on by itself after so many ticks (0: the time the words take to read).
+        std::optional<int> goes_on{};
+    };
+    /// The talk shows a node. Told once each time it changes, the first at the talk's first update.
+    virtual void show(const spoken& said) = 0;
     /// The offer the player took at this tick (from 0), if one was.
     virtual std::optional<int> taken() = 0;
 };

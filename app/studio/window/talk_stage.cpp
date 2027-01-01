@@ -51,11 +51,17 @@ core::result<talk_shown> show_talk(stage& on, const project& pack,
                         held.texts[name] = value.get<std::string>();
             }
             games::hooks::screen_args args;
-            args.numbers["species"] = entry.species;
+            if (entry.of.empty())
+                args.numbers["species"] = entry.species;
+            else
+                args.texts["name"] = entry.of;
             args.texts["state"] = state;
             auto made = engine.make_named("talk", args);
             if (!made)
                 return core::fail(core::errc::invalid, tr("talk.error.not_shown", {entry.name}));
+            // (A state that goes on by itself is drawn, and stays.)
+            if (auto* const talk = dynamic_cast<games::screens::conversation_screen*>(made.get()))
+                talk->hold_still();
             return made;
         });
         !ok)

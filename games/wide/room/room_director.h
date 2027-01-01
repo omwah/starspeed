@@ -64,6 +64,9 @@ struct line {
     bool skippable = false;
     /// Whether a thread waits on them (what ended them is then kept for it).
     bool waited = false;
+    /// The tick from which the pages of words that go at `until` are turned by themselves, evenly
+    /// over the time between (-1: only the player turns them).
+    std::int64_t turned_from = -1;
 };
 
 /// Answers put up in the strip at the bottom of the room (`r.choice`, a talk's offers).
@@ -87,7 +90,8 @@ struct choice_up {
 struct talk_asked {
     std::string name;
     int species = 0;
-    int object = -1; ///< the object that speaks for it
+    std::string talk{}; ///< the name the conversation belongs to (empty: it is the species')
+    int object = -1;    ///< the object that speaks for it
     std::uint64_t serial = 0;
 };
 
@@ -387,7 +391,7 @@ public:
 
     // ---- talks ----------------------------------------------------------------------------------
     /// A script asks for a talk: answers its serial (the screen takes it at the tick's end).
-    std::uint64_t ask_talk(std::string name, int species, int object);
+    std::uint64_t ask_talk(std::string name, int species, std::string talk, int object);
     /// The talk asked for and not yet taken, taken.
     std::optional<talk_asked> take_talk();
     /// The talk `serial` has ended (or was never had).

@@ -40,6 +40,11 @@ struct dialog_node {
 struct dialog_bin {
     std::vector<dialog_node> nodes;
     core::byte_vector pool;
+    /// Whether the "[" before a figure of the words is not shown: a pack's words have no glyph for
+    /// it, as the original's fonts do.
+    bool marks_dropped = false;
+    /// Who says the words, by the name a pack's words file gives (an original's gives none).
+    std::string speaker{};
 
     /// The NUL-terminated text at `offset`, as stored (with its line breaks); empty for `no_text`.
     std::string text_at(std::uint16_t offset) const;

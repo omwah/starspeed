@@ -2,6 +2,7 @@
 #include "games/hyperspeed/colony.h"
 
 #include <gtest/gtest.h>
+#include <limits>
 #include <map>
 #include <string>
 #include <vector>
@@ -399,6 +400,115 @@ TEST(dialog_conversation,
     EXPECT_EQ(vars.count("paid"), 0u);
     EXPECT_TRUE(r.lines().empty());
     EXPECT_EQ(r.current()->id, "ask");
+}
+
+namespace {
+/// A conversation of the states given, which begins at `a`, with `more` beside them.
+starspeed::core::result<conversation> talk_of(const std::string& states,
+                                              const std::string& more = {}) {
+    return parse_conversation(json::parse(R"({"bin": "x.json", "start": [{"state": "a"}], )" +
+                                          more + (more.empty() ? "" : ", ") + R"("states": )" +
+                                          states + "}"));
+}
+} // namespace
+
+TEST(dialog_conversation, inserts_show_a_variables_text_or_its_number) {
+    const auto talk =
+        talk_of(R"({"a": {"node": 0, "choices": [{"target": "$end"}]}})",
+                R"("inserts": {"fee": {"var": "quay.fee", "thousands": true}, "plain": "quay.fee",
+                       "spaced": {"var": "quay.fee", "thousands": " "}, "port": "port.name"})");
+    ASSERT_TRUE(talk) << talk.error().message;
+    std::map<std::string, std::int64_t> vars{{"quay.fee", -1234567}};
+    starspeed::games::text_map texts;
+    texts["port.name"] = "{fee}";
+    conversation_runner r(*talk, vars, nullptr, &texts);
+    const auto names = r.names_now();
+    EXPECT_EQ(fill_names("{fee}|{plain}|{spaced}", names), "-1,234,567|-1234567|-1 234 567");
+    // What is put in is not looked through again, and a name nobody gave stays as it is written.
+    EXPECT_EQ(fill_names("{port} {none} {", names), "{fee} {none} {");
+    EXPECT_EQ(number_words(999, ","), "999");
+    EXPECT_EQ(number_words(1000, ","), "1,000");
+    EXPECT_EQ(number_words(std::numeric_limits<std::int64_t>::min(), ","),
+              "-9,223,372,036,854,775,808");
+    EXPECT_FALSE(talk_of(R"({"a": {"node": 0, "choices": [{}]}})", R"("inserts": {"Fee": "x"})"));
+    EXPECT_FALSE(talk_of(R"({"a": {"node": 0, "choices": [{}]}})", R"("inserts": {"fee": {}})"));
+}
+
+TEST(dialog_conversation, a_figure_loses_its_bracket_only_where_it_is_asked_to) {
+    const auto talk =
+        talk_of(R"({"a": {"node": 0, "figures": ["n", "m"], "choices": [{"target": "$end"}]}})");
+    ASSERT_TRUE(talk) << talk.error().message;
+    std::map<std::string, std::int64_t> vars{{"n", 4}, {"m", 12}};
+    conversation_runner r(*talk, vars);
+    EXPECT_EQ(r.filled("day [0 of [0", true), "day 4 of 12");
+    EXPECT_EQ(r.filled("day [0.").substr(0, 6), "day [4") << "as the originals' words have it";
+}
+
+TEST(dialog_conversation, a_state_that_goes_on_by_itself_needs_where_it_goes_on_to) {
+    const auto good = talk_of(R"({"a": {"node": 0, "goes_on": 140, "continue": "$end"}})");
+    ASSERT_TRUE(good) << good.error().message;
+    EXPECT_EQ(good->states.at("a").goes_on, 140);
+    const auto timed = talk_of(R"({"a": {"node": 0, "goes_on": true, "continue": "$end"}})");
+    ASSERT_TRUE(timed) << timed.error().message;
+    EXPECT_EQ(timed->states.at("a").goes_on, 0);
+    EXPECT_FALSE(talk_of(R"({"a": {"node": 0, "goes_on": true, "choices": [{}]}})"));
+    EXPECT_FALSE(talk_of(R"({"a": {"node": 0, "goes_on": 0, "continue": "$end"}})"));
+    EXPECT_FALSE(talk_of(R"({"a": {"node": 0, "goes_on": "soon", "continue": "$end"}})"));
+}
+
+TEST(dialog_conversation, a_script_gives_as_many_answers_as_it_likes_where_a_line_asks_for_them) {
+    const auto talk = talk_of(R"({
+        "a": {"node": 0, "remember": true,
+              "list": [{"text": 0, "target": "b"},
+                       {"from": "mod.p.things:lamps", "target": "b",
+                        "when": [{"var": "shut", "op": "==", "value": 0}],
+                        "effects": [{"var": "asked", "add": 1}]}],
+              "choices": [{"target": "$end"}]},
+        "b": {"node": 1, "continue": "$previous"}})");
+    ASSERT_TRUE(talk) << talk.error().message;
+    std::map<std::string, std::int64_t> vars;
+    std::vector<std::string> asked;
+    const auto answers = [&](const std::string& from, const std::string& state) {
+        asked.push_back(from + " " + state);
+        const auto list = json::parse(R"([
+            {"text": "One"}, {"text": "Lost", "target": "nowhere"},
+            {"text": "Two", "target": "$end", "effects": [{"var": "took", "set": 2}]},
+            {"text": "Three"}, {"text": "Four"}, {"text": "Five"}, {"text": "Six"},
+            {"text": "Seven"}, {"text": "Eight"}])");
+        return read_answers(list, from).value();
+    };
+    conversation_runner r(*talk, vars, nullptr, nullptr, answers);
+    EXPECT_EQ(asked, std::vector<std::string>{"mod.p.things:lamps a"});
+    // (The graph's own line, and the script's but the one that leads nowhere.)
+    ASSERT_EQ(r.lines().size(), 9u);
+    EXPECT_EQ(r.given_text(0), nullptr);
+    ASSERT_NE(r.given_text(1), nullptr);
+    EXPECT_EQ(*r.given_text(1), "One");
+    EXPECT_EQ(*r.given_text(2), "Two");
+    ASSERT_TRUE(r.choose(1)); // the line's own target and effects
+    EXPECT_EQ(r.current()->id, "b");
+    EXPECT_EQ(vars["asked"], 1);
+    ASSERT_TRUE(r.choose(0));
+    EXPECT_EQ(asked.size(), 2u) << "asked anew as the state is entered again";
+    ASSERT_TRUE(r.choose(2)); // its own target, after the line's effects
+    EXPECT_TRUE(r.finished());
+    EXPECT_EQ(vars["asked"], 2);
+    EXPECT_EQ(vars["took"], 2);
+    // A line whose conditions do not hold asks no script.
+    std::map<std::string, std::int64_t> shut{{"shut", 1}};
+    asked.clear();
+    conversation_runner other(*talk, shut, nullptr, nullptr, answers);
+    EXPECT_TRUE(asked.empty());
+    EXPECT_EQ(other.lines().size(), 1u);
+}
+
+TEST(dialog_conversation, answers_a_script_gives_wrongly_are_refused) {
+    for (const char* bad : {R"({"text": "One"})", R"([{"target": "a"}])", R"([{"text": 4}])",
+                            R"(["One"])", R"([{"text": "One", "effects": 3}])"})
+        EXPECT_FALSE(read_answers(json::parse(bad), "mod.p.things")) << bad;
+    EXPECT_TRUE(read_answers(json::array(), "mod.p.things"));
+    EXPECT_FALSE(talk_of(
+        R"({"a": {"node": 0, "list": [{"from": "mod.p.x", "text": 1, "target": "$end"}]}})"));
 }
 
 // The Humans' variables are found by their name; here they are numbered as the game numbers them.

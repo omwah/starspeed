@@ -337,6 +337,11 @@ TEST(dialog_schema, the_schemas_name_exactly_the_keys_the_fixture_and_the_shippe
     for (const auto& file : shipped_dialog_files())
         if (const auto in = read_json(file); in.is_array())
             indexes.check(in);
+    // (A conversation of a name, which no shipped game has.)
+    const auto named = json::parse(
+        R"([{"name": "ferrykeeper", "graph": "ferrykeeper", "bin": "words/ferrykeeper.json"}])");
+    EXPECT_EQ(joined(indexes.check(named)), "");
+    EXPECT_NE(joined(indexes.check(json::parse(R"([{"graph": "a", "bin": "words/a.json"}])"))), "");
     for (const auto& place : indexes.named())
         EXPECT_TRUE(indexes.used().contains(place)) << "no shipped index uses " << place;
 }
@@ -369,7 +374,10 @@ TEST(dialog_schema, a_misspelt_key_or_a_wrong_value_is_refused) {
     EXPECT_NE(set_to(std::string(4001, 'a')).find(none), std::string::npos);
     EXPECT_EQ(compared_with("Corvane"), "");
     EXPECT_NE(compared_with(true).find(none), std::string::npos);
-    EXPECT_NE(problem([](json& in) { in["states"]["menu"]["list"][0].erase("text"); }).find("needs 'text'"), std::string::npos);
+    EXPECT_NE(problem([](json& in) {
+                  in["states"]["menu"]["list"][0].erase("text");
+              }).find("of its oneOf, not one"),
+              std::string::npos);
     EXPECT_NE(problem([](json& in) { in.erase("start"); }).find("needs 'start'"), std::string::npos);
     EXPECT_NE(problem([](json& in) { in["states"]["route"]["switch"][1]["target"] = ""; }).find("is too short"), std::string::npos);
     EXPECT_NE(problem([](json& in) { in["states"]["first"]["on_enter"][3]["clamp"] = json::array({1}); }).find("too few items"), std::string::npos);

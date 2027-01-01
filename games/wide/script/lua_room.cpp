@@ -1649,7 +1649,8 @@ void give_calls(const std::shared_ptr<lua_rooms>& state, lua_mod& mod) {
                                                {call, name, at->second.by.c_str()});
         if (d.choice())
             return starspeed::script::lua_fail(l, "lua_room.choice_up", {call});
-        now.playing->wait_talk(now.thread, d.ask_talk(name, at->second.species, slot));
+        now.playing->wait_talk(now.thread,
+                               d.ask_talk(name, at->second.species, at->second.talk, slot));
         return lua_mod::yield(l, 0);
     });
     fn("pilot_looks", [room_now, may_wait](lua_State* l) {
@@ -1809,18 +1810,20 @@ void give_rooms(const std::shared_ptr<lua_rooms>& state, lua_mod& mod,
                     if (!lua_istable(l, -1))
                         return starspeed::script::lua_fail(l, "lua_room.talk_must_table_species",
                                                            {call, talk_name.c_str()});
-                    only_keys(l, -1, {"by", "species"}, call);
+                    only_keys(l, -1, {"by", "species", "talk"}, call);
                     room::room_talk talk;
                     talk.by = string_field(l, -1, "by", call).value_or("");
                     if (!room::room_name(talk.by))
                         return starspeed::script::lua_fail(l, "lua_room.talk_needs_id_object_room",
                                                            {call, talk_name.c_str()});
+                    // (A species' conversation, or the one that belongs to a name.)
                     const auto species = whole_field(l, -1, "species", 0, 255, call);
-                    if (!species)
+                    talk.talk = string_field(l, -1, "talk", call).value_or("");
+                    if (species.has_value() != talk.talk.empty())
                         return starspeed::script::lua_fail(
                             l, "lua_room.talk_needs_species_number_species",
                             {call, talk_name.c_str()});
-                    talk.species = static_cast<int>(*species);
+                    talk.species = static_cast<int>(species.value_or(0));
                     room.options.talks.emplace(talk_name, std::move(talk));
                     lua_pop(l, 1);
                 }

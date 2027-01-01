@@ -22,10 +22,12 @@
 namespace starspeed::games::room {
 
 /// A talk a room shows (`r.talk`): the conversation of a species (at the cluster the ship is in),
+/// or the one that belongs to a name,
 /// its words said by an object of the room.
 struct room_talk {
     std::string by; ///< the id of the object that speaks
     int species = 0;
+    std::string talk{}; ///< the name the conversation belongs to (empty: it is the species')
     friend bool operator==(const room_talk&, const room_talk&) = default;
 };
 

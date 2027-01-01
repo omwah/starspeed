@@ -122,6 +122,7 @@ const std::vector<command>& commands() {
                  out.push_back({{"talk", one.name},
                                 {"speaker", talk ? talk->speaker : one.name},
                                 {"species", one.species},
+                                {"of", one.of},
                                 {"graph_file", one.graph_file},
                                 {"words_file", one.words_file}});
              }
@@ -247,6 +248,11 @@ const std::vector<command>& commands() {
          tr("talk.sets_rules_choose_first_state"),
          {talk, {"rules", type::list, true, tr("talk.when_state_name")}},
          changed<[](const conversation& c, const json& a) { return set_start(c, a["rules"]); }>},
+        {"talk.set_names",
+         true,
+         tr("talk.sets_inserts_speakers"),
+         {talk, values},
+         changed<[](const conversation& c, const json& a) { return set_names(c, a["values"]); }>},
         {"talk.place",
          true,
          tr("talk.where_graphs_boxes_drawn"),

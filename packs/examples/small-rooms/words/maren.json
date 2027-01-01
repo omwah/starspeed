@@ -45,6 +45,11 @@
         "and she'll chime for you any time."
       ],
       "right": ["Go on"]
+    },
+    {
+      "name": "looking",
+      "prose": "The pegboard. I'll find it.",
+      "right": ["Go on"]
     }
   ]
 }

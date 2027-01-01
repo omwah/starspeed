@@ -93,10 +93,12 @@ read_dialogue_json(std::string_view text, const std::string& where, formats::dia
             bad(where, core::tr("dialogue_json.not_json", {core::json_fault_note(text)})));
     if (!in.is_object())
         return std::unexpected(bad(where, core::tr("dialogue_json.must_object")));
+    std::string speaker;
     for (const auto& [key, value] : in.items()) {
         if (key == "speaker") {
             if (!value.is_string())
                 return std::unexpected(bad(where, core::tr("dialogue_json.speaker_must_string")));
+            speaker = value.get<std::string>();
         } else if (key == "species" || key == "face") {
             if (!value.is_number_integer() || value.get<long long>() < 0 ||
                 value.get<long long>() > 1000)
@@ -117,6 +119,8 @@ read_dialogue_json(std::string_view text, const std::string& where, formats::dia
         return std::unexpected(bad(where, core::tr("dialogue_json.nodes_has_more_than_1024")));
 
     formats::dialog_bin out;
+    out.marks_dropped = true;
+    out.speaker = std::move(speaker);
     std::vector<std::string> labels;
     std::vector<std::uint16_t> label_at;
     for (std::size_t i = 0; i < in.at("labels").size(); ++i) {

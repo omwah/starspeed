@@ -489,6 +489,25 @@ function starspeed.register_behaviour(def) end
 ---@return string?
 function starspeed.system_name(index) end
 
+---@class starspeed.answer an answer of a conversation that a script gives
+---@field text string what the player reads; `{name}` in it is filled as in the conversation's words
+---@field target? string a state of the conversation, "$previous" or "$end" (default: the line's own target)
+---@field effects? table[] as a graph's: each {var = name, set = n|text} (or add, copy, clamp)
+---@field actions? string[] as a graph's: "name" or "name:argument"
+
+---@class starspeed.answers_asked
+---@field name string the name asked for, before any ":"
+---@field arg string what follows the ":" (or "")
+---@field state string the conversation's state
+---@field graph string the conversation's name in the game's list
+---@field species integer the species spoken to (0: the conversation belongs to a name)
+---@field talk string that name (or "")
+
+---Gives the answers that stand in a conversation's list where a line has `from = name`. For the main chunk.
+---@param name string "mod.<id>.<name>"
+---@param fn fun(ask: starspeed.answers_asked): starspeed.answer[]|nil asked each time the lines are made; have it only read
+function starspeed.answers(name, fn) end
+
 ---Whether the ship has been to the system at `index` (from 0), or nil where there is none or no game is being played.
 ---@param index integer
 ---@return boolean?
@@ -679,7 +698,7 @@ function starspeed.control_schemes() end
 ---@field skip_hint? string for a room with a `skip`: a small line at the foot of the picture, "%s" in it being the control that skips
 ---@field leave_hint? string the same for a room without a `skip`, "%s" being the control that leaves it
 ---@field on_leave? fun(r: starspeed.room, args: table) run once as it is left (not by an error); it cannot wait
----@field talks? table<string, {by: string, species: integer}> the game's talks it shows (`r.talk`), by name: the id of the object that says each one's words, and the species (0 to 255) whose conversation it is
+---@field talks? table<string, {by: string, species?: integer, talk?: string}> the game's talks it shows (`r.talk`), by name: the id of the object that says each one's words, and the species (0 to 255) whose conversation it is, or the name (`talk`) it belongs to
 
 ---Where a pointer finds an object, from its `at`: a box or a polygon (3 to 256 corners).
 ---@alias starspeed.area {box: integer[]}|{poly: integer[][]}

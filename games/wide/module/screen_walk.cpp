@@ -621,6 +621,11 @@ walk_report walk_screens(campaign& engine, int cluster, const screen_probe& prob
             args.numbers["species"] = species;
             walk.ask(species_label("talk", species), "talk", args);
         }
+    for (const auto& name : engine.named_talks()) {
+        hooks::screen_args args;
+        args.texts["name"] = name;
+        walk.ask("talk (" + name + ")", "talk", args);
+    }
     // (What a game that flies needs: the cockpit and its page of flying come with `fights`, the
     // engine room with `ship`; a game that leaves them out is told so.)
     walk.ask("cockpit", "cockpit", {});

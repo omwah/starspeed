@@ -34,6 +34,7 @@ the rooms.
 | The light of lamps on the people near them | the layer `lamps` of each map: the oil lamps, the lit windows, the street lamp, the stove; Maren, an object, asks for it by her `light`; the signal lantern's follows its shutter and the stove's its fire (`r.lamp` in `scripts/rooms.lua`) |
 | A choice in the strip | the barrels (`r.choice`, named `tar`), the lantern's shutters (`shutter`, its default "Close it.") |
 | A talk of the game's shown in a room | Maren's conversation (`dialog/maren.json`, `words/maren.json`), registered with the chandlery (`talks`) and shown by `r.talk("maren")` |
+| A line of a talk said by another, which goes on by itself | the captain's answer about the key: the state `looking` of `dialog/maren.json` (`speaker`, `goes_on`, `speakers`) |
 | A talk that changes the room (`room_state:`) | `dialog/maren.json`: `room_state:face:captain:e`, `room_state:trade=1`, `room_state:asked=1`, `room_state:walk:captain:curtain`, `room_state:thanked=1`, `room_state:state:maren:nod`, `room_state:state:clock:chime`; its start reads `room.chandlery.thanked` |
 | A room's own variables | `visits`, `trade`, `asked`, `thanked` (the chandlery), `shutter` (the workshop): `r.var`, `r.set_var`, saved with the game |
 | The game's variables, read by a graph | `mod.small-rooms.key`, `mod.small-rooms.wound` (`ss.vars`), read by Maren's lines' `when` |

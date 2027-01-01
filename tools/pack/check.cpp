@@ -6223,7 +6223,13 @@ private:
                             core::tr("check.no_script_registers_room_entered", {name}));
         // The talks the rooms show (`talks`): each said by an object of the room's set file (a
         // warning: its script may make it), of a species the game has a conversation with.
-        std::optional<std::set<int>> talking;
+        struct listed {
+            std::set<int> species;
+            std::set<std::string> names;
+            /// The graphs of each, by "species <n>" or the name.
+            std::map<std::string, std::set<std::string>> graphs;
+        };
+        std::optional<listed> talking;
         for (const auto& name : registered) {
             const auto options = scripts->options(name);
             if (!options || options->talks.empty())
@@ -6249,9 +6255,9 @@ private:
                             const auto in = json::parse(*text, nullptr, false);
                             if (in.is_array())
                                 for (const auto& entry : in)
-                                    if (entry.is_object() && entry.contains("species") &&
-                                        entry["species"].is_number_integer())
-                                        talking->insert(entry["species"].get<int>());
+                                    if (entry.is_object())
+                                        talking_to(entry, talking->species, talking->names,
+                                                   talking->graphs);
                         }
                 }
             }
@@ -6261,7 +6267,16 @@ private:
             const auto set = options->set ? read_sets.find(*options->set) : read_sets.end();
             for (const auto& [talk, said] : options->talks) {
                 const std::string place = "talks." + talk;
-                if (!talking->contains(said.species))
+                const std::string whose =
+                    said.talk.empty() ? "species " + std::to_string(said.species) : said.talk;
+                if (!said.talk.empty() && !talking->names.contains(said.talk))
+                    add(file, place,
+                        core::tr(
+                            "check.room_shows_talk_named",
+                            {name, said.talk,
+                             (conversation_index_path().empty() ? core::tr("check.lists_none")
+                                                                : conversation_index_path())}));
+                else if (said.talk.empty() && !talking->species.contains(said.species))
                     add(file, place,
                         core::tr(
                             "check.room_shows_talk_species_game",
@@ -6272,6 +6287,19 @@ private:
                 if (set != read_sets.end() && std::ranges::none_of(set->second.objects, is_it) &&
                     std::ranges::none_of(set->second.actors, is_it))
                     add_warning(file, place, core::tr("check.talk_said_which_set_file", {said.by}));
+                // (Those a state of it names as its speaker.)
+                if (set == read_sets.end())
+                    continue;
+                for (const auto& graph : talking->graphs[whose])
+                    for (const auto& who : speakers_of(graph)) {
+                        const auto is_they = [&](const rm::object_record& o) {
+                            return o.id == who;
+                        };
+                        if (std::ranges::none_of(set->second.objects, is_they) &&
+                            std::ranges::none_of(set->second.actors, is_they))
+                            add_warning(file, place,
+                                        core::tr("check.talk_speaker_not_in_set", {graph, who}));
+                    }
             }
         }
         std::string all;
@@ -6886,7 +6914,78 @@ private:
                     name != in[i].end() && name->is_string() && !name->get<std::string>().empty())
                     check_scene(path, place, key, name->get<std::string>(),
                                 std::string(key) != "pan");
+            if (const auto bin = in[i].find("bin"); bin != in[i].end() && bin->is_string())
+                check_inserts(path, place, graph->get<std::string>(), bin->get<std::string>());
         }
+    }
+
+    /// Notes whom an entry of a list of conversations is with, and its graph.
+    static void talking_to(const json& entry, std::set<int>& species, std::set<std::string>& names,
+                           std::map<std::string, std::set<std::string>>& graphs) {
+        std::string whose;
+        if (const auto of = entry.find("species"); of != entry.end()) {
+            if (!of->is_number_integer())
+                return;
+            species.insert(of->get<int>());
+            whose = "species " + std::to_string(of->get<int>());
+        } else if (const auto name = entry.find("name"); name != entry.end() && name->is_string()) {
+            whose = name->get<std::string>();
+            names.insert(whose);
+        }
+        if (const auto graph = entry.find("graph"); graph != entry.end() && graph->is_string())
+            graphs[whose].insert(graph->get<std::string>());
+    }
+
+    /// Those the states of the conversation `graph` of this folder name as their speaker.
+    std::set<std::string> speakers_of(const std::string& graph) {
+        std::set<std::string> out;
+        const auto text = read_text(dir_ / "dialog" / (graph + ".json"));
+        const auto in = text ? json::parse(*text, nullptr, false) : json();
+        if (!in.is_object() || !in.contains("states") || !in["states"].is_object())
+            return out;
+        for (const auto& state : in["states"])
+            if (const auto by = state.is_object() ? state.find("speaker") : state.end();
+                state.is_object() && by != state.end() && by->is_string())
+                out.insert(by->get<std::string>());
+        return out;
+    }
+
+    /// Each "{name}" the words of `bin` have that the conversation `graph` gives no insert for.
+    void check_inserts(const std::string& path, const std::string& place, const std::string& graph,
+                       const std::string& bin) {
+        const std::string file = "dialog/" + graph + ".json";
+        const auto text = read_text(dir_ / file);
+        const auto in = text ? json::parse(*text, nullptr, false) : json();
+        const auto said = lazy_->dialogue(bin);
+        if (!in.is_object() || !said || !*said || !told_.insert(file + " " + bin).second)
+            return;
+        const auto given = in.find("inserts");
+        std::set<std::string> missing;
+        const auto look = [&](const std::string& words) {
+            for (auto open = words.find('{'); open != std::string::npos;
+                 open = words.find('{', open + 1)) {
+                const auto close = words.find('}', open);
+                if (close == std::string::npos)
+                    return;
+                const auto name = words.substr(open + 1, close - open - 1);
+                if (!name.empty() && name != "pilot" &&
+                    std::ranges::all_of(name,
+                                        [](char c) {
+                                            return (c >= 'a' && c <= 'z') ||
+                                                   (c >= '0' && c <= '9') || c == '_';
+                                        }) &&
+                    (given == in.end() || !given->is_object() || !given->contains(name)))
+                    missing.insert(name);
+            }
+        };
+        const auto& words = **said;
+        for (std::size_t n = 0; n < words.nodes.size(); ++n) {
+            look(words.prose(n));
+            for (const auto& answer : words.options(n))
+                look(answer);
+        }
+        for (const auto& name : missing)
+            add_warning(path, place, core::tr("check.words_have_no_insert", {bin, name, file}));
     }
 
     /// A conversation graph (`start`, `nodes`).
@@ -6960,9 +7059,30 @@ private:
                 go(line.choice.target);
             go(state->continue_to);
         }
+        // (A script's answers may lead to any state.)
+        const bool asks = std::ranges::any_of(conversation.states, [](const auto& one) {
+            return std::ranges::any_of(one.second.list,
+                                       [](const auto& line) { return !line.from.empty(); });
+        });
         for (const auto& [id, state] : conversation.states) {
-            if (!reached.contains(id))
-                add(path, "state '" + id + "'", core::tr("check.cannot_reached_from_start_rules"));
+            const std::string where = "state '" + id + "'";
+            if (!reached.contains(id)) {
+                if (asks)
+                    add_warning(path, where, core::tr("check.reached_by_script_alone"));
+                else
+                    add(path, where, core::tr("check.cannot_reached_from_start_rules"));
+            }
+            if (!state.speaker.empty() && !conversation.speakers.contains(state.speaker))
+                add_warning(path, where, core::tr("check.speaker_has_no_name", {state.speaker}));
+            bool from = false, sure = !state.choices.empty() || !state.continue_to.empty();
+            for (const auto& line : state.list) {
+                from |= !line.from.empty();
+                sure |= line.from.empty() && line.when.empty();
+                if (!line.from.empty() && !line.from.starts_with("mod."))
+                    add_warning(path, where, core::tr("check.from_no_script", {line.from}));
+            }
+            if (from && !sure)
+                add_warning(path, where, core::tr("check.no_answer_but_script"));
             const auto check = [&](const std::string& target, const std::string& at) {
                 if (is_state(target) && !conversation.find(target))
                     add(path, "state '" + id + "'",

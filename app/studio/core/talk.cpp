@@ -258,6 +258,7 @@ struct answer {
     std::size_t choice = 0;  ///< in the state's `choices`
     bool has_choice = false; ///< the state says what taking it does
     std::string text;
+    std::string from;           ///< the script's function that gives the answers that stand here
     json does = json::object(); ///< `target`, `actions`, `effects`, `when`
 };
 
@@ -285,17 +286,18 @@ std::vector<answer> answers_of(const conversation& talk, const json& state) {
     if (listed) {
         const json& list = state.at("list");
         for (std::size_t i = 0; i < list.size(); ++i)
-            out.push_back({true, true, i, 0, true, pool_text(talk.words, list[i].value("text", -1)),
-                           list[i]});
+            out.push_back({true, true, i, 0, true,
+                           pool_text(talk.words, whole_of(list[i], "text", -1)),
+                           string_of(list[i], "from"), list[i]});
     } else {
         const json named = side_of(held, "left");
         left = named.size();
         for (std::size_t i = 0; i < named.size(); ++i)
-            with_choice({true, false, i, i, false, reply(named[i])});
+            with_choice({true, false, i, i, false, reply(named[i]), {}});
     }
     const json buttons = side_of(held, "right");
     for (std::size_t i = 0; i < buttons.size(); ++i)
-        with_choice({false, false, i, left + i, false, reply(buttons[i])});
+        with_choice({false, false, i, left + i, false, reply(buttons[i]), {}});
     return out;
 }
 
@@ -467,6 +469,10 @@ core::result<void> end_continue(work& on, const std::string& name) {
     json choices = json::array();
     for (std::size_t i = 0, n = answers_of(on.talk, state).size(); i < n; ++i)
         choices.push_back(json{{"target", then}});
+    // (One that waits for an answer goes on by itself no more.)
+    if (state.contains("goes_on"))
+        if (auto ok = on.graph("states/" + name + "/goes_on", json()); !ok)
+            return ok;
     if (auto ok = on.graph("states/" + name + "/choices", choices); !ok)
         return ok;
     return on.graph("states/" + name + "/continue", json());
@@ -535,6 +541,7 @@ core::result<std::vector<entry>> list(const project& pack) {
                 continue;
             entry made{string_of(one, "graph"),
                        whole_of(one, "species", 0),
+                       one.contains("species") ? std::string() : string_of(one, "name"),
                        whole_of(one, "cluster", 1),
                        {},
                        string_of(one, "bin")};
@@ -674,12 +681,32 @@ std::vector<std::string> variables_of(const conversation& talk) {
     return {out.begin(), out.end()};
 }
 
+namespace {
+
+/// The names `words` has in braces, but the pilot's.
+std::set<std::string> names_in(const std::string& words) {
+    std::set<std::string> out;
+    for (auto open = words.find('{'); open != std::string::npos; open = words.find('{', open + 1)) {
+        const auto close = words.find('}', open);
+        if (close == std::string::npos)
+            break;
+        const auto name = words.substr(open + 1, close - open - 1);
+        if (!name.empty() && name != "pilot" && std::ranges::all_of(name, [](char c) {
+                return (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '_';
+            }))
+            out.insert(name);
+    }
+    return out;
+}
+
+} // namespace
+
 json describe(const conversation& talk) {
     json states = json::array();
     for (const auto& [name, state] : talk.graph.at("states").items()) {
         json one{{"name", name}};
-        for (const char* key :
-             {"continue", "switch", "end", "remember", "on_enter", "actions", "entry"})
+        for (const char* key : {"continue", "goes_on", "speaker", "switch", "end", "remember",
+                                "on_enter", "actions", "entry"})
             if (state.contains(key))
                 one[key] = state.at(key);
         if (const auto node = node_of(talk, state); node >= 0) {
@@ -692,6 +719,8 @@ json describe(const conversation& talk) {
         for (const auto& a : answers_of(talk, state)) {
             json made{
                 {"answer", answers.size()}, {"kind", a.line ? "line" : "button"}, {"text", a.text}};
+            if (!a.from.empty())
+                made["from"] = a.from;
             for (const char* key : {"target", "actions", "effects", "when"})
                 if (a.does.contains(key))
                     made[key] = a.does.at(key);
@@ -709,11 +738,14 @@ json describe(const conversation& talk) {
     return json{{"talk", talk.at.name},
                 {"speaker", talk.speaker},
                 {"species", talk.at.species},
+                {"of", talk.at.of},
                 {"graph_file", talk.at.graph_file},
                 {"words_file", talk.at.words_file},
                 {"most_lines", talk.most_lines},
                 {"most_buttons", talk.most_buttons},
                 {"start", talk.graph.value("start", json::array())},
+                {"inserts", talk.graph.value("inserts", json::object())},
+                {"speakers", talk.graph.value("speakers", json::object())},
                 {"states", states},
                 {"replies", talk.words.at("labels")},
                 {"variables", variables_of(talk)},
@@ -728,6 +760,13 @@ json warnings(const project& pack, const conversation& talk) {
         out.push_back({{"state", state}, {"kind", kind}, {"what", what}, {"detail", detail}});
     };
     const json& states = talk.graph.at("states");
+    // (A script's answers may lead to any state.)
+    bool asks = false;
+    for (const auto& state : states)
+        for (const auto& line : side_of(state, "list"))
+            asks = asks || !string_of(line, "from").empty();
+    const json inserts = talk.graph.value("inserts", json::object());
+    const json speakers = talk.graph.value("speakers", json::object());
 
     // never reached
     std::set<std::string> reached;
@@ -752,6 +791,8 @@ json warnings(const project& pack, const conversation& talk) {
             if (ending.contains(name))
                 continue;
             bool can = state.value("end", false) || state.contains("switch");
+            for (const auto& line : side_of(state, "list"))
+                can = can || !string_of(line, "from").empty();
             for (const auto& target : targets_of(state))
                 can = can || target == "$end" || target.empty() || target == "$previous" ||
                       ending.contains(target);
@@ -765,7 +806,7 @@ json warnings(const project& pack, const conversation& talk) {
     std::set<std::size_t> replies_used;
     const json& labels = talk.words.at("labels");
     for (const auto& [name, state] : states.items()) {
-        if (!reached.contains(name))
+        if (!reached.contains(name) && !asks)
             warn(name, "unreached", tr("talk.no_start_rule_no_answer", {name}));
         const int node = whole_of(state, "node", -1);
         if (node < 0)
@@ -777,6 +818,14 @@ json warnings(const project& pack, const conversation& talk) {
             continue;
         }
         nodes_used.insert(node);
+        if (const auto by = string_of(state, "speaker"); !by.empty() && !speakers.contains(by))
+            warn(name, "no_speaker_name", tr("talk.speaker_has_no_name", {name, by}), by);
+        std::string all = flowing(prose_of(talk.words.at("nodes")[static_cast<std::size_t>(node)]));
+        for (const auto& one : answers_of(talk, state))
+            all += " " + one.text;
+        for (const auto& word : names_in(all))
+            if (!inserts.contains(word))
+                warn(name, "no_insert", tr("talk.name_has_no_insert", {name, word}), word);
         const auto answers = answers_of(talk, state);
         const bool only_read = !string_of(state, "continue").empty();
         bool always = only_read;
@@ -788,7 +837,7 @@ json warnings(const project& pack, const conversation& talk) {
             } else if (!one.has_choice) {
                 warn(name, "does_nothing",
                      tr("talk.answer_does_nothing_when_taken", {one.text, name}), one.text);
-            } else if (!one.does.contains("when")) {
+            } else if (one.from.empty() && !one.does.contains("when")) {
                 always = true;
             }
         }
@@ -914,11 +963,28 @@ core::result<json> play(const conversation& talk, const played_from& how) {
         json offers = json::array(), left_out = json::array();
         if (node >= 0 && node < static_cast<int>(nodes.size())) {
             const json& held = nodes[static_cast<std::size_t>(node)];
-            step["text"] = flowing(runner.filled(prose_of(held)));
+            const auto names = runner.names_now();
+            step["text"] = dialog::fill_names(flowing(runner.filled(prose_of(held), true)), names);
+            if (!at->speaker.empty())
+                step["speaker"] = runner.speaker_name().empty()
+                                      ? at->speaker
+                                      : dialog::fill_names(runner.speaker_name(), names);
+            if (at->goes_on)
+                step["goes_on_after"] =
+                    *at->goes_on > 0
+                        ? *at->goes_on
+                        : dialog::reading_ticks(static_cast<int>(std::ranges::count_if(
+                              step["text"].get<std::string>(), [](char c) { return c != ' '; })));
             const auto answers = answers_of(talk, state);
             std::vector<std::size_t> shown;
             for (std::size_t i = 0; i < answers.size(); ++i) {
                 const auto& one = answers[i];
+                if (!one.from.empty()) {
+                    left_out.push_back({{"answer", i},
+                                        {"text", one.from},
+                                        {"why", tr("talk.answers_are_a_scripts")}});
+                    continue;
+                }
                 if (!one.listed ||
                     std::ranges::find(runner.lines(), one.place) != runner.lines().end()) {
                     shown.push_back(i);
@@ -932,7 +998,9 @@ core::result<json> play(const conversation& talk, const played_from& how) {
             }
             for (const auto i : shown) {
                 const auto& one = answers[i];
-                json made{{"pick", offers.size()}, {"answer", i}, {"text", one.text}};
+                json made{{"pick", offers.size()},
+                          {"answer", i},
+                          {"text", dialog::fill_names(one.text, names)}};
                 const auto then = string_of(state, "continue");
                 made["target"] = then.empty() ? string_of(one.does, "target") : then;
                 if (then.empty() && !one.has_choice)
@@ -1064,8 +1132,8 @@ core::result<edited> set_answer(const conversation& talk, const std::string& nam
     const auto state = need_state(talk, name);
     if (!state)
         return std::unexpected(state.error());
-    if (auto ok =
-            known_keys(values, {"text", "target", "actions", "effects", "when"}, tr("talk.answer"));
+    if (auto ok = known_keys(values, {"text", "from", "target", "actions", "effects", "when"},
+                             tr("talk.answer"));
         !ok)
         return std::unexpected(ok.error());
     auto answers = answers_of(talk, **state);
@@ -1074,7 +1142,15 @@ core::result<edited> set_answer(const conversation& talk, const std::string& nam
             tr("talk.has_answers_numbered_from_0", {name, std::to_string(answers.size())}));
     work on{talk};
     const bool changes_what_it_does = values.contains("target") || values.contains("actions") ||
-                                      values.contains("effects") || values.contains("when");
+                                      values.contains("effects") || values.contains("when") ||
+                                      values.contains("from");
+    if (values.contains("from")) {
+        if (!values.at("from").is_string() || values.at("from").get<std::string>().empty() ||
+            values.contains("text"))
+            return refuse(tr("talk.from_names_a_script"));
+        if (!answers[answer_at].line)
+            return refuse(tr("talk.button_has_no_script"));
+    }
     if (changes_what_it_does) {
         // (A condition can only be on a line of the list, and a state that is only read has one
         // way on for all.)
@@ -1086,6 +1162,9 @@ core::result<edited> set_answer(const conversation& talk, const std::string& nam
             if (auto ok = make_list(on, name); !ok)
                 return std::unexpected(ok.error());
         }
+        if (values.contains("from"))
+            if (auto ok = make_list(on, name); !ok)
+                return std::unexpected(ok.error());
         if (values.contains("target") && values.at("target").is_string())
             if (auto ok = good_target(talk, values.at("target").get<std::string>()); !ok)
                 return std::unexpected(ok.error());
@@ -1118,6 +1197,13 @@ core::result<edited> set_answer(const conversation& talk, const std::string& nam
             if (values.contains(key))
                 if (auto ok = on.graph(in_graph + "/" + key, values.at(key)); !ok)
                     return std::unexpected(ok.error());
+        if (values.contains("from")) {
+            if (auto ok = on.graph(in_graph + "/from", values.at("from")); !ok)
+                return std::unexpected(ok.error());
+            if (one.from.empty())
+                if (auto ok = on.graph(in_graph + "/text", json()); !ok)
+                    return std::unexpected(ok.error());
+        }
     }
     if (values.contains("text")) {
         if (!values.at("text").is_string())
@@ -1130,6 +1216,9 @@ core::result<edited> set_answer(const conversation& talk, const std::string& nam
             if (one.listed) {
                 if (auto ok = on.graph(in_graph + "/text", *number); !ok)
                     return std::unexpected(ok.error());
+                if (!one.from.empty())
+                    if (auto ok = on.graph(in_graph + "/from", json()); !ok)
+                        return std::unexpected(ok.error());
             } else {
                 // (The node's words are shared by the states that say them.)
                 const auto node = node_of(on.talk, *state_of(on.talk.graph, name));
@@ -1158,12 +1247,20 @@ core::result<edited> add_answer(const conversation& talk, const std::string& nam
     const bool line = kind == "line";
     if (node_of(talk, **state) < 0)
         return refuse(tr("talk.says_nothing_can_offer_no", {name}));
-    if (auto ok =
-            known_keys(values, {"text", "target", "actions", "effects", "when"}, tr("talk.answer"));
+    if (auto ok = known_keys(values, {"text", "from", "target", "actions", "effects", "when"},
+                             tr("talk.answer"));
         !ok)
         return std::unexpected(ok.error());
-    if (!values.contains("text") || !values.at("text").is_string())
+    const bool scripted = values.contains("from");
+    if (scripted) {
+        if (!values.at("from").is_string() || values.at("from").get<std::string>().empty() ||
+            values.contains("text"))
+            return refuse(tr("talk.from_names_a_script"));
+        if (!line)
+            return refuse(tr("talk.button_has_no_script"));
+    } else if (!values.contains("text") || !values.at("text").is_string()) {
         return refuse(tr("talk.new_answer_needs_text_text"));
+    }
     if (!line && values.contains("when"))
         return refuse(tr("talk.button_always_offered_cannot_have"));
     const std::string target = values.contains("target") && values.at("target").is_string()
@@ -1187,14 +1284,19 @@ core::result<edited> add_answer(const conversation& talk, const std::string& nam
     for (const char* key : {"effects", "actions", "when"})
         if (values.contains(key) && !values.at(key).is_null())
             made[key] = values.at(key);
-    const auto text = values.at("text").get<std::string>();
+    const auto text = scripted ? std::string() : values.at("text").get<std::string>();
     if (line) {
         if (auto ok = make_list(on, name); !ok)
             return std::unexpected(ok.error());
-        const auto number = on.reply(text);
-        if (!number)
-            return std::unexpected(number.error());
-        json with{{"text", *number}};
+        json with = json::object();
+        if (scripted) {
+            with["from"] = values.at("from");
+        } else {
+            const auto number = on.reply(text);
+            if (!number)
+                return std::unexpected(number.error());
+            with["text"] = *number;
+        }
         for (const auto& [key, value] : made.items())
             with[key] = value;
         if (auto ok = on.graph("states/" + name + "/list/-", with); !ok)
@@ -1383,10 +1485,10 @@ core::result<edited> set_state(const conversation& talk, const std::string& name
     const auto state = need_state(talk, name);
     if (!state)
         return std::unexpected(state.error());
-    if (auto ok = known_keys(
-            values,
-            {"remember", "continue", "on_enter", "actions", "end", "node", "switch", "entry"},
-            tr("talk.state"));
+    if (auto ok = known_keys(values,
+                             {"remember", "continue", "goes_on", "speaker", "on_enter", "actions",
+                              "end", "node", "switch", "entry"},
+                             tr("talk.state"));
         !ok)
         return std::unexpected(ok.error());
     if (values.contains("continue") && values.at("continue").is_string())
@@ -1405,6 +1507,17 @@ core::result<edited> set_start(const conversation& talk, const json& rules) {
     work on{talk};
     if (auto ok = on.graph("start", rules); !ok)
         return std::unexpected(ok.error());
+    return on.done();
+}
+
+core::result<edited> set_names(const conversation& talk, const json& values) {
+    if (auto ok = known_keys(values, {"inserts", "speakers"}, tr("talk.names")); !ok)
+        return std::unexpected(ok.error());
+    work on{talk};
+    for (const auto& [key, value] : values.items())
+        if (!value.is_null() || on.talk.graph.contains(key))
+            if (auto ok = on.graph(key, value); !ok)
+                return std::unexpected(ok.error());
     return on.done();
 }
 

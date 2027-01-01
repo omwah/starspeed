@@ -1190,6 +1190,22 @@ void lua_mod_loader::give_functions(lua_mod& mod, const std::shared_ptr<lua_page
         ++actions;
         return 0;
     });
+    mod.define("answers", [this, &mod, unsettled](lua_State* l) {
+        unsettled("answers");
+        std::size_t size = 0;
+        const char* const text = luaL_checklstring(l, 1, &size);
+        const std::string_view given(text, size);
+        luaL_checktype(l, 2, LUA_TFUNCTION);
+        if (!mod.loading() || !registering_)
+            return starspeed::script::lua_fail(l, "lua_mod_loader.ss_answers_mods_main_chunk");
+        const std::string own = "mod." + mod.id() + ".";
+        if (!given.starts_with(own) || given.size() == own.size() ||
+            given.find(':') != std::string_view::npos)
+            return starspeed::script::lua_fail(l, "lua_mod_loader.mods_answers_named",
+                                               {text, own.c_str()});
+        lay_answers(*registering_, mod, there_, std::string(given), 2);
+        return 0;
+    });
     mod.define("override", [this, &mod, registered](lua_State* l) {
         std::size_t size = 0;
         const char* const text = luaL_checklstring(l, 1, &size);
@@ -1372,6 +1388,14 @@ void lua_mod_loader::give_requests(lua_mod& mod,
     mod.define("talk.open", [ask](lua_State* l) {
         hooks::script_request request;
         request.what = hooks::script_request::kind::talk;
+        // (A species, or the name a conversation of no species belongs to: text that is a number is
+        // a species.)
+        if (lua_type(l, 1) == LUA_TSTRING && !lua_isnumber(l, 1)) {
+            request.name = lua_tostring(l, 1);
+            luaL_argcheck(l, !request.name.empty(), 1,
+                          core::tr("lua_mod_loader.talk_wanted").c_str());
+            return ask(l, std::move(request));
+        }
         const lua_Integer species = luaL_checkinteger(l, 1);
         luaL_argcheck(l, species >= 0 && species <= std::numeric_limits<int>::max(), 1,
                       core::tr(species_wanted).c_str());

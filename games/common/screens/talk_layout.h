@@ -25,9 +25,10 @@ struct talk_layout {
     static constexpr int original_choices = 6;
     static constexpr int original_buttons = 2;
     static constexpr int place_count = scroll_count + original_choices + original_buttons;
-    /// The most choices and buttons a layout may give: a node of the dialogue file has six slots
-    /// for the left-hand list and three for the buttons.
-    static constexpr int most_choices = 6;
+    /// The most choices and buttons a layout may give. A node of the dialogue file has three slots
+    /// for the buttons, and six for the left-hand list; a state whose list a script fills may have
+    /// more there. (A place's number is less than 99, which stands for none.)
+    static constexpr int most_choices = 90;
     static constexpr int most_buttons = 3;
     /// The ways a key moves the pointer, in the order of a place's moves.
     enum direction { up, down, right, left };

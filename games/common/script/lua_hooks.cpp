@@ -10,6 +10,7 @@
 #include "games/common/hooks/trade_rules.h"
 #include "games/common/hooks/travel_rules.h"
 #include "games/common/hooks/world_events.h"
+#include "games/common/script/lua_store.h"
 #include "games/common/script/lua_values.h"
 #include "games/common/world/components.h"
 #include "script/lua_fail.h"
@@ -748,6 +749,57 @@ private:
     int function_;
 };
 
+/// A mod's answers for the lines of one name of its own (`ss.answers`).
+class talk_answers_handler final : public hooks::talk_actions_forward {
+public:
+    talk_answers_handler(std::unique_ptr<talk_actions> next, lua_mod& mod,
+                         std::weak_ptr<const void> there, std::string name, int function)
+        : talk_actions_forward(std::move(next)), mod_(mod), there_(std::move(there)),
+          name_(std::move(name)), function_(function) {}
+    std::optional<std::vector<dialog::given_answer>>
+    answers(hooks::campaign_view& view, const hooks::answers_call& call) override {
+        if (call.asked != name_ || there_.expired() || !mod_.active())
+            return base().answers(view, call);
+        lua_State* const l = mod_.state();
+        luaL_checkstack(l, 8, nullptr);
+        lua_rawgeti(l, LUA_REGISTRYINDEX, function_);
+        push_json(l, {{"species", call.species},
+                      {"talk", call.name},
+                      {"graph", call.graph},
+                      {"state", call.state},
+                      {"name", call.asked},
+                      {"arg", call.arg}});
+        if (const auto called = mod_.call(1, 1); !called) {
+            mod_.switch_off(called.error());
+            return std::vector<dialog::given_answer>();
+        }
+        std::string why;
+        std::vector<dialog::given_answer> out;
+        if (!lua_isnil(l, -1)) {
+            if (const auto given = store_to_json(l, -1, false); !given) {
+                why = given.error();
+            } else if (auto read = dialog::read_answers(*given, name_); !read) {
+                why = read.error().message;
+            } else {
+                out = std::move(*read);
+            }
+        }
+        lua_pop(l, 1);
+        if (!why.empty())
+            mod_.switch_off({mod_.id(),
+                             starspeed::script::script_error_kind::runtime,
+                             core::tr("lua_hooks.answers", {name_, why}),
+                             {}});
+        return out;
+    }
+
+private:
+    lua_mod& mod_;
+    std::weak_ptr<const void> there_;
+    std::string name_;
+    int function_;
+};
+
 class talk_insert_override final : public hooks::talk_actions_forward {
 public:
     talk_insert_override(std::unique_ptr<talk_actions> next, layer_ref l)
@@ -902,6 +954,14 @@ void lay_action(hooks::mod_host& host, lua_mod& mod, std::weak_ptr<const void> t
     lua_State* const l = mod.state();
     lua_pushvalue(l, function);
     host.decorate<talk_action_handler, hooks::talk_actions>(
+        std::ref(mod), std::move(there), std::move(name), luaL_ref(l, LUA_REGISTRYINDEX));
+}
+
+void lay_answers(hooks::mod_host& host, lua_mod& mod, std::weak_ptr<const void> there,
+                 std::string name, int function) {
+    lua_State* const l = mod.state();
+    lua_pushvalue(l, function);
+    host.decorate<talk_answers_handler, hooks::talk_actions>(
         std::ref(mod), std::move(there), std::move(name), luaL_ref(l, LUA_REGISTRYINDEX));
 }
 

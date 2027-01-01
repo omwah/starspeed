@@ -342,7 +342,8 @@ public:
     conversation_screen(std::shared_ptr<const dialog::conversation> conversation,
                         std::shared_ptr<const formats::dialog_bin> bin,
                         std::map<std::string, std::int64_t>& variables, std::string speaker,
-                        action_handler actions, text_map* texts = nullptr);
+                        action_handler actions, text_map* texts = nullptr,
+                        dialog::answers_fn answers = nullptr);
 
     screen_action update(screen_context& ctx) override;
     void draw(screen_context& ctx) override;
@@ -356,6 +357,8 @@ public:
     std::vector<std::string> offers() const;
     /// Sets a variable of the species' animation script (for tests).
     void set_pan_variable(int i, int v);
+    /// A node that goes on by itself stays as it is (for a tool that draws one).
+    void hold_still() { held_still_ = true; }
     /// Goes to a state of the conversation (for scripts and tests).
     void jump(const std::string& id);
     /// Puts the talk at the state `id` as a loaded game has it (see `conversation_runner::resume`),
@@ -394,6 +397,9 @@ public:
     /// The pilot's name, which the talk's words write as "{pilot}" (none: the game has no pilot,
     /// and the words stand as they are). Asked for as the words are shown.
     void set_pilot_name(std::function<std::string()> name) { pilot_name_ = std::move(name); }
+    /// The name of who speaks now: the one talked to, or the speaker the state names, by the name
+    /// the conversation gives it (its id where it gives none).
+    std::string speaker_now() const;
     /// Runs once, as the talk is over and the screen is left.
     void set_ended(std::function<void()> ended) { ended_ = std::move(ended); }
     /// What follows the talk when it is left: the screen to put in its place, or null to go back as
@@ -509,6 +515,7 @@ public:
     struct heard {
         bool reply = false; ///< the player's choice; else the speaker's words
         std::string text;
+        std::string who{}; ///< who said it (empty: the one talked to)
         friend bool operator==(const heard&, const heard&) = default;
     };
     /// What has been said and answered since the talk was opened (kept where the layout shows
@@ -535,6 +542,8 @@ public:
         presenter_ = std::move(presenter);
         presented_ = -1;
         scene_runs_ = scene_runs;
+        if (runner_.asks_answers()) // (what shows the answers says how many there may be)
+            rebuild_menu();
     }
     bool presented() const { return presenter_ != nullptr; }
     /// Whether the state the talk is at has nothing to answer: it only goes on.
@@ -633,11 +642,43 @@ private:
     bool point_at_choice(const render::renderer& r, const content::font& font,
                          const input::input_state& in, int& chosen);
     std::string inserted(std::string text) const;
-    /// Node `n` as the talk shows it: the dialogue file's, with the state's own list in place of
-    /// its left one.
-    formats::dialog_node shown_node(std::size_t n) const;
-    /// Node `n` with the state's own list in place of its left one, and every button shown.
-    formats::dialog_node listed_node(std::size_t n) const;
+    /// An answer as the words file or a script has it (nothing set into it yet).
+    struct answer_words {
+        std::string text;
+        int text_id = -1; ///< which text of the words file it is (-1: a script's)
+    };
+    /// The answers of a node: the left-hand list, then the buttons.
+    struct node_answers {
+        std::vector<answer_words> left, right;
+        int left_count() const { return static_cast<int>(left.size()); }
+        int right_count() const { return static_cast<int>(right.size()); }
+    };
+    /// The answers of node `n` as the talk shows them: the dialogue file's, with the state's own
+    /// list in place of its left one.
+    node_answers shown_node(std::size_t n) const;
+    /// Those, with every button shown.
+    node_answers listed_node(std::size_t n) const;
+    /// The most lines of a state's list shown where the talk is shown now.
+    std::size_t most_lines() const;
+    /// What a shown answer says, with the words set into it.
+    std::string label_of(const answer_words& answer) const;
+    /// What node `n` says on the translator's panel: `said`, under the name of a speaker who is not
+    /// the one talked to.
+    std::string panel_words(std::size_t n) const;
+    /// The state's own speaker, by name: empty where the one talked to speaks.
+    std::string other_speaker() const;
+    /// The words an insert stands for, had anew.
+    void take_names();
+    /// The words set into the talk may have changed while a page was over it: the answers, and
+    /// those a script gives, are made afresh where they have.
+    void refresh_answers();
+    std::map<std::string, std::string> names_;
+    bool told_of_more_ = false; ///< that a script gave more answers than can be shown
+    /// A node that goes on by itself: a tick of its time passes, its pages are turned evenly over
+    /// it, and `chosen` is set to its one answer as it ends.
+    void step_going_on(screen_context& ctx, int& chosen);
+    int going_ticks_ = 0, going_of_ = -1;
+    bool held_still_ = false;
     /// The right-hand buttons of the node shown that the talk leaves out (a call between ships
     /// offers no trade).
     std::vector<std::size_t> hidden_buttons() const;
@@ -729,7 +770,7 @@ private:
     int choice_of(int place) const;
     int lines_of_text() const;
     /// The right-hand buttons a node shows (FIGHT goes when the species' flag is set).
-    int right_count_of(const formats::dialog_node& n) const;
+    int right_count_of(const node_answers& n) const;
     /// Whether node `node`'s words run on below the window, shown from line `first_line` at `y`
     /// down it.
     bool words_below(std::size_t node, int first_line, int y) const;

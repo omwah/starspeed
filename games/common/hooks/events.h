@@ -168,8 +168,10 @@ struct talk_action {
 struct talk_closed {
     species_number species = no_species;
     scene_placing placing{};
+    std::string graph{}; ///< the conversation's name in the game's list of them
     static constexpr auto description() {
-        return describe("talk_closed", event_kind::moment, field("species", &talk_closed::species));
+        return describe("talk_closed", event_kind::moment, field("species", &talk_closed::species),
+                        field("graph", &talk_closed::graph));
     }
 };
 /// A call held over the cockpit was hung up: not one talked to its end, nor one cut by the tug's
@@ -522,10 +524,11 @@ struct enemy_destroyed {
 /// loaded over it, it tells of nothing.
 struct talk_left {
     species_number species = no_species;
-    std::string state; ///< the conversation's state it was left at
+    std::string state;   ///< the conversation's state it was left at
+    std::string graph{}; ///< the conversation's name in the game's list of them
     static constexpr auto description() {
         return describe("talk_left", event_kind::notice, field("species", &talk_left::species),
-                        field("state", &talk_left::state));
+                        field("state", &talk_left::state), field("graph", &talk_left::graph));
     }
 };
 /// A trade page has come on display.

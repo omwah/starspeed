@@ -18,9 +18,10 @@ The panel has ten places. 1 and 2 scroll the words up and down; 3 to 8 are the c
 are the right-hand buttons. A node shows as many of 3 to 8 as it has left-hand choices and as many of 9 and 10 as it
 has right-hand ones; a place it does not use cannot be pointed at.
 
-A layout may give another number of places: `choices` (1 to 6, default 6) and `buttons` (1 to 3, default 2). There are
+A layout may give another number of places: `choices` (1 to 90, default 6) and `buttons` (1 to 3, default 2). There are
 then two scrolls, the choices, and the buttons, numbered in that order (a panel of 5 choices and 2 buttons has nine
-places, the buttons being 8 and 9). A node of the dialogue file has room for six choices on the left, so a game's
+places, the buttons being 8 and 9). A node of the dialogue file has room for six choices on the left (only
+[a script's answers](dialogue-graph.md#answers-a-script-gives) fill more places than that), so a game's
 dialogue may have no node with more choices than the layout has places for: such a file stops the game, naming the node.
 A game with `own_rules` must give both counts.
 

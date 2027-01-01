@@ -653,6 +653,29 @@ void talk_view::inspector() {
         dim(tr("talk.goes_on"));
         if (const auto to = target("##continue", one.value("continue", std::string())))
             ask("talk.set_state", {{"state", state_}, {"values", {{"continue", *to}}}});
+        const json on = one.value("goes_on", json(false));
+        bool by_itself = on.is_number() || on == true;
+        if (ImGui::Checkbox(tr("talk.by_itself").c_str(), &by_itself))
+            ask("talk.set_state",
+                {{"state", state_}, {"values", {{"goes_on", by_itself ? json(true) : json()}}}});
+        if (by_itself) {
+            std::string ticks = on.is_number() ? on.dump() : std::string();
+            dim(tr("talk.by_itself_after"));
+            if (field("##ticks", ticks)) {
+                const auto typed = json::parse(ticks.empty() ? "true" : ticks, nullptr, false);
+                if (typed.is_number_integer() || typed == true)
+                    ask("talk.set_state", {{"state", state_}, {"values", {{"goes_on", typed}}}});
+                else
+                    app_.tell(tr("talk.error.not_ticks"));
+            }
+        }
+    }
+    if (one.contains("text")) {
+        std::string by = one.value("speaker", std::string());
+        dim(tr("talk.said_by"));
+        if (field("##by", by))
+            ask("talk.set_state",
+                {{"state", state_}, {"values", {{"speaker", by.empty() ? json() : json(by)}}}});
     }
     std::string does = with_commas(one.value("actions", json::array()));
     dim(tr("talk.on_entering"));
@@ -687,9 +710,14 @@ void talk_view::inspector() {
             ask("talk.set_answer",
                 {{"state", state_}, {"answer", i}, {"values", {{key, std::move(value)}}}});
         };
-        std::string text = answer.value("text", std::string());
+        // (A line a script fills shows the script's function in place of words.)
+        const bool scripted = answer.contains("from");
+        const char* const says = scripted ? "from" : "text";
+        std::string text = answer.value(says, std::string());
+        if (scripted)
+            dim(tr("talk.from_script"));
         if (field("##answer", text))
-            set("text", text);
+            set(says, text);
         if (const auto to = target("##target", answer.value("target", std::string())))
             set("target", *to);
         if (ImGui::TreeNode(tr("talk.more").c_str())) {
@@ -726,6 +754,12 @@ void talk_view::inspector() {
         same_line_if_fits(button_width(tr("talk.add_button").c_str()));
         if (ImGui::Button(tr("talk.add_button").c_str()))
             add("button");
+        same_line_if_fits(button_width(tr("talk.add_script").c_str()));
+        if (ImGui::Button(tr("talk.add_script").c_str()))
+            ask("talk.add_answer",
+                {{"state", state_},
+                 {"kind", "line"},
+                 {"values", {{"from", "mod.my-pack.answers"}, {"target", "$end"}}}});
     }
     ImGui::Dummy(px(0, 8));
     if (ImGui::Button(tr("talk.remove_state").c_str()))

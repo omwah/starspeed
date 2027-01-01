@@ -170,8 +170,23 @@ bool campaign::ending_plan_complete() {
 }
 
 bool campaign::has_conversation(int species) const {
-    const int key = current_cluster_ * 100 + species;
+    const int key = talks_subsystem::key_of(current_cluster_, species);
     return talks_part().conversations.contains(key) && talks_part().dialog_files.contains(key);
+}
+
+int campaign::named_talk(const std::string& name) const {
+    if (!has_subsystem(subsystem_names::talks))
+        return 0;
+    const auto found = talks_part().named.find(name);
+    return found == talks_part().named.end() ? 0 : found->second;
+}
+
+std::vector<std::string> campaign::named_talks() const {
+    std::vector<std::string> out;
+    if (has_subsystem(subsystem_names::talks))
+        for (const auto& [name, number] : talks_part().named)
+            out.push_back(name);
+    return out;
 }
 
 std::unique_ptr<ui::screen> campaign::make_ending(const expedition_record& record) {

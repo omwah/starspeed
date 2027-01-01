@@ -23,6 +23,7 @@ using json = nlohmann::ordered_json;
 struct entry {
     std::string name; ///< the graph's name, as the index gives it
     int species = 0;
+    std::string of; ///< the name it belongs to, where it is no species'
     int cluster = 1;
     std::string graph_file, words_file;
 };
@@ -103,8 +104,8 @@ core::result<std::string> with_said(const std::string& words, std::size_t node,
 /// The words file `words` with `text` as its reply `label`, where the nodes name it too.
 core::result<std::string> with_reply(const std::string& words, std::size_t label,
                                      const std::string& text);
-/// Changes the answer `answer` of the state: keys `text`, `target`, `actions`, `effects`, `when`
-/// (a null takes one away).
+/// Changes the answer `answer` of the state: keys `text`, `from` (a script gives the answers that
+/// stand here), `target`, `actions`, `effects`, `when` (a null takes one away).
 core::result<edited> set_answer(const conversation& talk, const std::string& state,
                                 std::size_t answer, const json& values);
 /// Adds an answer: a `line` of the list (left) or a `button` (right).
@@ -118,10 +119,14 @@ core::result<edited> add_state(const conversation& talk, const std::string& stat
 core::result<edited> remove_state(const conversation& talk, const std::string& state);
 core::result<edited> rename_state(const conversation& talk, const std::string& state,
                                   const std::string& to);
-/// Keys `remember`, `continue`, `on_enter`, `actions`, `end`, `node`, `switch`, `entry`.
+/// Keys `remember`, `continue`, `goes_on`, `speaker`, `on_enter`, `actions`, `end`, `node`,
+/// `switch`, `entry`.
 core::result<edited> set_state(const conversation& talk, const std::string& state,
                                const json& values);
 core::result<edited> set_start(const conversation& talk, const json& rules);
+/// Keys `inserts` and `speakers`, each as the graph has it: what "{name}" stands for, and the names
+/// of those who speak for a state (a null takes one away).
+core::result<edited> set_names(const conversation& talk, const json& values);
 /// Where the boxes of the graph are drawn: `{"state": [x, y], ...}`, kept in the graph file under
 /// `_studio`, which the game passes over.
 core::result<edited> set_boxes(const conversation& talk, const json& boxes);

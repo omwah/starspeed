@@ -608,6 +608,94 @@ TEST(room_speech, a_talk_in_a_room_says_its_words_over_its_speaker_and_offers_th
     EXPECT_EQ(w.walk->screen_name(), "room.lamp_wheel");
 }
 
+TEST(room_speech, a_conversation_of_a_name_is_shown_in_a_room_with_speakers_and_a_scripts_answers) {
+    const auto pack = talking_copy("named");
+    const auto write = [&](const char* file, const std::string& text) {
+        std::ofstream(pack / file, std::ios::binary) << text;
+    };
+    auto list = nlohmann::json::parse(text_of(pack / "dialog/conversations.json"));
+    list.push_back(
+        {{"name", "ferrykeeper"}, {"graph", "ferrykeeper"}, {"bin", "words/ferrykeeper.json"}});
+    write("dialog/conversations.json", list.dump());
+    write("words/ferrykeeper.json", R"({"speaker": "The ferry keeper", "labels": ["Leave"],
+        "nodes": [{"prose": "The crossing is {fee} marks."},
+                  {"prose": "Dear enough.", "right": ["Leave"]},
+                  {"prose": "Choose.", "right": ["Leave"]}]})");
+    write("dialog/ferrykeeper.json", R"({"bin": "words/ferrykeeper.json",
+        "inserts": {"fee": {"var": "quay.fee", "thousands": true}},
+        "speakers": {"rules": "{pilot} aside {fee}"}, "start": [{"state": "fee"}],
+        "states": {
+          "fee": {"node": 0, "on_enter": [{"var": "quay.fee", "set": 12500}], "continue": "aside"},
+          "aside": {"node": 1, "speaker": "rules", "goes_on": 30, "continue": "choose"},
+          "choose": {"node": 2, "list": [{"from": "mod.small-trade.berths:12", "target": "fee"}],
+                     "choices": [{"target": "$end"}]}}})");
+    auto script = text_of(pack / "scripts/wheel.lua");
+    const std::string whose = "species = 2";
+    const auto at = script.find(whose);
+    ASSERT_NE(at, std::string::npos);
+    script.replace(at, whose.size(), "talk = \"ferrykeeper\"");
+    script += R"(
+ss.answers("mod.small-trade.berths", function(ask)
+  local out = {}
+  for i = 1, tonumber(ask.arg) do out[i] = {text = ask.talk .. " berth " .. i} end
+  out[#out].target = "$end"
+  return out
+end)
+)";
+    write("scripts/wheel.lua", script);
+
+    speech_run w("named", pack, "talk.input", 140);
+    ASSERT_TRUE(w.walk);
+    auto* const room = w.enter();
+    ASSERT_NE(room, nullptr) << w.failure;
+    w.point(235, 135);
+    w.click();
+    ASSERT_NE(talk_in(*room), nullptr) << w.failure;
+    ASSERT_EQ(room->room().lines().size(), 1u);
+    EXPECT_EQ(room->room().lines()[0].object, room->room().find("wheel"));
+    EXPECT_EQ(room->room().lines()[0].speaker, "The ferry keeper");
+    EXPECT_EQ(room->room().lines()[0].text, "The crossing is 12,500 marks.");
+    // The next words are another's, and go on by themselves: no answers are offered.
+    ASSERT_TRUE(long_ebb_tests::press(*w.walk, "key:return"));
+    ASSERT_EQ(talk_in(*room)->runner().current()->id, "aside");
+    ASSERT_EQ(room->room().lines().size(), 1u);
+    EXPECT_EQ(room->room().lines()[0].object, room->room().find("rules"));
+    EXPECT_TRUE(room->room().lines()[0].speaker.ends_with(" aside 12,500"))
+        << room->room().lines()[0].speaker;
+    EXPECT_FALSE(room->room().choice());
+    ASSERT_TRUE(w.walk->run_ticks(40));
+    ASSERT_EQ(talk_in(*room)->runner().current()->id, "choose");
+    ASSERT_TRUE(room->room().choice());
+    const auto answers = room->room().choice()->answers;
+    ASSERT_EQ(answers.size(), 13u) << "the script's twelve, and the button";
+    EXPECT_EQ(answers[0], "ferrykeeper berth 1");
+    EXPECT_EQ(answers[11], "ferrykeeper berth 12");
+    // The speech-skip key goes on before the time is over.
+    ASSERT_TRUE(long_ebb_tests::press(*w.walk, "key:return"));
+    ASSERT_TRUE(long_ebb_tests::press(*w.walk, "key:return"));
+    ASSERT_EQ(talk_in(*room)->runner().current()->id, "aside");
+    ASSERT_TRUE(long_ebb_tests::press(*w.walk, "key:return"));
+    ASSERT_EQ(talk_in(*room)->runner().current()->id, "choose");
+    // The last of the script's answers ends the talk.
+    for (int i = room->strip_chosen(); i < 11; ++i)
+        ASSERT_TRUE(long_ebb_tests::press(*w.walk, "key:down"));
+    ASSERT_TRUE(long_ebb_tests::press(*w.walk, "key:return"));
+    EXPECT_EQ(talk_in(*room), nullptr);
+    auto* const vars = w.run.game->mod_variables();
+    ASSERT_NE(vars, nullptr);
+    EXPECT_EQ((*vars)["talk.ferrykeeper.met"], 1);
+
+    // The same talk on its own page, asked for by its name.
+    hooks::screen_args args;
+    args.texts["name"] = "ferrykeeper";
+    const auto page = w.run.game->make_named("talk", args);
+    const auto* const talk = dynamic_cast<const screens::conversation_screen*>(page.get());
+    ASSERT_NE(talk, nullptr);
+    EXPECT_EQ(talk->speaker_now(), "The ferry keeper");
+    args.texts["name"] = "nobody";
+    EXPECT_EQ(w.run.game->make_named("talk", args), nullptr);
+}
+
 TEST(room_speech, talks_as_menus_shows_a_rooms_talk_on_its_own_page_over_the_room) {
     const auto pack = talking_copy("menus");
     speech_run w("menus", pack, "talk.input", 140, true);

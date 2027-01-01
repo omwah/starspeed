@@ -128,6 +128,15 @@ core::result<std::string> keep_new_picture(const std::filesystem::path& dir,
                       core::tr("campaign.folder_already_holds_photo_0001", {dir.string()}));
 }
 
+/// Whether a conversation can belong to the name `name` (it is a part of a variable's and a cue's,
+/// and is not taken for a species' number).
+bool talk_name(const std::string& name) {
+    return !name.empty() && name.front() >= 'a' && name.front() <= 'z' &&
+           std::ranges::all_of(name, [](char c) {
+               return (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '_' || c == '-';
+           });
+}
+
 } // namespace
 
 void campaign::fit_ship_to_game() {
@@ -279,9 +288,25 @@ core::result<std::unique_ptr<campaign>> campaign::load_with(const vfs::vfs& file
         for (const char* const key : {"graph", "bin", "pan", "terrain", "ship_terrain"})
             if (entry.contains(key) && !entry[key].is_string())
                 return wrong(core::tr("campaign.must_have_text", {key}));
+        // (One of no species belongs to the name it gives.)
+        if (!entry.contains("species") && entry.contains("name")) {
+            const auto& name = entry["name"];
+            if (!name.is_string() || !talk_name(name.get<std::string>()))
+                return wrong(core::tr("campaign.talk_name"));
+            for (std::size_t before = 0; before < at; ++before)
+                if (!index[before].contains("species") && index[before].contains("name") &&
+                    index[before]["name"] == name)
+                    return wrong(core::tr("campaign.talk_name_twice", {name.get<std::string>()}));
+        }
     }
     for (const auto& entry : index) {
-        const int species = entry.value("cluster", 1) * 100 + entry.value("species", 0);
+        const bool named = !entry.contains("species") && entry.contains("name");
+        const std::string own_name = named ? entry["name"].get<std::string>() : std::string();
+        const int species =
+            named ? -1 - static_cast<int>(g->talks_part().named.size())
+                  : talks_subsystem::key_of(entry.value("cluster", 1), entry.value("species", 0));
+        const std::string whose =
+            named ? "'" + own_name + "'" : "species " + std::to_string(species % 100);
         const std::string file = entry.value("bin", "");
         const std::string graph = entry.value("graph", "");
         auto said = g->content_->dialogue(file);
@@ -319,7 +344,7 @@ core::result<std::unique_ptr<campaign>> campaign::load_with(const vfs::vfs& file
             !ship.empty() && entry.value("terrain", "").empty())
             return fail(errc::bad_format,
                         core::tr("campaign.dialog_json_conversation_species_gives",
-                                 {conversations, std::to_string(species % 100)}));
+                                 {conversations, whose}));
         // (Why a terrain cannot be read, in its reader's words, as the end of a message.)
         const auto terrain_fault_words = [&](const std::string& name) {
             const auto fault = g->content_->terrain_fault(name);
@@ -327,10 +352,10 @@ core::result<std::unique_ptr<campaign>> campaign::load_with(const vfs::vfs& file
         };
         if (const std::string terrain = entry.value("terrain", ""); !terrain.empty()) {
             if (!g->content_->terrain(terrain))
-                return fail(errc::not_found,
-                            core::tr("campaign.dialog_json_terrain_conversation_species",
-                                     {conversations, terrain, std::to_string(species % 100),
-                                      terrain_fault_words(terrain)}));
+                return fail(
+                    errc::not_found,
+                    core::tr("campaign.dialog_json_terrain_conversation_species",
+                             {conversations, terrain, whose, terrain_fault_words(terrain)}));
             g->talks_part().talk_terrains[species] = terrain;
             g->talks_part().talk_terrain_numbers[species] = entry.value("terrain_number", 1);
             // (And the terrain of the same conversation as a call between ships.)
@@ -338,20 +363,20 @@ core::result<std::unique_ptr<campaign>> campaign::load_with(const vfs::vfs& file
                 if (!g->content_->terrain(ship))
                     return fail(errc::not_found,
                                 core::tr("campaign.dialog_json_ship_terrain_conversation",
-                                         {conversations, ship, std::to_string(species % 100),
-                                          terrain_fault_words(ship)}));
+                                         {conversations, ship, whose, terrain_fault_words(ship)}));
                 const auto hall = g->content_->terrain(terrain);
                 const auto aboard = g->content_->terrain(ship);
                 if (hall->width != aboard->width || hall->height != aboard->height)
-                    return fail(
-                        errc::bad_format,
-                        core::tr("campaign.dialog_json_ship_terrain_conversation_species",
-                                 {conversations, ship, std::to_string(species % 100), terrain}));
+                    return fail(errc::bad_format,
+                                core::tr("campaign.dialog_json_ship_terrain_conversation_species",
+                                         {conversations, ship, whose, terrain}));
                 g->talks_part().talk_ship_terrains[species] = ship;
             }
         }
-        g->talks_part().talk_font[species] = entry.value("font", species % 100 - 2);
+        g->talks_part().talk_font[species] = entry.value("font", named ? 0 : species % 100 - 2);
         g->talks_part().talk_graph[species] = graph;
+        if (named)
+            g->talks_part().named.emplace(own_name, species);
         g->talks_part().conversations[species] =
             std::make_shared<const dialog::conversation>(std::move(*conversation));
     }

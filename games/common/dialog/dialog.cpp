@@ -5,6 +5,7 @@
 
 #include <algorithm>
 #include <cstdio>
+#include <limits>
 #include <set>
 
 namespace starspeed::games::dialog {
@@ -327,6 +328,103 @@ core::result<std::vector<std::string>> parse_strings(const json& j, const std::s
     return out;
 }
 
+/// What taking a choice of the state `id` does.
+core::result<conv_choice> parse_choice(const json& cj, const std::string& id) {
+    conv_choice ch;
+    ch.target = cj.value("target", "");
+    if (cj.contains("effects")) {
+        auto fx = parse_effects(cj["effects"], core::tr("dialog.choice", {id}));
+        if (!fx)
+            return std::unexpected(fx.error());
+        ch.effects = std::move(*fx);
+    }
+    if (cj.contains("actions")) {
+        auto a = parse_strings(cj["actions"], core::tr("dialog.actions_choice", {id}));
+        if (!a)
+            return std::unexpected(a.error());
+        ch.actions = std::move(*a);
+    }
+    return ch;
+}
+
+/// Whether "{name}" can stand in a conversation's words: small letters, digits and underscores, and
+/// not "pilot", which is the pilot's name everywhere.
+bool insert_name(const std::string& name) {
+    return !name.empty() && name != "pilot" && std::ranges::all_of(name, [](char c) {
+        return (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '_';
+    });
+}
+
+core::result<std::map<std::string, insert>> parse_inserts(const json& in) {
+    std::map<std::string, insert> out;
+    if (!in.is_object())
+        return fail(errc::bad_format, core::tr("dialog.inserts_must_object"));
+    for (const auto& [name, given] : in.items()) {
+        if (!insert_name(name))
+            return fail(errc::bad_format, core::tr("dialog.insert_name", {name}));
+        insert made;
+        const auto wrong = [&] {
+            return fail(errc::bad_format, core::tr("dialog.insert_must_name_variable", {name}));
+        };
+        if (given.is_string()) {
+            made.variable = given.get<std::string>();
+        } else {
+            if (!given.is_object() || !given.contains("var") || !given["var"].is_string())
+                return wrong();
+            made.variable = given["var"].get<std::string>();
+            if (const auto by = given.find("thousands"); by != given.end()) {
+                if (by->is_boolean())
+                    made.thousands = by->get<bool>() ? "," : "";
+                else if (by->is_string())
+                    made.thousands = by->get<std::string>();
+                else
+                    return fail(errc::bad_format, core::tr("dialog.insert_thousands", {name}));
+            }
+        }
+        if (made.variable.empty())
+            return wrong();
+        out.emplace(name, std::move(made));
+    }
+    return out;
+}
+
+core::result<std::map<std::string, std::string>> parse_speakers(const json& in) {
+    std::map<std::string, std::string> out;
+    const auto wrong = [] {
+        return fail(errc::bad_format, core::tr("dialog.speakers_must_object"));
+    };
+    if (!in.is_object())
+        return wrong();
+    for (const auto& [id, name] : in.items()) {
+        if (!name.is_string())
+            return wrong();
+        out.emplace(id, name.get<std::string>());
+    }
+    return out;
+}
+
+/// The keys of a state that say who speaks and whether it goes on by itself.
+core::result<void> parse_saying(const json& sj, conv_state& st) {
+    if (const auto by = sj.find("speaker"); by != sj.end()) {
+        if (!by->is_string() || by->get<std::string>().empty())
+            return fail(errc::bad_format, core::tr("dialog.speaker_must_object_id", {st.id}));
+        st.speaker = by->get<std::string>();
+    }
+    const auto on = sj.find("goes_on");
+    if (on == sj.end() || (on->is_boolean() && !on->get<bool>()))
+        return {};
+    if (on->is_boolean())
+        st.goes_on = 0;
+    else if (on->is_number_integer() && on->get<std::int64_t>() >= 1 &&
+             on->get<std::int64_t>() <= std::numeric_limits<int>::max())
+        st.goes_on = on->get<int>();
+    else
+        return fail(errc::bad_format, core::tr("dialog.goes_on_must_true_ticks", {st.id}));
+    if (st.continue_to.empty())
+        return fail(errc::bad_format, core::tr("dialog.goes_on_needs_continue", {st.id}));
+    return {};
+}
+
 bool valid_target(const conversation& c, const std::string& t) {
     return t.empty() || t == "$previous" || t == "$end" || c.find(t);
 }
@@ -403,6 +501,18 @@ core::result<conversation> parse_conversation(const json& doc) {
             c.insert_species[std::atoi(node.c_str())] = var.get<std::string>();
         }
     }
+    if (doc.contains("inserts")) {
+        auto read = parse_inserts(doc["inserts"]);
+        if (!read)
+            return std::unexpected(read.error());
+        c.inserts = std::move(*read);
+    }
+    if (doc.contains("speakers")) {
+        auto read = parse_speakers(doc["speakers"]);
+        if (!read)
+            return std::unexpected(read.error());
+        c.speakers = std::move(*read);
+    }
     if (doc.contains("world_inputs")) {
         auto w = parse_strings(doc["world_inputs"], "'world_inputs'");
         if (!w)
@@ -477,6 +587,8 @@ core::result<conversation> parse_conversation(const json& doc) {
         st.music = sj.value("music", 0);
         st.remember = sj.value("remember", false);
         st.continue_to = sj.value("continue", "");
+        if (auto ok = parse_saying(sj, st); !ok)
+            return std::unexpected(ok.error());
         if (sj.contains("on_enter")) {
             auto fx = parse_effects(sj["on_enter"], "state '" + id + "'");
             if (!fx)
@@ -489,28 +601,11 @@ core::result<conversation> parse_conversation(const json& doc) {
                 return std::unexpected(a.error());
             st.enter_actions = std::move(*a);
         }
-        auto parse_choice = [&](const nlohmann::json& cj) -> core::result<conv_choice> {
-            conv_choice ch;
-            ch.target = cj.value("target", "");
-            if (cj.contains("effects")) {
-                auto fx = parse_effects(cj["effects"], core::tr("dialog.choice", {id}));
-                if (!fx)
-                    return std::unexpected(fx.error());
-                ch.effects = std::move(*fx);
-            }
-            if (cj.contains("actions")) {
-                auto a = parse_strings(cj["actions"], core::tr("dialog.actions_choice", {id}));
-                if (!a)
-                    return std::unexpected(a.error());
-                ch.actions = std::move(*a);
-            }
-            return ch;
-        };
         if (sj.contains("choices")) {
             if (!sj["choices"].is_array())
                 return fail(errc::bad_format, core::tr("dialog.dialog_choices_must_array", {id}));
             for (const auto& cj : sj["choices"]) {
-                auto ch = parse_choice(cj);
+                auto ch = parse_choice(cj, id);
                 if (!ch)
                     return std::unexpected(ch.error());
                 st.choices.push_back(std::move(*ch));
@@ -521,17 +616,24 @@ core::result<conversation> parse_conversation(const json& doc) {
                 return fail(errc::bad_format, core::tr("dialog.dialog_list_must_array", {id}));
             for (const auto& lj : sj["list"]) {
                 conv_state::line line;
-                if (!lj.is_object() || !lj.contains("text") || !lj["text"].is_number_integer())
+                if (lj.is_object() && lj.contains("from")) {
+                    if (!lj["from"].is_string() || lj["from"].get<std::string>().empty() ||
+                        lj.contains("text"))
+                        return fail(errc::bad_format, core::tr("dialog.line_from", {id}));
+                    line.from = lj["from"].get<std::string>();
+                } else if (!lj.is_object() || !lj.contains("text") ||
+                           !lj["text"].is_number_integer())
                     return fail(errc::bad_format,
                                 core::tr("dialog.dialog_line_needs_text_number", {id}));
-                line.text = lj["text"].get<int>();
+                else
+                    line.text = lj["text"].get<int>();
                 if (lj.contains("when")) {
                     auto w = parse_conditions(lj["when"], "state '" + id + "'");
                     if (!w)
                         return std::unexpected(w.error());
                     line.when = std::move(*w);
                 }
-                auto ch = parse_choice(lj);
+                auto ch = parse_choice(lj, id);
                 if (!ch)
                     return std::unexpected(ch.error());
                 line.choice = std::move(*ch);
@@ -582,9 +684,9 @@ core::result<conversation> parse_conversation(const json& doc) {
 
 conversation_runner::conversation_runner(const conversation& c,
                                          std::map<std::string, std::int64_t>& variables,
-                                         action_fn actions, text_map* texts)
+                                         action_fn actions, text_map* texts, answers_fn answers)
     : conv_(&c), variables_(&variables), texts_(texts ? texts : &own_texts_),
-      actions_(std::move(actions)) {
+      actions_(std::move(actions)), answers_(std::move(answers)) {
     settle_texts(*variables_, *texts_);
     run_actions(c.on_start_actions);
     refresh_derived();
@@ -727,6 +829,7 @@ bool conversation_runner::resume(const std::string& id, std::string previous) {
 
 void conversation_runner::make_lines() {
     lines_.clear();
+    given_.clear();
     if (!current_)
         return;
     for (std::size_t i = 0; i < current_->list.size(); ++i) {
@@ -734,9 +837,48 @@ void conversation_runner::make_lines() {
         const bool ok = std::all_of(line.when.begin(), line.when.end(), [&](const condition& w) {
             return holds(w, *variables_, texts_);
         });
-        if (ok && !hides(line.choice))
+        if (!ok || hides(line.choice))
+            continue;
+        if (line.from.empty()) {
             lines_.push_back(i);
+            given_.emplace_back();
+            continue;
+        }
+        if (!answers_)
+            continue;
+        for (auto& answer : answers_(line.from, current_->id)) {
+            auto& does = answer.choice;
+            if (!valid_target(*conv_, does.target)) {
+                std::fputs(core::tr("dialog.given_answer_leads",
+                                    {line.from, answer.text, does.target, current_->id})
+                               .c_str(),
+                           stderr);
+                continue;
+            }
+            if (does.target.empty())
+                does.target = line.choice.target;
+            does.effects.insert(does.effects.begin(), line.choice.effects.begin(),
+                                line.choice.effects.end());
+            does.actions.insert(does.actions.begin(), line.choice.actions.begin(),
+                                line.choice.actions.end());
+            if (hides(does))
+                continue;
+            lines_.push_back(i);
+            given_.emplace_back(std::move(answer));
+        }
     }
+}
+
+bool conversation_runner::asks_answers() const {
+    return current_ && std::ranges::any_of(current_->list, [](const conv_state::line& line) {
+               return !line.from.empty();
+           });
+}
+
+void conversation_runner::remake_lines() {
+    settle_texts(*variables_, *texts_);
+    refresh_derived();
+    make_lines();
 }
 
 void conversation_runner::hide_actions(std::vector<std::string> prefixes) {
@@ -757,7 +899,9 @@ const conv_choice* conversation_runner::choice_at(std::size_t n) const {
     const std::size_t shown = current_->list.empty() ? 0 : lines_.size();
     if (n >= shown + current_->choices.size())
         return nullptr;
-    return n < shown ? &current_->list[lines_[n]].choice : &current_->choices[n - shown];
+    if (n >= shown)
+        return &current_->choices[n - shown];
+    return given_[n] ? &given_[n]->choice : &current_->list[lines_[n]].choice;
 }
 
 bool conversation_runner::still_holds(std::size_t n) {
@@ -790,8 +934,8 @@ bool conversation_runner::choose(std::size_t n) {
     settle_texts(*variables_, *texts_);
     if (!still_holds(n))
         return false;
-    const conv_choice& ch =
-        n < shown ? current_->list[lines_[n]].choice : current_->choices[n - shown];
+    // (A copy: a script's answer goes as the next state's lines are made.)
+    const conv_choice ch = *choice_at(n);
     for (const auto& e : ch.effects)
         apply(e, *variables_, texts_);
     run_actions(ch.actions);
@@ -817,19 +961,120 @@ int conversation_runner::entry() const {
     return it == variables_->end() ? 0 : static_cast<int>(it->second);
 }
 
-std::string conversation_runner::filled(std::string prose) const {
+std::vector<std::string> conversation_runner::figures_in(const std::string& prose,
+                                                         bool drop_marks) const {
+    std::vector<std::string> out;
     if (!current_)
-        return prose;
+        return out;
     std::size_t at = 0;
     for (const auto& name : current_->figures) {
         at = prose.find('[', at);
         if (at == std::string::npos || at + 1 >= prose.size())
             break;
-        const auto value = variables_->find(name);
-        prose[at + 1] = static_cast<char>('0' + (value == variables_->end() ? 0 : value->second));
+        const auto found = variables_->find(name);
+        const auto value = found == variables_->end() ? 0 : found->second;
+        out.push_back(drop_marks ? std::to_string(value)
+                                 : std::string(1, static_cast<char>('0' + value)));
         at += 2;
     }
+    return out;
+}
+
+std::string conversation_runner::filled(std::string prose, bool drop_marks) const {
+    std::size_t at = 0;
+    for (const auto& figure : figures_in(prose, drop_marks)) {
+        at = prose.find('[', at);
+        prose.replace(drop_marks ? at : at + 1, drop_marks ? 2 : 1, figure);
+        at += drop_marks ? figure.size() : 2;
+    }
     return prose;
+}
+
+std::map<std::string, std::string> conversation_runner::names_now() const {
+    std::map<std::string, std::string> out;
+    for (const auto& [name, from] : conv_->inserts) {
+        if (const auto* const text = text_of(*variables_, *texts_, from.variable)) {
+            out.emplace(name, *text);
+            continue;
+        }
+        const auto number = variables_->find(from.variable);
+        out.emplace(name,
+                    number_words(number == variables_->end() ? 0 : number->second, from.thousands));
+    }
+    return out;
+}
+
+std::string conversation_runner::speaker_name() const {
+    if (!current_ || current_->speaker.empty())
+        return {};
+    const auto named = conv_->speakers.find(current_->speaker);
+    return named == conv_->speakers.end() ? std::string() : named->second;
+}
+
+std::string number_words(std::int64_t number, const std::string& thousands) {
+    const auto digits = std::to_string(number);
+    const std::size_t sign = number < 0 ? 1 : 0;
+    std::string out = digits.substr(0, sign);
+    for (std::size_t i = sign; i < digits.size(); ++i) {
+        if (i > sign && (digits.size() - i) % 3 == 0)
+            out += thousands;
+        out += digits[i];
+    }
+    return out;
+}
+
+std::string fill_names(const std::string& text, const std::map<std::string, std::string>& words) {
+    if (words.empty())
+        return text;
+    std::string out;
+    std::size_t from = 0;
+    for (auto open = text.find('{'); open != std::string::npos; open = text.find('{', open + 1)) {
+        const auto close = text.find('}', open);
+        if (close == std::string::npos)
+            break;
+        const auto found = words.find(text.substr(open + 1, close - open - 1));
+        if (found == words.end())
+            continue;
+        out.append(text, from, open - from);
+        out += found->second;
+        from = close + 1;
+        open = close;
+    }
+    return out.append(text, from);
+}
+
+core::result<std::vector<given_answer>> read_answers(const json& list, const std::string& where) {
+    std::vector<given_answer> out;
+    // (An empty table of a script's is no list and no object.)
+    if (list.is_null() || ((list.is_object() || list.is_array()) && list.empty()))
+        return out;
+    if (!list.is_array())
+        return fail(errc::bad_format, core::tr("dialog.answers_must_list", {where}));
+    for (std::size_t i = 0; i < list.size(); ++i) {
+        const auto& one = list[i];
+        const std::string number = std::to_string(i + 1);
+        if (!one.is_object() || !one.contains("text") || !one["text"].is_string() ||
+            one["text"].get<std::string>().empty() ||
+            (one.contains("target") && !one["target"].is_string()))
+            return fail(errc::bad_format, core::tr("dialog.answer_needs_text", {where, number}));
+        for (const auto& [key, value] : one.items())
+            if (key != "text" && key != "target" && key != "effects" && key != "actions")
+                return fail(errc::bad_format,
+                            core::tr("dialog.answer_has_no_key", {where, number, key}));
+        given_answer made;
+        made.text = one["text"].get<std::string>();
+        // (A kind of value a reader does not look for is a fault of the script's, not of ours.)
+        try {
+            auto does = parse_choice(one, where);
+            if (!does)
+                return std::unexpected(does.error());
+            made.choice = std::move(*does);
+        } catch (const json::exception&) {
+            return fail(errc::bad_format, core::tr("dialog.answer_needs_text", {where, number}));
+        }
+        out.push_back(std::move(made));
+    }
+    return out;
 }
 
 int conversation_runner::music() const {
@@ -933,6 +1178,11 @@ std::vector<variable_use> variable_uses(const conversation& c) {
         for (const auto& name : st.figures)
             use(name, as::number, where, core::tr("dialog.figures_sets_into_words_digit"));
     }
+    // (An insert shows a text or a number alike; thousands are a number's.)
+    for (const auto& [name, from] : c.inserts)
+        if (!from.thousands.empty())
+            use(from.variable, as::number, "inserts '" + name + "'",
+                core::tr("dialog.insert_thousands_number"));
     return out;
 }
 

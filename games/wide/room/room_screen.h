@@ -112,11 +112,12 @@ public:
         /// How much larger than they are cut the screen's fonts are drawn here, so that the words
         /// are as large as on the game's pages (a font a box names is drawn as it is cut).
         words_scale words;
-        /// Makes the talk with the species `species` to be shown in the room through `presenter`,
-        /// or, with none, on its own page over the room: its screen, or null with `why` (none: the
-        /// game has no talks for rooms).
+        /// Makes the talk asked for, a species' or a name's, to be shown in the room through
+        /// `presenter`, or, with none, on its own page over the room: its screen, or null with
+        /// `why` (none: the game has no talks for rooms).
         std::function<std::unique_ptr<ui::screen>(
-            int species, std::shared_ptr<screens::talk_presenter> presenter, std::string& why)>
+            const talk_asked& asked, std::shared_ptr<screens::talk_presenter> presenter,
+            std::string& why)>
             talk;
         /// Whether the player has asked for talks as menus: on their own page, not in the room.
         std::function<bool()> talks_as_menus;

@@ -427,9 +427,17 @@ std::unique_ptr<ui::screen> wide_campaign_scenes::room_screen_of(campaign& game,
     if (self->default_pages_)
         a.words = room::words_scale_for(*self->default_pages_, self->font_, a.room->setup().space);
     a.menu_scheme = self->menu_scheme();
-    a.talk = [self](int species, std::shared_ptr<screens::talk_presenter> presenter,
-                    std::string& why) {
-        return self->make_room_talk(species, std::move(presenter), why);
+    a.talk = [self](const room::talk_asked& asked,
+                    std::shared_ptr<screens::talk_presenter> presenter,
+                    std::string& why) -> std::unique_ptr<ui::screen> {
+        if (asked.talk.empty())
+            return self->make_room_talk(asked.species, std::move(presenter), why);
+        const int named = self->named_talk(asked.talk);
+        if (named == 0) {
+            why = core::tr("campaign_room.game_has_no_talk_named", {asked.talk});
+            return nullptr;
+        }
+        return self->make_room_talk(named, std::move(presenter), why);
     };
     a.talks_as_menus = [kept = self->preferences_] {
         return kept && kept->values().video.talks_as_menus;

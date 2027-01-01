@@ -449,7 +449,7 @@ A handler is given a table of what happened. Species are numbers, as in `species
 | `before_encounter` | `species`, `level`, `cancelled`: set it to make the leg quiet |
 | `talk_opened` | `species`, `cluster` ([more](experimental/README.md#conversations)) |
 | `talk_action` | `name`, `arg` |
-| `talk_closed` | `species` |
+| `talk_closed` | `species`, `graph`: the conversation's name |
 | `fight_started` | `species`, `level` |
 | `fight_ended` | `species`, `level`, `won` |
 | `trade_completed` | `species`, `given`, `received`: items, one entry a unit |

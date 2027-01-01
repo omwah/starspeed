@@ -136,15 +136,20 @@ std::unique_ptr<ui::screen> campaign::make_named(std::string_view name,
     if (name == "system_view") // (the page of a system by itself: talk, trade, mine, fly, leave)
         return args.system == entt::null ? nullptr : make_system_screen(args.system);
     if (name == "talk") {
+        // (A conversation that belongs to a name of its own is asked for by it.)
+        const auto own = args.texts.find("name");
+        const int whose = own == args.texts.end() ? species : named_talk(own->second);
+        if (own != args.texts.end() && whose == 0)
+            return nullptr;
         const auto state = args.texts.find("state");
         if (state == args.texts.end())
-            return meet(species, args.number("kind", 1));
+            return meet(whose, args.number("kind", 1));
         // A talk a saved game resumes is made as it opens, and put at the state it was at: the
         // variables are those of the save, and what the opening changed in them is not done again.
         // (All of them: the numbers and the texts, which the opening's effects may change too.)
         auto& vars = world_.get<variables>(ensure_player(world_));
         const auto saved = vars;
-        auto talk = meet(species, args.number("kind", 1));
+        auto talk = meet(whose, args.number("kind", 1));
         vars.values = saved.values;
         vars.texts = saved.texts;
         if (auto* const shown = dynamic_cast<screens::conversation_screen*>(talk.get())) {
@@ -266,6 +271,16 @@ std::unique_ptr<ui::screen> campaign::make_requested(const hooks::script_request
     }
     case kind::talk: {
         const entt::entity here = ship_system();
+        // (One who has a name of their own is talked to wherever the ship is.)
+        if (!request.name.empty()) {
+            const int whose = named_talk(request.name);
+            if (whose == 0) {
+                why = core::tr("named_screens.game_has_no_talk_named", {request.name});
+                return nullptr;
+            }
+            return make_conversation(
+                whose, here != entt::null && world_.get<star_system_info>(here).kind == 2 ? 2 : 1);
+        }
         if (here == entt::null) {
             why = core::tr("named_screens.ship_no_system");
             return nullptr;

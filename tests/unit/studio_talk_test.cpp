@@ -187,6 +187,65 @@ TEST(StudioTalk, ALineAndAChoiceAreAddedPlayedAndUndone) {
     EXPECT_EQ(talk_files(on.pack.dir()), before);
 }
 
+TEST(StudioTalk, SpeakersTimesInsertsAndAScriptsAnswersAreEditedCheckedAndPlayed) {
+    auto on = opened("wishes", "packs/examples/small-rooms");
+    const auto before = talk_files(on.pack.dir());
+    const auto with = [](json more) {
+        more.update(json{{"talk", "maren"}});
+        return more;
+    };
+    const auto warned = [&](const std::string& kind) {
+        const json told = run(on, "talk.check", with(json::object()));
+        return told.dump().find("\"" + kind + "\"") != std::string::npos;
+    };
+    run(on, "talk.set_words", with({{"state", "workshop"}, {"text", "It cost {fee} marks."}}));
+    EXPECT_TRUE(warned("no_insert"));
+    run(on, "talk.set_names",
+        with({{"values", {{"inserts", {{"fee", {{"var", "quay.fee"}, {"thousands", true}}}}}}}}));
+    EXPECT_FALSE(warned("no_insert"));
+    run(on, "talk.set_state",
+        with({{"state", "workshop"}, {"values", {{"speaker", "clock"}, {"goes_on", 90}}}}));
+    EXPECT_TRUE(warned("no_speaker_name"));
+    run(on, "talk.set_names",
+        with({{"values", {{"speakers", {{"captain", "Captain"}, {"clock", "The clock"}}}}}}));
+    EXPECT_FALSE(warned("no_speaker_name"));
+    const json step =
+        run(on, "talk.play",
+            with({{"state", "workshop"}, {"values", {{"quay.fee", 12500}}}}))["steps"][0];
+    EXPECT_EQ(step["text"], "It cost 12,500 marks.");
+    EXPECT_EQ(step["speaker"], "The clock");
+    EXPECT_EQ(step["goes_on_after"], 90);
+
+    // A script's answers: a line with no words, which a talk played here cannot take.
+    run(on, "talk.add_answer",
+        with({{"state", "hub"},
+              {"values", {{"from", "mod.small-rooms.things"}, {"target", "$end"}}}}));
+    refused(on, "talk.add_answer",
+            with({{"state", "hub"}, {"kind", "button"}, {"values", {{"from", "mod.a.b"}}}}));
+    const json shown = run(on, "talk.show", with(json::object()));
+    int place = -1;
+    for (const auto& state : shown["states"])
+        if (state["name"] == "hub")
+            for (const auto& answer : state["answers"])
+                if (answer.value("from", "") == "mod.small-rooms.things")
+                    place = answer["answer"];
+    ASSERT_GE(place, 0) << shown.dump();
+    const json hub = run(on, "talk.play", with({{"state", "hub"}}))["steps"][0];
+    EXPECT_NE(hub["left_out"].dump().find("mod.small-rooms.things"), std::string::npos);
+    // (Given words, it is an answer like another.)
+    run(on, "talk.set_answer",
+        with({{"state", "hub"}, {"answer", place}, {"values", {{"text", "Good day."}}}}));
+    EXPECT_NE(run(on, "talk.play", with({{"state", "hub"}}))["steps"][0]["offers"].dump().find(
+                  "Good day."),
+              std::string::npos);
+    run(on, "save", json::object());
+    EXPECT_TRUE(studio::run_command(on, "check", json::object()));
+
+    while (on.pack.history() && !on.pack.history()->empty())
+        run(on, "undo", json::object());
+    EXPECT_EQ(talk_files(on.pack.dir()), before);
+}
+
 TEST(StudioTalk, AButtonThatDidNothingAndNowEndsTheTalkIsToldOf) {
     // (The words are given buttons no choice goes with, as a file a person wrote may.)
     const auto with_buttons = [](const std::string& name, const json& buttons) {

@@ -865,7 +865,7 @@ conversation_screen::conversation_screen(std::shared_ptr<const dialog::conversat
                                          std::shared_ptr<const formats::dialog_bin> bin,
                                          std::map<std::string, std::int64_t>& variables,
                                          std::string speaker, action_handler actions,
-                                         text_map* texts)
+                                         text_map* texts, dialog::answers_fn answers)
     : conversation_(std::move(conversation)), bin_(std::move(bin)), speaker_(std::move(speaker)),
       handler_(std::move(actions)),
       runner_(
@@ -876,7 +876,7 @@ conversation_screen::conversation_screen(std::shared_ptr<const dialog::conversat
               if (auto next = handler_(action, vars))
                   pending_ = std::move(next);
           },
-          texts),
+          texts, std::move(answers)),
       vars_(&variables) {
     rebuild_menu();
 }
@@ -905,18 +905,35 @@ std::string conversation_screen::inserted(std::string text) const {
         for (; at != std::string::npos; at = text.find("%s", at + word.size()))
             text.replace(at, 2, word);
     }
-    // (The name is set last, so that nothing in it is read as a place for a word.)
-    if (pilot_name_ && text.find(pilot_placeholder) != std::string::npos) {
-        const auto name = pilot_name_();
-        for (at = text.find(pilot_placeholder); at != std::string::npos;
-             at = text.find(pilot_placeholder, at + name.size()))
-            text.replace(at, pilot_placeholder.size(), name);
-    }
-    return text;
+    // (The names are set last and all at once, so that nothing in one is read as a place for a
+    // word.)
+    if (text.find('{') == std::string::npos)
+        return text;
+    auto names = names_;
+    if (pilot_name_ && text.find(pilot_placeholder) != std::string::npos)
+        names.emplace("pilot", pilot_name_());
+    return dialog::fill_names(text, names);
 }
 
-// The buttons a call between ships leaves out: those whose choice runs a trade (the first of the
-// node's buttons is the node's option `left_count`).
+std::string conversation_screen::other_speaker() const {
+    const auto* const st = runner_.current();
+    if (!st || st->speaker.empty())
+        return {};
+    const auto named = runner_.speaker_name();
+    return named.empty() ? st->speaker : inserted(named);
+}
+
+std::string conversation_screen::speaker_now() const {
+    auto other = other_speaker();
+    return other.empty() ? speaker_ : other;
+}
+
+void conversation_screen::take_names() {
+    if (!conversation_->inserts.empty())
+        names_ = runner_.names_now();
+}
+
+// The buttons a call between ships leaves out: those whose choice runs a trade.
 std::vector<std::size_t> conversation_screen::hidden_buttons() const {
     std::vector<std::size_t> out;
     const auto* const st = runner_.current();
@@ -924,7 +941,7 @@ std::vector<std::size_t> conversation_screen::hidden_buttons() const {
     if (!tr_ || !tr_->ship_talk || !st || at < 0 ||
         static_cast<std::size_t>(at) >= bin_->nodes.size())
         return out;
-    const auto node = listed_node(static_cast<std::size_t>(at));
+    const auto& node = bin_->nodes[static_cast<std::size_t>(at)];
     for (std::size_t j = 0; j < node.right_count; ++j) {
         const std::size_t option = st->list.empty() ? node.left_count + j : j;
         if (option < st->choices.size() && runner_.hides(st->choices[option]))
@@ -934,13 +951,14 @@ std::vector<std::size_t> conversation_screen::hidden_buttons() const {
 }
 
 std::size_t conversation_screen::option_of(std::size_t k) const {
-    const auto hidden = hidden_buttons();
-    if (hidden.empty())
-        return k;
+    const auto* const st = runner_.current();
     const int at = runner_.node();
-    const auto left = listed_node(static_cast<std::size_t>(at)).left_count;
+    if (!st || at < 0 || static_cast<std::size_t>(at) >= bin_->nodes.size())
+        return k;
+    const auto left = listed_node(static_cast<std::size_t>(at)).left.size();
     if (k < left)
         return k;
+    const auto hidden = hidden_buttons();
     std::size_t j = 0, shown = 0;
     for (;; ++j) {
         if (std::ranges::find(hidden, j) != hidden.end())
@@ -948,41 +966,66 @@ std::size_t conversation_screen::option_of(std::size_t k) const {
         if (shown++ == k - left)
             break;
     }
-    return left + j;
+    // (The runner numbers the buttons after all the lines, those with no place on the page too.)
+    return (st->list.empty() ? left : runner_.lines().size()) + j;
 }
 
-formats::dialog_node conversation_screen::shown_node(std::size_t n) const {
+conversation_screen::node_answers conversation_screen::shown_node(std::size_t n) const {
     auto node = listed_node(n);
     const auto hidden = hidden_buttons();
-    if (hidden.empty())
-        return node;
-    std::size_t kept = 0;
-    for (std::size_t j = 0; j < node.right_count; ++j)
-        if (std::ranges::find(hidden, j) == hidden.end())
-            node.right[kept++] = node.right[j];
-    node.right_count = static_cast<decltype(node.right_count)>(kept);
+    for (auto j = hidden.rbegin(); j != hidden.rend(); ++j)
+        node.right.erase(node.right.begin() + static_cast<std::ptrdiff_t>(*j));
     return node;
 }
 
-formats::dialog_node conversation_screen::listed_node(std::size_t n) const {
-    formats::dialog_node node = bin_->nodes.at(n);
-    const auto* st = runner_.current();
-    if (!st || st->list.empty())
-        return node;
-    node.left.fill(formats::no_text);
-    node.left_count = 0;
-    const std::size_t most =
-        tr_ ? static_cast<std::size_t>(tr_->layout.choice_count) : node.left.size();
-    for (const auto line : runner_.lines()) {
-        if (node.left_count >= std::min(most, node.left.size()))
-            break;
-        node.left[node.left_count++] = bin_->offset_of(st->list[line].text);
+std::size_t conversation_screen::most_lines() const {
+    if (!runner_.asks_answers())
+        return tr_ ? static_cast<std::size_t>(tr_->layout.choice_count)
+                   : formats::dialog_limits{}.left;
+    // (The plain page's answers scroll, a room's strip does too, and a page of captions sets them
+    // in as many columns as they take. A panel has the places its layout gives.)
+    if (!tr_ || tr_->layout.captions || (presenter_ && !scene_runs_))
+        return static_cast<std::size_t>(-1);
+    return static_cast<std::size_t>(tr_->layout.choice_count);
+}
+
+conversation_screen::node_answers conversation_screen::listed_node(std::size_t n) const {
+    node_answers out;
+    const auto& node = bin_->nodes.at(n);
+    const auto take = [&](std::uint16_t offset) {
+        return answer_words{formats::unwrap_text(bin_->text_at(offset)), bin_->number_of(offset)};
+    };
+    for (std::size_t j = 0; j < node.right_count; ++j)
+        out.right.push_back(take(node.right[j]));
+    const auto* const st = runner_.current();
+    if (!st || st->list.empty()) {
+        for (std::size_t k = 0; k < node.left_count; ++k)
+            out.left.push_back(take(node.left[k]));
+        return out;
     }
-    return node;
+    const auto& lines = runner_.lines();
+    for (std::size_t k = 0; k < std::min(lines.size(), most_lines()); ++k) {
+        if (const auto* const given = runner_.given_text(k)) {
+            out.left.push_back({*given, -1});
+            continue;
+        }
+        const int text = st->list[lines[k]].text;
+        out.left.push_back({formats::unwrap_text(bin_->text_at(bin_->offset_of(text))), text});
+    }
+    return out;
+}
+
+std::string conversation_screen::label_of(const answer_words& answer) const {
+    return inserted(answer.text);
 }
 
 std::string conversation_screen::said(std::size_t n) const {
-    return inserted(runner_.filled(bin_->prose(n)));
+    return inserted(runner_.filled(bin_->prose(n), bin_->marks_dropped));
+}
+
+std::string conversation_screen::panel_words(std::size_t n) const {
+    const auto name = other_speaker();
+    return name.empty() ? said(n) : name + ":\r" + said(n);
 }
 
 void conversation_screen::tell_words() const {
@@ -994,17 +1037,15 @@ void conversation_screen::tell_words() const {
         return;
     const auto at = static_cast<std::size_t>(node);
     shown_words shown{st->id, node, formats::unwrap_text(said(at)), {}};
-    const auto prose = runner_.filled(bin_->prose(at));
-    if (insert_ && prose.find("%s") != std::string::npos)
+    const auto prose = bin_->prose(at);
+    const auto filled = runner_.filled(prose, bin_->marks_dropped);
+    if (insert_ && filled.find("%s") != std::string::npos)
         shown.words.push_back(word_for(node));
-    std::size_t figure = 0;
-    for (std::size_t i = 0; i < st->figures.size(); ++i) {
-        figure = prose.find('[', figure);
-        if (figure == std::string::npos || figure + 1 >= prose.size())
-            break;
-        shown.words.emplace_back(1, prose[figure + 1]);
-        figure += 2;
-    }
+    for (auto& figure : runner_.figures_in(prose, bin_->marks_dropped))
+        shown.words.push_back(std::move(figure));
+    for (const auto& [name, word] : names_)
+        if (filled.find("{" + name + "}") != std::string::npos)
+            shown.words.push_back(word);
     observer_.said(std::move(shown));
 }
 
@@ -1018,13 +1059,10 @@ void conversation_screen::tell_choice(int option) const {
         const auto shown = shown_node(static_cast<std::size_t>(node));
         const auto k = static_cast<std::size_t>(option);
         if (k < option_count_) {
-            const auto offset =
-                k < shown.left_count ? shown.left[k] : shown.right[k - shown.left_count];
-            // (A line of the state's own list says which text it is.)
-            taken.text_id = !st->list.empty() && k < shown.left_count
-                                ? st->list[runner_.lines()[k]].text
-                                : bin_->number_of(offset);
-            taken.text = inserted(formats::unwrap_text(bin_->text_at(offset)));
+            const auto& answer =
+                k < shown.left.size() ? shown.left[k] : shown.right[k - shown.left.size()];
+            taken.text_id = answer.text_id;
+            taken.text = label_of(answer);
         }
     }
     observer_.chose(std::move(taken));
@@ -1036,10 +1074,9 @@ std::vector<std::string> conversation_screen::offers() const {
     if (!runner_.current() || at < 0 || static_cast<std::size_t>(at) >= bin_->nodes.size())
         return out;
     const auto node = shown_node(static_cast<std::size_t>(at));
-    for (std::size_t k = 0; k < node.left_count; ++k)
-        out.push_back(inserted(formats::unwrap_text(bin_->text_at(node.left[k]))));
-    for (std::size_t k = 0; k < node.right_count; ++k)
-        out.push_back(inserted(formats::unwrap_text(bin_->text_at(node.right[k]))));
+    for (const auto* const side : {&node.left, &node.right})
+        for (const auto& answer : *side)
+            out.push_back(label_of(answer));
     return out;
 }
 
@@ -1056,18 +1093,22 @@ std::string conversation_screen::offer_closed(std::size_t k) const {
 
 void conversation_screen::rebuild_menu() {
     word_.reset();
+    take_names();
     ++menu_serial_;
     std::vector<ui::menu::item> items;
     option_count_ = 0;
     if (const auto* st = runner_.current();
         st && runner_.node() >= 0 &&
         static_cast<std::size_t>(runner_.node()) < bin_->nodes.size()) {
-        const auto node = shown_node(static_cast<std::size_t>(runner_.node()));
-        for (std::size_t k = 0; k < node.left_count; ++k)
-            items.push_back({inserted(formats::unwrap_text(bin_->text_at(node.left[k]))), true});
-        for (std::size_t k = 0; k < node.right_count; ++k)
-            items.push_back({inserted(formats::unwrap_text(bin_->text_at(node.right[k]))), true});
+        for (auto& offer : offers())
+            items.push_back({std::move(offer), true});
         option_count_ = items.size();
+        if (const auto all = runner_.lines().size();
+            runner_.asks_answers() && all > most_lines() && !std::exchange(told_of_more_, true))
+            std::fputs(core::tr("screens.talk_more_answers_than_places",
+                                {st->id, std::to_string(all), std::to_string(most_lines())})
+                           .c_str(),
+                       stderr);
         // (The word the node's own text wants is had now too.)
         static_cast<void>(said(static_cast<std::size_t>(runner_.node())));
     }
@@ -1171,7 +1212,9 @@ void conversation_screen::step_speaker() {
     if (std::exchange(speak_due_, false)) {
         const int node = runner_.node();
         if (runner_.current() && node >= 0 && static_cast<std::size_t>(node) < bin_->nodes.size())
-            speaker_view_->speak(spoken_letters(said(static_cast<std::size_t>(node))));
+            // (The picture is of the one talked to, whose mouth does not move for another's words.)
+            if (runner_.current()->speaker.empty())
+                speaker_view_->speak(spoken_letters(said(static_cast<std::size_t>(node))));
     }
     speaker_view_->step();
 }
@@ -1209,6 +1252,7 @@ screen_action conversation_screen::update(screen_context& ctx) {
         if (const int node = runner_.node();
             runner_.current() && node >= 0 && static_cast<std::size_t>(node) < bin_->nodes.size())
             static_cast<void>(said(static_cast<std::size_t>(node)));
+        refresh_answers();
         refresh_captions(ctx.renderer);
     }
     if (std::exchange(untold_, false))
@@ -1335,6 +1379,8 @@ screen_action conversation_screen::update(screen_context& ctx) {
     }
     if (plain && chosen >= 0 && answers_.items().size() <= 1 && words_.go_on(words_pages(ctx)))
         chosen = -1;
+    if (chosen < 0 && !presenter_)
+        step_going_on(ctx, chosen);
     if (picked_ >= 0) {
         chosen =
             option_count_ > 0 ? std::min<int>(picked_, static_cast<int>(option_count_) - 1) : 0;
@@ -1443,7 +1489,77 @@ void conversation_screen::present() {
     std::vector<std::string> offers;
     for (const auto& item : answers_.items())
         offers.push_back(item.label);
-    presenter_->show(speaker_, words, offers);
+    const auto* const state = runner_.current();
+    talk_presenter::spoken shown{speaker_, std::move(words), std::move(offers)};
+    if (state) {
+        shown.by = state->speaker;
+        shown.name = inserted(runner_.speaker_name());
+        shown.goes_on = state->goes_on;
+    }
+    presenter_->show(shown);
+}
+
+// (The words themselves are read anew at each picture; what stays is what was made of them.)
+void conversation_screen::refresh_answers() {
+    const auto* const state = runner_.current();
+    if (!state || (conversation_->inserts.empty() && !runner_.asks_answers()))
+        return;
+    const auto names = names_;
+    if (runner_.asks_answers())
+        runner_.remake_lines();
+    take_names();
+    const auto now = offers();
+    const auto same = [](const ui::menu::item& item, const std::string& text) {
+        return item.label == text;
+    };
+    if (names == names_ &&
+        (option_count_ == 0 ? now.empty() : std::ranges::equal(answers_.items(), now, same)))
+        return;
+    const int chosen = answers_.selected();
+    rebuild_menu();
+    answers_.select(std::min(chosen, static_cast<int>(answers_.items().size()) - 1));
+}
+
+void conversation_screen::step_going_on(screen_context& ctx, int& chosen) {
+    const auto* const state = runner_.current();
+    const int node = runner_.node();
+    if (held_still_ || !state || !state->goes_on || node < 0 ||
+        static_cast<std::size_t>(node) >= bin_->nodes.size() || review_ || taken_ >= 0 ||
+        scroll_dir_ != 0)
+        return;
+    if (std::exchange(going_of_, menu_serial_) != menu_serial_)
+        going_ticks_ = 0;
+    const auto at = static_cast<std::size_t>(node);
+    const int whole =
+        *state->goes_on > 0 ? *state->goes_on : dialog::reading_ticks(spoken_letters(said(at)));
+    // The pages the words take here, and the one shown (on the panel, the lines it is moved by).
+    const bool paged = metrics_ && !(tr_ && scene_);
+    int pages = 1, page = 0;
+    if (captions()) {
+        pages = std::max(1, caption_pages()), page = caption_page_;
+    } else if (translated()) {
+        while (words_below(at, pages - 1, 0))
+            ++pages;
+        page = std::min(scrolled_, pages - 1);
+    } else if (paged) {
+        pages = std::max(1, words_pages(ctx)), page = std::min(words_.page(), pages - 1);
+    }
+    // (A page the player turned to begins its own share of the time.)
+    const auto begins = [&](int k) {
+        return static_cast<int>(static_cast<long long>(whole) * k / pages);
+    };
+    if (going_ticks_ < begins(page) || going_ticks_ > begins(page + 1))
+        going_ticks_ = begins(page);
+    if (++going_ticks_ < begins(page + 1))
+        return;
+    if (page + 1 >= pages)
+        chosen = 0;
+    else if (captions())
+        ++caption_page_;
+    else if (translated())
+        begin_scroll(2);
+    else
+        words_.go_on(pages);
 }
 
 bool conversation_screen::point_at_choice(const render::renderer& r, const content::font& font,
@@ -1486,6 +1602,7 @@ void conversation_screen::draw_default(screen_context& ctx) {
     ui::install_ui_palette(r);
     auto page = default_talk_page_for(m, r, ctx.font, answers_);
     const auto& g = page.places;
+    const auto speaker = speaker_now();
     const auto& c = ctx.colors;
 
     // The scene: the picture the pack has for the speaker or the place, or the speaker's name.
@@ -1499,7 +1616,7 @@ void conversation_screen::draw_default(screen_context& ctx) {
                              {g.scene.x + 1, g.scene.y + 1, std::max(1, g.scene.w - 2),
                               std::max(1, g.scene.h - 2)});
         } else if (!scene_picture_ || !draw_default_picture(r, c, g.scene, *scene_picture_)) {
-            const auto lines = ui::wrap_text(r, ctx.font, speaker_, g.scene.w - 2 * pd - 2);
+            const auto lines = ui::wrap_text(r, ctx.font, speaker, g.scene.w - 2 * pd - 2);
             int y =
                 g.scene.y + std::max(pd, (g.scene.h - static_cast<int>(lines.size()) * row) / 2);
             for (const auto& line : lines) {
@@ -1510,7 +1627,7 @@ void conversation_screen::draw_default(screen_context& ctx) {
             }
         }
     } else {
-        draw_text(ctx, std::max(mg, (W - r.text_width(ctx.font, speaker_)) / 2), mg, speaker_,
+        draw_text(ctx, std::max(mg, (W - r.text_width(ctx.font, speaker)) / 2), mg, speaker,
                   c.highlight);
     }
 
@@ -1524,7 +1641,7 @@ void conversation_screen::draw_default(screen_context& ctx) {
             paged_node_ = runner_.node(), words_.first_page();
         words = formats::unwrap_text(said(static_cast<std::size_t>(runner_.node())));
     }
-    words_.draw(r, ctx.font, g.words_look(m, c), speaker_,
+    words_.draw(r, ctx.font, g.words_look(m, c), speaker,
                 words ? std::optional<std::string_view>(*words) : std::nullopt);
 
     // The replies, as the interface's controls are drawn; a window of them where there are more
@@ -1551,7 +1668,7 @@ void conversation_screen::draw(screen_context& ctx) {
         draw_default(ctx);
         return;
     }
-    draw_centered(ctx, 6, speaker_, ctx.colors.highlight);
+    draw_centered(ctx, 6, speaker_now(), ctx.colors.highlight);
     ui::draw_frame(r, {}, {12, 16, 296, 80}, ctx.colors.frame);
     if (const auto* st = runner_.current();
         st && runner_.node() >= 0 &&

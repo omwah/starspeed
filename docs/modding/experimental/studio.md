@@ -162,8 +162,9 @@ starspeed-studio my-pack talk.render talk=wickers state=berth out=berth.png
 | `talk.play` | walks it with the game's own walker: `state=` to start at, `values=` set by hand, `picks=` the answers taken; says what is offered and why anything is left out |
 | `talk.render` | the talk screen at a state, drawn by the game: `values=`, `caption=` (needs a studio built with its window) |
 | `talk.set_words` | what a state says |
-| `talk.set_answer`, `talk.add_answer`, `talk.remove_answer` | an answer: a `line` of the list, which may have a condition (`when`), or a `button` |
+| `talk.set_answer`, `talk.add_answer`, `talk.remove_answer` | an answer: a `line` of the list, which may have a condition (`when`) or stand for [a script's answers](dialogue-graph.md#answers-a-script-gives) (`from` in place of `text`), or a `button` |
 | `talk.add_state`, `talk.remove_state`, `talk.rename_state`, `talk.set_state`, `talk.set_start` | the states and where the talk starts |
+| `talk.set_names` | what the [names in braces](dialogue-graph.md#a-variable-in-the-words) stand for (`inserts`) and the names of [those who speak](dialogue-graph.md#another-speaker) for a state (`speakers`) |
 | `talk.place` | where the window draws each state's box, kept in the graph file under `_studio`, which the game passes over |
 
 In the window, the **Talk** workspace (`window talk=NAME [state=NAME]` opens it) shows the conversations, the values

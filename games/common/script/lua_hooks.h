@@ -30,5 +30,8 @@ bool lay_override(hooks::mod_host& host, starspeed::script::lua_mod& mod,
 /// for those named `name`.
 void lay_action(hooks::mod_host& host, starspeed::script::lua_mod& mod,
                 std::weak_ptr<const void> there, std::string name, int function);
+/// `ss.answers`: the same for the lines of conversations whose `from` is `name`.
+void lay_answers(hooks::mod_host& host, starspeed::script::lua_mod& mod,
+                 std::weak_ptr<const void> there, std::string name, int function);
 
 } // namespace starspeed::games::script

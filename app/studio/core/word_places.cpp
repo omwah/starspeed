@@ -184,6 +184,7 @@ constexpr word_place all_places[] = {
      in::message_bar},
     // Names, and what else the rules say.
     {"clusters/*.json", "systems/*/name", "word_places.name_star_system_wherever"},
+    {"dialog/*.json", "speakers/*", "word_places.name_of_who_speaks_for_state"},
     {"rules/items.json", "items/*/name", "word_places.name_item_wherever_game"},
     {"rules/ports.json", "ports/*/docked", "word_places.cockpit_when_ship_docks_station",
      in::message_bar},

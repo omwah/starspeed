@@ -112,7 +112,7 @@
       "description": "How many places the left-hand list has (the default, 6, is the original panel's).",
       "type": "integer",
       "minimum": 1,
-      "maximum": 6,
+      "maximum": 90,
       "default": 6
     },
     "buttons": {

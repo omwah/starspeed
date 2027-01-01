@@ -26,6 +26,20 @@ public:
     // What it keeps.
     std::map<int, std::shared_ptr<const dialog::conversation>> conversations; // by species number
     std::map<int, std::string> talk_graph; // each conversation's name in the list of them
+    /// The conversations that belong to a name of their own and to no species: the number each is
+    /// kept under here, in the place of a species' (below 0, and the same in every cluster).
+    std::map<std::string, int> named;
+    /// Where the talk with `species` (or one of `named`) is kept here.
+    static constexpr int key_of(int cluster, int species) {
+        return species < 0 ? species : cluster * 100 + species;
+    }
+    /// The name of the conversation numbered `number` in `named` (empty: it is a species').
+    std::string own_name(int number) const {
+        for (const auto& [name, held] : named)
+            if (held == number)
+                return name;
+        return {};
+    }
     std::shared_ptr<const dialog::conversation>
         opening_graph; // of the talk now opening, while it asks its words
     /// The 3D scene the talk on display asked (`scene3d_after:<name>`) to have played as it ends.

@@ -51,6 +51,32 @@
         }
       }
     },
+    "inserts": {
+      "description": "What \"{name}\" stands for in the words and the answers, by name (small letters, digits and underscores; not \"pilot\", which is the pilot's name). A name that is not here is shown as it is written.",
+      "type": "object",
+      "additionalProperties": false,
+      "patternProperties": {
+        "^[a-z0-9_]+$": {
+          "anyOf": [
+            {"description": "The variable: its text where it holds one, else its number.", "type": "string", "minLength": 1},
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["var"],
+              "properties": {
+                "var": {"$ref": "#/$defs/variable"},
+                "thousands": {"description": "What stands between the thousands of a number: true (a comma) or the text itself.", "type": ["boolean", "string"], "default": false}
+              }
+            }
+          ]
+        }
+      }
+    },
+    "speakers": {
+      "description": "The names shown for those who speak for a state ('speaker'), by object id. A name may have \"{name}\" in it.",
+      "type": "object",
+      "additionalProperties": {"type": "string"}
+    },
     "insert_species": {
       "description": "For a node whose words have \"%s\": the node's number (as text) and the variable holding the place, from 0, of a species in the game's list of names (its number less 2); the node then shows that species' name.",
       "type": "object",
@@ -120,11 +146,12 @@
       }
     },
     "line": {
-      "description": "A line of a state's own left-hand list: shown while its conditions hold.",
+      "description": "A line of a state's own left-hand list: shown while its conditions hold. One with 'from' stands for the answers a script gives.",
       "type": "object",
       "additionalProperties": false,
-      "required": ["text"],
+      "oneOf": [{"required": ["text"]}, {"required": ["from"]}],
       "properties": {
+        "from": {"description": "The name a script gave to ss.answers, as an action is named (\"mod.<id>.<name>\" or \"mod.<id>.<name>:argument\"). Its answers stand here, as many as it gives; the line's effects and actions are done before each one's own, and its target is for those that give none.", "type": "string", "minLength": 1},
         "text": {"description": "The text shown: its number among the words file's texts (the labels first, from 0).", "type": "integer", "minimum": 0},
         "when": {"$ref": "#/$defs/when"},
         "target": {"$ref": "#/$defs/target"},
@@ -169,7 +196,9 @@
           "description": "The lines of the left-hand list that hold, in place of the node's own left list.",
           "type": "array", "items": {"$ref": "#/$defs/line"}
         },
-        "figures": {"description": "Variables set into the node's words, one at each \"[\": the character after the bracket becomes the variable's value as a digit.", "type": "array", "items": {"type": "string"}}
+        "speaker": {"description": "Who says the node's words, by the id of an object of the room the talk is shown in (default: the one the talk is with). Its name is in 'speakers'.", "type": "string", "minLength": 1},
+        "goes_on": {"description": "The node goes on to 'continue', which it needs, by itself: true, after the time its words take to read, or after so many ticks (70 a second). A key goes on sooner.", "anyOf": [{"type": "boolean"}, {"type": "integer", "minimum": 1}]},
+        "figures": {"description": "Variables set into the node's words, one at each \"[\": the bracket and the character after it become the variable's value.", "type": "array", "items": {"type": "string"}}
       }
     }
   }

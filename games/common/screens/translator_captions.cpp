@@ -108,8 +108,9 @@ void conversation_screen::make_captions(const render::renderer& r) {
         runner_.current() && node >= 0 && static_cast<std::size_t>(node) < bin_->nodes.size()) {
         const auto words = formats::unwrap_text(said(static_cast<std::size_t>(node)));
         caption_lines_ = ui::wrap_text(r, tr_->text_font, words, look->width);
-        if (transcript_.empty() || transcript_.back() != heard{false, words})
-            transcript_.push_back({false, words});
+        if (const heard now{false, words, other_speaker()};
+            transcript_.empty() || transcript_.back() != now)
+            transcript_.push_back(now);
     }
     place_choices(r);
     if (const int start = choice_of(start_place()); start >= 0)
@@ -127,9 +128,12 @@ void conversation_screen::place_choices(const render::renderer& r) {
     // (Never so narrow that a short reply is a small thing to point at.)
     const int w = std::max(widest, least_choice) + 2 * choice_mark_room;
     const int count = std::max(1, static_cast<int>(answers_.items().size()));
-    choice_rows_ = look.choice_rows > 0 ? look.choice_rows : count;
-    const int columns = (count + choice_rows_ - 1) / choice_rows_;
     const int deep = tr_->layout.space.height - look.bezel_edge - look.choices_top;
+    choice_rows_ = look.choice_rows > 0 ? look.choice_rows : count;
+    // (More than the layout has places for, a script's, take more columns.)
+    if (look.choice_rows <= 0 && count > tr_->layout.choice_count + tr_->layout.button_count)
+        choice_rows_ = std::clamp(deep / std::max(1, look.choice_step), 1, count);
+    const int columns = (count + choice_rows_ - 1) / choice_rows_;
     const int high = std::min(count, choice_rows_) * look.choice_step;
     choices_ = {(tr_->layout.space.width - columns * w) / 2,
                 look.choices_top + std::max(0, (deep - high) / 2), w, look.choice_step};
@@ -163,8 +167,9 @@ void conversation_screen::hear_words() {
     if (!runner_.current() || node < 0 || static_cast<std::size_t>(node) >= bin_->nodes.size())
         return;
     const auto words = formats::unwrap_text(said(static_cast<std::size_t>(node)));
-    if (transcript_.empty() || transcript_.back() != heard{false, words})
-        transcript_.push_back({false, words});
+    if (const heard now{false, words, other_speaker()};
+        transcript_.empty() || transcript_.back() != now)
+        transcript_.push_back(now);
 }
 
 content::rgb conversation_screen::page_ground() const {
@@ -281,11 +286,12 @@ void conversation_screen::draw_call_frame(render::renderer& r, const render::rec
     const int light_on_page = std::max(4, high_on_page / 2);
     const int name_x = between(window.x + 12, screen.x + (look->bezel_edge + 16) / k);
     const int name_y = between(window.y + 10, screen.y + (look->bezel_top - high_on_page) / 2 / k);
-    const int name_width = r.text_width(labels, speaker_);
+    const auto speaker = speaker_now();
+    const int name_width = r.text_width(labels, speaker);
     const int light = light_on_page / k;
     veil(r, {name_x - 6, name_y - 4, name_width + 16 / k + light + 12, high + 8}, {0, 0, 0},
          200 * (256 - grown) / 256);
-    write(name_x, name_y, look->name_colour, labels, speaker_);
+    write(name_x, name_y, look->name_colour, labels, speaker);
     r.fill_rect({}, pen(look->light_colour),
                 {name_x + name_width + 16 / k, name_y + (high - light) / 2, light, light});
 }
@@ -298,7 +304,7 @@ void conversation_screen::open_review(const render::renderer& r) {
         if (!review_lines_.empty())
             review_lines_.push_back({});
         if (!h.reply)
-            review_lines_.push_back({speaker_, true});
+            review_lines_.push_back({h.who.empty() ? speaker_ : h.who, true});
         bool first = true;
         for (auto& line : ui::wrap_text(r, tr_->label_font, h.text, width))
             review_lines_.push_back(
@@ -423,11 +429,12 @@ void conversation_screen::draw_captions(screen_context& ctx) {
         r.fill_rect({}, pen(look.bezel_colour), {W - edge, top, edge, H - top - edge});
         outline(r, {edge, top, W - 2 * edge, H - top - edge}, look.bezel_line);
         const int name_x = edge + 16, name_y = (top - high) / 2;
-        write(name_x, name_y, look.name_colour, tr_->label_font, speaker_);
+        const auto speaker = speaker_now();
+        write(name_x, name_y, look.name_colour, tr_->label_font, speaker);
         const int light = std::max(4, high / 2);
         r.fill_rect({}, pen(look.light_colour),
-                    {name_x + r.text_width(tr_->label_font, speaker_) + 16, (top - light) / 2,
-                     light, light});
+                    {name_x + r.text_width(tr_->label_font, speaker) + 16, (top - light) / 2, light,
+                     light});
     }
     const auto& button = look.review_button;
     if (review_)

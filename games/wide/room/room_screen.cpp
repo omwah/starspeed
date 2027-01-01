@@ -52,32 +52,55 @@ class screen::presenter final : public screens::talk_presenter {
 public:
     presenter(director& d, int object) : d_(d), object_(object) {}
 
-    void show(const std::string& speaker, const std::string& words,
-              const std::vector<std::string>& offers) override {
+    void show(const spoken& shown) override {
+        end_line();
+        auto said = line_of(shown);
+        // (Words that go on by themselves are up for their time, with no offers: the key that skips
+        // speech ends them sooner.)
+        if (shown.goes_on) {
+            if (!said) {
+                over_ = true;
+                return;
+            }
+            const auto time = *shown.goes_on > 0
+                                  ? *shown.goes_on
+                                  : dialog::reading_ticks(screens::spoken_letters(shown.words));
+            auto going = *said;
+            going.turned_from = d_.tick();
+            going.until = d_.tick() + time;
+            going.talk_until = std::min(going.talk_until, going.until);
+            going.skippable = going.waited = true;
+            if (const auto up = d_.say(std::move(going))) {
+                line_ = *up;
+                return;
+            }
+        }
+        auto offers = shown.offers;
+        // (What a script gives may be more than a strip holds: the last of them are left out.)
+        std::size_t bytes = 0;
+        for (const auto& offer : offers)
+            bytes += offer.size();
+        const auto all = offers.size();
+        while (offers.size() > 1 && (offers.size() > static_cast<std::size_t>(ceilings::answers) ||
+                                     bytes > ceilings::answer_bytes)) {
+            bytes -= offers.back().size();
+            offers.pop_back();
+        }
+        if (offers.size() < all)
+            std::fputs(core::tr("room_screen.talk_offers_left_out",
+                                {std::to_string(all), std::to_string(offers.size()),
+                                 std::to_string(ceilings::answers),
+                                 std::to_string(ceilings::answer_bytes)})
+                           .c_str(),
+                       stderr);
         choice_up up;
-        up.answers = offers;
         for (std::size_t i = 0; i < offers.size(); ++i)
             up.numbers.push_back(static_cast<int>(i) + 1);
+        up.answers = std::move(offers);
         up.talk = true;
         if (const auto* own = d_.setup().boxes.find("strip");
             own && own->kind == ui::box_kind::answers)
             up.look = *own;
-        std::optional<line> said;
-        if (!words.empty() && object_ >= 0 && object_ < d_.count()) {
-            said.emplace();
-            said->object = object_;
-            said->text = words;
-            said->speaker = speaker;
-            if (const auto* own = d_.setup().boxes.find("speech");
-                own && own->kind == ui::box_kind::words)
-                said->look = *own;
-            const auto& o = d_.at(object_);
-            if (d_.is_actor(object_))
-                said->tag = d_.costume_tag(object_, "talk");
-            else if (o.figure && o.figure->sheet().tag_index("talk") >= 0)
-                said->tag = "talk";
-            said->talk_until = d_.tick() + speaking_ticks(screens::spoken_letters(words));
-        }
         // (Past the ceiling of words, the offers come up alone.)
         auto made = d_.put_choice(up, said);
         if (!made)
@@ -86,6 +109,12 @@ public:
     }
 
     std::optional<int> taken() override {
+        if (std::exchange(over_, false))
+            return 0;
+        if (line_ != 0 && d_.take_line_end(line_)) {
+            line_ = 0;
+            return 0;
+        }
         if (const auto number = d_.take_answer(serial_))
             return *number - 1;
         return std::nullopt;
@@ -93,14 +122,60 @@ public:
 
     /// The talk is over: its words and its offers go.
     void end() {
+        end_line();
         if (d_.choice() && d_.choice()->serial == serial_)
             d_.drop_choice();
     }
 
 private:
+    /// The words as a line over the object that says them: the one the talk is with, or the one the
+    /// state names (none: there is nothing to say, or no such object).
+    std::optional<line> line_of(const spoken& shown) {
+        int by = object_;
+        std::string speaker = shown.speaker;
+        if (!shown.by.empty()) {
+            if (const int found = d_.find(shown.by); found >= 0)
+                by = found;
+            else if (untold_.insert(shown.by).second)
+                std::fputs(core::tr("room_screen.talk_speaker_not_in_room", {shown.by}).c_str(),
+                           stderr);
+            // (Another is named only where the conversation names them.)
+            if (!shown.name.empty() || by != object_)
+                speaker = shown.name;
+        }
+        if (shown.words.empty() || by < 0 || by >= d_.count())
+            return std::nullopt;
+        line said;
+        said.object = by;
+        said.text = shown.words;
+        said.speaker = std::move(speaker);
+        if (const auto* own = d_.setup().boxes.find("speech");
+            own && own->kind == ui::box_kind::words)
+            said.look = *own;
+        const auto& o = d_.at(by);
+        if (d_.is_actor(by))
+            said.tag = d_.costume_tag(by, "talk");
+        else if (o.figure && o.figure->sheet().tag_index("talk") >= 0)
+            said.tag = "talk";
+        said.talk_until = d_.tick() + speaking_ticks(screens::spoken_letters(shown.words));
+        return said;
+    }
+
+    void end_line() {
+        over_ = false;
+        if (line_ == 0)
+            return;
+        d_.unsay(line_);
+        static_cast<void>(d_.take_line_end(line_));
+        line_ = 0;
+    }
+
     director& d_;
     int object_ = -1;
     int serial_ = 0;
+    std::int64_t line_ = 0;        ///< the words up that go on by themselves (0: none)
+    bool over_ = false;            ///< a node that goes on by itself had nothing to show
+    std::set<std::string> untold_; ///< speakers the room has not, each told of once
 };
 
 screen::screen(assets a) : assets_(std::move(a)), name_("room." + assets_.script->name()) {
@@ -188,7 +263,7 @@ bool screen::start_talk(ui::screen_context&, const talk_asked& asked,
     }
     if (assets_.talks_as_menus && assets_.talks_as_menus()) {
         // (On the talk's own page over the room: its thread goes on as the room comes back.)
-        page = assets_.talk(asked.species, nullptr, why);
+        page = assets_.talk(asked, nullptr, why);
         if (!page) {
             failure_ = "r.talk(\"" + asked.name + "\"): " + why;
             return false;
@@ -208,7 +283,7 @@ bool screen::start_talk(ui::screen_context&, const talk_asked& asked,
         return true;
     }
     presenter_ = std::make_shared<presenter>(*assets_.room, asked.object);
-    auto made = assets_.talk(asked.species, presenter_, why);
+    auto made = assets_.talk(asked, presenter_, why);
     if (!made) {
         presenter_.reset();
         failure_ = "r.talk(\"" + asked.name + "\"): " + why;
@@ -1212,6 +1287,11 @@ ui::screen_action screen::update(ui::screen_context& ctx) {
                 const auto& made = shape_of(ctx.renderer, font_of(words_font(ctx), said.look.font),
                                             ctx.colors, said);
                 box.hold(made.pages);
+                // (Words that go on by themselves have their pages turned evenly over their time.)
+                if (said.turned_from >= 0 && said.until > said.turned_from &&
+                    (d.tick() - said.turned_from) * made.pages >=
+                        (said.until - said.turned_from) * (box.page() + 1))
+                    static_cast<void>(box.go_on(made.pages));
             }
     }
     // A talk a script asked for: shown in the room, or on its own page over it.

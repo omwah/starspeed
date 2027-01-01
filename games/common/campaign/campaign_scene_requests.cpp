@@ -138,7 +138,7 @@ const hooks::room_scripts* campaign::room_scripts() const {
 }
 
 std::unique_ptr<ui::screen>
-campaign::make_room_talk(int species, std::shared_ptr<screens::talk_presenter> presenter,
+campaign::make_room_talk(int whose, std::shared_ptr<screens::talk_presenter> presenter,
                          std::string& why) {
     if (!has_subsystem(subsystem_names::talks)) {
         why = core::tr("campaign_scene_requests.game_leaves_out_talks");
@@ -150,21 +150,20 @@ campaign::make_room_talk(int species, std::shared_ptr<screens::talk_presenter> p
         return nullptr;
     }
     const entt::entity here = ship_system();
-    if (here == entt::null) {
+    if (here == entt::null && whose >= 0) {
         why = core::tr("campaign_scene_requests.ship_no_system");
         return nullptr;
     }
-    if (!has_talk_with(species)) {
-        why =
-            core::tr("campaign_scene_requests.game_has_no_talk_species", {std::to_string(species)});
+    if (!has_talk_with(whose)) {
+        why = core::tr("campaign_scene_requests.game_has_no_talk_species", {std::to_string(whose)});
         return nullptr;
     }
     if (*talks_part().talks_open > 0) {
         why = core::tr("campaign_scene_requests.talk_open_already_room_entered");
         return nullptr;
     }
-    auto made =
-        make_conversation(species, world_.get<star_system_info>(here).kind == 2 ? 2 : 1, false);
+    auto made = make_conversation(
+        whose, here != entt::null && world_.get<star_system_info>(here).kind == 2 ? 2 : 1, false);
     auto* const talk = dynamic_cast<screens::conversation_screen*>(made.get());
     if (!talk) {
         why = core::tr("campaign_scene_requests.no_one_answers");

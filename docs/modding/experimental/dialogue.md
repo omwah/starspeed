@@ -20,7 +20,8 @@ choices do, and this file holds the words. Schema: [`dialogue.schema.json`](../s
 | a node's `prose` | what is said: one text, or a list of lines already broken to fit the window (joined by carriage returns) |
 | a node's `right` | the right-hand buttons: at most 2, each a label given by its number or by its text (the first label with that text) |
 | a node's `left` | the left-hand choices, likewise: at most the translator's places for them, never more than 6. A node may leave them out: a graph's `list` gives the choices that are there at the time, by the labels' numbers |
-| `speaker`, `species`, `face`, a node's `name` | notes for the file's reader; they are checked for their kind and not used |
+| `speaker` | who says the words: the name shown for [a conversation of a name](dialogue-graph.md#a-conversation-of-a-name); for a species' it is a note, as the species' own name is shown |
+| `species`, `face`, a node's `name` | notes for the file's reader; they are checked for their kind and not used |
 
 The texts of the pool the translator is given are the labels first, in order, then each node's prose, so the numbers a
 graph uses for a choice's `text` agree with the labels' places. A key that is not named, a value of the wrong kind, a

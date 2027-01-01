@@ -437,7 +437,7 @@ TEST_F(lua_mods, hear_every_event_with_what_it_tells) {
                         "m: talk_said\tgraph=g node=2 species=4 state=s text=words words=x,3",
                         "m: talk_chose\tgraph=g option=1 species=4 state=s text=yes text_id=8",
                         "m: talk_action\targ=5 name=give",
-                        "m: talk_closed\tspecies=4",
+                        "m: talk_closed\tgraph= species=4",
                         "m: fight_started\tlevel=1 species=3",
                         "m: fight_ended\tlevel=1 outcome=won species=3 won=true",
                         "m: trade_completed\tgiven=1,2 received=9 species=5",
@@ -468,7 +468,7 @@ TEST_F(lua_mods, hear_every_event_with_what_it_tells) {
                         "m: ship_lost\t",
                         "m: ship_hit\tamount=40 broken=drive,guns result=hull weapon=ram",
                         "m: enemy_destroyed\tindex=9 model=258 species=3",
-                        "m: talk_left\tspecies=4 state=s",
+                        "m: talk_left\tgraph= species=4 state=s",
                         "m: trade_opened\tspecies=5",
                         "m: trade_closed\tspecies=5",
                         "m: trade_refused\titem=ore species=5 why=none_left",
@@ -752,12 +752,15 @@ TEST_F(lua_mods, queue_what_they_ask_for_in_the_order_asked) {
             print(pcall(ss.screen.open, "trade", {species = 1.5}))
             print(pcall(ss.screen.open, "trade", {[1] = 2}))
             print(pcall(ss.screen.open, ""))
-            print(pcall(ss.talk.open, "x"))
+            ss.talk.open("ferrykeeper")
+            print(pcall(ss.talk.open, ""))
         end))"));
     publish(hooks::game_loaded{});
     const auto& requests = *loader_->requests();
     using kind = hooks::script_request::kind;
-    ASSERT_EQ(requests.openings().size(), 3u);
+    ASSERT_EQ(requests.openings().size(), 4u);
+    EXPECT_EQ(requests.openings()[3].what, kind::talk);
+    EXPECT_EQ(requests.openings()[3].name, "ferrykeeper");
     const auto& screen = requests.openings()[0];
     EXPECT_EQ(screen.what, kind::screen);
     EXPECT_EQ(screen.name, "trade");
@@ -3996,16 +3999,16 @@ TEST(modding_guide, lists_the_rules_the_events_and_the_fight_as_the_program_has_
     EXPECT_FALSE(experimental.contains("leg_flown"));
     EXPECT_EQ(
         guide::table(unsettled, "## Functions"),
-        (std::set<std::string>{"menu_line",    "page",        "species_traits",  "emit",
-                               "screen.open",  "talk.open",   "flow.raise",      "sound",
-                               "music",        "scene3d",     "play_scene3d",    "room",
-                               "room_add",     "room_open",   "system_name",     "system_visited",
-                               "ship_system",  "has_model",   "has_sound",       "vars.set_any",
-                               "vars.add_any", "dock_ship",   "offer_call",      "offered_call",
-                               "cancel_call",  "notice",      "control_schemes", "docked_port",
-                               "system",       "fleet_ships", "autosave",        "chart_mark",
-                               "main_menu",    "page_open",   "ship_move",       "timer.start",
-                               "timer.stop",   "timer.left"}));
+        (std::set<std::string>{"answers",        "menu_line",    "page",        "species_traits",
+                               "emit",           "screen.open",  "talk.open",   "flow.raise",
+                               "sound",          "music",        "scene3d",     "play_scene3d",
+                               "room",           "room_add",     "room_open",   "system_name",
+                               "system_visited", "ship_system",  "has_model",   "has_sound",
+                               "vars.set_any",   "vars.add_any", "dock_ship",   "offer_call",
+                               "offered_call",   "cancel_call",  "notice",      "control_schemes",
+                               "docked_port",    "system",       "fleet_ships", "autosave",
+                               "chart_mark",     "main_menu",    "page_open",   "ship_move",
+                               "timer.start",    "timer.stop",   "timer.left"}));
     // Every rule a game's `game.json` turns on or off is named.
     std::set<std::string> written;
     guide::names_in(guide::part(stable, "**`game.json`**", "**`prices.json`**"), written);

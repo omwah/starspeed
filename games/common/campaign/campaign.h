@@ -370,9 +370,9 @@ public:
     /// The talk with the species `species` a room's script asks for (`r.talk`), at the system the
     /// ship is at: shown in the room through `presenter`, or (none) on its own page. Null with
     /// `why` where there is none, or a talk is open already (the room was entered from one).
-    std::unique_ptr<ui::screen> make_room_talk(int species,
-                                               std::shared_ptr<screens::talk_presenter> presenter,
-                                               std::string& why);
+    /// (`named_talk`'s number is taken for one that belongs to a name, wherever the ship is.)
+    std::unique_ptr<ui::screen>
+    make_room_talk(int whose, std::shared_ptr<screens::talk_presenter> presenter, std::string& why);
     /// With no player (`--room --answers`, the walk): the answers the rooms made from now on take
     /// at once at their choices, in order, each word a handler waits on skipped at once. None: the
     /// player answers again.
@@ -456,6 +456,11 @@ public:
     std::string ending_problem();
     /// Whether the game has a conversation with `species` in the cluster it is in.
     bool has_conversation(int species) const;
+    /// The number `meet` and `has_conversation` take for the conversation that belongs to the name
+    /// `name` and to no species (below 0), or 0 where the game has none.
+    int named_talk(const std::string& name) const;
+    /// The names of those conversations.
+    std::vector<std::string> named_talks() const;
     /// Whether a system's page has a Fly line (what it opens is the screen `flat_flight`): the
     /// original games' page always has, a pack's game has one when it has `fights` and the ship's
     /// models and its layout does not leave `fly` out of its menu.
@@ -1050,7 +1055,7 @@ private:
     /// An action of the conversation with `species`: asked of the service, and the screen it names
     /// built (null: the conversation goes on). `sync` carries the ship to and from the variables
     /// (see `hooks::talk_call`).
-    std::unique_ptr<ui::screen> talk_action(int species, const std::string& action,
+    std::unique_ptr<ui::screen> talk_action(int whose, const std::string& action,
                                             std::map<std::string, std::int64_t>& vars,
                                             const std::function<void(bool)>& sync);
     /// The original's answer to an action, which the common module's service gives.
@@ -1298,7 +1303,8 @@ private:
     /// the screen that follows (a caller that goes on by itself says no).
     /// `between_ships`: the talk is a call from ship to ship (a hail met on a journey), not with a
     /// place; a conversation that has a ship terrain is then shown over it and offers no trade.
-    std::unique_ptr<ui::screen> make_conversation(int species, int kind = 1, bool flow_after = true,
+    /// `whose` is the species, or `named_talk`'s number.
+    std::unique_ptr<ui::screen> make_conversation(int whose, int kind = 1, bool flow_after = true,
                                                   bool between_ships = false, bool in_call = false);
     /// Whether the game holds its talks over the live cockpit (the talk layout's `live_call`).
     bool holds_live_calls() const;

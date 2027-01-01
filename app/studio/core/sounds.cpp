@@ -283,12 +283,27 @@ std::map<std::string, pack_sound> sounds_of(studio_session& on, const held_game&
 
     // The peoples' talks, each with its tune.
     std::set<int> talking;
+    std::set<std::string> named; // (those a conversation of no species belongs to)
     if (const auto text = on.pack.read("dialog/conversations.json"); text && *text)
         if (const auto list = parse_json(**text); list && list->is_array())
-            for (const auto& talk : *list)
-                if (talk.is_object() && talk.contains("species") &&
-                    talk["species"].is_number_integer())
-                    talking.insert(talk["species"].get<int>());
+            for (const auto& talk : *list) {
+                if (!talk.is_object())
+                    continue;
+                if (talk.contains("species")) {
+                    if (talk["species"].is_number_integer())
+                        talking.insert(talk["species"].get<int>());
+                } else if (talk.contains("name") && talk["name"].is_string()) {
+                    named.insert(talk["name"].get<std::string>());
+                }
+            }
+    for (const auto& whose : named) {
+        const auto name = std::string(names::talk_prefix) + whose;
+        if (const auto* const own = cues.find(name); own && own->effect > 0) {
+            auto& one = entry(name);
+            one.heard.push_back(tr("sounds.while_talk_open", {whose}));
+            one.loops = true;
+        }
+    }
     for (const auto& species : game.data().species_list) {
         if (!talking.contains(species.number) || !has("talk"))
             continue;

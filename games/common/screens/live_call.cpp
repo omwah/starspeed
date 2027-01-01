@@ -47,10 +47,7 @@ void write(render::renderer& r, const content::font& font, int x, int y, render:
 class live_call::presenter final : public talk_presenter {
 public:
     explicit presenter(live_call& call) : call_(call) {}
-    void show(const std::string&, const std::string& words,
-              const std::vector<std::string>&) override {
-        call_.shown(words);
-    }
+    void show(const spoken& said) override { call_.shown(said.words); }
     std::optional<int> taken() override {
         // (No reply is chosen on the view screen: only a speech that has nothing to answer goes
         // on by itself.)

@@ -8,6 +8,8 @@
     "tuned": {"of": "a", "table": [1, 2, 3], "tail": 3}
   },
   "insert_species": {"4": "named_species"},
+  "inserts": {"price": {"var": "fee", "thousands": true}, "port": "port.name"},
+  "speakers": {"captain": "{pilot}"},
   "init": [
     {"when": [{"var": "a", "op": "==", "value": 0}], "effects": [{"var": "b", "set": 1}], "actions": ["tally:2"]}
   ],
@@ -35,6 +37,8 @@
       ],
       "actions": ["tally:4"],
       "continue": "menu",
+      "speaker": "captain",
+      "goes_on": 140,
       "figures": ["a"]
     },
     "menu": {
@@ -47,7 +51,8 @@
           "effects": [{"var": "a", "set": 2}],
           "actions": ["tally:5"]
         },
-        {"text": 1, "when": [{"var": "a", "op": ">", "value": 1}, {"var": "a", "op": "<=", "value": 9}], "target": "$end"}
+        {"text": 1, "when": [{"var": "a", "op": ">", "value": 1}, {"var": "a", "op": "<=", "value": 9}], "target": "$end"},
+        {"from": "mod.a-pack.things:lamps", "when": [{"var": "a", "op": "==", "value": 1}], "target": "route"}
       ],
       "choices": [
         {"target": "$previous", "effects": [{"var": "a", "set": 3}], "actions": ["tally:6"]},

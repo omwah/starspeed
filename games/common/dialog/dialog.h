@@ -202,6 +202,10 @@ struct conv_state {
         int text = 0;
         std::vector<condition> when;
         conv_choice choice;
+        /// If set, a script gives the answers that stand here (`name` or `name:argument`, as an
+        /// action is named), as many as it likes: `choice` is then done for each of them, before
+        /// the answer's own, and its target is for those that give none.
+        std::string from{};
     };
     /// If not empty, the lines that hold take the place of the node's left list; `choices` are then the buttons.
     std::vector<line> list;
@@ -209,6 +213,12 @@ struct conv_state {
     std::vector<std::string> figures;
     std::string entry_var; ///< if set, the option highlighted first is this variable's value
     std::string continue_to;          ///< if set, any option leads here (the node is only read)
+    /// Who says the node's words, by the id of an object of the room the talk is shown in (empty:
+    /// the one talked to).
+    std::string speaker;
+    /// The node goes on to `continue_to` by itself after so many ticks (0: after the time its
+    /// words take to read, `reading_ticks`), or sooner at a key. None: it waits for the player.
+    std::optional<int> goes_on;
 };
 
 struct start_rule {
@@ -246,7 +256,18 @@ struct end_rule {
     std::vector<std::string> actions;
 };
 
+/// What the words and the answers of a conversation write as "{name}": a variable's text, or its
+/// number.
+struct insert {
+    std::string variable;
+    std::string thousands; ///< what stands between the thousands of a number (empty: nothing)
+};
+
 struct conversation {
+    /// What "{name}" stands for, by name. A name that is not here is shown as it is written.
+    std::map<std::string, insert> inserts;
+    /// The names shown for those who speak for a state (`conv_state::speaker`), by object id.
+    std::map<std::string, std::string> speakers;
     std::vector<end_rule> on_end;
     std::vector<init_rule> init;
     /// Variables the game must fill in before the conversation starts (counts taken over the
@@ -281,6 +302,31 @@ struct conversation {
 ///         "done": { "end": true } } }
 core::result<conversation> parse_conversation(const nlohmann::json& document);
 
+/// The ticks (70 a second) a node that goes on by itself is shown for: 70, and 4 for each letter.
+constexpr int reading_ticks(int letters) {
+    return 70 + 4 * std::max(letters, 0);
+}
+
+/// `number` as an insert shows it: in full, with `thousands` between its thousands.
+std::string number_words(std::int64_t number, const std::string& thousands);
+/// `text` with each "{name}" of `words` in it replaced. What is put in is not looked through again,
+/// and a "{name}" that is not in `words` stays as it is.
+std::string fill_names(const std::string& text, const std::map<std::string, std::string>& words);
+
+/// An answer a script gives for a line of a state's list (`conv_state::line::from`).
+struct given_answer {
+    std::string text;
+    /// What taking it does. An empty target is the line's.
+    conv_choice choice;
+};
+/// Asks for the answers of the line named `from` in the state `state`.
+using answers_fn =
+    std::function<std::vector<given_answer>(const std::string& from, const std::string& state)>;
+/// Reads the answers a script gave, a list of `{"text", "target", "effects", "actions"}` written as
+/// a graph's lines are, but for `text`, which is the words. `where` names the script's function.
+core::result<std::vector<given_answer>> read_answers(const nlohmann::json& list,
+                                                     const std::string& where);
+
 /// How a conversation uses a variable, for `starspeed-pack check`: as a number, as a text, or
 /// (a `copy`) as whatever another variable is.
 struct variable_use {
@@ -303,8 +349,10 @@ public:
     /// Starts the conversation: runs the start actions, picks the first state and enters it.
     /// `texts` holds the variables that hold text (null: the runner keeps its own, which begin
     /// empty).
+    /// `answers` gives the answers of the lines a script fills (null: they have none).
     conversation_runner(const conversation& c, std::map<std::string, std::int64_t>& variables,
-                        action_fn actions = nullptr, text_map* texts = nullptr);
+                        action_fn actions = nullptr, text_map* texts = nullptr,
+                        answers_fn answers = nullptr);
 
     bool finished() const { return current_ == nullptr; }
     const conv_state* current() const { return current_; }
@@ -313,11 +361,28 @@ public:
     int node() const;
     /// The option highlighted first.
     int entry() const;
-    /// The lines of the current state's own list that are shown, as places in its `list`.
+    /// The lines of the current state's own list that are shown, as places in its `list` (the place
+    /// of a line a script fills comes once for each of its answers).
     const std::vector<std::size_t>& lines() const { return lines_; }
-    /// `prose` with the current state's figures set into it: the character after each "[" becomes the next one's digit,
-    /// as the original writes it there.
-    std::string filled(std::string prose) const;
+    /// The words of the shown line `n`, where a script gave them (null: the line's own `text`).
+    const std::string* given_text(std::size_t n) const {
+        return n < given_.size() && given_[n] ? &given_[n]->text : nullptr;
+    }
+    /// Whether the current state's list has a line a script fills.
+    bool asks_answers() const;
+    /// Makes the lines afresh: their conditions are looked at and the scripts asked again.
+    void remake_lines();
+    /// `prose` with the current state's figures set into it: the character after each "[" becomes
+    /// the next one's digit, as the original writes it there. With `drop_marks` the bracket goes
+    /// too, and a figure that is no single digit is written in full.
+    std::string filled(std::string prose, bool drop_marks = false) const;
+    /// The figures `filled` sets into `prose`, as it writes them.
+    std::vector<std::string> figures_in(const std::string& prose, bool drop_marks = false) const;
+    /// What each "{name}" of the conversation's words stands for now.
+    std::map<std::string, std::string> names_now() const;
+    /// The name of who speaks in the current state: empty where it is the one talked to, or where
+    /// the conversation gives the speaker no name.
+    std::string speaker_name() const;
     /// The tune variant for the current state (its `music`, plus its `music_var` if any).
     int music() const;
     const std::string& previous() const { return previous_; }
@@ -360,7 +425,9 @@ private:
     action_fn actions_;
     const conv_state* current_ = nullptr;
     std::string previous_; ///< the last state with `remember` set
+    answers_fn answers_;
     std::vector<std::size_t> lines_;
+    std::vector<std::optional<given_answer>> given_; ///< beside `lines_`: the scripts' answers
     std::vector<std::string> hidden_;
 };
 

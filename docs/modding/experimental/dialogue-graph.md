@@ -19,16 +19,36 @@ that `starspeed-pack check` still reads and the game does not.)
 
 ## The index
 
-A list of objects, one for each species that can be talked to.
+A list of objects, one for each species that can be talked to, or for each [name](#a-conversation-of-a-name) a
+conversation belongs to.
 
 | Key | Meaning |
 |---|---|
-| `species` | the species spoken to (from 2); needed |
+| `species` | the species spoken to (from 2); needed, or `name` |
+| `name` | with no `species`: the name the conversation belongs to (small letters, digits, `-` and `_`, a letter first) |
 | `cluster` | the cluster it is spoken to in (default 1) |
 | `graph` | the file of this folder that holds the graph: `"wickers"` is `dialog/wickers.json`; needed |
 | `bin` | the words file, for example `"words/wickers.json"`; needed |
 | `pan` | the scene's animation, `scenes/2d/<pan>.json`; an entry without one shows no translator picture |
 | `terrain`, `terrain_number`, `ship_terrain`, `font` | the scene's terrain picture and its number in [the talk layout](layouts-talk.md#the-scene-a-pack-gives), the picture for a call between ships, and the talk font's place (default: the species' number less 2) |
+
+### A conversation of a name
+
+A conversation need not be with a species. An entry with a `name` and no `species` belongs to that name, for a
+ferry keeper, a clerk or a door that talks:
+
+```json
+{"name": "ferrykeeper", "graph": "ferrykeeper", "bin": "words/ferrykeeper.json"}
+```
+
+It is opened by its name, in every cluster and wherever the ship is: in a room with `talk` in place of `species`
+([`talks`](rooms.md#talks-in-a-room)), or by a script with `talk.open("ferrykeeper")`. The name shown is the words
+file's `speaker`, or else the entry's `name`. Its tune is the cue `talk_ferrykeeper`, where `cues.json` has one, and the
+plain page's picture `pictures/talk/<name>.png`, by the name shown or the entry's. As it ends the variable
+`talk.ferrykeeper.met` is set to 1. Nothing of a species' is done: no standing, no `species.<N>.met`, no FIGHT
+button, no flow asked at its end, and the action `trade` opens nothing and says so (a room's script opens a trade page
+with `r.trade`). The events tell of it with the `species` 0 and its `graph`. An entry that has a `species` does not use
+its `name`.
 
 ## The graph
 
@@ -57,6 +77,8 @@ A list of objects, one for each species that can be talked to.
 | `on_end` | rules of the same form, applied when the conversation ends, whichever way |
 | `world_inputs` | variables the game fills in as it opens (see [the variables](#the-variables)) |
 | `derived` | variables computed from others: `"name": {"of": "var", "plus": ["var"...], "add": n, "div": n}` is `(of + plus... + add) / div`, truncating toward zero (`div` 0 gives 0); with `table` the value is `table[sum]`, and `sum - tail` past its end. Computed on entering a state |
+| `inserts` | what `{name}` stands for in the words: see [a variable in the words](#a-variable-in-the-words) |
+| `speakers` | `{"<object id>": "<name>"}`: the names shown for those a state's `speaker` names; a name may be `{pilot}` or have an insert in it |
 | `insert_species` | `{"<node>": "<variable>"}`: the `%s` in that node's words is the name of the species whose place in the game's list of names (its number less 2) the variable holds |
 
 A `target` (of a choice, a line or a branch, and `continue`) is the name of a state, `$end` (or empty: the
@@ -71,8 +93,10 @@ conversation (`end: true`); a state that is none of these, or that has a `switch
 |---|---|
 | `node` | the node of the words file that is shown, from 0 (`node_var`: plus that variable's value) |
 | `choices` | what each option does, by option number: first the node's left-hand choices, then its right-hand buttons. When the state has `list`, they are the buttons only. Each is `{"target", "effects", "actions"}`; taking one applies the effects, runs the actions, then goes to the target |
-| `list` | the left-hand lines of the state, in place of the node's own `left`: each `{"text", "when", "target", "effects", "actions"}`. `text` is the number of the text among the words file's texts (its `labels` first, from 0). A line is shown while its `when` holds, and is looked at again as it is chosen. Lines past the places the talk layout has for the left-hand list (6 by default) are not shown |
+| `list` | the left-hand lines of the state, in place of the node's own `left`: each `{"text", "when", "target", "effects", "actions"}`. `text` is the number of the text among the words file's texts (its `labels` first, from 0). A line is shown while its `when` holds, and is looked at again as it is chosen. Lines past the places the talk layout has for the left-hand list (6 by default) are not shown. A line with `from` in place of `text` stands for [a script's answers](#answers-a-script-gives) |
 | `continue` | any option leads here: the node is only read, and its one button ("Go on") takes the player on |
+| `goes_on` | the node goes on to `continue`, which it needs, by itself: `true`, after the time its words take to read (70 ticks and 4 for each letter, at 70 a second), or after a number of ticks. Words of more than one page have their pages turned evenly over the time. A key or a click goes on sooner. In a room no strip is shown for it |
+| `speaker` | who says the node's words, by the id of an object or actor of the room the talk is shown in: see [another speaker](#another-speaker) |
 | `switch` | a state with no node: `[{"when": [...], "target": "..."}]`, the first branch whose conditions hold; the conversation ends if none does. A target is needed |
 | `on_enter` | effects applied on entering |
 | `actions` | actions run on entering, after `on_enter` |
@@ -80,10 +104,75 @@ conversation (`end: true`); a state that is none of these, or that has a `switch
 | `end` | entering the state ends the conversation |
 | `entry`, `entry_var` | the option highlighted first (from 0; or the variable's value) |
 | `music`, `music_var` | a number (plus the variable's value) given to the scene's animation as its variable 0, for a scene that has variants; leave out otherwise |
-| `figures` | variables set into the node's words: each `[` in them is followed by a character, which becomes the next variable's value as a digit |
+| `figures` | variables set into the node's words: each `[` in them is followed by a character, and the two become the next variable's value (`"[0] of them"` is shown as `4 of them`) |
 
 A button (a `choices` entry) has no `when`: it is always offered. To offer something only once a thing is true, make it
 a `list` line, or branch to it with a `switch`.
+
+### A variable in the words
+
+Words and answers may have `{name}` in them, which the graph's `inserts` gives a variable:
+
+```json
+"inserts": {"fee": {"var": "quay.fee", "thousands": true}, "port": "ferry.port"}
+```
+
+With the prose `The crossing to {port} is {fee} marks.` the player reads `The crossing to Low Harbour is 12,500 marks.`
+A name has small letters, digits and `_`. It stands for a variable: the [text](README.md#variables-that-hold-text) it
+holds, or else its number (0 where nobody set it). `thousands` is for a number: `true` puts a comma between the
+thousands, a text such as `" "` puts that there. A line's `{name}` is filled as the state is entered, after the effects
+and actions that led there, and again as a page put over the talk is left. What is put in is not looked through for
+more names. `{pilot}` is always the pilot's name. A `{name}` that `inserts` does not have is shown as it is written, and
+`starspeed-pack check` warns of it.
+
+### Another speaker
+
+A state's words may be said by another than the one talked to, such as the player's own character:
+
+```json
+"speakers": {"captain": "{pilot}"},
+"states": {"ask": {"node": 4, "speaker": "captain", "goes_on": true, "continue": "told"}}
+```
+
+`speaker` is the id of an object or an actor of the room's set file. In a room the words are then over that object, which
+talks, with its name from `speakers` over them (no name where it has none there). Where the room has no such object the
+one the talk is with says them, and the error output says so once. On a page the name is shown in place of the usual
+speaker's (on the translator's panel, on a line before the words), or the id where `speakers` has none.
+
+### Answers a script gives
+
+A line of a `list` with `from` stands for answers that a script gives as the list is made, as many as it likes:
+
+```json
+"list": [{"from": "mod.my-pack.things", "target": "thanks"}, {"text": 0, "target": "$end"}]
+```
+
+```lua
+starspeed.answers("mod.my-pack.things", function(ask)
+  local out = {}
+  for _, thing in ipairs(starspeed.store.carried or {}) do
+    out[#out + 1] = { text = "I have your " .. thing .. ".",
+                      effects = { { var = "mod.my-pack.brought", add = 1 } } }
+  end
+  return out
+end)
+```
+
+- `starspeed.answers(name, fn)` is for the main chunk, and `name` begins with `mod.<id>.`, as an action's does. `from`
+  may be `name:argument`.
+- `ask` has `name`, `arg`, `state`, `graph`, `species` (0 for [a conversation of a name](#a-conversation-of-a-name)) and
+  `talk` (that name, or empty).
+- Each answer is a table: `text` (needed; `{name}` in it is filled), `target`, `effects` and `actions`, written as the
+  graph's are. The line's own `effects` and `actions` are done first, and its `target` is for the answers that give none.
+- The line's `when` is looked at first: the script is asked only while it holds. It is asked each time the lines are
+  made: as the state is entered, and as a page put over the talk is left. Have it only read: what it changes may be
+  changed more than once.
+- An answer whose target is no state is left out, and the error output says so. A function that fails, or gives
+  something else, switches its mod off like any other error.
+- A room's strip, the plain talk page and a talk layout with `captions` show as many answers as there are. A
+  translator's panel shows as many as its layout has places (`choices`, up to 90); the error output tells of more.
+
+Keep a line or a button that is always there, for when the script gives nothing.
 
 ### Conditions and effects
 
@@ -115,8 +204,8 @@ tells of such a use (below). A text in a graph is UTF-8 of at most 4000 letters 
 would set past the [ceilings](README.md#variables-that-hold-text) of all the variables' texts together is not set, and
 the error output says so.
 
-A conversation's words have no place that shows a variable's text: the only things set into them are a species' name
-(`insert_species`, its `%s`) and digits (`figures`). A text is for the conditions to test, and for a script to read.
+The words show a variable's text or number through [`inserts`](#a-variable-in-the-words), a species' name through
+`insert_species` (its `%s`) and a number through `figures`.
 
 ### Actions
 
@@ -150,6 +239,7 @@ game and a conversation sees what an earlier one set. What the program sets itse
 | Variable | What it is |
 |---|---|
 | `species.<N>.<field>` | a field of species N's record: `met` is set to 1 whenever a conversation with N ends; the others are the game's. A pack with no `rules/species_fields.json` has the original games' (`standing`, `treaty`, `met`, `stage`, `contacts`, `encounters`, `fights_0` to `fights_2`); one with that file has the fields it declares (see [the species' fields](packs.md#species-and-their-fields)). `standing` is held to its range as a talk opens and ends. `treaty` is the flag the translator's FIGHT button reads |
+| `talk.<name>.met` | set to 1 whenever [the conversation of a name](#a-conversation-of-a-name) ends |
 | `trade.deals` | how many deals the player has made on the trade page, with anyone, in the whole game |
 | `talk.on_journey` | 1 while the conversation is with a fleet hailed on a journey (the ship is at no system) |
 | `panels_broken` | how many places of the engine room are broken |
@@ -190,5 +280,7 @@ misspelt one reads 0. It tells of a variable used as a text in one place and as 
 game's conversations, naming both places: a variable a conversation compares with a text, or sets to one, holds text
 everywhere; one the program keeps ([listed](README.md#variables-that-hold-text): `species.*`, `system.*`, `room.*`,
 `score.*`, `chart.selected`, `status.congratulated`, ...) holds a number; a `copy` makes its two variables of one
-kind. What a script sets is not seen by the check. Each graph's `bin` and nodes are read by the game as it starts, and a word file with a choice
+kind. What a script sets is not seen by the check. It warns of a `{name}` in the words that `inserts` does not have, of a
+`speaker` with no name in `speakers` or that a room showing the talk has no object of, and of a state that has nothing but
+a script's answers and lines with conditions. Each graph's `bin` and nodes are read by the game as it starts, and a word file with a choice
 the layout has no place for stops it (see [the words](dialogue.md)).

@@ -239,16 +239,19 @@ campaign::make_translator(int key, int kind, bool between_ships) {
 bool campaign::has_talk_with(int species) const {
     if (!has_subsystem(subsystem_names::talks))
         return false;
-    const int key = current_cluster_ * 100 + species;
+    const int key = talks_subsystem::key_of(current_cluster_, species);
     return talks_part().conversations.count(key) != 0 && talks_part().dialog_files.count(key) != 0;
 }
 
-std::unique_ptr<ui::screen> campaign::make_conversation(int species, int kind, bool flow_after,
+std::unique_ptr<ui::screen> campaign::make_conversation(int whose, int kind, bool flow_after,
                                                         bool between_ships, bool in_call) {
     // (A game without talks has no conversations, whatever its data files list.)
     if (!has_subsystem(subsystem_names::talks))
         return nullptr;
-    const int key = current_cluster_ * 100 + species;
+    // (A talk that belongs to a name of its own is with no species: nothing of a species' is done.)
+    const int key = talks_subsystem::key_of(current_cluster_, whose);
+    const int species = whose < 0 ? hooks::no_species : whose;
+    const std::string own_name = talks_part().own_name(whose);
     auto it = talks_part().conversations.find(key);
     auto bin = talks_part().dialog_files.find(key);
     if (it == talks_part().conversations.end() || bin == talks_part().dialog_files.end())
@@ -258,7 +261,7 @@ std::unique_ptr<ui::screen> campaign::make_conversation(int species, int kind, b
     if (!in_call)
         take_ship_from_beneath();
     const auto player = ensure_player(world_);
-    {
+    if (own_name.empty()) {
         auto seen = view();
         talk_service().opened(seen, species);
     }
@@ -352,14 +355,16 @@ std::unique_ptr<ui::screen> campaign::make_conversation(int species, int kind, b
     // talk makes.)
     sync(false);
     give_tried();
-    const auto name = screens::species_name(strings_, species);
+    const auto name = own_name.empty()               ? screens::species_name(strings_, species)
+                      : bin->second->speaker.empty() ? own_name
+                                                     : bin->second->speaker;
     const auto at = world_.get<location>(player).system;
     const auto* const here = world_.valid(at) ? world_.try_get<star_system_info>(at) : nullptr;
     const std::string graph_name = talks_part().talk_graph[key];
     const auto time = world_.get<variables>(player).values["score.total"];
     // (A talk a saved game being loaded opens again tells nothing as it is made: the saved game
     // holds what was told before.)
-    if (!untold_)
+    if (!untold_ && own_name.empty())
         call_answered(species);
     if (!untold_)
         publish(hooks::talk_opened{species, current_cluster_,
@@ -385,16 +390,33 @@ std::unique_ptr<ui::screen> campaign::make_conversation(int species, int kind, b
     talks_part().scenes_over.clear();
     auto talk = std::make_unique<screens::conversation_screen>(
         it->second, bin->second, world_.get<variables>(player).values, name,
-        told([this, species, sync, between_ships,
+        told([this, whose, sync, between_ships,
               give_tried](const std::string& action, std::map<std::string, std::int64_t>& vars) {
             // (A room its action enters is never saved in where the talk is between ships.)
             const bool before = std::exchange(talk_between_ships_, between_ships);
-            auto made = talk_action(species, action, vars, sync);
+            auto made = talk_action(whose, action, vars, sync);
             talk_between_ships_ = before;
             give_tried();
             return made;
         }),
-        &world_.get<variables>(player).texts);
+        &world_.get<variables>(player).texts,
+        // (What a choice has changed of the ship goes into it first, for the script to read.)
+        [this, species, own_name, graph_name, exchange](const std::string& from,
+                                                        const std::string& state) {
+            exchange(true);
+            const auto colon = from.find(':');
+            const std::string asked = from.substr(0, colon);
+            auto seen = view();
+            auto given = talk_service().answers(
+                seen, {species, own_name, graph_name, state, asked,
+                       colon == std::string::npos ? std::string() : from.substr(colon + 1)});
+            if (!given && talks_part().unknown_actions.insert(asked).second)
+                std::fputs(core::tr("campaign_talk.conversation_asks_answers_nothing_gives",
+                                    {graph_name, state, asked})
+                               .c_str(),
+                           stderr);
+            return given.value_or(std::vector<dialog::given_answer>());
+        });
     talk->draw_from(rng_);
     if (const auto metrics = default_page_metrics()) {
         talk->set_page_metrics(*metrics);
@@ -403,6 +425,8 @@ std::unique_ptr<ui::screen> campaign::make_conversation(int species, int kind, b
         // pictures/talk/<name>.png (in lower case, or its plain form), or else for the system the
         // talk is at, pictures/systems/<name>.png, as the system's page finds it.)
         auto picture = screens::find_named_picture(*content_, "talk", name);
+        if (!picture && !own_name.empty())
+            picture = screens::find_named_picture(*content_, "talk", own_name);
         if (!picture && here && !between_ships)
             picture = system_picture("systems", here->key());
         talk->set_scene_picture(std::move(picture));
@@ -415,9 +439,12 @@ std::unique_ptr<ui::screen> campaign::make_conversation(int species, int kind, b
     // there opens again at the state it was in; a call between ships on a journey is not one to
     // resume.)
     if (data().saving.declared && !between_ships && !in_call)
-        talk->set_file_dialog(page_file_keys([species, kind, shown = talk.get()] {
+        talk->set_file_dialog(page_file_keys([species, own_name, kind, shown = talk.get()] {
                                   hooks::screen_args at;
-                                  at.numbers["species"] = species;
+                                  if (own_name.empty())
+                                      at.numbers["species"] = species;
+                                  else
+                                      at.texts["name"] = own_name;
                                   at.numbers["kind"] = kind;
                                   if (const auto* const state = shown->runner().current()) {
                                       at.texts["state"] = state->id;
@@ -441,9 +468,9 @@ std::unique_ptr<ui::screen> campaign::make_conversation(int species, int kind, b
         talk->runner().current() ? talk->runner().current()->id : std::string());
     auto talked_out = std::make_shared<bool>(false);
     if (tells_left)
-        talk->tell_when_closed([this, species, left_at, talked_out] {
+        talk->tell_when_closed([this, species, graph_name, left_at, talked_out] {
             if (!*talked_out)
-                publish(hooks::talk_left{species, *left_at});
+                publish(hooks::talk_left{species, *left_at, graph_name});
         });
     talk->set_observer(
         {[this] { return events_ && !untold_ && events_->heard<hooks::talk_said>(); },
@@ -473,13 +500,18 @@ std::unique_ptr<ui::screen> campaign::make_conversation(int species, int kind, b
         counted(const counted&) = delete;
         counted& operator=(const counted&) = delete;
     };
-    talk->set_ended([this, species, player, talked_out,
+    talk->set_ended([this, species, own_name, graph_name, player, talked_out,
                      alive = std::make_shared<counted>(talks_part().talks_open)] {
         *talked_out = true;
         auto& values = world_.get<variables>(player).values;
         hold_standings(values, data());
-        values[hooks::species_layout::named(species, "met")] = 1;
-        publish(hooks::talk_closed{species});
+        if (own_name.empty())
+            values[hooks::species_layout::named(species, "met")] = 1;
+        else
+            values["talk." + own_name + ".met"] = 1;
+        publish(hooks::talk_closed{species, {}, graph_name});
+        if (!own_name.empty())
+            return;
         // (A talk with those of an encounter that ends in no fight ends the encounter. A call
         // cut short has not ended: the fight, the loss or the departure that cut it ends the
         // encounter in its own way.)
@@ -516,7 +548,8 @@ std::unique_ptr<ui::screen> campaign::make_conversation(int species, int kind, b
         }
         return nullptr;
     });
-    talk->set_after([this, species, flow_after]() -> std::unique_ptr<ui::screen> {
+    talk->set_after([this, species,
+                     flow_after = flow_after && own_name.empty()]() -> std::unique_ptr<ui::screen> {
         const auto flow = [this, species, flow_after]() -> std::unique_ptr<ui::screen> {
             if (!flow_after)
                 return nullptr;
@@ -536,7 +569,8 @@ std::unique_ptr<ui::screen> campaign::make_conversation(int species, int kind, b
     {
         talks_part().opening_graph = it->second;
         auto seen = view();
-        if (auto words = talk_service().insert(seen, species))
+        if (auto words = own_name.empty() ? talk_service().insert(seen, species)
+                                          : original_talk_insert_for(species, {}))
             talk->set_insert(std::move(words));
         talks_part().opening_graph.reset();
     }
@@ -545,14 +579,17 @@ std::unique_ptr<ui::screen> campaign::make_conversation(int species, int kind, b
         const auto* const cue = data().cues.find(name);
         return cue ? cue->effect : 0;
     };
-    const auto* const traits = data().traits(species);
+    const auto* const traits = own_name.empty() ? data().traits(species) : nullptr;
     const auto shown = traits ? traits->presentation : hooks::presentation_traits{};
-    const int own = traits ? number(std::string(cues::talk_prefix) + traits->name) : 0;
+    const int own = traits             ? number(std::string(cues::talk_prefix) + traits->name)
+                    : own_name.empty() ? 0
+                                       : number(std::string(cues::talk_prefix) + own_name);
     talk->set_tunes(shown.talk_tune.value_or(own), number(cues::silence));
     if (auto translator = make_translator(key, kind, between_ships)) {
         // (Some conversations never set the flag the original reads, and the port gives them none:
         // they always offer FIGHT.)
-        if (!traits || !traits->flagless_in_clusters.contains(current_cluster_))
+        if (own_name.empty() &&
+            (!traits || !traits->flagless_in_clusters.contains(current_cluster_)))
             translator->fight_flag = hooks::species_layout::named(species, "treaty");
         translator->centred = shown.centred_translator;
         if (shown.translator_shows_standing) { // as the standing is when the talk opens
@@ -610,7 +647,9 @@ std::unique_ptr<ui::screen> campaign::try_talk(const std::string& name, const st
                         : core::tr("campaign_talk.conversations_one_left_out_where", {known}))});
         return nullptr;
     }
-    const int cluster = found->first / 100, species = found->first % 100;
+    const bool named = found->first < 0;
+    const int cluster = named ? 1 : found->first / 100;
+    const int species = named ? found->first : found->first % 100;
     if (!content_->has_cluster(cluster)) {
         why = core::tr("campaign_talk.conversation_cluster_which_game_does",
                        {name, std::to_string(cluster)});
@@ -671,9 +710,10 @@ campaign::original_talk_insert_for(hooks::species_number, std::function<std::str
     return words;
 }
 
-std::unique_ptr<ui::screen> campaign::talk_action(int species, const std::string& action,
+std::unique_ptr<ui::screen> campaign::talk_action(int whose, const std::string& action,
                                                   std::map<std::string, std::int64_t>& vars,
                                                   const std::function<void(bool)>& sync) {
+    const int species = whose < 0 ? hooks::no_species : whose;
     const auto colon = action.find(':');
     hooks::talk_call call{species, action.substr(0, colon),
                           colon == std::string::npos ? std::string() : action.substr(colon + 1),
@@ -708,6 +748,15 @@ std::unique_ptr<ui::screen> campaign::talk_action(int species, const std::string
         std::fputs(
             core::tr("campaign_talk.conversation_asks_action_nothing_knows", {call.name}).c_str(),
             stderr);
+    // (The trade page is a species': one who is of none opens it by a room's script.)
+    if (whose < 0 && result.follow_up.starts_with("trade")) {
+        if (refused_screens_.insert(talks_part().own_name(whose) + " " + result.follow_up).second)
+            std::fputs(core::tr("campaign_talk.conversation_of_name_trades_with_none",
+                                {talks_part().own_name(whose), action})
+                           .c_str(),
+                       stderr);
+        return nullptr;
+    }
     return follow_up_screen(species, result);
 }
 

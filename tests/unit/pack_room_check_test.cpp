@@ -149,6 +149,47 @@ TEST(pack_room_check, the_scripts_rooms_their_set_files_and_the_talks_that_name_
     EXPECT_TRUE(unused->warning);
 }
 
+TEST(pack_room_check, a_conversation_of_a_name_its_speakers_and_its_inserts_are_judged) {
+    const auto pack = copy_of("named_talk");
+    const auto write = [&](const char* file, const std::string& text) {
+        std::ofstream(pack / file, std::ios::binary) << text;
+    };
+    change(pack / "dialog/conversations.json", "[",
+           R"([{"name": "ferrykeeper", "graph": "ferrykeeper", "bin": "words/ferrykeeper.json"},)");
+    write("words/ferrykeeper.json",
+          R"({"speaker": "The ferry keeper", "labels": ["Leave"], "nodes": [
+              {"prose": "The crossing is {fee} marks, {pilot}.", "right": ["Leave"]}]})");
+    const auto graph = [&](const std::string& inserts, const std::string& speaker) {
+        write("dialog/ferrykeeper.json",
+              R"({"bin": "words/ferrykeeper.json", "start": [{"state": "fee"}], )" + inserts +
+                  R"("speakers": {"wheel": "The wheel"}, "states": {"fee": {"node": 0,
+                     "speaker": ")" +
+                  speaker + R"(", "choices": [{"target": "$end"}]}}})");
+    };
+    change(pack / "scripts/wheel.lua", "ss.room(\"lamp_wheel\", function(r, args)",
+           "ss.room(\"lamp_wheel\", { talks = { f = { by = \"wheel\", talk = \"ferrykeeper\" } } "
+           "}, function(r, args)");
+    graph(R"("inserts": {"fee": "quay.fee"}, )", "wheel");
+    auto found = check_pack(pack);
+    EXPECT_TRUE(found.empty()) << all_of(found);
+
+    graph("", "lamplighter");
+    found = check_pack(pack);
+    EXPECT_TRUE(std::ranges::all_of(found, &problem::warning)) << all_of(found);
+    EXPECT_NE(all_of(found).find("{fee}"), std::string::npos) << all_of(found);
+    EXPECT_EQ(all_of(found).find("have \"{pilot}\""), std::string::npos) << all_of(found);
+    // (It has no name, and the room that shows the talk has no such object.)
+    EXPECT_EQ(std::ranges::count_if(
+                  found,
+                  [](const problem& p) { return p.what.find("lamplighter") != std::string::npos; }),
+              2)
+        << all_of(found);
+
+    change(pack / "scripts/wheel.lua", "talk = \"ferrykeeper\"", "talk = \"pierkeeper\"");
+    found = check_pack(pack);
+    EXPECT_NE(all_of(found).find("pierkeeper"), std::string::npos) << all_of(found);
+}
+
 TEST(pack_room_check, a_pack_with_rooms_that_does_not_say_their_format_is_an_error) {
     // (A starspeed from before rooms switches the game's script off at starspeed.room and plays the
     // game without the wheel, saying so only in its log: format 4 makes it refuse the pack.)

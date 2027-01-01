@@ -742,6 +742,76 @@ TEST(conversation_screen, asks_for_a_nodes_word_once_however_often_it_draws) {
     EXPECT_EQ(asked, std::vector<int>{0});
 }
 
+namespace {
+/// A talk whose first state is said by another and goes on by itself after 20 ticks, to one of
+/// twenty answers a script gives.
+struct going_talk {
+    const told_talk words;
+    std::shared_ptr<const dialog::conversation> talk = std::make_shared<const dialog::conversation>(
+        dialog::parse_conversation(nlohmann::json::parse(R"({
+              "bin": "x.bin", "start": [{"state": "aside"}],
+              "speakers": {"captain": "{who}"}, "inserts": {"who": "name", "n": "count"},
+              "states": {
+                "aside": {"node": 1, "speaker": "captain", "goes_on": 20, "continue": "menu"},
+                "menu": {"node": 0, "list": [{"from": "mod.p.things", "target": "$end"}],
+                         "choices": [{"target": "$end"}]}}})"))
+            .value());
+    std::map<std::string, std::int64_t> vars{{"count", 1000}};
+    text_map texts;
+    session s{make_font(), ui::default_bindings()};
+    screens::conversation_screen* page = nullptr;
+    going_talk() {
+        texts["name"] = "Ash";
+        auto made = std::make_unique<screens::conversation_screen>(
+            talk, words.bin, vars, "FEL", nullptr, &texts,
+            [](const std::string&, const std::string&) {
+                std::vector<dialog::given_answer> out;
+                for (int i = 0; i < 20; ++i)
+                    out.push_back({"Take {n} of " + std::to_string(i), {}});
+                return out;
+            });
+        page = made.get();
+        s.screens().push(std::move(made));
+    }
+    std::string state() const { return page->runner().current()->id; }
+};
+} // namespace
+
+TEST(conversation_screen, a_state_goes_on_by_itself_after_its_time_or_at_a_key) {
+    going_talk waits;
+    waits.s.tick();
+    EXPECT_EQ(waits.state(), "aside");
+    EXPECT_EQ(waits.page->speaker_now(), "Ash") << "the name its speaker is given";
+    for (int i = 0; i < 15; ++i)
+        waits.s.tick();
+    EXPECT_EQ(waits.state(), "aside");
+    for (int i = 0; i < 10; ++i)
+        waits.s.tick();
+    EXPECT_EQ(waits.state(), "menu");
+    EXPECT_EQ(waits.page->speaker_now(), "FEL");
+
+    going_talk pressed;
+    pressed.s.tick();
+    pressed.s.tap("key:return");
+    EXPECT_EQ(pressed.state(), "menu");
+
+    going_talk held;
+    held.page->hold_still();
+    for (int i = 0; i < 60; ++i)
+        held.s.tick();
+    EXPECT_EQ(held.state(), "aside");
+}
+
+TEST(conversation_screen, shows_every_answer_a_script_gives_on_a_page_with_no_places_for_them) {
+    going_talk t;
+    t.page->jump("menu");
+    t.s.tick();
+    const auto offers = t.page->offers();
+    ASSERT_EQ(offers.size(), 21u); // (and the button)
+    EXPECT_EQ(offers[19], "Take 1000 of 19");
+    t.s.draw();
+}
+
 TEST(system_screen, mines_deposits_one_at_a_time_until_the_pods_run_out) {
     fixture f;
     auto& deposits = f.world.get<system_deposits>(f.systems[0]);

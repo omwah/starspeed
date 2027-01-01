@@ -165,8 +165,7 @@ Breaking the oath by a toll is done in the Sesh graph's `on_end`: `ebb.oath_brok
 
 - Nothing gives a conversation's words from a game's own file: the code must build the numbered nodes and the pool
   from `words/<name>.json`.
-- A figure's mark `[` stays in the words and is drawn, so "day [0[0" would show its brackets. The four talk faces
-  need a blank `[` of no width, or the reader must drop the mark.
+- A figure's mark `[` is dropped as the words are shown: "day [0[0" is read as "day 42".
 - A choice cannot be greyed out; a line whose condition fails is simply not there.
 - Nothing in a graph says that a talk ends in a fight or in peace (`ebb:attack`, `ebb:peace` above).
 - The panel has ten places (two scroll buttons, six on the left, two on the right); the game uses five of the six.

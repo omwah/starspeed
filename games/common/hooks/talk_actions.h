@@ -1,11 +1,13 @@
 #pragma once
 #include "games/common/dialog/colour_run.h"
+#include "games/common/dialog/dialog.h"
 #include "games/common/hooks/campaign_view.h"
 #include "games/common/hooks/ids.h"
 #include "games/common/hooks/screen_catalog.h"
 
 #include <functional>
 #include <memory>
+#include <optional>
 #include <string>
 #include <utility>
 #include <vector>
@@ -42,6 +44,16 @@ struct talk_result {
     screen_args follow_args;
 };
 
+/// A line of a conversation whose answers a script gives.
+struct answers_call {
+    species_number species = no_species; ///< who is spoken to (`no_species`: one with a name)
+    std::string name;  ///< the name the conversation belongs to, or empty where it is a species'
+    std::string graph; ///< the conversation's name in the game's list of them
+    std::string state; ///< the state whose list the line is in
+    std::string asked; ///< the line's `from`, before the first ':'
+    std::string arg;   ///< what follows it, or empty
+};
+
 /// The actions of the conversation graphs. The campaign asks the service; the common module
 /// provides the originals', and a game or a mod wraps it for actions of its own. A layer must pass
 /// the view it was given down unchanged: the originals' answers work on the campaign behind it. Not
@@ -69,6 +81,12 @@ public:
         (void)view;
         (void)vars;
     }
+    /// The answers of a line that a script fills (`dialog::conv_state::line::from`), asked each
+    /// time the lines of its state are made; none: no layer knows the name.
+    virtual std::optional<std::vector<dialog::given_answer>> answers(campaign_view&,
+                                                                     const answers_call&) {
+        return std::nullopt;
+    }
 };
 
 /// The base of a decorator: whatever is not overridden is asked of the rules underneath.
@@ -93,6 +111,10 @@ public:
         return next_->recolour(view, species);
     }
     void refresh(campaign_view& view, variable_map& vars) override { next_->refresh(view, vars); }
+    std::optional<std::vector<dialog::given_answer>> answers(campaign_view& view,
+                                                             const answers_call& call) override {
+        return next_->answers(view, call);
+    }
 
 protected:
     /// The rules underneath.

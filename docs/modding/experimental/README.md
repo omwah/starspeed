@@ -3,7 +3,7 @@
 What is on this page is not settled: a later version may change it, and it is not covered by
 [what stays the same](../README.md#what-stays-the-same). A mod that uses a part of it says so with
 `experimental = true` in its `mod.toml`: one that gives `species.json`, `clusters.json` or more of `game.json` than its
-`rules`, or whose script uses `species_traits`, `page`, `control_schemes`, `menu_line`, `talk_said`, `talk_chose`,
+`rules`, or whose script uses `species_traits`, `page`, `control_schemes`, `menu_line`, `answers`, `talk_said`, `talk_chose`,
 `screen_opened`, `screen_closed`, an event of [the game's moments](#events-of-the-games-moments), `emit`, `named:`
 events, a [request](#what-a-handler-may-ask-for), a [3D scene](#3d-scenes), a [room](#rooms) or `vars.set_any`. One that
 does not is told in the terminal.
@@ -23,7 +23,8 @@ does not is told in the terminal.
 | `chart_mark(system, mark)` | [marks a system](#marks-on-the-chart) on the star chart |
 | `timer.start(name, ticks)`, `timer.stop(name)`, `timer.left(name)` | [timers](#after-a-time-and-as-the-ship-flies) that count as the ship flies |
 | `autosave()` | asks for the game's [automatic save](saves.md#the-automatic-save-a-script-asks-for), made at the next moment the game may be saved; true, or false with no game being played |
-| `talk.open(species)` | asks for a talk with the species at the system the ship is at |
+| `talk.open(species)`, `talk.open(name)` | asks for a talk with the species at the system the ship is at, or for the [conversation of a name](dialogue-graph.md#a-conversation-of-a-name) |
+| `answers(name, fn)` | gives the [answers a script gives](dialogue-graph.md#answers-a-script-gives) in a conversation |
 | `offer_call(species, opts)` | a [call](#calls) from the species rings in the cockpit when it can; true, or false and why not |
 | `offered_call()` | the number of the species whose call is offered, or nil |
 | `cancel_call()` | takes the offered call back |
@@ -237,7 +238,7 @@ A page that fails, or returns something that is not one, switches its mod off li
 
 | Event | Its fields |
 |---|---|
-| `talk_said` | `species`, `graph`, `state`, `node`, `text`: what is shown, as one line, `words`: the inserted word, if any, then each figure |
+| `talk_said` | `species`, `graph`, `state`, `node`, `text`: what is shown, as one line, `words`: the inserted word, if any, then each figure, then what each [`{name}`](dialogue-graph.md#a-variable-in-the-words) of the words stands for |
 | `talk_chose` | `species`, `graph`, `state`, `option`: its place among those shown, from 0, `text_id`, `text`: its label |
 
 A conversation tells of `talk_opened`, then `talk_said`; then for each choice `talk_chose`, its `talk_action`s and
@@ -358,7 +359,8 @@ is asked for past that is dropped, and the error stream says so once.
   the ship as the room is left, and the player is back where it was asked for. It cannot be made while a craft or a
   missile is flown or an escape pod is out, as the key does nothing then; the error stream says so.
 - `talk.open(species)`: the talk with that species, at the system the ship is at (with the scene of a home world
-  there, or else a colony's).
+  there, or else a colony's). `talk.open("<name>")`: the
+  [conversation of that name](dialogue-graph.md#a-conversation-of-a-name), wherever the ship is.
 - `flow.raise(name)`: the game's flow is told of the `named` event `name`, at the system the ship is at; the screen
   it answers with is opened, and with no answer nothing is.
 - `room_open(name, args, opts)`: the room a script registered as `name`, its function given a copy of `args` (a table
@@ -458,7 +460,7 @@ its place in the bay from 1.
 
 | Event | Its fields | Kind |
 |---|---|---|
-| `talk_left` | `species`, `state`: the conversation's state it was left at | notice: the talk has left the screens without being talked to its end (a page opened over it that takes a journey, the main menu); one a saved game is loaded over tells nothing |
+| `talk_left` | `species`, `state`: the conversation's state it was left at, `graph`: the conversation's name | notice: the talk has left the screens without being talked to its end (a page opened over it that takes a journey, the main menu); one a saved game is loaded over tells nothing |
 | `trade_opened` | `species`: who the page trades with | notice: as a trade page comes on display (not again as a page put over it, such as the engine room, goes) |
 | `trade_closed` | `species` | notice: as it leaves the screens |
 | `trade_refused` | `species`, `item`: the item's id (`""` for a deal), `why` | notice: an item put on the table that cannot go there (`why`: `not_traded`, `none_left`, `table_full`, `fuel_unavailable`, `refused`, `invalid_item`), or a deal turned down (`why`: `deal`) |

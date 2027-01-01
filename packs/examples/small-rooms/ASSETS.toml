@@ -17,7 +17,7 @@ licence = "CC0-1.0"
 [[file]]
 path = "README.md"
 generator = "hand-written"
-sha256 = "f09d2b2e8ec7208bc79c6f16600889c3488447564572b6cbc16dc05ef1b2f108"
+sha256 = "a53c3337c68ab8e0925cbe4a98ce9245fb8a3f2c50b211615b6d8ae4f6cbf0e5"
 licence = "CC0-1.0"
 
 [[file]]
@@ -108,7 +108,7 @@ licence = "CC0-1.0"
 [[file]]
 path = "dialog/maren.json"
 generator = "hand-written"
-sha256 = "e13532094e4a77bacfb8622f9f979db7b0b36a73b676a8787f8d8e379c3172f2"
+sha256 = "a9af9f60eecba49c8490a9bc64de823e4d3ac898510ff381ba7be0921dc05993"
 licence = "CC0-1.0"
 
 [[file]]
@@ -586,5 +586,5 @@ licence = "CC0-1.0"
 [[file]]
 path = "words/maren.json"
 generator = "hand-written"
-sha256 = "3a8e0c6182456278901a092698a1c5909f3cd69bffc3fc130a96fe8b0c3cb2c6"
+sha256 = "2347976374199ffbea62bae1a8c948ecec48918d6c1a3a05b776fe69f0f7f012"
 licence = "CC0-1.0"

@@ -1134,11 +1134,11 @@ TEST(talk_layout, the_reader_holds_the_places_to_the_counts_it_is_given) {
     EXPECT_TRUE(has(said([](auto& j) { j["places"].push_back(j["places"][0]); }),
                     "'places': must be a list of 9 places"));
     EXPECT_TRUE(has(said([](auto& j) { j["choices"] = 6; }), "'places': must be a list of 10"));
-    // The counts are bounded: a node of the dialogue file has six choices and three buttons.
-    EXPECT_TRUE(has(said([](auto& j) { j["choices"] = 7; }),
-                    "'choices' must be a whole number from 1 to 6"));
+    // The counts are bounded: a page has a hundred places at the most, and a node three buttons.
+    EXPECT_TRUE(has(said([](auto& j) { j["choices"] = 91; }),
+                    "'choices' must be a whole number from 1 to 90"));
     EXPECT_TRUE(has(said([](auto& j) { j["choices"] = 0; }),
-                    "'choices' must be a whole number from 1 to 6"));
+                    "'choices' must be a whole number from 1 to 90"));
     EXPECT_TRUE(has(said([](auto& j) { j["buttons"] = 4; }),
                     "'buttons' must be a whole number from 1 to 3"));
     EXPECT_TRUE(has(said([](auto& j) { j["choices"] = "five"; }), "'choices' must be a whole"));

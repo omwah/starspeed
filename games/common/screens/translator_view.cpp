@@ -158,14 +158,13 @@ int conversation_screen::place_at(int x, int y) const {
     return no_place;
 }
 
-int conversation_screen::right_count_of(const formats::dialog_node& n) const {
-    if (n.right_count == 2 && vars_ && !tr_->fight_flag.empty()) {
+int conversation_screen::right_count_of(const node_answers& n) const {
+    if (n.right_count() == 2 && vars_ && !tr_->fight_flag.empty()) {
         const auto flag = vars_->find(tr_->fight_flag);
-        if (flag != vars_->end() && flag->second != 0 &&
-            inserted(bin_->text_at(n.right[1])) == "FIGHT")
+        if (flag != vars_->end() && flag->second != 0 && label_of(n.right[1]) == "FIGHT")
             return 1;
     }
-    return n.right_count;
+    return n.right_count();
 }
 
 bool conversation_screen::place_usable(int place) const {
@@ -174,7 +173,7 @@ bool conversation_screen::place_usable(int place) const {
         return false;
     const auto n = shown_node(static_cast<std::size_t>(node));
     const auto& l = tr_->layout;
-    return place < l.first_button() ? place <= n.left_count + talk_layout::scroll_count
+    return place < l.first_button() ? place <= n.left_count() + talk_layout::scroll_count
                                     : place <= right_count_of(n) + l.first_button() - 1;
 }
 
@@ -186,7 +185,7 @@ int conversation_screen::start_place() const {
     const auto n = shown_node(static_cast<std::size_t>(node));
     // (the place's number less one: for no left-hand choices, the entry counts from two places
     // before the buttons)
-    const int index = (n.left_count == 0 ? tr_->layout.first_button() - 2 : 1) + runner_.entry();
+    const int index = (n.left_count() == 0 ? tr_->layout.first_button() - 2 : 1) + runner_.entry();
     if (index < 0 || index >= tr_->layout.total_places())
         return no_place;
     const auto& p = place_numbered(index + 1);
@@ -213,7 +212,7 @@ void conversation_screen::move_place(int direction) {
         return;
     }
     const auto n = shown_node(static_cast<std::size_t>(node));
-    const auto arrangement_at = l.arrangement_index(n.left_count, right_count_of(n));
+    const auto arrangement_at = l.arrangement_index(n.left_count(), right_count_of(n));
     if (arrangement_at >= l.arrangements.size())
         return;
     const auto arrangement = static_cast<std::size_t>(l.arrangements[arrangement_at]);
@@ -237,19 +236,19 @@ int conversation_screen::choice_of(int place) const {
         return -1;
     const auto n = shown_node(static_cast<std::size_t>(node));
     return place < l.first_button() ? place - l.first_choice()
-                                    : n.left_count + (place - l.first_button());
+                                    : n.left_count() + (place - l.first_button());
 }
 
 int conversation_screen::lines_of_text() const {
     const int node = runner_.node();
     if (node < 0 || static_cast<std::size_t>(node) >= bin_->nodes.size())
         return 0;
-    const auto text = said(static_cast<std::size_t>(node));
+    const auto text = panel_words(static_cast<std::size_t>(node));
     return 1 + static_cast<int>(std::count(text.begin(), text.end(), '\r'));
 }
 
 bool conversation_screen::words_below(std::size_t node, int first_line, int y) const {
-    const auto text = said(node);
+    const auto text = panel_words(node);
     const int lines = 1 + static_cast<int>(std::count(text.begin(), text.end(), '\r'));
     return lines > first_line &&
            y + (lines - first_line) * tr_->text_font.rows_in_units() > tr_->layout.text_depth;
@@ -359,7 +358,7 @@ void conversation_screen::draw_translator(screen_context& ctx) {
     r.fill_rect({}, pen(l.window_colour), l.window);
     bool more_below = false;
     {
-        std::string text = said(static_cast<std::size_t>(node));
+        std::string text = panel_words(static_cast<std::size_t>(node));
         render::text_style st;
         st.fg = render::ink(l.text_colour);
         render::view window;
@@ -414,18 +413,17 @@ void conversation_screen::draw_translator(screen_context& ctx) {
         r.draw_text({}, tr_->label_font, shadow, x + l.shadow.x, y + l.shadow.y, text);
         r.draw_text({}, tr_->label_font, lit, x, y, text);
     };
-    for (int e = 0; e < n.left_count && e < l.choice_count; ++e) {
+    for (int e = 0; e < n.left_count() && e < l.choice_count; ++e) {
         const auto& at = place_numbered(l.first_choice() + e);
         draw_button(at.corner, sprites_.button);
         label(at.corner.x + l.left_label.x, at.corner.y + l.left_label.y,
-              inserted(bin_->text_at(n.left[static_cast<std::size_t>(e)])));
+              label_of(n.left[static_cast<std::size_t>(e)]));
     }
     for (int e = 0; e < right_count_of(n) && e < l.button_count; ++e) {
         const auto& at = place_numbered(l.first_button() + e);
         draw_button(at.corner, sprites_.right_button);
         label(l.right_label_dx ? at.corner.x + *l.right_label_dx : l.right_label_x,
-              at.corner.y + l.right_label_dy,
-              inserted(bin_->text_at(n.right[static_cast<std::size_t>(e)])));
+              at.corner.y + l.right_label_dy, label_of(n.right[static_cast<std::size_t>(e)]));
     }
 
     // The place the pointer is on is lit, and the lit part flashes (the scroll buttons only when
@@ -455,10 +453,10 @@ void conversation_screen::draw_translator(screen_context& ctx) {
                 if (e < right_count_of(n))
                     label(l.right_label_dx ? at.corner.x + *l.right_label_dx : l.right_label_x,
                           at.corner.y + l.right_label_dy,
-                          inserted(bin_->text_at(n.right[static_cast<std::size_t>(e)])));
-            } else if (const int e = place_ - l.first_choice(); e < n.left_count)
+                          label_of(n.right[static_cast<std::size_t>(e)]));
+            } else if (const int e = place_ - l.first_choice(); e < n.left_count())
                 label(at.corner.x + l.left_label.x, at.corner.y + l.left_label.y,
-                      inserted(bin_->text_at(n.left[static_cast<std::size_t>(e)])));
+                      label_of(n.left[static_cast<std::size_t>(e)]));
         }
         if (flashes && red)
             r.replace_color({}, flash, render::ink(from), render::ink(to));

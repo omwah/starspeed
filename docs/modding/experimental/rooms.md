@@ -171,7 +171,7 @@ lower case letters, digits and `_`, starting with a letter; no two rooms of the 
 | `skip_hint` | words, for a room with a `skip`: a small line at the foot of the picture, `%s` in it being the name of the leave key, or of the pad's control where a pad was used last, for example `"%s to skip."` | none |
 | `leave_hint` | a line at the foot of the picture in the same way, as large as the names of things, for a room without a `skip` that the leave key leaves, for example `"%s to return to the helm."` | none |
 | `on_leave` | `function(r, args)`, run once as the room is left (by the player or by `r.leave`; not where an error ended it). It cannot wait | none |
-| `talks` | the talks of the game's the room shows, by name (as `id`s are named): each `{by = id, species = n}`, the object of the room that says the talk's words and the species whose conversation it is (0 to 255): see [talks in a room](#talks-in-a-room) | none |
+| `talks` | the talks of the game's the room shows, by name (as `id`s are named): each `{by = id, species = n}` (or `{by = id, talk = "<name>"}`, for a conversation of a name), the object of the room that says the talk's words and the species whose conversation it is (0 to 255): see [talks in a room](#talks-in-a-room) | none |
 
 A room whose set file is missing (and that does not say `set = false`) is not entered: the error stream says why.
 
@@ -411,13 +411,19 @@ ss.room("stall", { talks = { pell = { by = "pell", species = 2 } } }, function(r
 end)
 ```
 
+A talk may be [a conversation of a name](dialogue-graph.md#a-conversation-of-a-name) instead: `{ by = "keeper",
+talk = "ferrykeeper" }`, with no `species`. It needs no system for the ship to be at.
+
 `r.talk(name)` runs the conversation of that species at the system the ship is at, as a script's `talk.open` would,
 and waits until it has ended. The talk goes on as on its own page: its states, conditions, effects and actions are the
 same, and so are the events it tells (`talk_opened`, `talk_said`, `talk_chose`, `talk_action`, `talk_closed`). What
 differs is where it is shown:
 
 - each node's words are said over the object `by`, the speaker's name over them, the object talking (its `talk` tag)
-  as long as their letters take; they stay until an offer is taken;
+  as long as their letters take; they stay until an offer is taken. A state with a
+  [`speaker`](dialogue-graph.md#another-speaker) has them over that object or actor of the room;
+- a state that [`goes_on`](dialogue-graph.md#a-state) by itself has no offers: its words go after their time, or as the
+  speech-skip key is pressed;
 - the node's offers (its list, then its buttons; one CONTINUE where it has none) are in the strip, taken as a choice's
   answers are (no default: the leave key leaves the room, or does nothing where the room is left by its script alone);
 - a page an action opens (the trade page, a 3D scene) opens over the room, and the talk goes on as it is left; a talk
