@@ -7,13 +7,16 @@
       "node": 1,
       "remember": true,
       "list": [
-        {"text": 0, "target": "chest"},
-        {"text": 1, "target": "yard"}
+        {"text": 0, "when": [{"var": "room.bay.hammering", "op": "==", "value": 1}], "target": "chest"},
+        {"text": 1, "when": [{"var": "room.bay.hammering", "op": "==", "value": 0}], "target": "chest_before"},
+        {"text": 2, "target": "yard"}
       ],
       "choices": [{"target": "$end"}]
     },
-    "chest": {"node": 2, "expression": "worried", "continue": "open"},
-    "open": {"node": 3, "expression": "surprised", "continue": "$previous"},
-    "yard": {"node": 4, "expression": "happy", "continue": "$previous"}
+    "chest": {"node": 2, "expression": "worried", "continue": "noise"},
+    "noise": {"node": 3, "expression": "worried", "continue": "$previous"},
+    "chest_before": {"node": 4, "expression": "worried", "continue": "quiet"},
+    "quiet": {"node": 5, "expression": "surprised", "continue": "$previous"},
+    "yard": {"node": 6, "expression": "happy", "continue": "$previous"}
   }
 }

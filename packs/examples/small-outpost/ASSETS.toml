@@ -16,7 +16,7 @@ licence = "CC0-1.0"
 [[file]]
 path = "README.md"
 generator = "hand-written"
-sha256 = "1dea7586a2f57411bb2db0ccd60fdc30417aff02358bad1e2ad0bb9d41044105"
+sha256 = "2a6f3baf209c42473127b2ab1dd332dd4d953cdfcc00b69861407e8b28e7e574"
 licence = "CC0-1.0"
 
 [[file]]
@@ -116,7 +116,7 @@ licence = "CC0-1.0"
 [[file]]
 path = "dialog/officer.json"
 generator = "hand-written"
-sha256 = "dc37d52bd90ae80fee2983132bb40c4a34d453d8bf9854c89f664c33cfe90a12"
+sha256 = "2b298cf2024c95e53575b4582fb742e95a4296424c95ec4614f9e6fbe2789ea5"
 licence = "CC0-1.0"
 
 [[file]]
@@ -284,7 +284,7 @@ licence = "CC0-1.0"
 [[file]]
 path = "rooms/bay.json"
 generator = "hand-written"
-sha256 = "b863db88c67fc165379728bea8f1e1d25251889917d6514934797f19e3fbdc80"
+sha256 = "51f49e4e52b796f85cb09f14cda74a2f29530c50584bc08254687283eb0fa2ce"
 licence = "CC0-1.0"
 
 [[file]]
@@ -326,7 +326,7 @@ licence = "CC0-1.0"
 [[file]]
 path = "scripts/outpost.lua"
 generator = "hand-written"
-sha256 = "545f882c71e62c7cac8ed8e43d03dfa8412d138c49cdbeed864278f62cbddf2c"
+sha256 = "fdecd36b3065a75d2661977074811b03da931d44445627569a8a75c7516d69b9"
 licence = "CC0-1.0"
 
 [[file]]
@@ -494,5 +494,5 @@ licence = "CC0-1.0"
 [[file]]
 path = "words/officer.json"
 generator = "hand-written"
-sha256 = "d693679d719b38fad02785c3c76d894a563957b0e7c8594caacfbf2135b1cae2"
+sha256 = "cac3f90fada1f69c4938c96d690400e7ed6fffd055971e5cf2233c2b64a1b484"
 licence = "CC0-1.0"

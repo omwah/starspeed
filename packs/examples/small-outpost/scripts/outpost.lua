@@ -97,7 +97,7 @@ ss.scene3d("watch", { skip = "escape" }, function(s)
   officer:shape("look_left", 100, { ticks = 8 })
   s.wait(40)
   officer:express("surprised", { ticks = 6 })
-  say("Oh. It is open.")
+  say("Oh. It has stopped. Is the chest open?")
   officer:express(false, { ticks = 20 })
   s.wait(20)
 
@@ -146,8 +146,16 @@ ss.room("bay", { talks = { officer = { by = "officer", talk = "officer" } } }, f
   local screen, crates = r.object("screen"), r.object("crates")
 
   -- The mate works while the hammer is there. The knocks and the steps are heard at the marks of the clips.
+  -- The room's variable `hammering` is 1 while the mate works, and the officer's conversation reads it as
+  -- `room.bay.hammering` (dialog/officer.json). A saved game keeps who holds the hammer, and this function runs again as
+  -- one is loaded, so the variable is right then too. (Without a game there are no variables, and no conversation.)
+  local function hammering(on)
+    if ss.game.playing() then r.set_var("hammering", on and 1 or 0) end
+  end
   local function work()
-    if hammer:held() == "mate" then
+    local on = hammer:held() == "mate"
+    hammering(on)
+    if on then
       mate:face("e")
       mate:play("hammer")
     end
@@ -165,6 +173,7 @@ ss.room("bay", { talks = { officer = { by = "officer", talk = "officer" } } }, f
     local was_working = hammer:held() == "mate"
     local giver, taker = crew, mate
     if was_working then giver, taker = mate, crew end
+    hammering(false)
     mate:face("w")
     giver:play("wave")
     giver:wait_tag()

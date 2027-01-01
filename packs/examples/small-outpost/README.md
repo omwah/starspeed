@@ -47,6 +47,7 @@ words.
 | A clip under another name, that goes round | `actions` of the marine in `models/ships.json`; `mate:play("hammer")` |
 | An expression and a mouth in a room | `officer:express` and `r.say` in `scripts/outpost.lua` |
 | A conversation with a look for each thing that is said | `expression` in `dialog/officer.json`; its words in `words/officer.json` |
+| A conversation that follows what goes on in the room: who hammers, or who did before it went quiet | `hammering` in `scripts/outpost.lua`; `when` in `dialog/officer.json` |
 | The 3D model as the speaker of a talk's page, in the place of a sprite | `scenes/2d/officer.json`, which `dialog/conversations.json` names as `pan` |
 | A hammer that goes from hand to hand, saved with the game | `held` in `rooms/bay.json`; `hammer:held` in `scripts/outpost.lua` |
 

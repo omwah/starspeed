@@ -28,6 +28,6 @@
   "scale": {"far": [406, 87], "near": [672, 124]},
   "actors": [
     {"id": "crew", "costume": "ships:astronaut", "at": [420, 560], "facing": "e", "speed": 130, "player": true},
-    {"id": "mate", "name": "A mate with a hammer", "costume": "ships:marine", "at": [800, 620], "facing": "e", "speed": 130}
+    {"id": "mate", "name": "One of the mates", "costume": "ships:marine", "at": [800, 620], "facing": "e", "speed": 130}
   ]
 }

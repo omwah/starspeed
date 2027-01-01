@@ -2,8 +2,9 @@
   "speaker": "Watch officer",
   "labels": [
     "Who is hammering?",
-    "How is the yard?",
-    "Good watch to you.",
+    "Who was hammering earlier?",
+    "Is anything happening outside, in the yard?",
+    "Goodbye.",
     "Go on"
   ],
   "nodes": [
@@ -15,21 +16,31 @@
     {
       "name": "ask",
       "prose": "What would you like to know?",
-      "right": ["Good watch to you."]
+      "right": ["Goodbye."]
     },
     {
       "name": "chest",
-      "prose": "One of the mates. That chest has been shut since the last crew left, and the key went with them. It has been going on since five o'clock.",
+      "prose": "One of the mates, who wants to open that chest. It is locked, and the last crew took the key with them.",
       "right": ["Go on"]
     },
     {
-      "name": "open",
-      "prose": "Oh. It is quiet. Is it open?",
+      "name": "noise",
+      "prose": "The hammering has been going on since five o'clock, and the chest is still shut.",
+      "right": ["Go on"]
+    },
+    {
+      "name": "chest_before",
+      "prose": "One of the mates, who wanted to open that chest. It is locked, and the last crew took the key with them.",
+      "right": ["Go on"]
+    },
+    {
+      "name": "quiet",
+      "prose": "Oh. It is quiet now. Is the chest open?",
       "right": ["Go on"]
     },
     {
       "name": "yard",
-      "prose": "Empty, and every lamp is lit. The robot has one crate left to mend.",
+      "prose": "Not yet. No ship has landed, and nobody is out there. The lights are on, so we are ready for the next ship.",
       "right": ["Go on"]
     }
   ]
