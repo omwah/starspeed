@@ -908,10 +908,17 @@ void conversation_runner::hide_actions(std::vector<std::string> prefixes) {
 }
 
 bool conversation_runner::hides(const conv_choice& choice) const {
-    return std::any_of(choice.actions.begin(), choice.actions.end(), [&](const std::string& a) {
-        return std::any_of(hidden_.begin(), hidden_.end(),
-                           [&](const std::string& p) { return a.starts_with(p); });
-    });
+    return std::any_of(hidden_.begin(), hidden_.end(),
+                       [&](const std::string& prefix) { return asks_for(choice, prefix); });
+}
+
+bool conversation_runner::asks_for(const conv_choice& choice, std::string_view prefix) const {
+    const auto among = [prefix](const std::vector<std::string>& actions) {
+        return std::any_of(actions.begin(), actions.end(),
+                           [prefix](const std::string& a) { return a.starts_with(prefix); });
+    };
+    const conv_state* const to = conv_->find(choice.target);
+    return among(choice.actions) || (to && to->ends && among(to->enter_actions));
 }
 
 const conv_choice* conversation_runner::choice_at(std::size_t n) const {

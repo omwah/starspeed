@@ -1096,9 +1096,7 @@ std::string conversation_screen::offer_closed(std::size_t k) const {
     if (!closed_why_ || option_count_ == 0 || k >= option_count_)
         return {};
     const auto* const choice = runner_.choice_at(option_of(k));
-    if (!choice || !std::ranges::any_of(choice->actions, [this](const std::string& a) {
-            return a.starts_with(closed_prefix_);
-        }))
+    if (!choice || !runner_.asks_for(*choice, closed_prefix_))
         return {};
     return closed_why_();
 }

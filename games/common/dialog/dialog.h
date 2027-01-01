@@ -406,6 +406,9 @@ public:
     /// line of a state's own list with such a choice is not shown (a button is the screen's to
     /// leave out; see `hides`).
     void hide_actions(std::vector<std::string> prefixes);
+    /// Whether taking the choice runs an action that starts with `prefix`: one of its own, or one
+    /// of the state that it ends the conversation in.
+    bool asks_for(const conv_choice& choice, std::string_view prefix) const;
     /// Whether the choice runs an action `hide_actions` takes away.
     bool hides(const conv_choice& choice) const;
     /// The choice option `n` of the current state would take: null where it has none.

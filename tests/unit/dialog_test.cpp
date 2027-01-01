@@ -323,6 +323,24 @@ TEST(conversation_runner, end_rules_run_once_when_the_conversation_ends_and_mask
     EXPECT_EQ(v["ended"], 1);
 }
 
+TEST(conversation_runner, a_choice_that_ends_the_talk_in_a_trade_is_hidden_where_trades_are) {
+    // (As in a call between ships; a call in a fight closes the offers that ask for one.)
+    auto c = parse_conversation(json::parse(R"({"bin":"x", "start": [ { "state": "menu" } ],
+      "states": {
+        "menu": { "node": 0, "list": [ { "text": 0, "target": "deal" }, { "text": 1, "target": "bye" },
+                                       { "text": 2, "target": "$end", "actions": ["trade"] } ] },
+        "deal": { "end": true, "actions": ["trade"] },
+        "bye": { "end": true, "actions": ["wave"] } } })"));
+    ASSERT_TRUE(c) << c.error().message;
+    std::map<std::string, std::int64_t> v;
+    conversation_runner r(*c, v);
+    EXPECT_TRUE(r.asks_for(*r.choice_at(0), "trade"));
+    EXPECT_FALSE(r.asks_for(*r.choice_at(1), "trade"));
+    EXPECT_TRUE(r.asks_for(*r.choice_at(2), "trade"));
+    r.hide_actions({"trade"});
+    EXPECT_EQ(r.lines(), std::vector<std::size_t>{1});
+}
+
 TEST(conversation_runner,
      a_state_that_ends_the_talk_does_what_entering_it_does_once_before_the_end_rules) {
     // Each way a state is come to: a choice, a line, a `continue`, a switch, and the start rules.
