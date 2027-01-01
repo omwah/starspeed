@@ -108,11 +108,20 @@ bool says_a_number(const value_in& one) {
     if (one.key)
         return false;
     // (What a conversation asks of: `ebb.place` is the system talked at.)
-    static const std::regex counted(R"((^|\.)system\.[0-9]+(\.|$))");
     if (name == "var" && (one.text.ends_with(".place") || one.text.ends_with(".system") ||
                           one.text == "place" || one.text == "system"))
         return true;
-    return std::regex_search(one.text, counted);
+    // (`system.4` or `system.4.kind`, at its beginning or after a dot.)
+    constexpr std::string_view word = "system.";
+    const std::string_view text = one.text;
+    for (auto at = text.find(word); at != std::string_view::npos; at = text.find(word, at + 1)) {
+        const auto digits = at + word.size();
+        const auto end = std::min(text.find_first_not_of("0123456789", digits), text.size());
+        if ((at == 0 || text[at - 1] == '.') && end > digits &&
+            (end == text.size() || text[end] == '.'))
+            return true;
+    }
+    return false;
 }
 
 /// The number, from 0, of the system that a text of the game's own says: a conversation's action
@@ -129,8 +138,16 @@ std::optional<std::size_t> number_said(const std::string& text) {
 /// Whether a script puts such a text together with a number it has elsewhere: `"system." .. n`,
 /// `("system.%d.kind"):format(n)`.
 bool lacks_its_number(const std::string& text) {
-    static const std::regex form(R"((^|[^A-Za-z_])(rename_system:|(hs_)?system\.)(%|$))");
-    return std::regex_search(text, form);
+    const auto in_a_word = [](char c) {
+        return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || c == '_';
+    };
+    for (const std::string_view word : {"rename_system:", "hs_system.", "system."})
+        for (auto at = text.find(word); at != std::string::npos; at = text.find(word, at + 1)) {
+            const auto end = at + word.size();
+            if ((at == 0 || !in_a_word(text[at - 1])) && (end == text.size() || text[end] == '%'))
+                return true;
+        }
+    return false;
 }
 
 /// The lines of a script (without its comments) that hold a system against a bare number or give

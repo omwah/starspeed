@@ -1850,6 +1850,7 @@
   "talk.entry_species_twice": "The species {0} already has a conversation in cluster {1}, which is {2}. Give another species or cluster, or a name instead, for example {\"name\": \"clerk\"}.",
   "talk.entry_no_scene": "The '{0}' \"{1}\" needs the file {2}, which the pack does not have. Give the name of a file in scenes/2d without its ending, or null for none.",
   "talk.cannot_be_a_talks_name": "'{0}' cannot be a conversation's name. A name has lower case letters, digits, '_' and '-', for example dock_clerk.",
+  "talk.cannot_name_files_everywhere": "'{0}' cannot be a new conversation's name, because its files could not be written on every system. A name has at most {1} letters, and is none that Windows keeps for its devices (con, prn, aux, nul, com0 to com9, lpt0 to lpt9), for example dock_clerk.",
   "talk.game_names_no_list": "The pack's game.toml names no list of conversations, so the game would hold none. Add it under [program], for example conversations = \"conversations\", which is the file dialog/conversations.json.",
   "talk.list_not_a_list": "{0} must be a JSON list with an entry for each conversation, for example [{\"name\": \"clerk\", \"graph\": \"clerk\", \"bin\": \"words/clerk.json\"}].",
   "talk.list_has_no_talk": "{0} has no entry for the conversation '{1}'. The command talk.list lists the conversations.",

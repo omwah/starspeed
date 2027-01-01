@@ -366,6 +366,12 @@ TEST(StudioTalk, AConversationThatCannotBeMadeWritesNothing) {
                                    "1st", "-x", "loud", "spare", "conversations"})
         refused(on, "talk.create", {{"talk", name}, {"text", "Good day."}});
     refused(on, "talk.create", {{"talk", std::string(300, 'a')}, {"text", "Good day."}});
+    // (Names that only some systems could write files of are refused on all of them.)
+    for (const auto& name : {std::string(65, 'a'), std::string("con"), std::string("nul"),
+                             std::string("com1"), std::string("lpt9")})
+        EXPECT_NE(refused(on, "talk.create", {{"talk", name}, {"text", "Good day."}})
+                      .find("on every system"),
+                  std::string::npos);
     refused(on, "talk.create", {{"talk", "hand"}, {"text", " "}});
     refused(on, "talk.create", {{"talk", "hand"}, {"text", "x"}, {"speaker", "Two\nlines"}});
     refused(on, "talk.create",
@@ -398,6 +404,15 @@ TEST(StudioTalk, AConversationThatCannotBeMadeWritesNothing) {
     EXPECT_EQ(texts(), before) << "the ledger too";
     run(on, "redo", json::object());
     EXPECT_TRUE(fs::exists(dir / "words/hand.json"));
+}
+
+TEST(StudioTalk, AConversationOfTheLongestNameOrOneLikeADevicesIsMadeAndSaved) {
+    auto on = opened("long-name", "packs/examples/small-trade");
+    for (const auto& name : {std::string(64, 'a'), std::string("console"), std::string("com")}) {
+        run(on, "talk.create", {{"talk", name}, {"text", "Good day."}});
+        run(on, "save", json::object());
+        EXPECT_TRUE(fs::exists(on.pack.dir() / ("words/" + name + ".json"))) << name;
+    }
 }
 
 TEST(StudioTalk, AConversationWhoseFilesAToolWritesIsNotMade) {

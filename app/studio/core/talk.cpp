@@ -511,12 +511,29 @@ bool is_talk_file(std::string_view path) {
 
 namespace {
 
+/// The most letters in the name of a new conversation. (Windows takes paths of 259 letters, in
+/// which the pack's folder and what the studio adds while it writes a file have to fit as well.)
+constexpr std::size_t longest_new_name = 64;
+
 /// Whether a conversation can belong to the name `name`, or its files have it.
 bool talk_name(const std::string& name, bool first_letter = true) {
     return !name.empty() && (!first_letter || (name.front() >= 'a' && name.front() <= 'z')) &&
            std::ranges::all_of(name, [](char c) {
                return (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '_' || c == '-';
            });
+}
+
+/// Whether the files of a new conversation can be called `name` on every system the game runs on,
+/// whichever one the studio runs on. Systems allow file names, or whole paths, of different
+/// lengths, and Windows keeps some names for its devices, whatever ending a file has (`con.json`).
+bool file_name_everywhere(const std::string& name) {
+    if (name.size() > longest_new_name)
+        return false;
+    for (const char* const device : {"con", "prn", "aux", "nul"})
+        if (name == device)
+            return false;
+    return !(name.size() == 4 && (name.starts_with("com") || name.starts_with("lpt")) &&
+             name.back() >= '0' && name.back() <= '9');
 }
 
 /// Why the game would not read the entry `at` of the index `all`; nothing where it would.
@@ -736,6 +753,9 @@ core::result<std::vector<file_text>> create(const project& pack, const std::stri
                                             const json& values) {
     if (!talk_name(name, false))
         return refuse(tr("talk.cannot_be_a_talks_name", {name}));
+    if (!file_name_everywhere(name))
+        return refuse(
+            tr("talk.cannot_name_files_everywhere", {name, std::to_string(longest_new_name)}));
     if (auto ok = entry_keys(values); !ok)
         return std::unexpected(ok.error());
     auto index = index_of(pack);

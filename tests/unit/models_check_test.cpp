@@ -163,6 +163,26 @@ TEST(models_check, a_scripts_own_method_called_animate_asks_for_no_format) {
     EXPECT_TRUE(find(pack.check(), "game.toml", "needs pack format 13")) << all(pack.check());
 }
 
+TEST(models_check, what_only_a_comment_or_a_text_of_a_script_says_asks_for_no_format) {
+    const pack_of_models pack("said_only");
+    pack.model(test::gate_maker().file());
+    const auto asks = [&](const std::string& script) {
+        pack.write("scripts/a.lua", "local open = starspeed.scene3d\n" + script + "\n");
+        return find(pack.check(), "game.toml", "needs pack format 13");
+    };
+    EXPECT_FALSE(asks("-- b:animate('Walk')\n--[==[ b:animate('Walk') ]] ]==] local a = 1"));
+    EXPECT_FALSE(
+        asks("local t = { text = \"say b:animate('Walk') \\\" or { kind = 'animate' }\" }"));
+    EXPECT_FALSE(asks("local t = [=[ b:animate('Walk') ]] ]=]"));
+    EXPECT_FALSE(asks("local t = { kind = 'move', animate = 1 }"));
+    // (And after each of them the script is read on; a bracket in a text closes no table.)
+    EXPECT_TRUE(asks("local t = [=[ ]] ]=] b:animate('Walk')"));
+    EXPECT_TRUE(asks("--[[ it's ]] b : animate ( 'Walk' )"));
+    EXPECT_TRUE(asks("local t = { text = \"}\", at = { 1.5, -2 }, kind = 'animate' }"));
+    EXPECT_TRUE(asks("s.wait_clip(b)"));
+    EXPECT_TRUE(asks("b:express(false)"));
+}
+
 TEST(models_check, clips_shared_with_another_skeleton_and_marks_of_nothing_are_told_in_sentences) {
     const pack_of_models pack("shared");
     auto still = test::gate_maker();

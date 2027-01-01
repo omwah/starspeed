@@ -85,6 +85,7 @@
 #include "games/wide/supply/textures_json.h"
 #include "games/wide/supply/trade_refusals_json.h"
 #include "input/recording.h"
+#include "pack/lua_tokens.h"
 #include "pack/pack_tool.h"
 #include "pack/palettes.h"
 #include "pack/tiled_tiles.h"
@@ -5398,107 +5399,154 @@ private:
     /// sets the script names. (Reading the text finds no name that a script puts together, and no
     /// body but by its id: playing the scenes, `--walk`, finds what this does not.)
     void check_script_moves(const std::map<std::string, std::string>& sets) {
-        static const std::regex animates(R"(\bkind\s*=\s*["']animate["'])");
-        static const std::regex body_key(R"(\bbody\s*=\s*["']([^"']*)["'])");
-        static const std::regex clip_key(R"(\bclip\s*=\s*["']([^"']*)["'])");
-        static const std::regex expresses(R"(\bkind\s*=\s*["']express["'])");
-        static const std::regex expression_key(R"(\bexpression\s*=\s*["']([^"']*)["'])");
-        static const std::regex holds(R"(\bkind\s*=\s*["']hold["'])");
-        static const std::regex by_key(R"(\bby\s*=\s*["']([^"']*)["'])");
-        static const std::regex part_key(R"(\bpart\s*=\s*["']([^"']*)["'])");
-        static const std::regex call(
-            R"(\bbody\(\s*["']([^"']*)["']\s*\)\s*:\s*(animate|turn_part|slide_part|express|shape)\s*\(\s*["']([^"']*)["'])");
-        static const std::regex any_call(
-            R"(:\s*(animate|turn_part|slide_part)\s*\(|\.\s*(wait_clip|wait_part|wait_mark|on_mark)\s*\(|:\s*express\s*\(\s*(["']|false)|:\s*shape\s*\(\s*["']|\bletters_per_second\s*=)");
-        static const std::regex follows(R"(:\s*follow\s*$)"), says(R"(\.\s*(say|choice)\s*$)");
-        static const std::regex part_given(R"(\bpart\s*=)"), body_given(R"(\bbody\s*=)");
-        // (A script may have a method of such a name of its own, which is none of the scene's.)
-        static const std::regex own_method(
-            R"(\bfunction\s+[\w.]+[.:](animate|turn_part|slide_part|express|shape|wait_clip|wait_part|wait_mark|on_mark)\b|\b(animate|turn_part|slide_part|express|shape|wait_clip|wait_part|wait_mark|on_mark)\s*=\s*function\b)");
+        using token = lua_token;
+        const auto one_of = [](std::string_view word, std::initializer_list<const char*> words) {
+            return std::ranges::find(words, word) != words.end();
+        };
+        // (Each set the scripts name is read once, however many bodies of it they move.)
+        using set_read =
+            decltype(games::scene3d::read_set(std::string(), std::string(), colour_names()));
+        std::map<std::string, set_read> read;
         for (const auto& name : names_) {
             if (!name.ends_with(".lua") || lfs_.contains(vfs::normalise_path(name)))
                 continue;
-            const auto text = without_comments(read_text(dir_ / name).value_or(std::string()));
-            if (text.find("scene3d") == std::string::npos &&
-                text.find("timeline") == std::string::npos)
+            const auto script = read_text(dir_ / name).value_or(std::string());
+            const auto tokens = lua_tokens(script);
+            if (std::ranges::none_of(tokens, [](const token& one) {
+                    return one.text.find("scene3d") != std::string_view::npos ||
+                           one.text.find("timeline") != std::string_view::npos;
+                }))
                 continue;
-            const auto judge = [&](const std::string& body, const std::string& what,
-                                   moved_kind kind) {
+            // Whether the token at `at` is a text, or the name or sign `word`.
+            const auto is_text = [&](std::size_t at) {
+                return at < tokens.size() && tokens[at].is == token::kind::text;
+            };
+            const auto is = [&](std::size_t at, std::string_view word) {
+                return at < tokens.size() && !is_text(at) && tokens[at].text == word;
+            };
+            const auto is_one_of = [&](std::size_t at, std::initializer_list<const char*> words) {
+                return at < tokens.size() && !is_text(at) && one_of(tokens[at].text, words);
+            };
+            std::set<std::string_view> texts;
+            for (const auto& one : tokens)
+                if (one.is == token::kind::text)
+                    texts.insert(one.text);
+            const auto judge = [&](std::string_view body, std::string_view what, moved_kind kind) {
                 std::string why;
                 for (const auto& [set_name, path] : sets) {
-                    if (text.find('"' + set_name + '"') == std::string::npos &&
-                        text.find("'" + set_name + "'") == std::string::npos)
+                    if (!texts.contains(set_name))
                         continue;
-                    const auto set = games::scene3d::read_set(
-                        read_text(dir_ / path).value_or(std::string()), path, colour_names());
-                    if (!set)
+                    auto at = read.find(path);
+                    if (at == read.end())
+                        at = read.emplace(path, games::scene3d::read_set(
+                                                    read_text(dir_ / path).value_or(std::string()),
+                                                    path, colour_names()))
+                                 .first;
+                    if (!at->second)
                         continue;
-                    for (const auto& b : set->bodies)
+                    for (const auto& b : at->second->bodies)
                         if (b.id == body) {
-                            why = not_moved(b.set + ":" + b.entry, what, kind);
+                            why = not_moved(b.set + ":" + b.entry, std::string(what), kind);
                             if (why.empty())
                                 return; // (one of them has it)
                         }
                 }
                 if (!why.empty())
-                    add(name, "'" + body + "'", why);
+                    add(name, "'" + std::string(body) + "'", why);
             };
-            const std::sregex_iterator none;
             bool animates_by_call = false;
-            // (A table with none inside it, found by its brackets: a pattern for all of one would
-            // go a call deeper for each letter of a long table.)
-            for (auto at = text.find('{'); at != std::string::npos; at = text.find('{', at + 1)) {
-                // (What holds a body may have its place in a list of numbers, which holds no name.)
-                auto end = text.find_first_of("{}", at + 1);
+
+            // The tables with none inside them, by their brackets.
+            const auto next_brace = [&](std::size_t at) {
+                while (at < tokens.size() && !is(at, "{") && !is(at, "}"))
+                    ++at;
+                return at;
+            };
+            for (std::size_t at = 0; at < tokens.size(); ++at) {
+                if (!is(at, "{"))
+                    continue;
+                auto end = next_brace(at + 1);
+                // Whether the table gives `key` anything, and the first text it gives it.
+                const auto has_key = [&](std::string_view key) {
+                    for (auto i = at + 1; i < end; ++i)
+                        if (is(i, key) && is(i + 1, "="))
+                            return true;
+                    return false;
+                };
+                const auto text_of = [&](std::string_view key) -> std::optional<std::string_view> {
+                    for (auto i = at + 1; i < end; ++i)
+                        if (is(i, key) && is(i + 1, "=") && is_text(i + 2))
+                            return tokens[i + 2].text;
+                    return std::nullopt;
+                };
                 // (What a call is given before any table in its own.)
-                const std::string called = text.substr(at - std::min<std::size_t>(at, 40),
-                                                       std::min<std::size_t>(at, 40)),
-                                  given = text.substr(at + 1, end - at - 1);
-                if ((std::regex_search(called, follows) && std::regex_search(given, part_given)) ||
-                    (std::regex_search(called, says) && std::regex_search(given, body_given)))
+                if (at >= 2 &&
+                    ((is(at - 2, ":") && is(at - 1, "follow") && has_key("part")) ||
+                     (is(at - 2, ".") && is_one_of(at - 1, {"say", "choice"}) && has_key("body"))))
                     animates_by_call = true;
-                while (end != std::string::npos && text[end] == '{') {
-                    const auto close = text.find_first_not_of("0123456789.,- \t\r\n", end + 1);
-                    end = close == std::string::npos || text[close] != '}'
-                              ? std::string::npos
-                              : text.find_first_of("{}", close + 1);
+                // (What holds a body may have its place in a list of numbers, which holds no name.)
+                while (is(end, "{")) {
+                    auto close = end + 1;
+                    while (close < tokens.size() && (tokens[close].is == token::kind::number ||
+                                                     is_one_of(close, {".", ",", "-"})))
+                        ++close;
+                    end = is(close, "}") ? next_brace(close + 1) : tokens.size();
                 }
-                if (end == std::string::npos)
+                if (end >= tokens.size())
                     continue;
-                const std::string one = text.substr(at, end + 1 - at);
-                if (std::regex_search(one, holds)) {
-                    need_animation_format(core::tr("check.script_that_animates", {name}));
-                    std::smatch by, part;
-                    if (std::regex_search(one, by, by_key) &&
-                        std::regex_search(one, part, part_key))
-                        judge(by[1].str(), part[1].str(), moved_kind::part);
-                }
-                if (std::regex_search(one, expresses)) {
-                    need_animation_format(core::tr("check.script_that_animates", {name}));
-                    std::smatch body, look;
-                    if (std::regex_search(one, body, body_key) &&
-                        std::regex_search(one, look, expression_key))
-                        judge(body[1].str(), look[1].str(), moved_kind::expression);
-                }
-                if (!std::regex_search(one, animates))
+                const auto kind = text_of("kind");
+                if (!kind || !one_of(*kind, {"hold", "express", "animate"}))
                     continue;
                 need_animation_format(core::tr("check.script_that_animates", {name}));
-                std::smatch body, clip;
-                if (std::regex_search(one, body, body_key) &&
-                    std::regex_search(one, clip, clip_key))
-                    judge(body[1].str(), clip[1].str(), moved_kind::clip);
+                const auto body = text_of(*kind == "hold" ? "by" : "body"),
+                           what = text_of(*kind == "hold"      ? "part"
+                                          : *kind == "express" ? "expression"
+                                                               : "clip");
+                if (body && what)
+                    judge(*body, *what,
+                          *kind == "hold"      ? moved_kind::part
+                          : *kind == "express" ? moved_kind::expression
+                                               : moved_kind::clip);
             }
-            animates_by_call = animates_by_call || std::regex_search(text, any_call);
-            if (animates_by_call && !std::regex_search(text, own_method))
+
+            // The calls. (A script may have a method of such a name of its own, which is none of
+            // the scene's.)
+            const std::initializer_list<const char*> methods{"animate",   "turn_part", "slide_part",
+                                                             "express",   "shape",     "wait_clip",
+                                                             "wait_part", "wait_mark", "on_mark"};
+            bool own_method = false;
+            for (std::size_t at = 0; at < tokens.size(); ++at) {
+                if (is(at, "function")) {
+                    auto last = at + 1;
+                    while (is_one_of(last + 1, {".", ":"}))
+                        last += 2;
+                    own_method = own_method || (last > at + 1 && is_one_of(last, methods));
+                }
+                own_method = own_method ||
+                             (is_one_of(at, methods) && is(at + 1, "=") && is(at + 2, "function"));
+                if (is(at, "letters_per_second") && is(at + 1, "="))
+                    animates_by_call = true;
+                if (is(at, ".") && is(at + 2, "(") &&
+                    is_one_of(at + 1, {"wait_clip", "wait_part", "wait_mark", "on_mark"}))
+                    animates_by_call = true;
+                if (!is(at, ":") || !is(at + 2, "("))
+                    continue;
+                if (is_one_of(at + 1, {"animate", "turn_part", "slide_part"}) ||
+                    (is(at + 1, "express") && (is_text(at + 3) || is(at + 3, "false"))) ||
+                    (is(at + 1, "shape") && is_text(at + 3)))
+                    animates_by_call = true;
+                // `body("<id>"):<method>("<name>"`
+                if (at >= 4 && is(at - 4, "body") && is(at - 3, "(") && is_text(at - 2) &&
+                    is(at - 1, ")") && is_text(at + 3) &&
+                    is_one_of(at + 1, {"animate", "turn_part", "slide_part", "express", "shape"}))
+                    judge(tokens[at - 2].text, tokens[at + 3].text,
+                          is(at + 1, "animate")   ? moved_kind::clip
+                          : is(at + 1, "express") ? moved_kind::expression
+                          : is(at + 1, "shape")   ? moved_kind::shape
+                                                  : moved_kind::part);
+            }
+            if (animates_by_call && !own_method)
                 need_animation_format(core::tr("check.script_that_animates", {name}));
-            for (std::sregex_iterator at(text.begin(), text.end(), call); at != none; ++at) {
-                const auto method = (*at)[2].str();
-                judge((*at)[1].str(), (*at)[3].str(),
-                      method == "animate"   ? moved_kind::clip
-                      : method == "express" ? moved_kind::expression
-                      : method == "shape"   ? moved_kind::shape
-                                            : moved_kind::part);
-            }
         }
     }
 
@@ -6079,62 +6127,30 @@ private:
             }
     }
 
-    /// The text of a Lua file with its comments blanked, line for line.
-    static std::string without_comments(std::string text) {
-        const auto blank = [&text](std::size_t from, std::size_t to) {
-            for (std::size_t i = from; i < std::min(to, text.size()); ++i)
-                if (text[i] != '\n')
-                    text[i] = ' ';
-        };
-        // The end of the long bracket that opens at `at` ("[[", "[=["), or none where none does.
-        const auto long_end = [&text](std::size_t at) -> std::optional<std::size_t> {
-            if (at >= text.size() || text[at] != '[')
-                return std::nullopt;
-            std::size_t level = 0;
-            while (at + 1 + level < text.size() && text[at + 1 + level] == '=')
-                ++level;
-            if (at + 1 + level >= text.size() || text[at + 1 + level] != '[')
-                return std::nullopt;
-            const auto close = "]" + std::string(level, '=') + "]";
-            const auto end = text.find(close, at + 2 + level);
-            return end == std::string::npos ? text.size() : end + close.size();
-        };
-        for (std::size_t i = 0; i < text.size();) {
-            if (text[i] == '"' || text[i] == '\'') {
-                const char quote = text[i++];
-                while (i < text.size() && text[i] != quote && text[i] != '\n')
-                    i += text[i] == '\\' ? 2 : 1;
-                ++i;
-            } else if (text.compare(i, 2, "--") == 0) {
-                const auto end =
-                    long_end(i + 2).value_or(std::min(text.find('\n', i), text.size()));
-                blank(i, end);
-                i = end;
-            } else if (const auto end = long_end(i)) {
-                i = *end;
-            } else {
-                ++i;
-            }
-        }
-        return text;
-    }
-
     /// The pictures a script writes out by name for its forms (`picture`, `palette`, and the
     /// `backdrop` and `full_colour` of a skin): one that is not there or cannot be shown is a
     /// warning, as the page is only a message in its place. (A name the script puts together is
     /// not seen here.)
     void check_form_pictures(const std::string& file, const std::string& script) {
-        const auto text = without_comments(script);
-        static const std::regex names(
-            R"re(\b(picture|palette|backdrop|full_colour)\s*=\s*(["'])([^"'\n]+)\2(?!\s*\.\.))re");
+        const auto tokens = lua_tokens(script);
+        const auto is_sign = [&](std::size_t at, std::string_view sign) {
+            return at < tokens.size() && tokens[at].is == lua_token::kind::sign &&
+                   tokens[at].text == sign;
+        };
         std::set<std::pair<std::string, std::string>> told;
-        for (std::sregex_iterator at(text.begin(), text.end(), names), end; at != end; ++at) {
-            const std::string key = (*at)[1], name = (*at)[3];
+        for (std::size_t at = 0; at + 2 < tokens.size(); ++at) {
+            if (tokens[at].is != lua_token::kind::name || !is_sign(at + 1, "=") ||
+                tokens[at + 2].is != lua_token::kind::text)
+                continue;
+            const std::string key(tokens[at].text), name(tokens[at + 2].text);
+            if ((key != "picture" && key != "palette" && key != "backdrop" &&
+                 key != "full_colour") ||
+                name.empty() || name.find('\n') != std::string::npos ||
+                (is_sign(at + 3, ".") && is_sign(at + 4, ".")))
+                continue;
             if (!told.emplace(key, name).second)
                 continue;
-            const std::string place =
-                "line " +
-                std::to_string(1 + std::count(text.begin(), text.begin() + at->position(), '\n'));
+            const std::string place = "line " + std::to_string(tokens[at].line);
             // (A mod's own pictures go in with the pack's.)
             std::string path = "pictures/" + name + ".png";
             for (const auto& [id, mod_dir] : mod_dirs_)

@@ -8,11 +8,13 @@
 #include "studio/core/strings.h"
 
 #include <algorithm>
+#include <charconv>
 #include <cmath>
 #include <cstdint>
 #include <limits>
 #include <nlohmann/json.hpp>
-#include <regex>
+#include <string_view>
+#include <system_error>
 
 namespace starspeed::studio {
 
@@ -184,13 +186,27 @@ int format_of(const project& pack) {
     if (!text || !*text)
         return 0;
     // (A key of the file's own, before its first table.)
-    static const std::regex key(R"((^|\n)[ \t]*format[ \t]*=[ \t]*([0-9]{1,6}))"),
-        table(R"((^|\n)[ \t]*\[)");
-    std::string top = **text;
-    if (std::smatch at; std::regex_search(top, at, table))
-        top.resize(static_cast<std::size_t>(at.position(0)));
-    std::smatch found;
-    return std::regex_search(top, found, key) ? std::stoi(found[2].str()) : 0;
+    const auto after_blanks = [](std::string_view line) {
+        return line.substr(std::min(line.find_first_not_of(" \t"), line.size()));
+    };
+    constexpr std::string_view key = "format";
+    for (std::string_view rest = **text; !rest.empty();) {
+        const auto end = std::min(rest.find('\n'), rest.size());
+        auto line = after_blanks(rest.substr(0, end));
+        rest.remove_prefix(std::min(end + 1, rest.size()));
+        if (line.starts_with('['))
+            break;
+        if (!line.starts_with(key))
+            continue;
+        line = after_blanks(line.substr(key.size()));
+        if (!line.starts_with('='))
+            continue;
+        line = after_blanks(line.substr(1));
+        int format = 0;
+        if (std::from_chars(line.data(), line.data() + line.size(), format).ec == std::errc())
+            return format;
+    }
+    return 0;
 }
 
 std::vector<std::pair<std::string, std::string>> bodies_of_scene(const project& pack,
