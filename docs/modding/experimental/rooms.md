@@ -216,7 +216,7 @@ the script goes on with it) and `room_left{name}` (however it is left) are [told
 | `space`, `shape` | the space the room is laid out in, two whole numbers across and down (16 to 4096), and its pixels' shape (`"tall"` or `"square"`), as a [sequence's](../schemas/sequence.schema.json); the pointer is told in it, and the game fits it to the window | the backdrop's size, or else 320 by 200 |
 | `backdrop` | a picture of `pictures/` drawn behind everything, from the top left corner: a palette picture, or one in [full colour](#a-backdrop-in-full-colour) | none |
 | `colour` | [a colour](packs.md#how-a-colour-is-given) under everything | 0 |
-| `outline` | `true` or `false`, and nothing else (it takes no colour). `false`: no frame is drawn about what the keys or a pad chose. Its name still shows, so give each object they reach one that can be read | `true` |
+| `outline` | `true` or `false`, and nothing else (it takes no colour). `false`: no frame is drawn about what the keys or a pad chose, nor about what [E would act on](#playing-the-actor-with-the-keys). Its name still shows, so give each object they reach one that can be read | `true` |
 | `arrows` | (format 6) `"walk"`: the arrow keys and a pad's directions [walk the player's actor](#walking-with-the-arrow-keys); `"play"` (format 7): so they do, and [keys jump and act on what is nearest](#playing-the-actor-with-the-keys); `"things"`: they go from one thing to the next | `"things"` |
 | `font` | (format 6) the font of `fonts/` its words are in (`"talk"` for `fonts/talk.json`): its captions, the names over its things, the line at its foot, and what is said and answered in a box that names no `font`. It is drawn as cut, as a box's is. A font the game has not stops the room from being entered, and the check tells of it | the game's own |
 | `people` | (format 6) how the room's people are drawn: `{"shadow": 60, "light": 80}`. See [the light on people](#the-light-on-people) | each as `content/lighting.json` says, else 100 |
@@ -610,8 +610,10 @@ Without the key, or with `"things"`, a room is played as before.
 with one hand on the arrows:
 
 - **E** (`room.act_near`, a pad's West button) does what a click on the nearest thing would do: the actor walks to its `walk_to`
-  first where it has one, and its `on_click` runs. The thing it would act on is always shown, by its name with the key
-  before it ("E: The airlock") and the frame of a thing the keys chose. It is the one pointed at whose `walk_to`, or whose
+  first where it has one, and its `on_click` runs. The thing it would act on is always shown, by its name over it as if it
+  were pointed at, and with the frame of a thing the keys chose, unless the set file says `"outline": false`. Where Tab or a
+  pad's shoulders chose another thing both names show, and the letters of the chosen one's are in the toolkit's highlight
+  colour: Return acts on that one. The thing E acts on is the one pointed at whose `walk_to`, or whose
   place where it is drawn as something, is nearest to the actor's feet, no farther than twice the actor's height (on the floor,
   where the actor [walks on it as it is seen](#walking-on-the-floor-as-it-is-seen)). With nothing so near nothing is shown, and the
   key does nothing. An arrow held as the key is pressed walks nobody until it is pressed anew, so that the actor gets there.
@@ -761,7 +763,7 @@ from before format 6 says the action is one nothing knows, and does nothing.
 |---|---|
 | the pointer | points at the object under it (the topmost, by its area or its sprite's pixels): its name shows over it. What is under it is found again at every tick, so an object that moves under a still pointer, shows, hides or changes its frame is pointed at or let go as it does, and as a handler that blocks ends |
 | a click (`room.act`, `mouse:left`) | acts on the object under the pointer: its `on_click` runs (where the room has a player's actor and the object a `walk_to`, as the actor arrives there: [walking](#the-players-actor)). A click on nothing walks the player's actor there, in a room with one; otherwise it does nothing |
-| Tab, the arrows (but where they [walk the player's actor](#walking-with-the-arrow-keys)), a pad's shoulders (`room.next`, `room.previous`, `ui.*`) | point at the next object, or the one before (Shift-Tab, Left, Up, the left shoulder), in the order of their middles from left to right, then from top to bottom, round from the last to the first; a frame of the toolkit's highlight colour is drawn about it |
+| Tab, the arrows (but where they [walk the player's actor](#walking-with-the-arrow-keys)), a pad's shoulders (`room.next`, `room.previous`, `ui.*`) | point at the next object, or the one before (Shift-Tab, Left, Up, the left shoulder), in the order of their middles from left to right, then from top to bottom, round from the last to the first; a frame of the toolkit's highlight colour is drawn about it, unless the set file says `"outline": false` |
 | Return, Space, a pad's South (`room.act`) | acts on the object pointed at; with none, points at the first |
 | E, a pad's West (`room.act_near`); Space, a pad's North (`room.jump`) | only where [the keys play the actor](#playing-the-actor-with-the-keys): acts on the thing nearest to it; has it jump |
 | Escape, a pad's East (`room.leave`) | leaves the room, whatever runs (unless it was registered with `leave = "script"`) |

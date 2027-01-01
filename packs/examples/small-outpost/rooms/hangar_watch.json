@@ -2,6 +2,7 @@
   "format": 7,
   "space": [1280, 720],
   "arrows": "play",
+  "outline": false,
   "backdrop": "hangar",
   "camera": {"down": 12, "scale": 909, "walk": "floor"},
   "light": {"round": -35, "up": 45, "strength": 60, "everywhere": 45},

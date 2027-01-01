@@ -3850,7 +3850,6 @@
   "room_set.font_must_name_font": "'font' must name a font of the game's fonts/, with no folder and no .json, for example \"body\"",
   "room_set.arrows_must_walk_things": "'arrows' must be \"walk\" (the arrow keys walk the player's actor), \"play\" (so they do, and there are keys to jump and to act on what is nearest) or \"things\" (they go from one thing to the next)",
   "room_set.arrows_play_came_format_7": "\"arrows\": \"play\" came with format 7 of a set file: write \"format\": 7",
-  "room_screen.key_and_name": "{0}: {1}",
   "room_set.baseline_must_whole_number_from": "'baseline' must be a whole number from {0} to {1} (the y it is drawn in the order of)",
   "room_set.actor_object_id_costume": "an actor is an object, with 'id' and 'costume'",
   "room_set.id_needed": "'id' is needed",

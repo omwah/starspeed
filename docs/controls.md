@@ -371,7 +371,7 @@ A pack may have the arrows and a gamepad's directional pad walk the captain in i
 are held ([rooms](modding/experimental/rooms.md#walking-with-the-arrow-keys)): Tab and the shoulder buttons then go from
 one thing to the next, and Return or South chooses the nearest, then acts on it. In some of those rooms the keys play the
 captain altogether ([rooms](modding/experimental/rooms.md#playing-the-actor-with-the-keys)): E or the West button acts on the
-nearest thing or person, whose name then has the key before it, and the space bar or the North button jumps, but for the
+nearest thing or person, whose name shows over it, and the space bar or the North button jumps, but for the
 time that words or a choice are up, when the space bar goes on as it does elsewhere.
 
 ## Pausing and leaving

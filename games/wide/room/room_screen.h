@@ -374,9 +374,9 @@ private:
     /// Where keys play the player's actor: the thing near by that the key for the nearest acts on
     /// now (-1: none is near, or the keys are not the actor's).
     int near_thing() const;
-    /// Draws the name of the object over it, after the key that acts on it (`with_key`), and a
+    /// Draws the name of the object over it, in the highlight's colour where it is `lit`, and a
     /// frame about it (`framed`) where the room has one.
-    void draw_name(ui::screen_context& ctx, int index, bool framed, bool with_key) const;
+    void draw_name(ui::screen_context& ctx, int index, bool framed, bool lit) const;
     /// The key or the button of `action`, in words: a pad's where that was used last (empty: it
     /// has none).
     static std::string key_words(const ui::screen_context& ctx, const char* action);

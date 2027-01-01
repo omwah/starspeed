@@ -1600,6 +1600,54 @@ TEST(room_walk_script, the_key_for_the_nearest_thing_walks_up_to_it_and_acts_onc
     EXPECT_EQ(w.variable("mod.small-trade.wheel_pulls"), 1);
 }
 
+TEST(room_walk_script, a_room_without_frames_only_names_what_the_key_for_the_nearest_acts_on) {
+    // The same moment with nothing shown, with the name alone, and with the frame too.
+    std::vector<content::image> drawn;
+    std::optional<render::rect> about;
+    for (const std::string keys : {"\"walk\"", "\"play\", \"outline\": false", "\"play\""}) {
+        const auto name = "near_drawn_" + std::to_string(drawn.size());
+        const auto pack = played_copy(name);
+        const auto set = pack / "rooms/lamp_wheel.json";
+        auto text = text_of(set);
+        text.replace(text.find("\"play\""), 6, keys);
+        std::ofstream(set, std::ios::binary) << text;
+        walk_run w(name, pack, "walk.input", 300);
+        ASSERT_TRUE(w.walk);
+        auto* const room = w.room();
+        ASSERT_NE(room, nullptr) << w.failure;
+        w.point(373, 155);
+        ASSERT_EQ(room->pointed(), -1);
+        const int wheel = room->room().find("wheel");
+        EXPECT_EQ(room->near_shown(), drawn.empty() ? -1 : wheel);
+        about = room->room().bounds(wheel);
+        ASSERT_TRUE(about);
+        drawn.push_back(w.run.session->draw(0));
+    }
+    // Where two of the pictures differ: on the wheel and the ring about it, or elsewhere.
+    const auto differ = [&](const content::image& a, const content::image& b) {
+        EXPECT_EQ(a.pixels.size(), b.pixels.size());
+        const int scale = a.width / 640;
+        std::pair<int, int> out;
+        for (int y = 0; y < a.height; ++y)
+            for (int x = 0; x < a.width; ++x) {
+                const auto at = (y * a.width + x) * a.bytes_per_pixel();
+                if (std::equal(a.pixels.begin() + at, a.pixels.begin() + at + a.bytes_per_pixel(),
+                               b.pixels.begin() + at))
+                    continue;
+                const int px = x / scale, py = y / scale;
+                const bool on = px >= about->x - 1 && px <= about->x + about->w &&
+                                py >= about->y - 1 && py <= about->y + about->h;
+                ++(on ? out.first : out.second);
+            }
+        return out;
+    };
+    const auto named = differ(drawn[0], drawn[1]), framed = differ(drawn[1], drawn[2]);
+    EXPECT_EQ(named.first, 0) << "no frame";
+    EXPECT_GT(named.second, 0) << "its name";
+    EXPECT_GT(framed.first, 0) << "the frame";
+    EXPECT_EQ(framed.second, 0) << "and the same name";
+}
+
 TEST(room_walk_script, the_key_for_the_nearest_thing_does_nothing_with_nothing_near) {
     walk_run w("act_far",
                played_copy("act_far", "for _, id in ipairs({'wheel', 'window'}) do\n"

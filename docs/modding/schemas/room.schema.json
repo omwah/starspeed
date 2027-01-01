@@ -15,7 +15,7 @@
     "shape": {"description": "The pixels' shape: \"tall\" (the default) or \"square\".", "enum": ["tall", "square"]},
     "backdrop": {"description": "A picture of pictures/ drawn behind everything, from the top left corner: a palette picture on the game's palette, or one in full colour (default: none).", "type": "string", "pattern": "^[A-Za-z0-9_-][A-Za-z0-9._-]*$", "maxLength": 64},
     "colour": {"description": "The colour under everything (default 0).", "$ref": "sequence.schema.json#/$defs/colour"},
-    "outline": {"description": "false: no frame is drawn about what the keys or a pad chose; its name still shows (default true).", "type": "boolean"},
+    "outline": {"description": "false: no frame is drawn about what the keys or a pad chose, nor, with \"arrows\": \"play\", about what E would act on; its name still shows (default true).", "type": "boolean"},
     "font": {"description": "(Format 6.) The font of fonts/ (its name, with no .json) the room's words are in: its captions, the names over its things, the line at its foot, and what is said and answered in a box that names none. It is drawn as cut (default: the game's own font).", "type": "string", "pattern": "^[A-Za-z0-9_-][A-Za-z0-9._-]*$", "maxLength": 64},
     "people": {"description": "(Format 6.) How the room's people are drawn, in place of what content/lighting.json says.", "type": "object", "additionalProperties": false, "properties": {
         "shadow": {"description": "How strong the soft shadows under their feet are, per cent (default: people_shadow of content/lighting.json, else 100). A costume with a soft shadow painted in it, or that hangs over the floor, is given none.", "type": "integer", "minimum": 0, "maximum": 200},

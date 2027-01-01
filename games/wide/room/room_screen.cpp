@@ -1888,17 +1888,18 @@ void screen::draw(ui::screen_context& ctx) {
     }
     draw_foot_hint(ctx);
     // What is pointed at: its name over it, and a frame about it where the keys chose it and
-    // the room has one. So is what the key that acts on the nearest thing would act on, with that
-    // key before its name.
+    // the room has one. So is what the key that acts on the nearest thing would act on. (Where the
+    // keys chose another, its letters are lit: the act key acts on that one.)
     const int near = near_shown();
     if (near >= 0 && near != pointed_)
-        draw_name(ctx, near, true, true);
+        draw_name(ctx, near, true, false);
     if (!assets_.script->blocking() && pointed_ >= 0 && pointed_ < d.count() &&
         d.pointable(pointed_))
-        draw_name(ctx, pointed_, by_keys_ || near == pointed_, near == pointed_);
+        draw_name(ctx, pointed_, by_keys_ || near == pointed_,
+                  by_keys_ && near >= 0 && near != pointed_);
 }
 
-void screen::draw_name(ui::screen_context& ctx, int index, bool framed, bool with_key) const {
+void screen::draw_name(ui::screen_context& ctx, int index, bool framed, bool lit) const {
     auto& r = ctx.renderer;
     const auto& d = *assets_.room;
     const auto b = d.bounds(index);
@@ -1908,11 +1909,9 @@ void screen::draw_name(ui::screen_context& ctx, int index, bool framed, bool wit
     if (framed && assets_.outline)
         ui::draw_frame(r, {}, {b->x - 1, b->y - 1, b->w + 2, b->h + 2}, colours.highlight);
     const auto& space = d.setup().space;
-    std::string text = *d.at(index).record.name;
+    const std::string& text = *d.at(index).record.name;
     if (silent_name(text))
         return; // pointable, but with no tip to show: no box
-    if (const auto key = with_key ? key_words(ctx, "room.act_near") : std::string(); !key.empty())
-        text = core::tr("room_screen.key_and_name", {key, text});
     const auto& font = words_font(ctx);
     const int w = r.text_width(font, text) + 12;
     // (As high as the letters of its font, where they are higher than the screen's lines.)
@@ -1926,7 +1925,7 @@ void screen::draw_name(ui::screen_context& ctx, int index, bool framed, bool wit
     r.fill_rect({}, {colours.background, render::color_op::replace}, {x, y, w, h});
     ui::draw_frame(r, {}, {x, y, w, h}, colours.frame);
     render::text_style style;
-    style.fg = colours.text;
+    style.fg = lit ? colours.highlight : colours.text;
     r.draw_text({}, font, style, x + 6, y + 2, text);
 }
 
