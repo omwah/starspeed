@@ -12,7 +12,7 @@
 #include "render/light_seen.h"
 #include "render/panes.h"
 #include "render/two_plane_renderer.h"
-#include "wide/formats/png_read.h"
+#include "wide/formats/picture_read.h"
 
 #include <algorithm>
 #include <array>
@@ -3332,19 +3332,42 @@ void add_panes(const mesh_model& model, const mesh_placement& place,
     }
 }
 
-mesh_model make_mesh_model(const formats::gltf_model& model, float scale) {
-    mesh_model out;
-    std::vector<int> texture_of(model.images.size(), -1);
+model_pictures pictures_of(const formats::gltf_model& model) {
+    model_pictures out;
+    out.of.resize(model.images.size());
     for (std::size_t i = 0; i < model.images.size(); ++i) {
-        auto picture = formats::decode_png(model.images[i]);
-        if (!picture)
+        // (A file may hold pictures of other things, as of how rough a surface is.)
+        if (std::ranges::find(model.meshes, static_cast<int>(i), &formats::gltf_mesh::texture) ==
+            model.meshes.end())
             continue;
-        auto rgba = content::to_rgba(*picture);
-        if (!rgba)
-            continue;
-        texture_of[i] = static_cast<int>(out.textures.size());
-        out.textures.push_back(std::move(*rgba));
+        const bool held = i >= model.image_faults.size() || model.image_faults[i].empty();
+        auto picture = held ? formats::decode_picture(model.images[i])
+                            : core::result<content::image>(
+                                  core::fail(core::errc::not_found, model.image_faults[i]));
+        auto rgba = picture ? content::to_rgba(*picture) : std::unexpected(picture.error());
+        if (rgba)
+            out.of[i] = std::move(*rgba);
+        else
+            out.refused.push_back(core::tr(
+                "mesh_painter.picture_cannot_use",
+                {i < model.image_names.size() ? model.image_names[i] : std::to_string(i + 1),
+                 rgba.error().message}));
     }
+    return out;
+}
+
+mesh_model make_mesh_model(const formats::gltf_model& model, float scale,
+                           std::vector<std::string>* refused) {
+    mesh_model out;
+    auto pictures = pictures_of(model);
+    if (refused)
+        *refused = std::move(pictures.refused);
+    std::vector<int> texture_of(model.images.size(), -1);
+    for (std::size_t i = 0; i < pictures.of.size(); ++i)
+        if (pictures.of[i]) {
+            texture_of[i] = static_cast<int>(out.textures.size());
+            out.textures.push_back(std::move(*pictures.of[i]));
+        }
     for (const auto& mesh : model.meshes) {
         mesh_model::part part;
         part.colour = mesh.colour;

@@ -56,6 +56,12 @@ add_library(starspeed_cgltf INTERFACE)
 add_library(starspeed::cgltf ALIAS starspeed_cgltf)
 target_include_directories(starspeed_cgltf SYSTEM INTERFACE cgltf)
 
+# The reader of JPEG pictures (header only, public domain or MIT; see stb_image/LICENSE): its code is compiled in
+# engine/wide/formats.
+add_library(starspeed_stb_image INTERFACE)
+add_library(starspeed::stb_image ALIAS starspeed_stb_image)
+target_include_directories(starspeed_stb_image SYSTEM INTERFACE stb_image)
+
 # The SoundFont synthesiser MIDI cues play on (header only; its code is compiled in engine/audio).
 add_library(starspeed_tinysoundfont INTERFACE)
 add_library(starspeed::tinysoundfont ALIAS starspeed_tinysoundfont)

@@ -2043,7 +2043,10 @@
   "gltf_read.left_cameras": "it holds {0} cameras, which the game does not use: a 3D scene's cameras are in its set file",
   "gltf_read.left_lights": "it holds {0} lights, which the game does not use: a model's lights are in content/model_looks.json",
   "gltf_read.left_matrix": "the clip '{0}' moves the part '{1}', whose place is given as a whole matrix, and a clip cannot move such a part: export it with a place, a turn and a size",
-  "gltf_read.left_picture": "the picture of the material '{0}' is {1}, which the game does not read: the material is drawn in its plain colour. Save the picture as a PNG",
+  "gltf_read.left_picture": "the picture of the material '{0}' is in a form the game does not read, so the material is drawn in its plain colour: save the picture as a PNG or a JPEG in the model",
+  "gltf_read.left_shift": "the picture of the material '{0}' is moved, turned or sized on the mesh (KHR_texture_transform), or laid by the mesh's second set of places, which the game does not do: lay it where it goes by the mesh's first UV map",
+  "gltf_read.picture_data_cannot_read": "the model holds no bytes of it that can be read",
+  "gltf_read.picture_in_another_file": "it is the file '{0}', which is not in the model, and the game reads only what is: export the model as one .glb with its pictures in it",
 
   "hit_boxes_json.must_list_three_whole_numbers": "must be a list of three whole numbers",
   "hit_boxes_json.must_whole_numbers_from_32767": "must be whole numbers from {0} to 32767",
@@ -2893,6 +2896,7 @@
   "mesh_content.ball_must_plain_name_png": "{0}: 'ball' must be the plain name of a .png file, the picture the ball is painted from, for example \"ball\": \"world.png\"",
   "mesh_content.mesh_has_point_too_far": "the mesh '{0}' has a point too far from the model's middle: times the list's 'scale' no coordinate may pass a million million (1000000000000). Make the model or its 'scale' smaller, for example \"scale\": 100",
 
+  "mesh_painter.picture_cannot_use": "the picture '{0}' cannot be used: {1}. What it paints is drawn in its plain colour",
   "mesh_painter.warning_models_drawn_without_what": "warning: {0}; models are drawn without what was refused\n",
   "mesh_painter.warning_model_drawn_without_what": "warning: {0}; a model is drawn without what was refused\n",
 
@@ -3123,6 +3127,7 @@
   "pack_game.warning_texture_cannot_used_models": "warning: the texture {0} cannot be used: {1}. The models that wear it are drawn without it.\n",
   "pack_game.not": "it is not in {0}",
   "pack_game.packs_textures_take_more_than": "the pack's textures take more than 64 MiB together",
+  "pack_game.warning_model": "warning: models/{0}: {1}.\n",
   "pack_game.warning_coarser_form_models_cannot": "warning: {0}: the coarser form models/{1} cannot be read: {2}. The forms before it are drawn in its place.\n",
   "pack_game.warning_balls_picture_models_cannot": "warning: {0}: the ball's picture models/{1} cannot be used: {2}. The mesh is drawn in its place.\n",
   "pack_game.there_no_pack_here": "there is no pack here",
@@ -3309,6 +3314,10 @@
 
   "png.png_image_empty_pixel_data": "png: image is empty or its pixel data does not match its size",
 
+  "picture_read.bad_jpeg": "a JPEG file that cannot be read: {0}",
+  "picture_read.jpeg_too_large": "a JPEG file of a size the game does not read: it reads pictures of up to 16384 pixels either way and 8192 by 8192 in all",
+  "picture_read.other_form": "a {0} file, which the game does not read: save it as a PNG or a JPEG",
+  "picture_read.no_picture": "no PNG or JPEG file, the two the game reads",
   "png_read.not_png_file": "not a PNG file: {0}",
   "png_read.png_file_size_game_does": "a PNG file of a size the game does not read",
   "png_read.bad_png_file": "bad PNG file: {0}",

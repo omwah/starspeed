@@ -179,6 +179,7 @@ public:
         if (manifest_) {
             check_mods();
             check_folders();
+            check_models();
             open_content();
             check_fonts();
             check_pictures();
@@ -1411,6 +1412,39 @@ private:
                                  {file, name, std::to_string(gp::glass_format)}));
                     return;
                 }
+    }
+
+    /// The models the lists of `models/` name, each once: a picture that one is painted with and the
+    /// game cannot use.
+    void check_models() {
+        std::set<std::string> told;
+        for (const auto& path : in_folder("models", ".json")) {
+            const auto bytes = files_.read(path);
+            const auto list = bytes ? games::supply::read_mesh_list_json(
+                                          std::string(bytes->begin(), bytes->end()), path)
+                                    : std::unexpected(bytes.error());
+            if (!list)
+                continue;
+            for (const auto& entry : list->entries) {
+                std::vector<std::string> files{entry.file};
+                for (const auto& level : entry.levels)
+                    files.push_back(level.file);
+                for (const auto& name : files) {
+                    const std::string file = "models/" + name;
+                    if (lfs_.contains(vfs::normalise_path(file)) || !told.insert(file).second)
+                        continue;
+                    const auto held = files_.read(file);
+                    const auto model = held ? games::supply::read_mesh_file(*held, entry.scale)
+                                            : std::unexpected(held.error());
+                    if (model)
+                        check_model(file, *model);
+                }
+            }
+        }
+    }
+    void check_model(const std::string& file, const formats::gltf_model& model) {
+        for (const auto& why : games::present::pictures_of(model).refused)
+            add_warning(file, "(model)", why);
     }
 
     /// The lists of meshes in `models/`: one the game cannot read, where nothing has told of it yet

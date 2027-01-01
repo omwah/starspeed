@@ -12,6 +12,7 @@
 #include <new>
 #include <stdexcept>
 #include <string>
+#include <string_view>
 
 namespace starspeed::formats {
 
@@ -392,11 +393,13 @@ std::vector<std::string> left_out(const cgltf_data& data) {
         const auto& material = data.materials[m];
         if (!material.has_pbr_metallic_roughness)
             continue;
-        const auto* texture = material.pbr_metallic_roughness.base_color_texture.texture;
-        const auto* image = texture ? texture->image : nullptr;
-        if (image && image->mime_type && std::strcmp(image->mime_type, "image/png") != 0)
-            out.push_back(
-                core::tr("gltf_read.left_picture", {named(material.name), named(image->mime_type)}));
+        const auto& picture = material.pbr_metallic_roughness.base_color_texture;
+        if (!picture.texture)
+            continue;
+        if (!picture.texture->image)
+            out.push_back(core::tr("gltf_read.left_picture", {named(material.name)}));
+        else if (picture.has_transform || picture.texcoord != 0)
+            out.push_back(core::tr("gltf_read.left_shift", {named(material.name)}));
     }
     return out;
 }
@@ -444,6 +447,32 @@ void turn_normals(std::vector<std::array<float, 3>>& normals, const float* m) {
             for (std::size_t r = 0; r < 3; ++r)
                 v[r] = static_cast<float>(to[r] / length);
     }
+}
+
+/// The bytes of a "data:" address that gives them as base64 (none: it is not one).
+core::byte_vector from_base64(std::string_view address) {
+    const auto comma = address.find(',');
+    if (comma == std::string_view::npos || !address.substr(0, comma).ends_with(";base64"))
+        return {};
+    core::byte_vector out;
+    std::uint32_t held = 0;
+    int bits = 0;
+    for (const char c : address.substr(comma + 1)) {
+        const int value = c >= 'A' && c <= 'Z'   ? c - 'A'
+                          : c >= 'a' && c <= 'z' ? c - 'a' + 26
+                          : c >= '0' && c <= '9' ? c - '0' + 52
+                          : c == '+'             ? 62
+                          : c == '/'             ? 63
+                                                 : -1;
+        if (c == '=')
+            break;
+        if (value < 0)
+            return {};
+        held = held << 6 | static_cast<std::uint32_t>(value);
+        if ((bits += 6) >= 8)
+            out.push_back(static_cast<std::uint8_t>(held >> (bits -= 8)));
+    }
+    return out;
 }
 
 core::result<gltf_model> read_model(std::span<const std::uint8_t> file) {
@@ -566,6 +595,7 @@ core::result<gltf_model> read_model(std::span<const std::uint8_t> file) {
     for (cgltf_size i = 0; i < data->images_count; ++i) {
         const cgltf_image& image = data->images[i];
         core::byte_vector bytes;
+        std::string fault;
         if (image.buffer_view && image.buffer_view->buffer->data) {
             const auto* start = static_cast<const std::uint8_t*>(image.buffer_view->buffer->data) +
                                 image.buffer_view->offset;
@@ -573,8 +603,21 @@ core::result<gltf_model> read_model(std::span<const std::uint8_t> file) {
             if (image_bytes > most_image_bytes)
                 return std::unexpected(bad(core::tr("gltf_read.more_picture_data_than_game")));
             bytes.assign(start, start + image.buffer_view->size);
+        } else if (image.uri && std::strncmp(image.uri, "data:", 5) == 0) {
+            bytes = from_base64(image.uri);
+            image_bytes += bytes.size();
+            if (image_bytes > most_image_bytes)
+                return std::unexpected(bad(core::tr("gltf_read.more_picture_data_than_game")));
+            if (bytes.empty())
+                fault = core::tr("gltf_read.picture_data_cannot_read");
+        } else if (image.uri) {
+            fault = core::tr("gltf_read.picture_in_another_file", {image.uri});
+        } else {
+            fault = core::tr("gltf_read.picture_data_cannot_read");
         }
         model.images.push_back(std::move(bytes));
+        model.image_faults.push_back(std::move(fault));
+        model.image_names.push_back(image.name && *image.name ? image.name : std::to_string(i + 1));
     }
     return model;
 }

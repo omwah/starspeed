@@ -37,7 +37,7 @@ install(DIRECTORY docs DESTINATION . COMPONENT starspeed)
 install(FILES README.md LICENSE DESTINATION . COMPONENT starspeed)
 
 # The licences of the vendored code the programs are made with, and of MT-32 sound's library.
-foreach(vendored cgltf cute_aseprite dr_libs imgui lodepng lua stb_vorbis tinysoundfont ymfm)
+foreach(vendored cgltf cute_aseprite dr_libs imgui lodepng lua stb_image stb_vorbis tinysoundfont ymfm)
   file(GLOB licence third_party/${vendored}/LICENSE*)
   install(FILES ${licence} DESTINATION licences/${vendored} COMPONENT starspeed)
 endforeach()

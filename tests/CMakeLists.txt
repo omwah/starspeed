@@ -72,6 +72,7 @@ target_link_libraries(starspeed_unit_tests PRIVATE starspeed::core starspeed::ex
 starspeed_copy_runtime_dlls(starspeed_unit_tests)
 # The system view's layout record.
 target_sources(starspeed_unit_tests PRIVATE unit/system_view_test.cpp)
+target_sources(starspeed_unit_tests PRIVATE unit/model_pictures_test.cpp) # the pictures in a model: a JPEG read, a damaged one refused, one that cannot be used named
 target_sources(starspeed_unit_tests PRIVATE unit/model_motion_test.cpp) # what moves in a model: parts, skins and clips read, damaged ones told of, where a clip has each part, a posed model drawn as one made so, in software and on a GPU
 target_sources(starspeed_wide_tests PRIVATE unit/wide_port_test.cpp) # a docking port's clamp: the drawing in, the hold on a turning body, the release
 target_sources(starspeed_wide_tests PRIVATE unit/cinematic_layout_test.cpp) # the cinematic views' layout record: reading, refusals, warnings, schema and docs
@@ -348,7 +349,7 @@ if(UNIX)
 endif()
 
 # The pack tool (its checks, its ledger and its scaffold; the scaffold started in the launcher).
-add_executable(starspeed_pack_tool_tests unit/pack_tool_test.cpp unit/pack_format_test.cpp unit/pack_check_text_test.cpp unit/example_pack_test.cpp unit/chart_mode_check_test.cpp unit/cinematic_check_test.cpp unit/pack_picture_test.cpp unit/pack_picture_check_test.cpp unit/pack_cuts_check_test.cpp unit/pack_sprite_check_test.cpp unit/pack_room_check_test.cpp unit/mt32_pack_check_test.cpp unit/json_kinds_test.cpp unit/pack_folders_test.cpp unit/scene3d_check_test.cpp unit/controls_page_test.cpp unit/control_schemes_test.cpp unit/pack_form_check_test.cpp unit/ports_check_test.cpp unit/lighting_check_test.cpp unit/textures_check_test.cpp ../games/long_ebb/tests/long_ebb_pack_test.cpp ../games/long_ebb/tests/long_ebb_encounter_check_test.cpp)
+add_executable(starspeed_pack_tool_tests unit/pack_tool_test.cpp unit/pack_format_test.cpp unit/pack_check_text_test.cpp unit/example_pack_test.cpp unit/chart_mode_check_test.cpp unit/cinematic_check_test.cpp unit/pack_picture_test.cpp unit/pack_picture_check_test.cpp unit/pack_cuts_check_test.cpp unit/pack_sprite_check_test.cpp unit/pack_room_check_test.cpp unit/mt32_pack_check_test.cpp unit/json_kinds_test.cpp unit/pack_folders_test.cpp unit/scene3d_check_test.cpp unit/controls_page_test.cpp unit/control_schemes_test.cpp unit/pack_form_check_test.cpp unit/ports_check_test.cpp unit/lighting_check_test.cpp unit/models_check_test.cpp unit/textures_check_test.cpp ../games/long_ebb/tests/long_ebb_pack_test.cpp ../games/long_ebb/tests/long_ebb_encounter_check_test.cpp)
 target_include_directories(starspeed_pack_tool_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
 target_compile_definitions(starspeed_pack_tool_tests PRIVATE STARSPEED_SOURCE_DIR="${PROJECT_SOURCE_DIR}"
                            STARSPEED_LAUNCHER="$<TARGET_FILE:starspeed>")

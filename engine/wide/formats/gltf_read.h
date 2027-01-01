@@ -47,15 +47,19 @@ struct gltf_mesh {
 /// A model read from a glTF file.
 struct gltf_model {
     std::vector<gltf_mesh> meshes;
-    /// The pictures meshes are painted with: the bytes of each (a PNG or JPEG file) as the model
-    /// holds them.
+    /// The pictures meshes are painted with: the bytes of each (a PNG or JPEG file, see
+    /// `decode_picture`) as the model holds them, and what each is called (its name in the file, or
+    /// its number from 1).
     std::vector<core::byte_vector> images;
+    std::vector<std::string> image_names;
+    /// Why a picture has no bytes, a sentence each (empty: it has).
+    std::vector<std::string> image_faults;
     /// The model's parts, skins and clips (null: what the file says of them is damaged, and
     /// `motion_fault` tells how, in a sentence; the model is then whole, and still).
     std::shared_ptr<const model_motion> motion;
     std::string motion_fault;
     /// What the file holds that the game makes nothing of, a sentence each: shapes a mesh can take
-    /// (morph targets), cameras, lights, pictures of a kind that is not read.
+    /// (morph targets), cameras, lights, a picture's own shift on a mesh.
     std::vector<std::string> ignored;
 };
 

@@ -60,6 +60,7 @@ Kept in `third_party/`, each with its licence:
 | dr_flac, dr_mp3, dr_wav | David Reid | public domain or MIT-0 |
 | lodepng | Lode Vandevenne | zlib |
 | Lua | Lua.org, PUC-Rio | MIT |
+| stb_image | Sean Barrett | public domain or MIT |
 | stb_vorbis | Sean Barrett | public domain or MIT |
 | TinySoundFont | Bernhard Schelling (after SFZero by Steve Folta) | MIT |
 | ymfm | Aaron Giles | BSD 3-Clause |

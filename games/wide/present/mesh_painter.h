@@ -222,12 +222,24 @@ float reach_of(const mesh_model& model);
 /// Gives `model` the box about its points (`mesh_model::box`); none where it has no point.
 void bound_mesh(mesh_model& model);
 
+/// The pictures a glTF model's meshes are painted with.
+struct model_pictures {
+    /// Each of the model's pictures as RGBA pixels; none of one that paints nothing, or that cannot
+    /// be used.
+    std::vector<std::optional<content::image>> of;
+    /// Why each of those that cannot be used is not, in a sentence that names it.
+    std::vector<std::string> refused;
+};
+model_pictures pictures_of(const formats::gltf_model& model);
+
 /// A glTF model's meshes as a `mesh_model`, each point times `scale`, its pictures decoded (one
-/// that cannot be read is left out: its parts are drawn in their colour). The model's axes are
+/// that cannot be read is left out: its parts are drawn in their colour, and `refused`, if given,
+/// gets what `pictures_of` says of it). The model's axes are
 /// glTF's (+y up, +z the nose, +x its left): they are turned half a turn about the up axis into
 /// the game's object space, where a thing's nose is along -z (a thing with a heading of 0 flies
 /// away from the camera), so that a mesh shows its bow to a camera it is flying towards.
-mesh_model make_mesh_model(const formats::gltf_model& model, float scale = 1.0f);
+mesh_model make_mesh_model(const formats::gltf_model& model, float scale = 1.0f,
+                           std::vector<std::string>* refused = nullptr);
 
 /// Finds the mesh model a `model_ref` names, or null (then nothing is drawn for it). The GPU
 /// painter keeps its own copy of a model on the device, found by the model's address and checked

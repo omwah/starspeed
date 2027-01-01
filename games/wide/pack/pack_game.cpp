@@ -387,7 +387,7 @@ private:
             return std::nullopt;
         const auto whole = name + ":" + entry.name;
         const auto* const parts = supply::look_of(looks().parts, whole);
-        auto made = finished(*model, entry, list.lamp_glow, parts);
+        auto made = finished(*model, entry, entry.file, list.lamp_glow, parts);
         if (!entry.ball.empty())
             make_ball(made, entry, path);
         for (const auto& level : entry.levels) {
@@ -402,7 +402,7 @@ private:
                 break;
             }
             made.levels.push_back(
-                {finished(*read, entry, list.lamp_glow, parts), static_cast<float>(level.under)});
+                {finished(*read, entry, level.file, list.lamp_glow, parts), static_cast<float>(level.under)});
         }
         if (parts) {
             shine(made, *parts);
@@ -462,13 +462,16 @@ private:
         return *looks_;
     }
 
-    /// The mesh decoded as `model` made ready as the list's entry and its lamps' glows say, its
+    /// The mesh decoded as `model` from `file` of models/ made ready as the list's entry and its lamps' glows say, its
     /// parts that `parts` (null: none) has as glass made that.
     static present::mesh_model finished(const formats::gltf_model& model,
-                                        const supply::mesh_entry& entry,
+                                        const supply::mesh_entry& entry, const std::string& file,
                                         const supply::mesh_lamp_glow& glow,
                                         const std::map<std::string, supply::part_look>* parts) {
-        auto made = present::make_mesh_model(model, entry.scale);
+        std::vector<std::string> refused;
+        auto made = present::make_mesh_model(model, entry.scale, &refused);
+        for (const auto& why : refused)
+            std::fputs(core::tr("pack_game.warning_model", {file, why}).c_str(), stderr);
         if (parts)
             for (const auto& [part, look] : *parts)
                 if (look.glass > 0)
