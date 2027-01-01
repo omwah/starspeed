@@ -1155,6 +1155,7 @@ The Long Ebb's 3D scenes are made so, by [a script of its own](../../../games/lo
 | `room.set_thing`, `room.remove_thing` | changes, adds or takes away an object, an actor (it has a `costume`) or, with `entry=true`, an entry |
 | `room.set` | the room's own keys: `outline`, `backdrop`, `walkable`, `walk_behinds`, `scale`, and the `camera` and the `light` of its [3D models](rooms.md#3d-models-in-a-room) |
 | `room.click` | the steps a click on a thing takes (without `steps`, shows them; an empty list takes them away) |
+| `room.offers` | what the game's scripts offer the steps of a room: the talks its own script lets it show, and the actions |
 | `room.triggers` | what happens by itself: as the room is entered, or again and again |
 | `room.take_over`, `room.merge`, `room.seen_new` | makes a generated room yours; merges what the generator changed; says you have looked |
 | `room.copy`, `room.new` | a room of the studio's own, from another room or on a picture of `pictures/` |
@@ -1166,13 +1167,45 @@ starspeed-studio my-pack room.click room=bridge id=brass_lamp steps='[{"do": "sa
 starspeed-studio my-pack room.try room=bridge id=brass_lamp out=lamp.png
 ```
 
-A **step** is one of `say` (`text`, `by`), `face` (`who`, `facing`), `walk` (`who`, `to`), `state` (`of`, `state`),
-`play` (`of`, `tag`, `wait`), `show` and `hide` (`of`), `sound` (`cue`), `wait` (`ticks`), `set` (a room variable:
-`var`, `to`), `go` (`room`, `entry`), `leave` and `talk` (`with`, `species`). Any step takes `"if": {"var": name,
-"is": n}` (or `"not"`, `"at_least"`, `"below"`); a name with a `.` in it is a game variable, any other one of the
-room's own. A **trigger** is `{"when": "enter", "entry": name, "first": true, "steps": [...]}` or `{"when": "every",
+A click takes a list of **steps**, one after the other. Each says what it does in `do`:
+
+- `say`: `text`, said `by` a thing of the room, or standing `at` a place (`[400, 300]`) where nobody is there to speak.
+  Without either, the pilot says it, or the thing clicked in a room with no pilot. `box` is the box it is in: the name
+  of a `words` box of [`layouts/boxes.json`](layouts-boxes.md), or the keys of one, as `{"w": 300}`.
+- `choice`: a question (`text`, with `by` or `at` as `say` has them) and its `answers`, a list of words. The number of
+  the answer given, from 1, is kept in the room's variable `var`. `default` is the answer chosen first (1).
+- `caption`: a line of `text` on the picture `at` a place, which is its `left` end, its `centre` or its `right` end
+  (`align`). It stays `ticks` ticks: 0 until the room is left, and without `ticks` as long as the same words are said.
+- `face` (`who`, `facing`), `walk` (`who`, `to`), `state` (`of`, `state`), `play` (`of`, `tag`, `wait`), `show` and `hide`
+  (`of`), `sound` (`cue`) and `wait` (`ticks`).
+- `set`: sets the room's variable `var` `to` a whole number. This and `choice` need a game being played, so they are not
+  for a room opened from the title menu.
+- `go` (`room`, `entry`): leaves for another room. `visit` (`room`, `entry`) opens one [over this
+  room](rooms.md#a-room-over-a-room), and the next step is taken as the player comes back. `leave`: leaves the room.
+- `talk` (`with`, and `species` or `talk`): the conversation of a species' number, or of a name.
+- `action`: runs an action that the pack's own script offers with
+  [`starspeed.action`](dialogue-graph.md#answers-a-script-gives), by its whole name in `action`. What follows a `:` is
+  given to it, as in `"mod.my-pack.ring:twice"`. The script needs no change to be used by conversations and rooms alike.
+
+Any step takes `"if": {"var": name, "is": n}` (or `"not"`, `"at_least"`, `"below"`), and is passed over where that
+does not hold. A name without a `.` is a variable of the room's own, as `set` and `choice` keep them. A name with a
+`.` is a variable of the game's that holds a number, which scripts, conversations and other rooms set:
+`mod.my-pack.day`, or `room.cellar.answer` for the variable `answer` of the room `cellar`. A step cannot set one of
+those, but an action can. A variable that nobody has set is 0.
+So a question and what follows it are:
+
+```
+starspeed-studio my-pack room.click room=attic id=chest steps='[
+  {"do": "choice", "text": "Open it?", "answers": ["Yes", "No"], "var": "answer"},
+  {"do": "visit", "room": "chest_inside", "if": {"var": "answer", "is": 1}},
+  {"do": "say", "text": "Another day.", "if": {"var": "answer", "is": 2}},
+  {"do": "action", "action": "mod.my-pack.ring", "if": {"var": "mod.my-pack.day", "at_least": 3}}]'
+```
+
+A **trigger** is `{"when": "enter", "entry": name, "first": true, "steps": [...]}` or `{"when": "every",
 "ticks": 700, "steps": [...]}`. With `first`, the entry's name has at most 19 letters. A thing that a click or a trigger
-names cannot be removed until that step is taken out. Nothing happens yet when somebody walks to a place.
+names cannot be removed until that step is taken out. What happens again and again (`every`) blocks nothing, so it cannot
+ask a question, walk, talk, leave or open a room. Nothing happens yet when somebody walks to a place.
 
 An object's `sprite` and an actor's `costume` may be a 3D model of the pack (`"ships:marine"`). The studio then sets the set
 file's format. In the window, **Drawn as** lists the sprites and the models together, and a model also has its height and
@@ -1183,7 +1216,9 @@ the game does.
 The studio keeps a room's steps and triggers in `scripts/studio/room_<name>.lua`: plain Lua, with the same held as
 data in its second line. Where a script a person wrote registers the room, the studio's script adds to it with
 [`room_add`](rooms.md#registering-a-room): it can answer clicks on things that script does not answer (where both
-do, the person's script wins), and it cannot declare talks. A room may also be registered by a function that is given
+do, the person's script wins). Such a room shows the talks that the person's script registers it with
+([`talks`](rooms.md#talks-in-a-room)), so a `talk` step there is for one of those, with any thing of the room; for
+another, the studio says what to add to the script. `room.offers` lists them. A room may also be registered by a function that is given
 its name, for example `local function shop(name) ss.room(name, ...) end`. To find such a room the studio loads the
 game's own scripts as the game does. Where they do not load, it cannot tell, so it writes no script for the room and
 says what is wrong with them.
@@ -1296,7 +1331,8 @@ In a pack that asks for [lighting](#lighting), the scene's workspace has it too:
 **Room** (at the top) shows a room as the game draws it, with its floor (and holes), its things and what hides the
 pilot laid over it. Choose a thing to see its values and the steps a click takes; drag it, the place the pilot stands
 to use it, an entry, or a corner of the floor or of what hides. Add a thing draws a new one with a box; Show what a
-click does draws the room after the click. The room's emitters of particles are listed below its things and are the diamonds
+click does draws the room after the click. **Only when** makes a step depend on a variable; after a question it asks
+for the question's answer, shown by its words. The room's emitters of particles are listed below its things and are the diamonds
 over the picture: drag one, or the end of its line to turn it. The wheel comes nearer, a right-drag slides, and Home shows
 the whole room. The arrow keys move what is chosen by 1, with Shift by 10, F looks at it, and Delete takes it out. **Add an emitter**, then a click on the picture, puts one
 there. The particles move over the picture; untick **Moving particles** to see the game's own picture, with them standing

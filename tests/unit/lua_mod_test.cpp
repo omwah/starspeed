@@ -4763,6 +4763,47 @@ TEST_F(lua_mods, a_room_says_words_waits_for_them_and_is_given_the_answer_of_its
     EXPECT_TRUE(log_.back().starts_with("m: talked\t")) << log_.back();
 }
 
+TEST_F(lua_rules, a_room_runs_an_action_its_script_offers_conversations) {
+    ASSERT_TRUE(load_experimental(R"(
+        local ss = starspeed
+        local held
+        ss.action("mod.m.ring", function(call)
+            held.caption({ text = call.name .. "/" .. call.arg .. "/" .. call.species })
+            return { handled = call.arg ~= "no", follow_up = "" }
+        end)
+        ss.action("mod.m.wait", function() held.wait(5) end)
+        ss.action("mod.m.fail", function() error("no bell") end)
+        ss.action("mod.m.trade", function() return { handled = true, follow_up = "trade" } end)
+        ss.action("mod.m.open", function() return { open = "engine_room" } end)
+        ss.action("mod.m.none", function() end)
+        ss.room("parlour", { set = false }, function(r)
+            held = r
+            print("rang", r.action("mod.m.ring:twice"), r.action("mod.m.ring:no"))
+            for _, name in ipairs({ "wait", "fail", "trade", "open", "none", "gone" }) do
+                print(pcall(r.action, "mod.m." .. name))
+            end
+            r.wait(2)  -- (the room's function may still wait)
+            print("waited", r.tick())
+        end))"));
+    EXPECT_EQ(loader_->rooms()->actions("m").size(), 6u);
+    EXPECT_TRUE(loader_->rooms()->actions("another").empty());
+    room_run run(*loader_, "parlour");
+    ASSERT_TRUE(run.ticks(4));
+    ASSERT_EQ(run.room->captions().size(), 2u);
+    EXPECT_EQ(run.room->captions()[0].text, "mod.m.ring/twice/0");
+    ASSERT_EQ(log_.size(), 8u);
+    EXPECT_EQ(log_[0], "m: rang\ttrue\tfalse");
+    int at = 1;
+    for (const char* words :
+         {"cannot wait", "no bell", "asks for a page", "asks for a page",
+          "must answer with a table", "the script has no action 'mod.m.gone'"}) {
+        EXPECT_NE(log_[static_cast<std::size_t>(at)].find(words), std::string::npos)
+            << log_[static_cast<std::size_t>(at)];
+        ++at;
+    }
+    EXPECT_EQ(log_[7], "m: waited\t2");
+}
+
 TEST_F(lua_mods, a_rooms_talks_are_refused_unless_each_names_its_species_and_its_keys_are_good) {
     for (const char* talks :
          {R"({ pell = { by = "The lamp", species = 2 } })", R"({ pell = { by = "lamp" } })",

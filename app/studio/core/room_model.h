@@ -8,6 +8,7 @@
 // two together: a script changed by hand is only read.
 
 #include "core/error.h"
+#include "studio/core/held_game.h"
 #include "studio/core/ownership.h"
 #include "studio/core/project.h"
 
@@ -53,9 +54,21 @@ core::result<room_scripts_of> scripts_of_room(const project& pack, const std::st
 
 /// The studio's script of a room from its data: `added` says that a person's script registers
 /// the room, and that this one only adds to it. `actors` are the ids that are actors (the script
-/// takes them with `r.actor`), `player` whether the room has a player's actor.
+/// takes them with `r.actor`), `player` whether the room has a player's actor, and `talks` those
+/// the person's script lets the room show (each talk of the steps is one of them; of no use where
+/// the studio's script registers the room, and with it the talks).
 std::string room_script(const std::string& name, const nlohmann::ordered_json& data, bool added,
-                        const std::vector<std::string>& actors, bool player);
+                        const std::vector<std::string>& actors, bool player,
+                        const std::vector<offered_talk>& talks = {});
+
+/// Whom a talk step is with: the thing it names, or the one clicked, `clicked`, where it says
+/// "thing".
+std::string talk_with(const nlohmann::ordered_json& step, const std::string& clicked);
+
+/// The one of `talks` that the talk step `step` with `with` shows: of the same conversation, and
+/// said by `with` where there is one (null: none).
+const offered_talk* talk_offered(const std::vector<offered_talk>& talks,
+                                 const nlohmann::ordered_json& step, const std::string& with);
 
 /// Whether (`x`, `y`) is on the floor of the set file `set` (its `walkable` areas less their
 /// holes); true where the room has no floor.

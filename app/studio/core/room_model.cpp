@@ -1,6 +1,8 @@
 #include "studio/core/room_model.h"
 
+#include "games/common/screens/sprite_draw.h"
 #include "games/wide/room/room_base.h"
+#include "games/wide/room/room_director.h"
 #include "studio/core/held_game.h"
 #include "studio/core/json_edit.h"
 #include "studio/core/strings.h"
@@ -8,6 +10,7 @@
 #include <algorithm>
 #include <cctype>
 #include <cstdio>
+#include <set>
 #include <vector>
 
 namespace starspeed::studio {
@@ -73,15 +76,16 @@ struct writer {
         std::string with;
         json whose;
         std::string name;
+        bool says_by = false; ///< the call says who it is with, as its registration does not
     };
     std::vector<named_talk> talks;
 
     static json whose_talk(const json& one) {
         return one.contains("talk") ? one["talk"] : json(one.value("species", 0));
     }
-    const named_talk* talk_of(const json& one) const {
+    const named_talk* talk_of(const json& one, const std::string& thing) const {
         const auto found = std::ranges::find_if(talks, [&](const named_talk& t) {
-            return t.with == one.value("with", std::string()) && t.whose == whose_talk(one);
+            return t.with == talk_with(one, thing) && t.whose == whose_talk(one);
         });
         return found == talks.end() ? nullptr : &*found;
     }
@@ -117,6 +121,23 @@ struct writer {
         return std::string(actor ? "r.actor(" : "r.object(") + quoted(id) + ")";
     }
 
+    /// Where the words of a step are said from: the place it gives, or who says them.
+    std::string from_whom(const json& one, const std::string& thing) const {
+        if (one.contains("at"))
+            return "at = " + lua_value(one["at"]);
+        const auto by = one.value("by", std::string(player ? "pilot" : "thing"));
+        return "by = " + handle(by.empty() ? std::string(player ? "pilot" : "thing") : by, thing);
+    }
+
+    /// A call that goes to a room, by an entry where the step names one.
+    static std::string room_asked(const json& one) {
+        return "(" + quoted(one.value("room", std::string())) +
+               (one.contains("entry")
+                    ? ", { entry = " + quoted(one.value("entry", std::string())) + " }"
+                    : std::string()) +
+               ")";
+    }
+
     std::string condition(const json& when) const {
         const auto name = when.value("var", std::string());
         const std::string held = name.find('.') == std::string::npos ? "r.var(" + quoted(name) + ")"
@@ -146,11 +167,29 @@ struct writer {
             return handle(id.empty() ? std::string("pilot") : id, thing);
         };
         if (what == "say") {
-            auto by = text("by");
-            if (by.empty())
-                by = player ? "pilot" : "thing";
-            line(depth, std::string(blocks ? "r.say" : "r.say_background") + "({ by = " +
-                            handle(by, thing) + ", text = " + quoted(text("text")) + " })");
+            line(depth,
+                 std::string(blocks ? "r.say" : "r.say_background") + "({ " +
+                     from_whom(one, thing) + ", text = " + quoted(text("text")) +
+                     (one.contains("box") ? ", box = " + lua_value(one["box"]) : std::string()) +
+                     " })");
+        } else if (what == "choice") {
+            line(depth, "r.set_var(" + quoted(text("var")) + ", r.choice({ " +
+                            from_whom(one, thing) + ", words = " + quoted(text("text")) +
+                            ", answers = " + lua_value(one["answers"]) +
+                            ", default = " + std::to_string(one.value("default", 1)) + " }))");
+        } else if (what == "caption") {
+            const auto words = text("text");
+            line(
+                depth,
+                "r.caption({ text = " + quoted(words) + ", x = " + one["at"][0].dump() +
+                    ", y = " + one["at"][1].dump() +
+                    (one.contains("align") ? ", align = " + quoted(text("align")) : std::string()) +
+                    ", ticks = " +
+                    std::to_string(one.value("ticks", games::room::speaking_ticks(
+                                                          games::screens::spoken_letters(words)))) +
+                    " })");
+        } else if (what == "action") {
+            line(depth, "r.action(" + quoted(text("action")) + ")");
         } else if (what == "face") {
             line(depth, who() + ":face(" + quoted(text("facing")) + ")");
         } else if (what == "walk") {
@@ -171,15 +210,16 @@ struct writer {
         } else if (what == "set") {
             line(depth, "r.set_var(" + quoted(text("var")) + ", " + one["to"].dump() + ")");
         } else if (what == "go") {
-            line(depth, "r.go_to(" + quoted(text("room")) +
-                            (one.contains("entry") ? ", { entry = " + quoted(text("entry")) + " }"
-                                                   : std::string()) +
-                            ")");
+            line(depth, "r.go_to" + room_asked(one));
+        } else if (what == "visit") {
+            line(depth, "r.visit" + room_asked(one));
         } else if (what == "leave") {
             line(depth, "r.leave()");
         } else if (what == "talk") {
-            const auto* const talk = talk_of(one);
-            line(depth, "r.talk(" + quoted(talk ? talk->name : text("with")) + ")");
+            const auto* const talk = talk_of(one, thing);
+            line(depth, "r.talk(" + quoted(talk ? talk->name : text("with")) +
+                            (talk && talk->says_by ? ", { by = " + quoted(talk->with) + " }" : "") +
+                            ")");
         }
     }
 };
@@ -332,8 +372,27 @@ core::result<room_scripts_of> scripts_of_room(const project& pack, const std::st
     return out;
 }
 
+std::string talk_with(const json& step, const std::string& clicked) {
+    const auto with = step.value("with", std::string());
+    return with == "thing" && !clicked.empty() ? clicked : with;
+}
+
+const offered_talk* talk_offered(const std::vector<offered_talk>& talks, const json& step,
+                                 const std::string& with) {
+    const offered_talk* found = nullptr;
+    for (const auto& one : talks) {
+        const bool same = step.contains("talk")
+                              ? one.talk == step.value("talk", std::string())
+                              : one.talk.empty() && one.species == step.value("species", 0);
+        if (same && (!found || (one.by == with && found->by != with)))
+            found = &one;
+    }
+    return found;
+}
+
 std::string room_script(const std::string& name, const json& data, bool added,
-                        const std::vector<std::string>& actors, bool player) {
+                        const std::vector<std::string>& actors, bool player,
+                        const std::vector<offered_talk>& offered) {
     writer w{actors, player, {}, {}};
     w.out = std::string(data_line) + one_line(data) + "\n";
     w.line(0, "local ss = starspeed");
@@ -344,20 +403,28 @@ std::string room_script(const std::string& name, const json& data, bool added,
 
     // the steps' needs: the game's variables, and the talks
     bool variables = false;
-    const auto look = [&](const json& steps) {
+    const auto look = [&](const json& steps, const std::string& thing) {
         for (const auto& one : steps) {
             if (one.contains("if") &&
                 one["if"].value("var", std::string()).find('.') != std::string::npos)
                 variables = true;
-            if (one.value("do", std::string()) == "talk" && !w.talk_of(one))
-                w.talks.push_back({one.value("with", std::string()), writer::whose_talk(one), {}});
+            if (one.value("do", std::string()) == "talk" && !w.talk_of(one, thing))
+                w.talks.push_back({talk_with(one, thing), writer::whose_talk(one), {}});
         }
     };
     for (const auto& [id, steps] : clicks.items())
-        look(steps);
+        look(steps, id);
     for (const auto& one : triggers)
-        look(one.value("steps", json::array()));
+        look(one.value("steps", json::array()), "");
     w.name_talks();
+    if (added)
+        for (auto& one : w.talks) {
+            const json step{{one.whose.is_string() ? "talk" : "species", one.whose}};
+            if (const auto* const theirs = talk_offered(offered, step, one.with)) {
+                one.name = theirs->name;
+                one.says_by = theirs->by != one.with;
+            }
+        }
     if (variables) {
         w.line(0, "local function var(name)");
         w.line(1, "return ss.game.playing() and ss.vars.get(name) or 0");
@@ -375,7 +442,7 @@ std::string room_script(const std::string& name, const json& data, bool added,
                 option(std::string(key) + " = " + lua_value(data[key]));
         if (!w.talks.empty()) {
             std::string held;
-            for (const auto& [with, whose, name] : w.talks)
+            for (const auto& [with, whose, name, says_by] : w.talks)
                 held += (held.empty() ? "" : ", ") + std::string("[") + quoted(name) +
                         "] = { by = " + quoted(with) +
                         (whose.is_string() ? ", talk = " + quoted(whose.get<std::string>())

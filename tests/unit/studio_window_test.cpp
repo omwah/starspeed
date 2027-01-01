@@ -3137,6 +3137,34 @@ TEST(StudioLayout, TheCommandsTellAndDrawWhatTheViewsShow) {
     EXPECT_EQ(laid(on), was);
 }
 
+TEST(StudioRoomWindow, EveryKindOfStepIsShownAndLeftAsItIs) {
+    auto on = on_pack(fresh("studio_room_steps"), "packs/examples/small-rooms", STARSPEED_LAUNCHER);
+    std::ofstream(on.pack.dir() / "scripts/rooms.lua", std::ios::binary | std::ios::app)
+        << "\nstarspeed.action(\"mod.small-rooms.ring\", function()\n"
+           "  return { handled = true, follow_up = \"\" }\nend)\n";
+    std::ofstream(on.pack.dir() / "layouts/boxes.json", std::ios::binary)
+        << R"({"corner": {"kind": "words", "x": 20, "y": 20, "w": 300}})";
+    answer(on, "room.set_thing", json::parse(R"({"room": "chandlery", "id": "crate",
+        "values": {"name": "A crate", "area": {"box": [120, 260, 40, 30]}}})"));
+    const json steps = json::parse(R"([
+        {"do": "choice", "text": "Open the crate?", "answers": ["Yes", "No"], "var": "answer"},
+        {"do": "visit", "room": "workshop", "if": {"var": "answer", "is": 1}},
+        {"do": "say", "text": "Rain on the roof.", "at": [300, 90], "box": {"w": 260}},
+        {"do": "say", "text": "Hm.", "box": "corner", "if": {"var": "mod.small-rooms.key", "is": 1}},
+        {"do": "caption", "text": "Later", "at": [320, 20], "align": "centre", "ticks": 280},
+        {"do": "action", "action": "mod.small-rooms.ring:twice"},
+        {"do": "talk", "with": "crate", "species": 3}])");
+    answer(on, "room.click", {{"room", "chandlery"}, {"id", "crate"}, {"steps", steps}});
+    panels_alone window(on, 1600, 1400);
+    window.panels->open_room("chandlery", "crate");
+    settle(window);
+    for (float down : {0.0f, 1e6f}) {
+        ImGui::SetScrollY(ImGui::FindWindowByName(studio::panel("room_inspector").c_str()), down);
+        settle(window);
+    }
+    EXPECT_EQ(answer(on, "room.click", {{"room", "chandlery"}, {"id", "crate"}})["steps"], steps);
+}
+
 TEST(StudioRoomWindow, ThePictureComesNearerAndTheKeysMoveWhatIsChosen) {
     auto on = on_pack(fresh("studio_room_keys"), "packs/examples/small-flight", STARSPEED_LAUNCHER);
     panels_alone window(on, 1600, 900);

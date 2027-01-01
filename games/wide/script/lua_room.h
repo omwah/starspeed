@@ -13,6 +13,7 @@
 /// - `r.on_key(action, fn)` has `fn(r)` run, as an `on_click` does, as the player presses the key
 /// of
 ///   an action the mod registered for rooms (`ss.register_action(name, codes, "room")`);
+/// - `r.action(name)` runs an action the mod registered for its conversations (`ss.action`);
 /// - `ss.room_open(name, args)` asks for the room to be entered (a request,
 ///   hooks/script_requests.h: at the next safe point, never over a fight), with `args` (a table of
 ///   plain values, copied).

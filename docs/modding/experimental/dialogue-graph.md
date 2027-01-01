@@ -228,6 +228,7 @@ shown in, where its own script registered that room: `r.caption`, `r.say_backgro
 like, with the `r` the room was given. It cannot wait: `r.say`, `r.wait`, `r.choice` and `r.talk` raise an error there,
 which switches the script off. Start a thread with `r.thread` for what takes time. `r.leave` and `r.go_to` leave the
 room at the end of the tick, and a talk shown in it ends with it; a talk on its own page over the room ends first.
+A room's script runs such an action itself with [`r.action`](rooms.md#the-game).
 
 ```lua
 local stall

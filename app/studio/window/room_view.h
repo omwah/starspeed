@@ -93,6 +93,12 @@ private:
     void put_emitter(ImVec2 at, const std::string& effect);
     /// Edits `steps` in place; true where they are to be written.
     bool steps_editor(json& steps, const std::string& clicked);
+    /// Edits what the steps of words have beside them: who says them or where they stand, and the
+    /// box they are in. True where they are to be written.
+    bool words_fields(json& step, const std::vector<std::string>& speakers);
+    bool answers_fields(json& step);
+    /// What the game's scripts offer the steps (`room.offers`), asked for where a step needs it.
+    const json& offers();
     void refresh_picture();
     bool load_picture(const std::string& path);
     /// Runs a command that changes the room, and reads the room again.
@@ -130,10 +136,11 @@ private:
     float scale_ = 1;
     ImVec2 nudged_{};   ///< how far the arrow keys moved the thing chosen
     float nudging_ = 0; ///< seconds until that is put there (0: the keys move nothing)
-    json dragged_; ///< the record or the shape as it is dragged
+    json dragged_;      ///< the record or the shape as it is dragged
 
     json steps_;    ///< the steps being edited of the thing chosen
     json triggers_; ///< and the room's triggers
+    json offers_;   ///< (null: not asked for since the room was read)
     std::string copy_name_;
 
     // its particles

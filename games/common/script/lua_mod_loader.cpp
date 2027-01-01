@@ -1189,6 +1189,8 @@ void lua_mod_loader::give_functions(lua_mod& mod, const std::shared_ptr<lua_page
             return starspeed::script::lua_fail(
                 l, "lua_mod_loader.mod_handles_most_actions_conversations", {most_actions});
         lay_action(*registering_, mod, there_, std::string(given), 2);
+        for (const auto& part : parts_)
+            part->talk_action(mod, std::string(given), 2);
         ++actions;
         return 0;
     });

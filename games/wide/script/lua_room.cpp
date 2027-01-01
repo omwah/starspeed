@@ -2,7 +2,9 @@
 #include "games/wide/script/lua_room.h"
 
 #include "core/words.h"
+#include "games/common/hooks/hook_points.h"
 #include "games/common/script/lua_store.h"
+#include "games/common/script/lua_values.h"
 #include "games/common/sequence/front_json.h"
 #include "games/wide/room/room_script.h"
 #include "games/wide/room/room_state.h"
@@ -98,6 +100,9 @@ struct lua_rooms {
     std::map<lua_mod*, mod_calls> calls;
     /// The actions each mod registered for its rooms (their whole names).
     std::map<const lua_mod*, std::set<std::string, std::less<>>> actions;
+    /// The actions of conversations each mod registered (`ss.action`), by their whole names: their
+    /// functions, in the order registered.
+    std::map<lua_mod*, std::map<std::string, std::vector<int>, std::less<>>> talk_actions;
     /// The game's variables (null: no game is being played).
     std::function<hooks::variable_map*()> variables;
     /// The place of the system the ship is at (none: no game is being played).
@@ -729,6 +734,17 @@ public:
                                                    nullptr, false);
             return doc.is_object() && doc.contains("arrows") && doc["arrows"] == "play";
         });
+    }
+
+    std::vector<std::string> actions(std::string_view mod) const override {
+        std::vector<std::string> out;
+        if (state_->there.expired())
+            return out;
+        for (const auto& [held, named] : state_->talk_actions)
+            if (held->id() == mod)
+                for (const auto& [name, functions] : named)
+                    out.push_back(name);
+        return out;
     }
 
     std::string mod_of(std::string_view name) const override {
@@ -1518,6 +1534,48 @@ void give_calls(const std::shared_ptr<lua_rooms>& state, lua_mod& mod) {
                 return luaL_error(l, "r.music: %s", asked.error().message.c_str());
         return 0;
     });
+    // An action the script offers its conversations, run with no conversation: as in one shown in
+    // the room, it may use the room's calls that do not wait.
+    fn("action", [st, m, room_now](lua_State* l) {
+        constexpr const char* call = "r.action";
+        auto& now = room_now(l, call);
+        std::size_t size = 0;
+        const char* const text = luaL_checklstring(l, 1, &size);
+        const std::string given(text, size);
+        const auto colon = given.find(':');
+        const hooks::points::talk_action_args asked{
+            hooks::no_species, given.substr(0, colon),
+            colon == std::string::npos ? std::string() : given.substr(colon + 1)};
+        const auto& offered = st->talk_actions[m];
+        const auto found = offered.find(asked.name);
+        if (found == offered.end())
+            return starspeed::script::lua_fail(l, "lua_room.action_none",
+                                               {call, asked.name, "mod." + m->id() + ".ring"});
+        bool handled = false;
+        // (The one registered last has the first say, as in a conversation.)
+        for (auto at = found->second.size(); at-- > 0 && !handled;) {
+            lua_rawgeti(l, LUA_REGISTRYINDEX, found->second[at]);
+            push_value(l, asked);
+            const bool plain = std::exchange(now.plain, true);
+            const int ran = lua_pcall(l, 1, 1, 0);
+            now.plain = plain;
+            if (ran != LUA_OK)
+                return lua_error(l);
+            if (!lua_istable(l, -1))
+                return starspeed::script::lua_fail(l, "lua_room.action_answer", {call, asked.name});
+            const bool opens = field(l, -1, "open") != LUA_TNIL;
+            const int follows = field(l, -2, "follow_up");
+            if (opens || (follows != LUA_TNIL && (follows != LUA_TSTRING || lua_rawlen(l, -1) > 0)))
+                return starspeed::script::lua_fail(l, "lua_room.action_opens_page",
+                                                   {call, asked.name});
+            if (field(l, -3, "handled") != LUA_TBOOLEAN)
+                return starspeed::script::lua_fail(l, "lua_room.action_answer", {call, asked.name});
+            handled = lua_toboolean(l, -1) != 0;
+            lua_pop(l, 4);
+        }
+        lua_pushboolean(l, handled ? 1 : 0);
+        return 1;
+    });
     // ---- speech, choices and talks ----------------------------------------------------------
     // The object a call's `by` names: a handle, or an object's id.
     const auto speaker_at = [object_at, room_now](lua_State* l, int index, const char* call) {
@@ -1862,6 +1920,15 @@ void forget_rooms(lua_rooms& state, const lua_mod& mod) {
                 luaL_unref(room.mod->state(), LUA_REGISTRYINDEX, ref);
     std::erase_if(state.rooms, [&](const auto& entry) { return entry.second.mod == &mod; });
     state.actions.erase(&mod);
+    std::erase_if(state.talk_actions, [&](const auto& one) {
+        if (one.first != &mod)
+            return false;
+        if (one.first->state())
+            for (const auto& [name, functions] : one.second)
+                for (const int ref : functions)
+                    luaL_unref(one.first->state(), LUA_REGISTRYINDEX, ref);
+        return true;
+    });
     for (auto& [name, list] : state.added)
         std::erase_if(list, [&](const auto& one) {
             if (one.first != &mod)
@@ -2068,6 +2135,11 @@ public:
     }
     void room_action(const lua_mod& mod, const std::string& name) override {
         state_->actions[&mod].insert(name);
+    }
+    void talk_action(lua_mod& mod, const std::string& name, int function) override {
+        lua_State* const l = mod.state();
+        lua_pushvalue(l, function);
+        state_->talk_actions[&mod][name].push_back(luaL_ref(l, LUA_REGISTRYINDEX));
     }
     void forget(const lua_mod& mod) override { forget_rooms(*state_, mod); }
     std::unique_ptr<hooks::room_scripts> rooms() const override { return room_service(state_); }

@@ -8,6 +8,7 @@
 #include "games/common/old_names.h"
 #include "games/wide/pack/pack_content.h"
 #include "games/wide/pack/pack_game.h"
+#include "games/wide/room/room_script.h"
 #include "studio/core/strings.h"
 
 #include <algorithm>
@@ -191,6 +192,8 @@ core::result<held_game> load_game_of(const project& pack,
         if (own.entry.empty() && own.then_required.empty())
             script->reset();
     }
+    if (script->has_value())
+        out.script_id = (*script)->manifest.id;
     const auto dirs = gp::bundled_mod_dirs(pack.dir(), *manifest);
     if (!dirs)
         return std::unexpected(dirs.error());
@@ -289,19 +292,48 @@ core::result<held_game> read_game(const project& pack) {
     return game;
 }
 
-core::result<std::vector<std::string>> rooms_registered(const project& pack) {
+namespace {
+
+/// The pack's game with the scripts a person wrote, all of them run.
+core::result<held_game> scripts_run(const project& pack) {
     std::vector<vfs::file_read> asked;
-    const auto game = load_game_of(pack, {}, asked, false);
+    auto game = load_game_of(pack, {}, asked, false);
     if (!game)
-        return std::unexpected(game.error());
+        return game;
     game->files->log_reads(nullptr);
     if (const auto& skipped = game->host->skipped(); !skipped.empty())
         return core::fail(core::errc::unsupported,
                           tr("held_game.scripts_not_run", {skipped.front()}));
+    return game;
+}
+
+} // namespace
+
+core::result<std::vector<std::string>> rooms_registered(const project& pack) {
+    const auto game = scripts_run(pack);
+    if (!game)
+        return std::unexpected(game.error());
     auto& services = game->host->services();
     if (!services.has<games::hooks::room_scripts>())
         return std::vector<std::string>{};
     return ext::service_ref<games::hooks::room_scripts>(services)->names();
+}
+
+core::result<script_offers> offers_to_room(const project& pack, const std::string& name) {
+    const auto game = scripts_run(pack);
+    if (!game)
+        return std::unexpected(game.error());
+    script_offers out;
+    auto& services = game->host->services();
+    if (!services.has<games::hooks::room_scripts>())
+        return out;
+    const auto rooms = ext::service_ref<games::hooks::room_scripts>(services);
+    if (const auto options = rooms->options(name))
+        for (const auto& [called, talk] : options->talks)
+            out.talks.push_back({called, talk.by, talk.talk, talk.species});
+    if (!game->script_id.empty())
+        out.actions = rooms->actions(game->script_id);
+    return out;
 }
 
 bool from_program(const held_game& game, const std::string& file) {

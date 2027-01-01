@@ -33,6 +33,12 @@ public:
         static_cast<void>(read);
         return false;
     }
+    /// The actions the mod `mod` registered (`ss.action`), which its rooms may run (`r.action`), by
+    /// their whole names.
+    virtual std::vector<std::string> actions(std::string_view mod) const {
+        static_cast<void>(mod);
+        return {};
+    }
     /// The id of the mod that registered the room `name` (empty: none did).
     virtual std::string mod_of(std::string_view name) const = 0;
     /// A playing of the room `name`, given `arguments` (a table as JSON; empty: an empty one).

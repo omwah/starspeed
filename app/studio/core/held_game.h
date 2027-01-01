@@ -38,6 +38,8 @@ struct held_game {
     /// The text of each of the pack's files as it was read, by its path: of one read with another
     /// text in its place, that text.
     std::shared_ptr<std::map<std::string, std::string>> texts;
+    /// The id the pack's own script runs by (empty: it has none).
+    std::string script_id;
 
     const games::hooks::game_data& data() const { return host->data(); }
     /// What a species is called in the game's files; "nobody" and "the player's people" for 0
@@ -62,6 +64,24 @@ core::result<held_game> read_game(const project& pack);
 /// finds them: also one registered by a function that is given its name. The studio's own scripts
 /// are left out. An error where the game or its scripts cannot be loaded, which then tell nothing.
 core::result<std::vector<std::string>> rooms_registered(const project& pack);
+
+/// A talk that the script which registers a room lets it show (`talks`): its name there, the object
+/// that says it (empty: each call says which), and whose conversation it is (a name, or else a
+/// species' number).
+struct offered_talk {
+    std::string name, by, talk;
+    int species = 0;
+};
+
+/// What the scripts of a game offer the steps of a room.
+struct script_offers {
+    std::vector<offered_talk> talks;  ///< of the room asked about, by name
+    std::vector<std::string> actions; ///< the pack's own script's (`starspeed.action`), by name
+};
+
+/// What the scripts of `pack` offer the room `name`, the studio's own scripts left out. An error
+/// where the game or its scripts cannot be loaded.
+core::result<script_offers> offers_to_room(const project& pack, const std::string& name);
 
 /// Whether the game has its values of `file` (`prices.json`) from the program, as the pack has no
 /// such file.

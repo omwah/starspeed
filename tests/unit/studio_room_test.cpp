@@ -338,6 +338,150 @@ TEST(StudioRooms, TwoTalksWithTheSameThingAreBothKept) {
                 {{"room", "back_shop"}, {"id", "crate"}, {"steps", json::parse(steps)}});
 }
 
+/// A copy of small-rooms with the room back_shop of the studio's, and a crate to click in it.
+studio::studio_session with_back_shop(const std::string& name) {
+    auto on = copy_of(name, "packs/examples/small-rooms");
+    std::ofstream(on.pack.dir() / "scripts/rooms.lua", std::ios::binary | std::ios::app) << R"(
+starspeed.action("mod.small-rooms.ring", function(call)
+  starspeed.vars.set("mod.small-rooms.rung", tonumber(call.arg) or 1)
+  return { handled = true, follow_up = "" }
+end)
+)";
+    run(on, "room.copy", {{"room", "chandlery"}, {"to", "back_shop"}});
+    run(on, "room.set_thing", json::parse(R"({"room": "back_shop", "id": "crate",
+        "values": {"name": "A crate", "area": {"box": [120, 260, 40, 30]}}})"));
+    return on;
+}
+
+TEST(StudioRooms, AQuestionsAnswerIsAskedAfterAndRoomsCaptionsAndActionsPlay) {
+    auto on = with_back_shop("question");
+    EXPECT_EQ(run(on, "room.offers", {{"room", "back_shop"}})["actions"],
+              json::array({"mod.small-rooms.ring"}));
+    const json steps = json::parse(R"([
+        {"do": "choice", "text": "Open it?", "answers": ["Yes", "No \"never\""], "var": "answer",
+         "default": 2},
+        {"do": "visit", "room": "workshop", "if": {"var": "answer", "is": 1}},
+        {"do": "choice", "text": "Sure?", "answers": ["Yes"], "var": "sure", "at": [300, 90]},
+        {"do": "say", "text": "It rains.", "at": [300, 90], "box": {"w": 200}},
+        {"do": "caption", "text": "Later", "at": [320, 20], "align": "centre", "ticks": 50},
+        {"do": "caption", "text": "ab c", "at": [320, 40]},
+        {"do": "action", "action": "mod.small-rooms.ring:3"},
+        {"do": "say", "text": "Rung.", "if": {"var": "mod.small-rooms.rung", "is": 3}}])");
+    const auto before = run(on, "room.info", {{"room", "back_shop"}});
+    run(on, "room.click", {{"room", "back_shop"}, {"id", "crate"}, {"steps", steps}});
+    run(on, "save", json::object());
+    EXPECT_EQ(run(on, "room.click", {{"room", "back_shop"}, {"id", "crate"}})["steps"], steps);
+    const std::string script = slurp(on.pack.dir() / "scripts/studio/room_back_shop.lua");
+    for (const char* line :
+         {R"(r.set_var("answer", r.choice({ by = r.player(), words = "Open it?", )"
+          R"(answers = { "Yes", "No \"never\"" }, default = 2 })))",
+          R"(r.say({ at = { 300, 90 }, text = "It rains.", box = { ["w"] = 200 } }))",
+          R"(r.caption({ text = "Later", x = 320, y = 20, align = "centre", ticks = 50 }))",
+          "ticks = 82 })"}) // (as long as the same words are said)
+        EXPECT_NE(script.find(line), std::string::npos) << line << "\n" << script;
+    // (The walk clicks the crate and gives each of the answers.)
+    EXPECT_TRUE(walks(on));
+    run(on, "undo", json::object());
+    EXPECT_EQ(run(on, "room.info", {{"room", "back_shop"}})["clicks"], before["clicks"]);
+
+    // What the steps lean on and is gone is told of.
+    run(on, "room.click", json::parse(R"({"room": "back_shop", "id": "crate", "steps": [
+        {"do": "action", "action": "mod.small-rooms.ring"}, {"do": "visit", "room": "attic"}]})"));
+    const fs::path hand = on.pack.dir() / "scripts/rooms.lua";
+    auto text = slurp(hand);
+    text.replace(text.find("mod.small-rooms.ring"), 20, "mod.small-rooms.toll");
+    std::ofstream(hand, std::ios::binary | std::ios::trunc) << text;
+    const auto problems = run(on, "room.info", {{"room", "back_shop"}})["problems"].dump();
+    EXPECT_NE(problems.find("no action 'mod.small-rooms.ring'"), std::string::npos) << problems;
+    EXPECT_NE(problems.find("no script registers a room named 'attic'"), std::string::npos)
+        << problems;
+}
+
+TEST(StudioRooms, StepsThatWouldEndTheRoomAreRefused) {
+    auto on = with_back_shop("bad_steps");
+    for (const auto& [step, words] : std::map<std::string, std::string>{
+             {R"({"do": "choice", "text": "Well?", "answers": [], "var": "a"})", "'answers' must"},
+             {R"({"do": "choice", "text": "Well?", "answers": ["a", ""], "var": "a"})",
+              "'answers' must"},
+             {R"({"do": "choice", "text": "Well?", "answers": ["a"], "var": "a", "default": 2})",
+              "from 1 to 1"},
+             {R"({"do": "choice", "text": "Well?", "answers": ["a"], "var": "entered"})",
+              "'entered' cannot"},
+             {R"({"do": "set", "var": "mod.small-rooms.key", "to": 1})", "cannot be the name"},
+             {R"({"do": "say", "text": "Well?", "if": {"var": "Big", "is": 1}})", "no variable"},
+             {R"({"do": "say", "text": "Well?", "by": "crate", "at": [1, 2]})", "either 'by'"},
+             {R"({"do": "say", "text": "Well?", "at": [1.5, 2]})", "'at' must be a place"},
+             {R"({"do": "say", "text": "Well?", "box": "corner"})", "no box for words"},
+             {R"({"do": "say", "text": "Well?", "box": {"rows": 3}})", "does not read it"},
+             {R"({"do": "say", "text": "Well?", "box": {"font": "gone"}})", "fonts/gone.json"},
+             {R"({"do": "caption", "text": "", "at": [1, 2]})", "the words must"},
+             {R"({"do": "caption", "text": "Well", "at": [1, 2], "align": "up"})", "'align' must"},
+             {R"({"do": "visit", "room": "Back Room"})", "'room' must be a name"},
+             {R"({"do": "action", "action": "mod.small-rooms.gone"})", "mod.small-rooms.ring"},
+             {R"({"do": "talk", "with": "pilot", "species": 3})", "nothing named 'pilot'"}}) {
+        const auto why = refused(
+            on, "room.click",
+            {{"room", "back_shop"}, {"id", "crate"}, {"steps", json::array({json::parse(step)})}});
+        EXPECT_NE(why.find(words), std::string::npos) << step << ": " << why;
+    }
+    for (const char* step : {R"({"do": "choice", "text": "Well?", "answers": ["a"], "var": "a"})",
+                             R"({"do": "visit", "room": "workshop"})"})
+        EXPECT_NE(
+            refused(on, "room.triggers",
+                    {{"room", "back_shop"},
+                     {"triggers", json::array({{{"when", "every"},
+                                                {"ticks", 70},
+                                                {"steps", json::array({json::parse(step)})}}})}})
+                .find("again and again"),
+            std::string::npos)
+            << step;
+}
+
+TEST(StudioRooms, ATalkTheRoomsOwnScriptLetsItShowIsHadWithAThingOfTheStudios) {
+    for (const bool by_function : {false, true}) {
+        SCOPED_TRACE(by_function);
+        auto on = copy_of("lent_talk", "packs/examples/small-rooms");
+        if (by_function) {
+            const auto path = on.pack.dir() / "scripts/rooms.lua";
+            auto script = slurp(path);
+            const std::string call = "ss.room(\"chandlery\", ";
+            const auto at = script.find(call);
+            ASSERT_NE(at, std::string::npos);
+            script.replace(at, call.size(),
+                           "local function open_up(name, ...)\n  ss.room(name, ...)\nend\n"
+                           "open_up(\"chandlery\", ");
+            std::ofstream(path, std::ios::binary | std::ios::trunc) << script;
+        }
+        run(on, "room.set_thing", json::parse(R"({"room": "chandlery", "id": "crate",
+            "values": {"name": "A crate", "area": {"box": [120, 260, 40, 30]}}})"));
+        const auto told = run(on, "room.offers", {{"room", "chandlery"}});
+        EXPECT_EQ(told["talks"],
+                  json::parse(R"([{"name": "maren", "by": "maren", "species": 3}])"));
+        run(on, "room.click", json::parse(R"({"room": "chandlery", "id": "crate", "steps": [
+            {"do": "talk", "with": "thing", "species": 3},
+            {"do": "talk", "with": "maren", "species": 3}]})"));
+        const auto why = refused(on, "room.click", json::parse(R"({"room": "chandlery",
+            "id": "crate", "steps": [{"do": "talk", "with": "crate", "talk": "stranger"}]})"));
+        EXPECT_NE(why.find("species 3"), std::string::npos) << why;
+        EXPECT_NE(why.find(R"(crate = { by = "crate", talk = "stranger" })"), std::string::npos)
+            << why;
+        run(on, "save", json::object());
+        const std::string script = slurp(on.pack.dir() / "scripts/studio/room_chandlery.lua");
+        EXPECT_NE(script.find(R"(r.talk("maren", { by = "crate" }))"), std::string::npos) << script;
+        EXPECT_NE(script.find(R"(r.talk("maren")
+)"),
+                  std::string::npos)
+            << script;
+        if (!by_function)
+            continue;
+        // (Played with the one talk: the walk tries each way through both, one after the other.)
+        run(on, "room.click", json::parse(R"({"room": "chandlery", "id": "crate", "steps": [
+            {"do": "talk", "with": "crate", "species": 3}]})"));
+        run(on, "save", json::object());
+        EXPECT_TRUE(walks(on));
+    }
+}
+
 TEST(StudioRooms, ARoomOfTiledIsCopiedAndTheCopyIsPlayed) {
     auto on = copy_of("chandlery", "packs/examples/small-rooms");
     const auto before = everything_in(on.pack.dir());
@@ -441,7 +585,8 @@ TEST(StudioRooms, AGeneratedRoomTakenOverIsNotWrittenOverAndSaysWhatChangedSince
     EXPECT_NE(problems.find("Added: the entry stern."), std::string::npos) << problems;
     EXPECT_NE(problems.find("Taken away: the entry hatch."), std::string::npos) << problems;
     EXPECT_NE(problems.find("seed"), std::string::npos) << problems;
-    EXPECT_NE(run(on, "check", json::object()).dump().find("Added: the entry stern."), std::string::npos);
+    EXPECT_NE(run(on, "check", json::object()).dump().find("Added: the entry stern."),
+              std::string::npos);
 
     run(on, "room.seen_new", {{"room", "bridge"}});
     EXPECT_EQ(run(on, "room.info", {{"room", "bridge"}})["generated_changed"], false);

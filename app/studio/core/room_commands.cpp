@@ -4,8 +4,11 @@
 #include "games/wide/room/room_base.h"
 #include "games/wide/room/room_figure.h"
 #include "games/wide/room/room_set.h"
+#include "games/wide/supply/boxes_layout_json.h"
 #include "games/wide/supply/mesh_content.h"
+#include "games/wide/supply/pack_colours.h"
 #include "studio/core/command_table.h"
+#include "studio/core/held_game.h"
 #include "studio/core/json_edit.h"
 #include "studio/core/looks.h"
 #include "studio/core/preview.h"
@@ -15,6 +18,7 @@
 #include <algorithm>
 #include <cstdint>
 #include <filesystem>
+#include <functional>
 #include <initializer_list>
 #include <map>
 #include <optional>
@@ -50,6 +54,16 @@ struct room_view {
     bool added() const { return !scripts.hand.empty(); }
     /// The things the studio's script adds.
     json extra() const { return scripts.data.value("objects", json::array()); }
+    /// What the game's scripts offer its steps. (They are run to tell, so once and where a step
+    /// asks for it.)
+    const core::result<script_offers>& offers(const project& pack) const {
+        if (!offers_)
+            offers_ = offers_to_room(pack, name);
+        return *offers_;
+    }
+
+private:
+    mutable std::optional<core::result<script_offers>> offers_;
 };
 
 /// The list of `set` (objects, actors or entries) that has `id` (empty: none).
@@ -126,16 +140,77 @@ result hold_room(studio_session& on, const std::string& command,
     return more;
 }
 
+/// Each step of the clicks and triggers of `data`, with the thing clicked (empty: a trigger's).
+void each_step(const json& data,
+               const std::function<void(const json& step, const std::string& clicked)>& take) {
+    for (const auto clicks = data.value("clicks", json::object());
+         const auto& [id, steps] : clicks.items())
+        for (const auto& step : steps)
+            take(step, id);
+    for (const auto& one : data.value("triggers", json::array()))
+        for (const auto& step : one.value("steps", json::array()))
+            take(step, "");
+}
+
+/// `all` as they are told in a sentence: "a, b" (`none` where there are none).
+std::string in_words(const std::vector<std::string>& all, const std::string& none) {
+    std::string out;
+    for (const auto& one : all)
+        out += (out.empty() ? "" : ", ") + one;
+    return out.empty() ? none : out;
+}
+
+/// What begins a sentence about a step that the room has already.
+std::string about_step(const json& step, const std::string& clicked) {
+    return tr(clicked.empty() ? "room.step_by_itself" : "room.step_of_click",
+              {step.value("do", std::string()), clicked});
+}
+
+/// Refused where the talk step `step` with `with` asks for a talk that the room's own script does
+/// not let it show. `where` begins the sentence.
+core::result<void> judge_talk(const project& pack, const room_view& room, const json& step,
+                              const std::string& with, const std::string& where) {
+    if (!room.added())
+        return {}; // (the studio's script registers the room, and its talks with it)
+    const auto& offers = room.offers(pack);
+    if (!offers)
+        return refuse(tr("room.cannot_tell_what_scripts_offer", {where, offers.error().message}));
+    if (talk_offered(offers->talks, step, with))
+        return {};
+    std::vector<std::string> has;
+    for (const auto& one : offers->talks)
+        has.push_back(one.talk.empty() ? "species " + std::to_string(one.species)
+                                       : "talk \"" + one.talk + "\"");
+    const std::string whose = step.contains("talk")
+                                  ? "talk = " + json(step["talk"]).dump()
+                                  : "species = " + std::to_string(step.value("species", 0));
+    return refuse(tr("room.talk_not_among_rooms",
+                     {where, room.scripts.hand, in_words(has, tr("room.none")),
+                      "ss.room(\"" + room.name + "\", { talks = { " + with + " = { by = \"" + with +
+                          "\", " + whose + " } } }, ...)"}));
+}
+
 /// The studio's script of the room as `data` says, to be held.
-core::result<std::pair<std::string, std::string>> script_of(const room_view& room,
-                                                            const json& data) {
+core::result<std::pair<std::string, std::string>>
+script_of(const project& pack, const room_view& room, const json& data) {
     const std::string path = room_script_path(room.name);
     if (room.scripts.studio && *room.scripts.studio != script_owner::studio)
         return refuse(tr("room.studio_did_not_change_because", {path}));
     if (!room.scripts.unsure.empty())
         return refuse(tr("room.cannot_tell_who_registers", {path, room.name, room.scripts.unsure}));
-    return std::pair{path,
-                     room_script(room.name, data, room.added(), actor_ids(room), has_player(room))};
+    std::vector<offered_talk> talks;
+    core::result<void> fits;
+    each_step(data, [&](const json& step, const std::string& clicked) {
+        if (!room.added() || step.value("do", std::string()) != "talk" || !fits)
+            return;
+        fits = judge_talk(pack, room, step, talk_with(step, clicked), about_step(step, clicked));
+        if (fits)
+            talks = room.offers(pack)->talks;
+    });
+    if (!fits)
+        return std::unexpected(fits.error());
+    return std::pair{
+        path, room_script(room.name, data, room.added(), actor_ids(room), has_player(room), talks)};
 }
 
 /// The format a set file needs for what it holds.
@@ -237,7 +312,7 @@ result set_thing(studio_session& on, const std::string& command, const room_view
         else
             *found = one;
         data["objects"] = extra;
-        const auto script = script_of(room, data);
+        const auto script = script_of(on.pack, room, data);
         if (!script)
             return std::unexpected(script.error());
         return hold_room(on, command, {*script}, {{"in", "script"}});
@@ -294,7 +369,8 @@ core::result<void> not_named_in_steps(const room_view& room, const json& data,
         }
         const std::string what = step.value("do", std::string());
         return pilot && (((what == "face" || what == "walk") && !step.contains("who")) ||
-                         (what == "say" && !step.contains("by")));
+                         ((what == "say" || what == "choice") && !step.contains("by") &&
+                          !step.contains("at")));
     };
     const auto judge = [&](const json& steps, const std::string& where,
                            const char* command) -> core::result<void> {
@@ -347,7 +423,7 @@ result remove_thing(studio_session& on, const std::string& command, const room_v
                               tr("room.room_has_nothing_named_command", {room.name, id}));
         extra.erase(found);
         data["objects"] = extra;
-        const auto script = script_of(room, data);
+        const auto script = script_of(on.pack, room, data);
         if (!script)
             return std::unexpected(script.error());
         return hold_room(on, command, {*script});
@@ -373,7 +449,7 @@ result remove_thing(studio_session& on, const std::string& command, const room_v
     }
     std::vector<std::pair<std::string, std::string>> after{{room.path, std::move(*made)}};
     if (said) {
-        const auto script = script_of(room, data);
+        const auto script = script_of(on.pack, room, data);
         if (!script)
             return std::unexpected(script.error());
         after.push_back(*script);
@@ -390,7 +466,15 @@ struct step_key {
 
 const std::map<std::string_view, std::vector<step_key>>& step_kinds() {
     static const std::map<std::string_view, std::vector<step_key>> kinds{
-        {"say", {{"text", true}, {"by", false}}},
+        {"say", {{"text", true}, {"by", false}, {"at", false}, {"box", false}}},
+        {"choice",
+         {{"text", true},
+          {"answers", true},
+          {"var", true},
+          {"default", false},
+          {"by", false},
+          {"at", false}}},
+        {"caption", {{"text", true}, {"at", true}, {"align", false}, {"ticks", false}}},
         {"face", {{"facing", true}, {"who", false}}},
         {"walk", {{"to", true}, {"who", false}}},
         {"state", {{"of", true}, {"state", true}}},
@@ -401,15 +485,101 @@ const std::map<std::string_view, std::vector<step_key>>& step_kinds() {
         {"wait", {{"ticks", true}}},
         {"set", {{"var", true}, {"to", true}}},
         {"go", {{"room", true}, {"entry", false}}},
+        {"visit", {{"room", true}, {"entry", false}}},
         {"leave", {}},
+        {"action", {{"action", true}}},
         {"talk", {{"with", true}, {"species", false}, {"talk", false}}}};
     return kinds;
 }
 
+/// Whether `value` is a place of a room: two whole numbers the game takes.
+bool is_place(const json& value) {
+    return value.is_array() && value.size() == 2 && std::ranges::all_of(value, [](const json& one) {
+               return one.is_number_integer() && one >= -rooms::ceilings::place &&
+                      one <= rooms::ceilings::place;
+           });
+}
+
+/// The names of the boxes for words that the pack lays out (none where it cannot be read, of
+/// which the check tells).
+std::vector<std::string> words_boxes(const project& pack) {
+    std::vector<std::string> out;
+    const auto text = pack.read(std::string(games::supply::boxes_layout_path));
+    const auto read = text && *text ? parse_json(**text) : core::result<json>(json());
+    if (read && read->is_object())
+        for (const auto& [name, box] : read->items())
+            if (box.is_object() && box.value("kind", json(name)) == "words")
+                out.push_back(name);
+    return out;
+}
+
+/// Refused where the game would not take `box` for the words of a step.
+core::result<void> judge_box(const project& pack, const json& box, const std::string& where) {
+    if (box.is_string()) {
+        const auto known = words_boxes(pack);
+        if (std::ranges::count(known, box.get<std::string>()))
+            return {};
+        return refuse(tr("room.no_box_for_words",
+                         {where, box.get<std::string>(), in_words(known, tr("room.none"))}));
+    }
+    if (!box.is_object())
+        return refuse(tr("room.box_must_be", {where}));
+    games::ui::colour_names names;
+    if (const auto text = pack.read(games::supply::colours_file); text && *text)
+        if (const auto read = games::supply::read_pack_colours(**text, games::supply::colours_file))
+            for (const auto& one : read->colours)
+                names.emplace(one.name, one.colour);
+    const auto read = games::supply::read_box(nlohmann::json::parse(box.dump()),
+                                              games::ui::box_kind::words, "say", "box", &names);
+    if (!read)
+        return refuse(tr("room.box_not_read", {where, read.error().message}));
+    if (const auto font = box.value("font", std::string()); !font.empty()) {
+        const auto there = pack.read("fonts/" + font + ".json");
+        if (there && !*there)
+            return refuse(tr("room.box_has_no_font", {where, font}));
+    }
+    return {};
+}
+
+/// Refused where the values of a choice will not do.
+core::result<void> judge_choice(const json& one, const std::string& where) {
+    const auto& answers = one["answers"];
+    std::size_t bytes = 0;
+    const bool formed =
+        answers.is_array() && !answers.empty() &&
+        answers.size() <= static_cast<std::size_t>(rooms::ceilings::answers) &&
+        std::ranges::all_of(answers, [&](const json& answer) {
+            if (!answer.is_string() || answer.get<std::string>().empty())
+                return false;
+            bytes += answer.get<std::string>().size();
+            return rooms::letters_within(answer.get<std::string>(), rooms::ceilings::letters);
+        });
+    if (!formed || bytes > rooms::ceilings::answer_bytes)
+        return refuse(tr("room.answers_must_be_list", {where}));
+    if (one.contains("default") && (!one["default"].is_number_integer() || one["default"] < 1 ||
+                                    one["default"] > static_cast<std::int64_t>(answers.size())))
+        return refuse(
+            tr("room.default_must_be_an_answer", {where, std::to_string(answers.size())}));
+    return {};
+}
+
+/// Refused where the action step `one` names none the pack's own script offers.
+core::result<void> judge_action(const project& pack, const room_view& room, const json& one,
+                                const std::string& where) {
+    const auto& offers = room.offers(pack);
+    if (!offers)
+        return refuse(tr("room.cannot_tell_what_scripts_offer", {where, offers.error().message}));
+    const auto given = one["action"].get<std::string>();
+    if (std::ranges::count(offers->actions, given.substr(0, given.find(':'))))
+        return {};
+    return refuse(
+        tr("room.no_action_of_name", {where, given, in_words(offers->actions, tr("room.none"))}));
+}
+
 /// Refused where `steps` are not steps the room's script can take. `clicked` is the thing whose
 /// click they are (empty: a trigger's).
-core::result<void> judge_steps(const room_view& room, const json& steps, const std::string& clicked,
-                               bool every) {
+core::result<void> judge_steps(const project& pack, const room_view& room, const json& steps,
+                               const std::string& clicked, bool every) {
     if (!steps.is_array() || steps.size() > 200)
         return refuse(tr("room.steps_must_list_most_200"));
     const bool player = has_player(room);
@@ -436,7 +606,7 @@ core::result<void> judge_steps(const room_view& room, const json& steps, const s
             if (key.needed && !one.contains(std::string(key.name)))
                 return refuse(tr("room.step_needs", {where, what, std::string(key.name)}));
         for (const char* key : {"text", "by", "facing", "who", "of", "state", "tag", "cue", "var",
-                                "room", "entry", "with", "talk"})
+                                "room", "entry", "with", "talk", "align", "action"})
             if (one.contains(key) && !one[key].is_string())
                 return refuse(tr("room.must_text", {where, key}));
         for (const char* key : {"ticks", "species"})
@@ -451,12 +621,39 @@ core::result<void> judge_steps(const room_view& room, const json& steps, const s
             if (one.contains(key) && !known(one[key].get<std::string>()))
                 return refuse(tr("room.room_has_nothing_named_command_room",
                                  {where, one[key].get<std::string>()}));
-        if (what == "say" &&
+        // (Nobody talks with the pilot, who is the one that talks.)
+        if (what == "talk" && one["with"] != "thing" &&
+            thing(room, one["with"].get<std::string>()).is_null())
+            return refuse(tr("room.room_has_nothing_named_command_room",
+                             {where, one["with"].get<std::string>()}));
+        if (one.contains("text") &&
             (one["text"].get<std::string>().empty() ||
              !rooms::letters_within(one["text"].get<std::string>(), rooms::ceilings::letters)))
             return refuse(tr("room.words_must_1", {where, rooms::text_ceiling()}));
-        if (what == "say" && !one.contains("by") && !player && clicked.empty())
+        if (one.contains("at") && !is_place(one["at"]))
+            return refuse(tr("room.at_must_be_place", {where}));
+        if (one.contains("at") && one.contains("by"))
+            return refuse(tr("room.by_or_at", {where, what}));
+        if ((what == "say" || what == "choice") && !one.contains("by") && !one.contains("at") &&
+            !player && clicked.empty())
             return refuse(tr("room.room_has_no_pilot_say", {where}));
+        if (one.contains("box"))
+            if (auto ok = judge_box(pack, one["box"], where); !ok)
+                return ok;
+        if (what == "choice")
+            if (auto ok = judge_choice(one, where); !ok)
+                return ok;
+        if (one.contains("align") && one["align"] != "left" && one["align"] != "centre" &&
+            one["align"] != "right")
+            return refuse(tr("room.align_must_be", {where}));
+        // (A room's variable: what r.set_var refuses would end the room as it is played.)
+        if (one.contains("var") &&
+            (!rooms::room_name(one["var"].get<std::string>()) || one["var"] == "entered"))
+            return refuse(tr("room.var_must_be_rooms", {where, one["var"].get<std::string>()}));
+        for (const char* key : {"room", "entry"})
+            if (one.contains(key) && !rooms::room_name(one[key].get<std::string>()))
+                return refuse(
+                    tr("room.no_name_of_room_or_entry", {where, key, one[key].get<std::string>()}));
         if (one.contains("who") == false && (what == "face" || what == "walk") && !player)
             return refuse(tr("room.room_has_no_pilot_name", {where}));
         if (what == "face" && !rooms::facing_of(one["facing"].get<std::string>()))
@@ -476,9 +673,8 @@ core::result<void> judge_steps(const room_view& room, const json& steps, const s
         }
         if (what == "talk" && one.contains("species") == one.contains("talk"))
             return refuse(tr("room.talk_species_or_name", {where}));
-        if ((what == "talk") && room.added())
-            return refuse(tr("room.talks_room_own_scripts_studio", {where, room.scripts.hand}));
-        if (every && (what == "talk" || what == "leave" || what == "go" || what == "walk"))
+        if (every && (what == "talk" || what == "leave" || what == "go" || what == "walk" ||
+                      what == "choice" || what == "visit"))
             return refuse(tr("room.what_happens_again_again_cannot", {where, what}));
         if (one.contains("if")) {
             const auto& when = one["if"];
@@ -492,7 +688,17 @@ core::result<void> judge_steps(const room_view& room, const json& steps, const s
                     });
             if (!formed)
                 return refuse(tr("room.if_must_var_name_one", {where}));
+            if (const auto var = when["var"].get<std::string>();
+                var.find('.') == std::string::npos && !rooms::room_name(var))
+                return refuse(tr("room.if_var_must_be_name", {where, var}));
         }
+        // (Last, as the game's scripts are run to tell.)
+        if (what == "talk")
+            if (auto ok = judge_talk(pack, room, one, talk_with(one, clicked), where); !ok)
+                return ok;
+        if (what == "action")
+            if (auto ok = judge_action(pack, room, one, where); !ok)
+                return ok;
     }
     return {};
 }
@@ -506,7 +712,7 @@ result click(studio_session& on, const std::string& command, const room_view& ro
     json data = room.scripts.data;
     if (!steps)
         return json{{"steps", data.value("clicks", json::object()).value(id, json::array())}};
-    if (auto ok = judge_steps(room, *steps, id, false); !ok)
+    if (auto ok = judge_steps(on.pack, room, *steps, id, false); !ok)
         return std::unexpected(ok.error());
     if (!steps->empty() && !of.contains("name"))
         return refuse(tr("room.has_no_name_pointer_does", {id}));
@@ -518,7 +724,7 @@ result click(studio_session& on, const std::string& command, const room_view& ro
         data["clicks"].erase(id);
     else
         data["clicks"][id] = *steps;
-    const auto script = script_of(room, data);
+    const auto script = script_of(on.pack, room, data);
     if (!script)
         return std::unexpected(script.error());
     return hold_room(on, command, {*script});
@@ -551,11 +757,11 @@ result triggers(studio_session& on, const std::string& command, const room_view&
         // (The game's name of the mark, "seen_" and the entry, has at most 24 letters.)
         if (one.value("first", false) && one.value("entry", std::string()).size() > 19)
             return refuse(tr("room.trigger_first_true_takes_entry"));
-        if (auto ok = judge_steps(room, one["steps"], "", every); !ok)
+        if (auto ok = judge_steps(on.pack, room, one["steps"], "", every); !ok)
             return std::unexpected(ok.error());
     }
     data["triggers"] = *wanted;
-    const auto script = script_of(room, data);
+    const auto script = script_of(on.pack, room, data);
     if (!script)
         return std::unexpected(script.error());
     return hold_room(on, command, {*script});
@@ -718,6 +924,28 @@ result info(const project& pack, const room_view& room) {
     for (const auto& one : room.set.value("entries", json::array()))
         reach(one.value("at", json()), tr("room.entry_2", {one.value("id", std::string())}));
 
+    // What the steps ask of other rooms and of the game's scripts.
+    each_step(room.scripts.data, [&](const json& step, const std::string& clicked) {
+        const auto what = step.value("do", std::string());
+        const auto tell = [&](const std::string& problem) {
+            if (std::ranges::find(problems, json(problem)) == problems.end())
+                problems.push_back(problem);
+        };
+        const std::string where = about_step(step, clicked);
+        if (what == "go" || what == "visit") {
+            const auto to = step.value("room", std::string());
+            const auto scripts = scripts_of_room(pack, to);
+            if (scripts && scripts->hand.empty() && !scripts->studio && scripts->unsure.empty())
+                tell(tr("room.step_leads_nowhere", {where, to}));
+        } else if (what == "talk") {
+            if (const auto ok = judge_talk(pack, room, step, talk_with(step, clicked), where); !ok)
+                tell(ok.error().message);
+        } else if (what == "action") {
+            if (const auto ok = judge_action(pack, room, step, where); !ok)
+                tell(ok.error().message);
+        }
+    });
+
     const auto now = beside(pack, room.path + ".new");
     const auto base = beside(pack, room.path + ".base");
     // (What room.merge would do, told before anybody asks for it.)
@@ -747,9 +975,33 @@ result info(const project& pack, const room_view& room) {
                 {"set", room.set},
                 {"things", things},
                 {"models", models_of(pack)},
+                {"boxes", words_boxes(pack)},
                 {"clicks", clicks},
                 {"triggers", room.scripts.data.value("triggers", json::array())},
                 {"problems", problems}};
+}
+
+/// What the game's scripts offer the room's steps: talks and actions.
+result offers(const project& pack, const room_view& room) {
+    const auto& told = room.offers(pack);
+    if (!told)
+        return refuse(tr("room.cannot_tell_what_scripts_offer",
+                         {tr("room.about_room", {room.name}), told.error().message}));
+    json talks = json::array();
+    for (const auto& one : told->talks) {
+        json out{{"name", one.name}};
+        if (!one.by.empty())
+            out["by"] = one.by;
+        if (one.talk.empty())
+            out["species"] = one.species;
+        else
+            out["talk"] = one.talk;
+        talks.push_back(std::move(out));
+    }
+    return json{{"room", room.name},
+                {"talks", talks},
+                {"any_talk", !room.added()},
+                {"actions", told->actions}};
 }
 
 // ---- new rooms -----------------------------------------------------------------------------
@@ -861,7 +1113,7 @@ result take_over(studio_session& on, const std::string& command, const room_view
     if (!room.extra().empty()) {
         json data = room.scripts.data;
         data.erase("objects");
-        const auto script = script_of(room, data);
+        const auto script = script_of(on.pack, room, data);
         if (!script)
             return std::unexpected(script.error());
         after.push_back(*script);
@@ -1076,6 +1328,8 @@ result run_room(studio_session& on, const std::string& name, const json& args) {
     const bool entry = args.value("entry", json(false)) == json(true);
     if (name == "room.info")
         return info(on.pack, *room);
+    if (name == "room.offers")
+        return offers(on.pack, *room);
     if (name == "room.set_thing")
         return set_thing(on, name, *room, text_arg(args, "id"), args["values"], entry);
     if (name == "room.remove_thing")
@@ -1107,6 +1361,7 @@ void add_room_commands(std::vector<command>& all) {
     all.insert(
         all.end(),
         {{"room.info", false, tr("room.room_set_things_what_they"), {room}, run_room},
+         {"room.offers", false, tr("room.what_scripts_offer_steps"), {room}, run_room},
          {"room.set_thing",
           true,
           tr("room.changes_adds_object_actor_has"),

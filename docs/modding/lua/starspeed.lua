@@ -1153,6 +1153,13 @@ function r.choice(keys) end
 ---@param with? {by?: starspeed.room_object|string, name?: string} the object it is with this time, its handle or id, in place of the talk's own `by`; and the name to call it by (default: the object's). The conversation has them in `talk.with` and `talk.with.name`
 function r.talk(name, with) end
 
+---Runs an action that the same script registered with starspeed.action, as a conversation shown in the room does: its
+---function is given `species` 0 and may use the room's calls that do not wait. Gives back whether it was handled. An
+---action that asks for a page raises an error. May be called where a room's script cannot wait.
+---@param name string "mod.<id>.<name>", or with an argument "mod.<id>.<name>:<argument>"
+---@return boolean handled
+function r.action(name) end
+
 ---Registers a room (in the main chunk only).
 ---@overload fun(name: string, fn: fun(r: starspeed.room, args: table))
 ---@param name string 1 to 24 lower case letters, digits and '_', starting with a letter

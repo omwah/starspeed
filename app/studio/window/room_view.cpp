@@ -80,8 +80,20 @@ bool combo(const std::string& label, std::string& value, const std::vector<std::
 }
 
 const std::vector<std::string> facings{"", "s", "sw", "w", "nw", "n", "ne", "e", "se"};
-const std::vector<std::string> step_kinds{"say",   "face", "walk", "state", "play",  "show", "hide",
-                                          "sound", "wait", "set",  "go",    "leave", "talk"};
+const std::vector<std::string> step_kinds{"say",  "choice", "caption", "face",  "walk",  "state",
+                                          "play", "show",   "hide",    "sound", "wait",  "set",
+                                          "go",   "visit",  "leave",   "talk",  "action"};
+
+/// The choice before the step `before` of `steps` whose answer is kept in `var` (any variable,
+/// where `var` is null), the nearest first; null: none.
+const nlohmann::ordered_json* choice_before(const nlohmann::ordered_json& steps, std::size_t before,
+                                            const std::string* var) {
+    for (std::size_t i = before; i-- > 0;)
+        if (steps[i].value("do", std::string()) == "choice" && steps[i].contains("answers") &&
+            (!var || steps[i].value("var", std::string()) == *var))
+            return &steps[i];
+    return nullptr;
+}
 
 /// A text of `from` at `key` edited in place; true where the field is left changed.
 bool text_field(const std::string& label, nlohmann::ordered_json& from, const char* key) {
@@ -95,6 +107,15 @@ bool number_field(const std::string& label, nlohmann::ordered_json& from, const 
     int value = from.value(key, 0);
     if (ImGui::DragInt(label.c_str(), &value))
         from[key] = value;
+    return ImGui::IsItemDeactivatedAfterEdit();
+}
+
+/// A place of the room at `at`; true where it is left changed.
+bool place_field(const std::string& label, nlohmann::ordered_json& from) {
+    const auto& at = from["at"];
+    int place[2]{at[0].get<int>(), at[1].get<int>()};
+    if (ImGui::DragInt2(label.c_str(), place))
+        from["at"] = nlohmann::ordered_json::array({place[0], place[1]});
     return ImGui::IsItemDeactivatedAfterEdit();
 }
 
@@ -154,6 +175,7 @@ void room_view::select(const std::string& id) {
 
 void room_view::read() {
     info_ = json();
+    offers_ = json();
     trouble_.clear();
     stale_ = true;
     clicked_picture_ = false;
@@ -1071,6 +1093,101 @@ void room_view::picture_keys() {
     nudging_ = .6f; // (keys pressed one after the other are one change)
 }
 
+const nlohmann::ordered_json& room_view::offers() {
+    if (offers_.is_null()) {
+        // (What keeps it from being told is said beside the step that asks.)
+        const auto told = run_command(on_, "room.offers", {{"room", room_}});
+        offers_ = told ? *told : json{{"trouble", told.error().message}};
+    }
+    return offers_;
+}
+
+bool room_view::words_fields(json& step, const std::vector<std::string>& speakers) {
+    bool write = false;
+    bool placed = step.contains("at");
+    if (ImGui::Checkbox(tr("step.at_place").c_str(), &placed)) {
+        if (placed) {
+            step.erase("by");
+            step["at"] = json::array({whole(space_.x / 2), whole(space_.y / 4)});
+        } else {
+            step.erase("at");
+        }
+        write = true;
+    }
+    if (placed) {
+        write = place_field(tr("step.at"), step) || write;
+    } else if (std::string by = step.value("by", std::string());
+               combo(tr("step.by"), by, speakers)) {
+        step["by"] = by;
+        write = true;
+    }
+    if (step.value("do", std::string()) != "say")
+        return write;
+    // (A box of the pack's by its name, or one of the step's own, of which the width is edited
+    // here and the rest is kept.)
+    const bool own = step.contains("box") && step["box"].is_object();
+    std::vector<std::string> boxes{"", "own"};
+    for (const auto& one : info_["boxes"])
+        boxes.push_back("=" + one.get<std::string>());
+    const std::string now = own                    ? "own"
+                            : step.contains("box") ? "=" + step["box"].get<std::string>()
+                                                   : std::string();
+    const auto shown = [](const std::string& one) {
+        return one.starts_with('=') ? one.substr(1)
+                                    : tr(one.empty() ? "step.box_rooms" : "step.box_own");
+    };
+    if (ImGui::BeginCombo(tr("step.box").c_str(), shown(now).c_str())) {
+        for (const auto& one : boxes)
+            if (ImGui::Selectable((shown(one) + "##" + one).c_str(), one == now) && one != now) {
+                if (one.empty())
+                    step.erase("box");
+                else
+                    step["box"] =
+                        one == "own" ? json{{"w", whole(space_.x / 3)}} : json(one.substr(1));
+                write = true;
+            }
+        ImGui::EndCombo();
+    }
+    if (step.contains("box") && step["box"].is_object())
+        write = number_field(tr("step.box_width"), step["box"], "w") || write;
+    return write;
+}
+
+bool room_view::answers_fields(json& step) {
+    bool write = false;
+    json& answers = step["answers"];
+    std::size_t remove = answers.size();
+    for (std::size_t i = 0; i < answers.size(); ++i) {
+        ImGui::PushID(static_cast<int>(1000 + i));
+        ImGui::AlignTextToFramePadding();
+        ImGui::Text("%d", static_cast<int>(i + 1));
+        ImGui::SameLine();
+        ImGui::SetNextItemWidth(-px(40));
+        std::string words = answers[i].get<std::string>();
+        if (ImGui::InputText("##answer", &words))
+            answers[i] = words;
+        write = ImGui::IsItemDeactivatedAfterEdit() || write;
+        ImGui::SameLine();
+        ImGui::BeginDisabled(answers.size() < 2);
+        if (ImGui::Button("x", ImVec2(-1, 0)))
+            remove = i;
+        ImGui::EndDisabled();
+        ImGui::PopID();
+    }
+    if (remove < answers.size()) {
+        answers.erase(remove);
+        // (The answer chosen first is still the same one, or the first where it was taken out.)
+        if (const int first = step.value("default", 1); first > static_cast<int>(remove))
+            step["default"] = std::max(1, first - 1);
+        write = true;
+    }
+    if (ImGui::Button(tr("step.add_answer").c_str())) {
+        answers.push_back(tr("rooms.new_answer"));
+        write = true;
+    }
+    return text_field(tr("step.answer_in"), step, "var") || write;
+}
+
 bool room_view::steps_editor(json& steps, const std::string& clicked) {
     bool write = false;
     const json set = info_["set"];
@@ -1089,8 +1206,22 @@ bool room_view::steps_editor(json& steps, const std::string& clicked) {
         ImGui::SetNextItemWidth(-px(40));
         if (combo("##do", kind, step_kinds, "step.")) {
             step = json{{"do", kind}};
-            if (kind == "say")
-                step["text"] = tr("rooms.new_words");
+            if (kind == "say" || kind == "choice" || kind == "caption")
+                step["text"] = tr(kind == "choice" ? "rooms.new_question" : "rooms.new_words");
+            if (kind == "choice") {
+                step["answers"] = json::array({tr("rooms.new_yes"), tr("rooms.new_no")});
+                step["var"] = "answer";
+            }
+            if (kind == "caption") {
+                step["at"] = json::array({whole(space_.x / 2), whole(space_.y / 8)});
+                step["align"] = "centre";
+                step["ticks"] = 280;
+            }
+            // (With nobody to say them, the words stand at a place.)
+            if ((kind == "say" || kind == "choice") && clicked.empty() &&
+                std::ranges::none_of(set.value("actors", json::array()),
+                                     [](const json& one) { return one.value("player", false); }))
+                step["at"] = json::array({whole(space_.x / 2), whole(space_.y / 4)});
             if (kind == "face")
                 step["facing"] = "s";
             if (kind == "walk")
@@ -1107,11 +1238,25 @@ bool room_view::steps_editor(json& steps, const std::string& clicked) {
                 step["ticks"] = 70;
             if (kind == "set")
                 step["var"] = "used", step["to"] = 1;
-            if (kind == "go")
+            if (kind == "go" || kind == "visit")
                 step["room"] = rooms_.front();
-            if (kind == "talk")
-                step["with"] = clicked, step["species"] = 2;
-            write = kind != "state";
+            if (kind == "action")
+                step["action"] = "";
+            if (kind == "talk") {
+                step["with"] = clicked.empty() && who.size() > 1 ? who[1] : clicked;
+                // (The first one that the room's own script lets it show, where that has a say.)
+                const json talks = offers().value("talks", json::array());
+                if (!offers().value("any_talk", true) && !talks.empty()) {
+                    const auto& first = talks.front();
+                    if (first.contains("by"))
+                        step["with"] = first["by"];
+                    const char* const whose = first.contains("talk") ? "talk" : "species";
+                    step[whose] = first[whose];
+                } else {
+                    step["species"] = 2;
+                }
+            }
+            write = kind != "state" && kind != "action";
         }
         ImGui::SameLine();
         if (ImGui::Button("x", ImVec2(-1, 0)))
@@ -1124,9 +1269,46 @@ bool room_view::steps_editor(json& steps, const std::string& clicked) {
                 write = true;
             }
         };
-        if (kind == "say") {
-            pick("by", speakers, tr("step.by"));
+        if (kind == "say" || kind == "choice") {
             write = text_field("##text", step, "text") || write;
+            if (kind == "choice")
+                write = answers_fields(step) || write;
+            write = words_fields(step, speakers) || write;
+        } else if (kind == "caption") {
+            write = text_field("##text", step, "text") || write;
+            write = place_field(tr("step.at"), step) || write;
+            std::string align = step.value("align", std::string("left"));
+            if (combo(tr("step.align"), align, {"left", "centre", "right"}, "step.align.")) {
+                step["align"] = align;
+                write = true;
+            }
+            write = number_field(tr("step.caption_ticks"), step, "ticks") || write;
+        } else if (kind == "action") {
+            if (offers().contains("trouble")) {
+                warn(offers()["trouble"].get<std::string>());
+            } else if (const json actions = offers().value("actions", json::array());
+                       actions.empty()) {
+                warn(tr("step.no_actions"));
+            } else {
+                // (What follows a ':' is given to the action.)
+                const auto given = step.value("action", std::string());
+                const auto colon = given.find(':');
+                std::string name = given.substr(0, colon);
+                std::string with = colon == std::string::npos ? "" : given.substr(colon + 1);
+                const auto put = [&] { step["action"] = with.empty() ? name : name + ":" + with; };
+                std::vector<std::string> names;
+                for (const auto& one : actions)
+                    names.push_back(one.get<std::string>());
+                if (combo(tr("step.action_name"), name, names)) {
+                    put();
+                    write = true;
+                }
+                ImGui::BeginDisabled(name.empty());
+                if (ImGui::InputText(tr("step.action_with").c_str(), &with))
+                    put();
+                write = ImGui::IsItemDeactivatedAfterEdit() || write;
+                ImGui::EndDisabled();
+            }
         } else if (kind == "face" || kind == "walk") {
             pick("who", who, tr("step.who"));
             if (kind == "face") {
@@ -1159,10 +1341,20 @@ bool room_view::steps_editor(json& steps, const std::string& clicked) {
         } else if (kind == "set") {
             write = text_field(tr("step.var"), step, "var") || write;
             write = number_field(tr("step.value"), step, "to") || write;
-        } else if (kind == "go") {
+        } else if (kind == "go" || kind == "visit") {
             pick("room", rooms_, tr("step.room"));
         } else if (kind == "talk") {
             pick("with", ids(), tr("step.with"));
+            // (A room that a person's script registers shows the talks that script lets it.)
+            if (!offers().value("any_talk", true)) {
+                std::string has;
+                for (const auto& one : offers()["talks"])
+                    has +=
+                        (has.empty() ? "" : ", ") +
+                        (one.contains("talk") ? one["talk"].get<std::string>()
+                                              : tr("step.species") + " " + one["species"].dump());
+                dim(tr("step.talks_it_has", {has.empty() ? tr("rooms.nothing") : has}));
+            }
             // (A conversation of a name has it in place of a species' number.)
             bool named = step.contains("talk");
             if (ImGui::Checkbox(tr("step.talk_named").c_str(), &named)) {
@@ -1181,7 +1373,11 @@ bool room_view::steps_editor(json& steps, const std::string& clicked) {
         bool only = step.contains("if");
         if (ImGui::Checkbox(tr("step.only_when").c_str(), &only)) {
             if (only)
-                step["if"] = {{"var", "used"}, {"is", 0}};
+                // (Mostly asked of the answer that was just given.)
+                if (const auto* const asked = choice_before(steps, i, nullptr))
+                    step["if"] = {{"var", (*asked)["var"]}, {"is", 1}};
+                else
+                    step["if"] = {{"var", "used"}, {"is", 0}};
             else
                 step.erase("if");
             write = true;
@@ -1200,7 +1396,33 @@ bool room_view::steps_editor(json& steps, const std::string& clicked) {
                 op = now;
                 write = true;
             }
-            write = number_field(tr("step.value"), when, op.c_str()) || write;
+            const std::string var = when.value("var", std::string());
+            if (const auto* const asked = choice_before(steps, i, &var);
+                asked && (op == "is" || op == "not")) {
+                const json& answers = (*asked)["answers"];
+                const int at = when.value(op, 0);
+                const auto words = [&](int number) {
+                    return std::to_string(number) +
+                           (number >= 1 && number <= static_cast<int>(answers.size())
+                                ? " " + answers[static_cast<std::size_t>(number - 1)]
+                                            .get<std::string>()
+                                : std::string());
+                };
+                if (ImGui::BeginCombo(tr("step.answer").c_str(), words(at).c_str())) {
+                    for (int one = 1; one <= static_cast<int>(answers.size()); ++one)
+                        if (ImGui::Selectable((words(one) + "##" + std::to_string(one)).c_str(),
+                                              one == at) &&
+                            one != at) {
+                            when[op] = one;
+                            write = true;
+                        }
+                    ImGui::EndCombo();
+                }
+            } else {
+                write = number_field(tr("step.value"), when, op.c_str()) || write;
+            }
+            if (ImGui::IsItemHovered())
+                ImGui::SetTooltip("%s", tr("step.var_hint").c_str());
         }
         ImGui::PopID();
     }
