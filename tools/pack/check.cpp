@@ -5409,7 +5409,9 @@ private:
         static const std::regex call(
             R"(\bbody\(\s*["']([^"']*)["']\s*\)\s*:\s*(animate|turn_part|slide_part|express|shape)\s*\(\s*["']([^"']*)["'])");
         static const std::regex any_call(
-            R"(:\s*(animate|turn_part|slide_part)\s*\(|\.\s*(wait_clip|wait_part|wait_mark|on_mark)\s*\(|:\s*follow\s*\{[^{}]*\bpart\s*=|:\s*express\s*\(\s*(["']|false)|:\s*shape\s*\(\s*["']|\bletters_per_second\s*=|\.\s*(say|choice)\s*\{[^{}]*\bbody\s*=)");
+            R"(:\s*(animate|turn_part|slide_part)\s*\(|\.\s*(wait_clip|wait_part|wait_mark|on_mark)\s*\(|:\s*express\s*\(\s*(["']|false)|:\s*shape\s*\(\s*["']|\bletters_per_second\s*=)");
+        static const std::regex follows(R"(:\s*follow\s*$)"), says(R"(\.\s*(say|choice)\s*$)");
+        static const std::regex part_given(R"(\bpart\s*=)"), body_given(R"(\bbody\s*=)");
         // (A script may have a method of such a name of its own, which is none of the scene's.)
         static const std::regex own_method(
             R"(\bfunction\s+[\w.]+[.:](animate|turn_part|slide_part|express|shape|wait_clip|wait_part|wait_mark|on_mark)\b|\b(animate|turn_part|slide_part|express|shape|wait_clip|wait_part|wait_mark|on_mark)\s*=\s*function\b)");
@@ -5442,11 +5444,19 @@ private:
                     add(name, "'" + body + "'", why);
             };
             const std::sregex_iterator none;
+            bool animates_by_call = false;
             // (A table with none inside it, found by its brackets: a pattern for all of one would
             // go a call deeper for each letter of a long table.)
             for (auto at = text.find('{'); at != std::string::npos; at = text.find('{', at + 1)) {
                 // (What holds a body may have its place in a list of numbers, which holds no name.)
                 auto end = text.find_first_of("{}", at + 1);
+                // (What a call is given before any table in its own.)
+                const std::string called = text.substr(at - std::min<std::size_t>(at, 40),
+                                                       std::min<std::size_t>(at, 40)),
+                                  given = text.substr(at + 1, end - at - 1);
+                if ((std::regex_search(called, follows) && std::regex_search(given, part_given)) ||
+                    (std::regex_search(called, says) && std::regex_search(given, body_given)))
+                    animates_by_call = true;
                 while (end != std::string::npos && text[end] == '{') {
                     const auto close = text.find_first_not_of("0123456789.,- \t\r\n", end + 1);
                     end = close == std::string::npos || text[close] != '}'
@@ -5478,7 +5488,8 @@ private:
                     std::regex_search(one, clip, clip_key))
                     judge(body[1].str(), clip[1].str(), moved_kind::clip);
             }
-            if (std::regex_search(text, any_call) && !std::regex_search(text, own_method))
+            animates_by_call = animates_by_call || std::regex_search(text, any_call);
+            if (animates_by_call && !std::regex_search(text, own_method))
                 need_animation_format(core::tr("check.script_that_animates", {name}));
             for (std::sregex_iterator at(text.begin(), text.end(), call); at != none; ++at) {
                 const auto method = (*at)[2].str();

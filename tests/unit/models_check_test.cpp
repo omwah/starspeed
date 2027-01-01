@@ -279,3 +279,20 @@ TEST(models_check, what_a_model_does_in_flight_is_held_to_the_model_and_needs_it
     found = pack.check();
     EXPECT_TRUE(find(found, "models/props.json", "'tea'")) << all(found);
 }
+
+TEST(models_check, a_script_with_a_very_long_text_is_read_and_not_gone_down_into) {
+    const pack_of_models pack("long_text");
+    pack.model(test::gate_maker().file());
+    pack.write("scenes/3d/yard.json",
+               R"({"format": 1, "bodies": [{"id": "gate", "model": "props:gate"}]})");
+    const auto script = [&](const std::string& before, const std::string& more) {
+        pack.write("main.lua", "starspeed.scene3d(\"yard\", {}, function(s)\n  " + before +
+                                   "{ text = \"" + std::string(400000, 'a') + "\"" + more +
+                                   " }\nend)\n");
+        return pack.check();
+    };
+    EXPECT_FALSE(find(script("s.say", ""), "game.toml", "needs pack format 13"));
+    EXPECT_TRUE(find(script("s.say", ", body = \"gate\""), "game.toml", "needs pack format 13"));
+    EXPECT_TRUE(find(script("s.body(\"gate\"):follow", ", part = \"door\""), "game.toml",
+                     "needs pack format 13"));
+}
