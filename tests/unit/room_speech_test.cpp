@@ -675,6 +675,31 @@ TEST(room_speech, a_room_entered_from_a_talk_opens_no_talk_over_it) {
         << w.failure;
 }
 
+TEST(room_speech, a_talk_in_a_game_that_leaves_talks_out_says_so_as_the_room_closes) {
+    for (const bool menus : {false, true}) {
+        SCOPED_TRACE(menus);
+        const auto pack = talking_copy("left_out");
+        auto manifest = text_of(pack / "game.toml");
+        const std::string talks = "\"talks\", ";
+        ASSERT_NE(manifest.find(talks), std::string::npos);
+        manifest.erase(manifest.find(talks), talks.size());
+        std::ofstream(pack / "game.toml", std::ios::binary) << manifest;
+        speech_run w("left_out", pack, "talk.input", 140, menus);
+        ASSERT_TRUE(w.walk);
+        ASSERT_NE(w.enter(), nullptr);
+        w.point(235, 135);
+        testing::internal::CaptureStderr();
+        w.click();
+        const auto told = testing::internal::GetCapturedStderr();
+        EXPECT_EQ(w.room(), nullptr) << "the room has ended";
+        EXPECT_NE(w.failure.find("'subsystems' in game.toml leaves out \"talks\""),
+                  std::string::npos)
+            << w.failure;
+        EXPECT_NE(told.find("the room 'lamp_wheel' was closed"), std::string::npos) << told;
+        EXPECT_NE(told.find("Add \"talks\" to that list"), std::string::npos) << told;
+    }
+}
+
 namespace {
 
 /// A copy of small-flight with its room taken out: a game without rooms.

@@ -356,6 +356,7 @@
   "campaign_scene_requests.program_runs_no_scripts_no": "this program runs no scripts, and so no 3D scenes",
   "campaign_scene_requests.not_here": "not here",
   "campaign_scene_requests.no_game_being_played": "no game is being played",
+  "campaign_scene_requests.game_leaves_out_talks": "this game has no conversations, because 'subsystems' in game.toml leaves out \"talks\". Add \"talks\" to that list, for example: subsystems = [\"chart\", \"talks\"].",
   "campaign_scene_requests.ship_no_system": "the ship is at no system",
   "campaign_scene_requests.game_has_no_talk_species": "the game has no talk with species {0} in this cluster",
   "campaign_scene_requests.rooms_open_over_rooms": "{0} rooms are open one over another, the most there may be: leave one of them before another is entered",
@@ -796,6 +797,7 @@
   "check.room_mod": "the room '{0}' (mod {1})",
   "check.lists_none": "it lists none",
   "check.room_shows_talk_species_game": "the room '{0}' shows the talk of the species {1}, and the game has no conversation with it ({2})",
+  "check.room_shows_talks_left_out": "the room '{0}' shows a talk, and 'subsystems' leaves out \"talks\": r.talk closes the room with an error. Add \"talks\" to 'subsystems', for example: subsystems = [\"chart\", \"talks\"], or take 'talks' out of the room's options.",
   "check.talk_said_which_set_file": "the talk is said by '{0}', which the set file has not: the room's script must make it (r.object) before it asks for the talk",
   "check.rooms_registered": "; the rooms registered are: {0}",
   "check.room_which_no_script_game": "{0} the room '{1}', which no script of the game registers (starspeed.room){2}",
@@ -3608,6 +3610,7 @@
   "room_screen.r_trade_species": "r.trade (species {0}): {1}",
   "room_screen.script_failed": "its script failed",
   "room_screen.rooms_have_been_gone_through": "{0} rooms have been gone through one after another, each at its first tick (a technical ceiling)",
+  "room_screen.room_closed_because": "the room '{0}' was closed because of an error: {1}\n",
   "room_screen.room_goes_on_room_which": "the room '{0}' goes on to the room '{1}', which is not entered: {2}\n",
 
   "room_set.must_list_3_corners_each": "must be a list of 3 to {0} corners, each [x, y] (a technical ceiling)",

@@ -352,6 +352,20 @@ TEST(pack_room_check, a_rooms_talks_name_a_species_the_game_talks_with_and_an_ob
               nullptr);
 }
 
+TEST(pack_room_check, a_rooms_talk_in_a_game_that_leaves_talks_out_is_a_fault) {
+    const auto pack = copy_of("talks_left_out");
+    change(
+        pack / "scripts/wheel.lua", R"(ss.room("lamp_wheel", function(r, args))",
+        R"(ss.room("lamp_wheel", { talks = { pell = { by = "wheel", species = 2 } } }, function(r, args))");
+    const std::string said = "the room 'lamp_wheel' shows a talk, and 'subsystems' leaves out";
+    EXPECT_EQ(told(check_pack(pack), "game.toml", "subsystems", said), nullptr);
+    change(pack / "game.toml", "\"talks\", ", "");
+    const auto found = check_pack(pack);
+    const auto* left_out = told(found, "game.toml", "subsystems", said);
+    ASSERT_NE(left_out, nullptr) << all_of(found);
+    EXPECT_FALSE(left_out->warning);
+}
+
 TEST(pack_room_check, the_boxes_a_room_lays_its_words_and_choices_in_must_be_of_their_kinds) {
     const auto pack = copy_of("boxes");
     std::ofstream(pack / "layouts/boxes.json", std::ios::binary)

@@ -575,6 +575,12 @@ ui::screen_action screen::finish(ui::screen_context& ctx) {
         assets_.script->drop();
     if (failure_.empty() && !assets_.script->error().empty())
         failure_ = assets_.script->error();
+    // (A script's own error is told as it is raised. What the room could not do for it is told
+    // here.)
+    if (!failure_.empty() && assets_.script->error().empty())
+        std::fputs(
+            core::tr("room_screen.room_closed_because", {assets_.script->name(), failure_}).c_str(),
+            stderr);
     for (const auto& order : d.take_sounds())
         if (order.what == sound_order::kind::music)
             play_tune(ctx, order.cue);

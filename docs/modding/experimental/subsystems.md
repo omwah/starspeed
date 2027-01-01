@@ -36,6 +36,8 @@ be empty. Without the key a game has all eight, as the original games do.
   answers why, apart from missing content (`campaign::screen_left_out_by`). A flow that names such a screen is told
   "the game has no trade, which the screen "trade" belongs to", once, and the campaign goes on as if the flow had not
   answered.
+* **Talks in rooms.** Without `talks`, `r.talk` closes the [room](rooms.md#talks-in-a-room) with an error that says so,
+  and `starspeed-pack check` refuses a room registered with `talks`. `r.say` and `r.choice` need no part.
 * **A new game without a chart** begins, and its first screen is the place that
   [`rules/new_game.json`](packs.md#where-a-new-game-starts-rulesnew_gamejson) names, or without the file whatever the game's [flow](game-flow.md) answers to
   `game_started`; with no flow `begin_new_game` answers no screen at all. A game without `fights` has no opening

@@ -437,7 +437,9 @@ the first, and the talk goes on as it is left ([a room over a room](#a-room-over
 room shows or from a page over a room (the trade page): the
 save key is answered as on any screen that is no place to save; the room itself may be saved in where the game says
 ([saving in a room](#saving-in-a-room)). `r.talk` raises an error for a talk the room was not registered with or an
-object it has not; a species with no conversation in the cluster ends the room with an error.
+object it has not; a species with no conversation in the cluster ends the room with an error. So does any talk in a game
+whose `subsystems` in `game.toml` leaves out `talks` ([the parts of a game](subsystems.md)): add `"talks"` to that list.
+What ended the room is told on the error output.
 
 ## Walking
 
@@ -1106,7 +1108,8 @@ a warning. With the game's scripts loaded as the launcher loads them, it refuses
 is not there and a conversation action that names a room no script registers, and warns of a set file no room is
 entered with. A pack with rooms (a set file, or a room its scripts register) that does not say `format = 4` is a fault.
 A sprite that only a room's set file names is not one "no one shows". A room's `talks` are judged: a talk of a species
-the game's list of conversations has none of is a fault, and one said by an object or actor its set file has not is a warning
+the game's list of conversations has none of is a fault, as is any talk where `subsystems` in `game.toml` leaves out
+`talks`, and one said by an object or actor its set file has not is a warning
 (its script may make it with `r.object` first). A box `speech` of `layouts/boxes.json` that is not a words box, or
 `strip` that is not an answers box, is a fault: the game would leave it out. What a call is given (an object, a tag,
 an answer, a default) is checked as it is called, and raises an error naming the call.

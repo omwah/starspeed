@@ -6228,6 +6228,14 @@ private:
             const auto options = scripts->options(name);
             if (!options || options->talks.empty())
                 continue;
+            if (manifest_ && manifest_->subsystems &&
+                std::ranges::find(*manifest_->subsystems,
+                                  std::string(games::common::subsystem_names::talks)) ==
+                    manifest_->subsystems->end()) {
+                add(std::string(gp::manifest_file), "subsystems",
+                    core::tr("check.room_shows_talks_left_out", {name}));
+                continue;
+            }
             if (!talking) {
                 talking.emplace();
                 // (The pack's list of conversations, and those of its bundled mods, which the

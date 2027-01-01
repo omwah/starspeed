@@ -140,6 +140,10 @@ const hooks::room_scripts* campaign::room_scripts() const {
 std::unique_ptr<ui::screen>
 campaign::make_room_talk(int species, std::shared_ptr<screens::talk_presenter> presenter,
                          std::string& why) {
+    if (!has_subsystem(subsystem_names::talks)) {
+        why = core::tr("campaign_scene_requests.game_leaves_out_talks");
+        return nullptr;
+    }
     // (As a script's talk.open has it: the talk with the species at the system the ship is at.)
     if (!mod_variables()) {
         why = core::tr("campaign_scene_requests.no_game_being_played");
