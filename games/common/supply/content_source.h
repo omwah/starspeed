@@ -46,6 +46,7 @@ namespace starspeed::games::supply {
 
 /// (A pack's decoded meshes are the wide side's: mesh_content.h.)
 struct mesh_set;
+struct mesh_alone;
 
 class content_source {
 public:
@@ -187,6 +188,13 @@ public:
     moves_of_model(std::string_view set, std::string_view mesh) const {
         (void)set, (void)mesh;
         return std::make_shared<const model_moves>();
+    }
+    /// The mesh `mesh` of the set alone, decoded (null: the set has none of that name), or why its
+    /// list or its file cannot be read.
+    virtual core::result<std::shared_ptr<const mesh_alone>> mesh_of(std::string_view set,
+                                                                    std::string_view mesh) const {
+        (void)set, (void)mesh;
+        return std::shared_ptr<const mesh_alone>();
     }
     /// Why `model_set(name)` is null where the game has such a set, as `animation_fault` says it of
     /// a scene (empty: nothing is wrong with it, or the game has none).

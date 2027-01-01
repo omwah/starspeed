@@ -756,11 +756,22 @@ function starspeed.control_schemes() end
 ---Where a pointer finds an object, from its `at`: a box or a polygon (3 to 256 corners).
 ---@alias starspeed.area {box: integer[]}|{poly: integer[][]}
 
+---The part of another 3D model of the room that holds one.
+---@class starspeed.room_hold
+---@field by starspeed.room_object|string the one that holds it (in `r.object{...}` and a set file its id)
+---@field part string the part's name in its model
+---@field offset? number[] {right, ahead, up} from the part, in units of the models (default {0, 0, 0})
+---@field turn? number[] {heading, pitch, roll} in whole degrees (default {0, 0, 0})
+
 ---An object of a room, as a set file gives it or `r.object{...}` makes it.
 ---@class starspeed.object_keys
 ---@field id string 1 to 24 lower case letters, digits and '_', starting with a letter
 ---@field name? string the words a pointer over it shows (none: it is not pointed at)
----@field sprite? string a sprite of sprites/ (none: a hotspot, which needs `area` and `name`)
+---@field sprite? string a sprite of sprites/, or a 3D model ("ships:crate") (none: a hotspot, which needs `area` and `name`)
+---@field height? integer of a 3D model: how tall it is in the room's units (default: by the camera's scale)
+---@field origin? "feet"|"model" of a 3D model: what of it is at `at` (default "feet")
+---@field turn? integer of a 3D model: degrees it is turned, 0 to the viewer, 90 to the right (default 0)
+---@field held? starspeed.room_hold of a 3D model: what holds it
 ---@field at? integer[] where its sprite's origin is put, {x, y} in the room's units (default {0, 0})
 ---@field layer? integer drawn in the order of the layers, then of its baseline (default 0)
 ---@field baseline? integer the down it is drawn in the order of (default: `at`'s down)
@@ -779,7 +790,10 @@ function starspeed.control_schemes() end
 ---An actor of a room, as a set file's `actors` gives it or `r.actor{...}` makes it.
 ---@class starspeed.actor_keys
 ---@field id string 1 to 24 lower case letters, digits and '_', starting with a letter
----@field costume string a sprite of sprites/ with the tags stand_<way> and walk_<way> (s, n, e, w)
+---@field costume string a sprite of sprites/ with the tags stand_<way> and walk_<way> (s, n, e, w), or a 3D model ("ships:marine")
+---@field height? integer of a 3D model: how tall it is in the room's units (default: by the camera's scale)
+---@field origin? "feet"|"model" of a 3D model: what of it is at `at` (default "feet")
+---@field held? starspeed.room_hold of a 3D model: what holds it
 ---@field name? string the words a pointer over it shows (none: it is not pointed at)
 ---@field at? integer[] where its feet are, {x, y} (default {0, 0})
 ---@field facing? starspeed.facing (default "s")
@@ -837,6 +851,29 @@ function object:set_name(words) end
 ---@return string?
 function object:name() end
 
+---The calls of an object or an actor that is a 3D model (one that is a sprite raises an error naming the call).
+
+---Its face comes to an expression of the model's list, or to one of its shapes, in `ticks`; with false to none.
+---@param name string|false
+---@param how? {level?: integer, ticks?: integer, ease?: starspeed.ease}
+function object:express(name, how) end
+
+---One shape of its face comes to `level` per cent in `ticks`, and the others stay as they are.
+---@param name string
+---@param level integer
+---@param how? {ticks?: integer, ease?: starspeed.ease}
+function object:shape(name, level, how) end
+
+---Turns it: 0 to the viewer, 90 to the right of the picture.
+---@param degrees integer from -360 to 360
+function object:turn(degrees) end
+
+---A part of another model holds it from now on; false lets go of it. With nothing it answers the id of the one that
+---holds it (nil: none).
+---@param by? starspeed.room_hold|false
+---@return string?
+function object:held(by) end
+
 ---An actor's calls (an object that is no actor raises an error naming the call).
 
 ---Walks by the shortest way in its walkable area to a place, or to an object (its handle or id: its walk_to, else
@@ -865,7 +902,7 @@ function object:face(way_or_object) end
 ---@return starspeed.facing
 function object:facing() end
 
----Puts an actor in another costume, a sprite of `sprites/` with the tags every costume has. A save does not keep it:
+---Puts an actor in another costume, a sprite of `sprites/` with the tags every costume has or a 3D model. A save does not keep it:
 ---dress the actor again as the room's function runs.
 ---@param costume string
 function object:dress(costume) end

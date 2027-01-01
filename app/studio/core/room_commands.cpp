@@ -2,7 +2,9 @@
 // itself. A set file made by something else is left as it is (studio/core/room_model.h).
 
 #include "games/wide/room/room_base.h"
+#include "games/wide/room/room_figure.h"
 #include "games/wide/room/room_set.h"
+#include "games/wide/supply/mesh_content.h"
 #include "studio/core/command_table.h"
 #include "studio/core/json_edit.h"
 #include "studio/core/preview.h"
@@ -162,6 +164,18 @@ int format_needed(const json& set) {
         set.contains("lamps") || any("objects", {"scaled", "shadow", "light"}) ||
         any("actors", {"shadow", "light"}))
         need = 6;
+    const auto of_models = [&](const char* list) {
+        return std::ranges::any_of(set.value(list, json::array()), [](const json& one) {
+            for (const char* key : {"sprite", "costume"})
+                if (one.contains(key) && one[key].is_string() &&
+                    rooms::names_model(one[key].get<std::string>()))
+                    return true;
+            return false;
+        });
+    };
+    if (set.contains("camera") || set.contains("light") || of_models("objects") ||
+        of_models("actors"))
+        need = rooms::models_format;
     return need;
 }
 
@@ -644,6 +658,27 @@ merge_plan plan_merge(const json& base, const json& mine, const json& now) {
     return plan;
 }
 
+/// The 3D models that a thing of a room can be, as "set:mesh", by the lists of the pack.
+json models_of(const project& pack) {
+    json out = json::array();
+    for (const auto& path : pack.files()) {
+        constexpr std::string_view folder = "models/", ending = ".json";
+        if (!path.starts_with(folder) || !path.ends_with(ending) ||
+            path.find('/', folder.size()) != std::string::npos)
+            continue;
+        const auto text = pack.read(path);
+        const auto list = text && *text ? games::supply::read_mesh_list_json(**text, path)
+                                        : std::unexpected(core::error{});
+        if (!list)
+            continue; // (the pack check tells of it)
+        const auto set =
+            path.substr(folder.size(), path.size() - folder.size() - ending.size()) + ":";
+        for (const auto& one : list->entries)
+            out.push_back(set + one.name);
+    }
+    return out;
+}
+
 result info(const project& pack, const room_view& room) {
     std::string hand;
     for (const auto& path : room.scripts.hands) {
@@ -730,6 +765,7 @@ result info(const project& pack, const room_view& room) {
                 {"merge", merging},
                 {"set", room.set},
                 {"things", things},
+                {"models", models_of(pack)},
                 {"clicks", clicks},
                 {"triggers", room.scripts.data.value("triggers", json::array())},
                 {"problems", problems}};

@@ -182,6 +182,42 @@ bool read_mouth(const json& in, model_mouth& out) {
     return out.any() && (!in.contains("turn") || !out.jaw.empty());
 }
 
+/// Reads a mesh's `actions` into `out`; false where they are not as they must be.
+bool read_actions(const json& in, std::vector<model_action>& out) {
+    if (!in.is_object())
+        return false;
+    for (const auto& [name, given] : in.items()) {
+        // (A name a room can ask for: as a tag of a sprite.)
+        if (name.empty() || name.size() > 32 || name.front() == '.' ||
+            !std::ranges::all_of(name, [](char c) {
+                return std::isalnum(static_cast<unsigned char>(c)) || c == '.' || c == '-' ||
+                       c == '_';
+            }))
+            return false;
+        auto& made = out.emplace_back(model_action{name, {}});
+        if (given.is_string()) {
+            made.clip = given.get<std::string>();
+        } else if (given.is_object()) {
+            for (const auto& [key, value] : given.items()) {
+                if (key == "clip" && value.is_string())
+                    made.clip = value.get<std::string>();
+                else if (key == "speed" && value != 0 &&
+                         whole_in(value, -model_action::most_speed, model_action::most_speed))
+                    made.speed = value.get<int>();
+                else if (key == "loop" && value.is_boolean())
+                    made.loop = value.get<bool>();
+                else if (key == "blend" && whole_in(value, 0, 7000))
+                    made.blend = value.get<int>();
+                else
+                    return false;
+            }
+        }
+        if (made.clip.empty())
+            return false;
+    }
+    return true;
+}
+
 } // namespace
 
 core::result<mesh_list> read_mesh_list_json(std::string_view text, const std::string& where) {
@@ -215,7 +251,7 @@ core::result<mesh_list> read_mesh_list_json(std::string_view text, const std::st
             if (key != "name" && key != "file" && key != "scale" && key != "radius" &&
                 key != "decal_gap" && key != "closed" && key != "smooth" && key != "ball" &&
                 key != "ball_night" && key != "levels" && key != "clips" && key != "expressions" &&
-                key != "mouth")
+                key != "mouth" && key != "actions")
                 return std::unexpected(
                     bad(where, core::tr("mesh_content.not_key_mesh", {here, key})));
         mesh_entry made;
@@ -297,6 +333,8 @@ core::result<mesh_list> read_mesh_list_json(std::string_view text, const std::st
                 bad(where, core::tr("mesh_content.expressions_must_be", {here})));
         if (entry.contains("mouth") && !read_mouth(entry.at("mouth"), made.mouth.emplace()))
             return std::unexpected(bad(where, core::tr("mesh_content.mouth_must_be", {here})));
+        if (entry.contains("actions") && !read_actions(entry.at("actions"), made.actions))
+            return std::unexpected(bad(where, core::tr("mesh_content.actions_must_be", {here})));
         out.entries.push_back(std::move(made));
     }
     return out;
@@ -401,6 +439,22 @@ void give_face(const mesh_entry& entry, model_moves& out) {
         out.mouth.jaw.clear();
 }
 
+/// Gives `out` the actions its list gives the model, without those whose clip it has not, which
+/// `out` is told of.
+void give_actions(const mesh_entry& entry, model_moves& out) {
+    for (const auto& one : entry.actions) {
+        if (out.clip_of(one.clip)) {
+            out.actions.push_back(one);
+            continue;
+        }
+        std::vector<std::string> has;
+        for (const auto& clip : out.clips)
+            has.push_back(clip.name);
+        out.left_out.push_back(core::tr("mesh_content.action_names_no_clip",
+                                        {one.name, entry.name, one.clip, listed(has)}));
+    }
+}
+
 /// Gives the clips of `out` that were read from `file` (empty: the model's own, which is `named`)
 /// their marks. (One that an earlier clip of its name went before is not there to have any.)
 void give_marks(const mesh_list& list, const std::string& file, const std::string& named,
@@ -479,6 +533,16 @@ with_shared_clips(std::shared_ptr<const formats::model_motion> own, const mesh_l
     return made;
 }
 
+core::result<std::shared_ptr<const mesh_alone>> read_mesh_alone(const mesh_entry& entry,
+                                                                const model_file_reader& read) {
+    const auto file = read(entry.file);
+    auto model = file ? read_mesh_file(*file, entry.scale) : std::unexpected(file.error());
+    if (!model)
+        return core::fail(model.error().code,
+                          "models/" + entry.file + ": " + model.error().message);
+    return std::make_shared<const mesh_alone>(entry, std::move(*model));
+}
+
 core::result<model_moves> moves_of_mesh(const mesh_list& list, const mesh_entry& entry,
                                         const model_file_reader& read) {
     const auto failed = [&entry](const core::error& e) {
@@ -490,13 +554,12 @@ core::result<model_moves> moves_of_mesh(const mesh_list& list, const mesh_entry&
     auto out = read_model_moves(*bytes, entry.scale);
     if (!out)
         return failed(out.error());
-    if (!out->motion)
-        return out;
-    give_marks(list, "", entry.file, *out->motion, *out);
-    give_face(entry, *out);
-    if (entry.clips.empty())
-        return out;
-    out->motion = with_shared_clips(out->motion, list, entry, read, *out);
+    if (out->motion) {
+        give_marks(list, "", entry.file, *out->motion, *out);
+        give_face(entry, *out);
+        out->motion = with_shared_clips(out->motion, list, entry, read, *out);
+    }
+    give_actions(entry, *out);
     return out;
 }
 

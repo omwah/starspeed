@@ -306,4 +306,25 @@ std::int64_t shaped_by(const shape_track& t, std::int64_t now) {
     return t.from + (t.to - t.from) * share / whole_share;
 }
 
+void set_shape(std::vector<shape_track>& shapes, const std::string& shape, int level,
+               std::int64_t ticks, ease how, std::int64_t now) {
+    auto at = std::ranges::find(shapes, shape, &shape_track::shape);
+    if (at == shapes.end())
+        at = shapes.insert(at, {shape, 0, 0, now, 0, how});
+    *at = {shape, shaped_by(*at, now), std::int64_t{256} * level, now, ticks, how};
+}
+
+void express(std::vector<shape_track>& shapes, const supply::face_expression& look, int level,
+             std::int64_t ticks, ease how, std::int64_t now) {
+    std::vector<std::string> gone;
+    for (const auto& t : shapes)
+        if (!std::ranges::contains(look.shapes, t.shape, &std::pair<std::string, int>::first))
+            gone.push_back(t.shape);
+    for (const auto& shape : gone)
+        set_shape(shapes, shape, 0, ticks, how, now);
+    for (const auto& [shape, whole] : look.shapes)
+        set_shape(shapes, shape, static_cast<int>(std::int64_t{whole} * level / 100), ticks, how,
+                  now);
+}
+
 } // namespace starspeed::games::scene3d

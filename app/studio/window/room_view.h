@@ -7,6 +7,7 @@
 
 #include <SDL3/SDL.h>
 #include <cstdint>
+#include <functional>
 #include <imgui.h>
 #include <map>
 #include <nlohmann/json.hpp>
@@ -77,6 +78,9 @@ private:
     /// Takes the chosen thing, way in or emitter out of the room.
     void take_out();
     void thing_inspector(const json& thing);
+    void model_fields(const json& record, bool actor,
+                      const std::function<void(const char*, const json&)>& put);
+    void camera_fields(const json& set);
     void entry_inspector(const json& entry);
     void emitter_inspector(const json& emitter);
     void room_inspector();

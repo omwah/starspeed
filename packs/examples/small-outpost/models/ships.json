@@ -1,7 +1,8 @@
 {
  "meshes": [
   {"name": "astronaut", "file": "astronaut.glb", "clips": ["crew_moves.glb"], "scale": 24, "radius": 54},
-  {"name": "marine", "file": "marine.glb", "clips": ["crew_moves.glb"], "scale": 24, "radius": 54},
+  {"name": "marine", "file": "marine.glb", "clips": ["crew_moves.glb"], "scale": 24, "radius": 54,
+   "actions": {"hammer": {"clip": "Work", "loop": true}}},
   {"name": "officer", "file": "officer.glb", "scale": 24, "radius": 42, "smooth": true,
    "expressions": {
     "happy": {"smile": 100, "eyes_smile": 60},

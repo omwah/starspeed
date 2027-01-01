@@ -1,14 +1,16 @@
 # Small Outpost
 
-A small example pack of 3D models that move: two short scenes, and a 2D room with sprites drawn from the same models, made
-of data files and one short Lua script. It is experimental, as the pages on
-[3D scenes](../../../docs/modding/experimental/scenes-3d.md#models-that-move) and
+A small example pack of 3D models that move: two short scenes, a 2D room with sprites drawn from the same models, and a 2D
+room with the models themselves, made of data files and one short Lua script. It is experimental, as the pages on
+[3D scenes](../../../docs/modding/experimental/scenes-3d.md#models-that-move),
+[3D models in rooms](../../../docs/modding/experimental/rooms.md#3d-models-in-a-room) and
 [sprites from 3D models](../../../docs/modding/experimental/sprites.md#sprites-from-3d-models) tell.
 
 ```
 starspeed --data packs/examples/small-outpost
 starspeed --data packs/examples/small-outpost --scene3d outpost --video wave.png --shot-tick 600
 starspeed --data packs/examples/small-outpost --scene3d watch --video face.png --shot-tick 120
+starspeed --data packs/examples/small-outpost --room bay
 starspeed-pack check packs/examples/small-outpost
 ```
 
@@ -16,6 +18,8 @@ An airlock opens, an astronaut walks out, looks aside and waves, a mate hammers 
 gun turns. In the other scene the officer of the watch makes a report: the face changes with what is said, and the mouth
 moves with the words. In the hangar, the menu's third line, the astronaut walks where you click: the robot stops and
 starts its work, the window gets a wave, and the airlock (or Escape) leads back.
+In the bay, the fourth line, the people are the models: the officer turns to you, smiles and speaks, and a click on the
+mate passes the hammer from hand to hand.
 
 | Part | Where |
 |---|---|
@@ -34,6 +38,11 @@ starts its work, the window gets a wave, and the airlock (or Escape) leads back.
 | A figure of a 2D room drawn from a model: it stands, walks and waves four ways | `sprites/astronaut.json`, an actor of `rooms/hangar.json` |
 | Steps heard in the room: the marks of the walk's clip, which became events of the sprite | `events` in `sprites/astronaut.json`; `crew:on_frame` in `scripts/outpost.lua` |
 | A machine with two clips, and a crate that stands still, drawn so | `sprites/repair_bot.json`, `sprites/crate.json` |
+| 3D models in a 2D room, beside a painted picture: they walk, turn to any side and go behind the crates | `rooms/bay.json`, where the hangar's has sprites |
+| The camera of a picture made in Blender, given to the room | `camera` and `scale` in `rooms/bay.json`; `tools/bay.py` prints them |
+| A clip under another name, that goes round | `actions` of the marine in `models/ships.json`; `mate:play("hammer")` |
+| An expression and a mouth in a room | `officer:express` and `r.say` in `scripts/outpost.lua` |
+| A hammer that goes from hand to hand, saved with the game | `held` in `rooms/bay.json`; `hammer:held` in `scripts/outpost.lua` |
 
 ## The sprites
 
@@ -63,7 +72,8 @@ robot as large beside each other as they are in the scene. The astronaut's clips
   is left out, for the hand holds the hammer.
 - `tools/officer.py` writes `models/officer.glb` with Blender from the download of its maker, which is too large to keep
   here: it makes the face a mesh of its own, keeps eleven of its shapes, and adds the blink to the clip.
-- `tools/room.py` draws the hangar, `pictures/hangar.png`.
+- `tools/room.py` draws the hangar, `pictures/hangar.png`, and `tools/bay.py` the bay, `pictures/bay.png`, with Blender
+  from the pack's own models.
 - `tools/ledger.py` writes `ASSETS.toml`, the list of every file with its licence and what made it. Run it last.
 
 ## Credits

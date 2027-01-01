@@ -8,6 +8,7 @@
 #include "core/words.h"
 #include "formats/modern/png.h"
 #include "games/wide/room/room_base.h"
+#include "games/wide/room/room_figure.h"
 #include "games/wide/room/room_set.h"
 #include "games/wide/room/walkable.h"
 #include "games/wide/supply/pack_palette.h"
@@ -173,18 +174,22 @@ const std::map<std::string, std::vector<std::string>, std::less<>>& allowed_prop
     static const std::map<std::string, std::vector<std::string>, std::less<>> allowed{
         {"objects",
          {"name", "sprite", "at", "layer", "shown", "baseline", "walk_to", "facing", "exit", "tag",
-          "state", "scaled", "shadow", "light"}},
+          "state", "scaled", "shadow", "light", "height", "origin", "turn"}},
         {"actors",
          {"name", "costume", "facing", "speed", "player", "layer", "shown", "scaled", "scale_speed",
-          "shadow", "light"}},
+          "shadow", "light", "height", "origin"}},
         {"entries", {"facing"}},
         {"walkable", {}},
         {"walk_behinds", {"baseline"}},
         {"lamps", {"colour", "reach", "strength", "flicker"}},
         {"marks", {}},
-        {"(map)",
-         {"seed", "colour", "outline", "shape", "backdrop", "paletted", "scale_far", "scale_near",
-          "arrows", "font", "people_shadow", "people_light"}},
+        {"(map)", {"seed",          "colour",         "outline",
+                   "shape",         "backdrop",       "paletted",
+                   "scale_far",     "scale_near",     "arrows",
+                   "font",          "people_shadow",  "people_light",
+                   "camera_down",   "camera_scale",   "camera_wide",
+                   "camera_pixels", "camera_colours", "light_round",
+                   "light_up",      "light_strength", "light_everywhere"}},
     };
     return allowed;
 }
@@ -197,17 +202,47 @@ std::string_view kind_of_property(std::string_view layer, std::string_view name)
     if (layer == "lamps" && name == "colour")
         return "color";
     static const std::map<std::string, std::string, std::less<>> kinds{
-        {"name", "string"},      {"sprite", "string"},     {"costume", "string"},
-        {"facing", "string"},    {"exit", "string"},       {"tag", "string"},
-        {"state", "string"},     {"shape", "string"},      {"backdrop", "string"},
-        {"scale_far", "string"}, {"scale_near", "string"}, {"at", "place"},
-        {"walk_to", "place"},    {"layer", "int"},         {"baseline", "int"},
-        {"speed", "int"},        {"seed", "int"},          {"colour", "int"},
-        {"outline", "bool"},     {"shown", "bool"},        {"player", "bool"},
-        {"scaled", "bool"},      {"scale_speed", "bool"},  {"paletted", "bool"},
-        {"shadow", "int"},       {"light", "int"},         {"people_shadow", "int"},
-        {"reach", "int"},        {"strength", "int"},      {"flicker", "int"},
+        {"name", "string"},
+        {"sprite", "string"},
+        {"costume", "string"},
+        {"facing", "string"},
+        {"exit", "string"},
+        {"tag", "string"},
+        {"state", "string"},
+        {"shape", "string"},
+        {"backdrop", "string"},
+        {"scale_far", "string"},
+        {"scale_near", "string"},
+        {"at", "place"},
+        {"walk_to", "place"},
+        {"layer", "int"},
+        {"baseline", "int"},
+        {"speed", "int"},
+        {"seed", "int"},
+        {"colour", "int"},
+        {"outline", "bool"},
+        {"shown", "bool"},
+        {"player", "bool"},
+        {"scaled", "bool"},
+        {"scale_speed", "bool"},
+        {"paletted", "bool"},
+        {"shadow", "int"},
+        {"light", "int"},
+        {"people_shadow", "int"},
+        {"reach", "int"},
+        {"strength", "int"},
+        {"flicker", "int"},
         {"people_light", "int"},
+        {"height", "int"},
+        {"origin", "string"},
+        {"turn", "int"},
+        {"camera_down", "int"},
+        {"camera_scale", "int"},
+        {"camera_wide", "int"},
+        {"light_round", "int"},
+        {"light_up", "int"},
+        {"light_strength", "int"},
+        {"light_everywhere", "int"},
     };
     const auto at = kinds.find(name);
     return at == kinds.end() ? std::string_view("string") : std::string_view(at->second);
@@ -247,10 +282,10 @@ struct origin {
 
 /// The order of an object's (and an actor's, an entry's) keys in the set file the import writes.
 constexpr std::string_view key_order[] = {
-    "id",     "name",  "sprite",   "costume",  "at",          "area",   "walk_to",
-    "facing", "exit",  "layer",    "baseline", "shown",       "tag",    "states",
-    "state",  "speed", "player",   "scaled",   "scale_speed", "shadow", "light",
-    "colour", "reach", "strength", "flicker"};
+    "id",     "name",   "sprite", "costume",  "at",          "area",     "walk_to",
+    "facing", "exit",   "layer",  "baseline", "shown",       "tag",      "states",
+    "state",  "speed",  "player", "scaled",   "scale_speed", "shadow",   "light",
+    "height", "origin", "turn",   "colour",   "reach",       "strength", "flicker"};
 
 /// `in`'s keys in the order the import writes them.
 ordered in_order(const ordered& in) {
@@ -1265,6 +1300,21 @@ private:
             doc["people"] = people;
             origins_.push_back({"people: ", core::tr("room_import.maps_people_properties")});
         }
+        // How its 3D models are seen and lit.
+        for (const auto& [key, parts] :
+             {std::pair{"camera", std::vector{"down", "scale", "wide", "pixels", "colours"}},
+              std::pair{"light", std::vector{"round", "up", "strength", "everywhere"}}}) {
+            ordered given = ordered::object();
+            for (const char* part : parts)
+                if (const auto* p = find(map_properties_, key + ("_" + std::string(part))))
+                    given[part] =
+                        p->value.is_number() ? ordered(*whole_of(p->value)) : ordered(p->value);
+            if (given.empty())
+                continue;
+            doc[key] = given;
+            origins_.push_back(
+                {std::string(key) + ": ", core::tr("room_import.maps_model_properties", {key})});
+        }
         ordered lamps = ordered::array();
         for (const auto& o : of("lamps")) {
             if (o.is != shape::point)
@@ -1305,6 +1355,17 @@ private:
             std::ranges::any_of(
                 objects, [&](const ordered& o) { return o.contains("scaled") || of_format_6(o); }))
             format = 6;
+        // (A name with a colon is a 3D model's.)
+        const auto of_models = [](const ordered& o) {
+            for (const char* key : {"sprite", "costume"})
+                if (const auto at = o.find(key);
+                    at != o.end() && at->is_string() && rm::names_model(at->get<std::string>()))
+                    return true;
+            return o.contains("height") || o.contains("origin") || o.contains("turn");
+        };
+        if (doc.contains("camera") || doc.contains("light") ||
+            std::ranges::any_of(actors, of_models) || std::ranges::any_of(objects, of_models))
+            format = rm::models_format;
         doc["format"] = format;
 
         tiled_room out;

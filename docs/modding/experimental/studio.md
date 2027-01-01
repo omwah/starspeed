@@ -1129,9 +1129,9 @@ The Long Ebb's 3D scenes are made so, by [a script of its own](../../../games/lo
 
 | Command | What it does |
 |---|---|
-| `room.info` | a room's set, its things (objects and actors), what a click on each does, and what is wrong |
+| `room.info` | a room's set, the 3D models its things can be (`models`), its things (objects and actors), what a click on each does, and what is wrong |
 | `room.set_thing`, `room.remove_thing` | changes, adds or takes away an object, an actor (it has a `costume`) or, with `entry=true`, an entry |
-| `room.set` | the room's own keys: `outline`, `backdrop`, `walkable`, `walk_behinds`, `scale` |
+| `room.set` | the room's own keys: `outline`, `backdrop`, `walkable`, `walk_behinds`, `scale`, and the `camera` and the `light` of its [3D models](rooms.md#3d-models-in-a-room) |
 | `room.click` | the steps a click on a thing takes (without `steps`, shows them; an empty list takes them away) |
 | `room.triggers` | what happens by itself: as the room is entered, or again and again |
 | `room.take_over`, `room.merge`, `room.seen_new` | makes a generated room yours; merges what the generator changed; says you have looked |
@@ -1151,6 +1151,11 @@ A **step** is one of `say` (`text`, `by`), `face` (`who`, `facing`), `walk` (`wh
 room's own. A **trigger** is `{"when": "enter", "entry": name, "first": true, "steps": [...]}` or `{"when": "every",
 "ticks": 700, "steps": [...]}`. With `first`, the entry's name has at most 19 letters. A thing that a click or a trigger
 names cannot be removed until that step is taken out. Nothing happens yet when somebody walks to a place.
+
+An object's `sprite` and an actor's `costume` may be a 3D model of the pack (`"ships:marine"`). The studio then sets the set
+file's format. In the window, **Drawn as** lists the sprites and the models together, and a model also has its height and
+its turn. With nothing chosen, the room's own panel has the camera and the light of its models. The picture shows them as
+the game does.
 
 The studio keeps a room's steps and triggers in `scripts/studio/room_<name>.lua`: plain Lua, with the same held as
 data in its second line. Where a script a person wrote registers the room, the studio's script adds to it with

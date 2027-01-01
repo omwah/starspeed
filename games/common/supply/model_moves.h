@@ -50,6 +50,20 @@ struct model_mouth {
 /// The kinds of names a model has for what of it can be moved.
 enum class moved_kind { clip, part, shape, expression };
 
+/// What a model does for one of the names a room's sprites have for it ("stand", "walk", "talk", or
+/// one of the game's own): the clip it plays, and how.
+struct model_action {
+    std::string name;
+    std::string clip;
+    int speed = 100;            ///< per cent of the clip's own; below 0 backwards (never 0)
+    std::optional<bool> loop{}; ///< (none: as the name has it)
+    std::optional<int>
+        blend{}; ///< ticks it takes to come to it (none: as the one who plays it has it)
+    /// The fastest it may go either way.
+    static constexpr int most_speed = 100000;
+    friend bool operator==(const model_action&, const model_action&) = default;
+};
+
 /// What of a 3D model can be moved.
 struct model_moves {
     struct clip {
@@ -63,6 +77,7 @@ struct model_moves {
     std::vector<std::string> shapes; ///< the names of the shapes its meshes can take, each once
     std::vector<face_expression> expressions; ///< those its list gives it, of shapes it has
     model_mouth mouth;                        ///< of shapes and a part it has
+    std::vector<model_action> actions{};      ///< those its list gives it, of clips it has
     /// What they do (null: nothing of the model can be moved).
     std::shared_ptr<const formats::model_motion> motion;
     double scale = 1; ///< the game's units to one of the file's

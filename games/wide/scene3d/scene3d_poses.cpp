@@ -62,6 +62,18 @@ present::model_pose::part_pose laid(const part_track& t, double now, int ticks_p
 
 } // namespace
 
+void lay_shapes(present::model_pose& out, const std::vector<shape_track>& shapes, double now) {
+    const double whole = std::floor(now);
+    for (const auto& shape : shapes) {
+        const auto before = static_cast<double>(shaped_by(shape, static_cast<std::int64_t>(whole))),
+                   after =
+                       static_cast<double>(shaped_by(shape, static_cast<std::int64_t>(whole) + 1));
+        const double level = (before + (after - before) * (now - whole)) / 25600;
+        if (level != 0)
+            out.shapes.push_back({shape.shape, level});
+    }
+}
+
 std::optional<present::model_pose> pose_of(const world& bodies, int slot, double now) {
     const auto& clip = bodies.clip_of(slot);
     const auto& parts = bodies.parts_of(slot);
@@ -86,15 +98,7 @@ std::optional<present::model_pose> pose_of(const world& bodies, int slot, double
     }
     for (const auto& part : parts)
         out.parts.push_back(laid(part, now, rate));
-    const double whole = std::floor(now);
-    for (const auto& shape : shapes) {
-        const auto before = static_cast<double>(shaped_by(shape, static_cast<std::int64_t>(whole))),
-                   after =
-                       static_cast<double>(shaped_by(shape, static_cast<std::int64_t>(whole) + 1));
-        const double level = (before + (after - before) * (now - whole)) / 25600;
-        if (level != 0)
-            out.shapes.push_back({shape.shape, level});
-    }
+    lay_shapes(out, shapes, now);
     if (says)
         present::lay_mouth(out, says->mouth, mouth);
     return out;

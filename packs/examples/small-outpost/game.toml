@@ -1,12 +1,12 @@
-# Small Outpost: a short 3D scene with models that move, and a 2D room with sprites drawn from them, made of files and
-# one Lua script.
+# Small Outpost: short 3D scenes with models that move, a 2D room with sprites drawn from them and one with the models
+# themselves, made of files and one Lua script.
 # Start it with `starspeed --data packs/examples/small-outpost`; README.md says what each file is for.
 id = "small-outpost"
 name = "Small Outpost"
 api = 1
 # Clips and parts of 3D models that a scene moves came with pack format 13.
 format = 13
-# The scene and the room are all there is: no chart, no trade, no fights.
+# The scenes and the rooms are all there is: no chart, no trade, no fights.
 subsystems = []
 script = "scripts/outpost.lua"
 

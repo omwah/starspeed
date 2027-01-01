@@ -998,7 +998,64 @@ TEST(example_outpost_pack, the_walk_plays_its_scene_to_its_end) {
     EXPECT_NE(said.find("walk: scene3d (outpost): made"), std::string::npos) << said;
     EXPECT_NE(said.find("walk: scene3d (watch): made"), std::string::npos) << said;
     EXPECT_NE(said.find("walk: room (hangar): made"), std::string::npos) << said;
+    EXPECT_NE(said.find("walk: room (bay): made"), std::string::npos) << said;
     EXPECT_NE(said.find(" made, 0 not made"), std::string::npos) << said;
+}
+
+TEST(example_outpost_pack, a_room_script_gives_models_looks_and_hands_and_is_told_what_cannot_be) {
+    const fs::path pack = starspeed::test_files::temp_root() / "outpost_room";
+    fs::remove_all(pack);
+    fs::copy(outpost, pack, fs::copy_options::recursive);
+    std::ofstream(pack / "scripts/outpost.lua", std::ios::binary | std::ios::trunc) << R"lua(
+local ss = starspeed
+ss.room("bay", function(r)
+  local crew, mate, hammer = r.object("crew"), r.object("mate"), r.object("hammer")
+  local officer, door = r.object("officer"), r.object("door")
+  local function told(what, call)
+    local fine, why = pcall(call)
+    assert(not fine, what .. " was not refused")
+    ss.log(what .. ": " .. tostring(why))
+  end
+  told("no look", function() officer:express("furious") end)
+  told("no shape", function() officer:shape("beard", 50) end)
+  told("no model", function() door:express("happy") end)
+  told("no ease", function() officer:express("happy", { ease = "bounce" }) end)
+  told("no turn", function() officer:turn("left") end)
+  told("no part", function() hammer:held({ by = crew, part = "tail" }) end)
+  told("no holder", function() hammer:held({ by = door, part = "item_r" }) end)
+  told("no costume", function() crew:dress("ships:pirate") end)
+  officer:express("happy", { level = 50, ticks = 10, ease = "in_out" })
+  officer:express("smile")
+  officer:express(false)
+  officer:shape("look_left", 100)
+  officer:turn(-60)
+  ss.log("held by " .. tostring(hammer:held()))
+  hammer:held({ by = crew, part = "item_r" })
+  ss.log("now by " .. tostring(hammer:held()))
+  hammer:held(false)
+  ss.log("then by " .. tostring(hammer:held()))
+  crew:dress("ships:marine")
+  crew:dress("astronaut")
+  told("a sprite", function() crew:turn(30) end)
+  crew:dress("ships:astronaut")
+  function mate:on_frame(name) ss.log("frame " .. name) end
+  mate:play("hammer")
+  ss.log("arrived " .. tostring(crew:walk_to(500, 600)))
+  r.object{ id = "late", name = "A late one", sprite = "ships:crate", height = 60, at = { 600, 600 } }
+  r.actor{ id = "later", costume = "ships:marine", at = { 640, 640 } }
+  ss.log("all done")
+end)
+ss.room("hangar", function(r) end)
+ss.scene3d("outpost", {}, function(s) end)
+ss.scene3d("watch", {}, function(s) end)
+)lua";
+    std::string said;
+    EXPECT_EQ(launch(pack, "--room bay --ticks 400", said), 0) << said;
+    for (const char* words :
+         {"no look: ", "'furious'", "no shape: ", "'beard'", "no model: ", "no ease: ", "no turn: ",
+          "no part: ", "'tail'", "no holder: ", "no costume: ", "'pirate'", "held by mate",
+          "now by crew", "then by nil", "a sprite: ", "frame hit", "arrived true", "all done"})
+        EXPECT_NE(said.find(words), std::string::npos) << words << "\n" << said;
 }
 
 TEST(example_outpost_pack, the_same_marks_come_at_the_same_ticks_in_every_playing) {

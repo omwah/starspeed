@@ -40,6 +40,7 @@
 #include "games/common/ui/control_schemes.h"
 #include "games/common/ui/screen.h"
 #include "games/common/ui/talk_boxes.h"
+#include "games/wide/room/live_pictures.h"
 #include "games/wide/room/people_look.h"
 #include "games/wide/room/room_director.h"
 #include "games/wide/room/room_particles.h"
@@ -306,6 +307,10 @@ private:
     /// What each sprite's figure measures, by the sprite, as each is first asked for.
     std::map<std::shared_ptr<const animation::sprite_sheet>, figure_shape> figures_;
     const figure_shape& figure_of(const director::object& o);
+    /// The pictures of those that are 3D models, and how they are painted for `r` now: as the
+    /// backdrop is, where the room does not say (the palette they are in is put in `colours`).
+    live_pictures live_;
+    live_look live_look_for(const render::renderer& r, content::palette& colours) const;
     /// The shadows as they were last drawn, by their object.
     struct kept_shadow {
         shadow_size size;

@@ -1,6 +1,7 @@
 #include "studio/window/room_view.h"
 
 #include "engine/render/particles.h"
+#include "games/wide/room/room_set.h"
 #include "games/wide/supply/lighting_json.h"
 #include "studio/core/json_edit.h"
 #include "studio/core/looks.h"
@@ -20,6 +21,7 @@
 #include <fstream>
 #include <imgui_internal.h>
 #include <imgui_stdlib.h>
+#include <initializer_list>
 #include <iterator>
 #include <system_error>
 #include <utility>
@@ -1213,6 +1215,69 @@ bool room_view::steps_editor(json& steps, const std::string& clicked) {
     return write;
 }
 
+/// What a thing that is a 3D model has beside what a sprite has.
+void room_view::model_fields(const json& record, bool actor,
+                             const std::function<void(const char*, const json&)>& put) {
+    bool sized = record.contains("height");
+    if (ImGui::Checkbox(tr("rooms.own_height").c_str(), &sized))
+        put("height", sized ? json(std::max(8, whole(space_.y / 4))) : json());
+    if (record.contains("height")) {
+        json height = record["height"];
+        if (whole_numbers(tr("rooms.height").c_str(), height, 1))
+            put("height", height);
+    }
+    if (actor)
+        return;
+    json turn = record.value("turn", 0);
+    if (whole_numbers(tr("rooms.turn").c_str(), turn, 1))
+        put("turn", turn == 0 ? json() : turn);
+}
+
+/// How the room's 3D models are seen and lit, where it has any or says so.
+void room_view::camera_fields(const json& set) {
+    const auto of_model = [](const json& one) {
+        for (const char* key : {"sprite", "costume"})
+            if (one["record"].value(key, std::string()).find(':') != std::string::npos)
+                return true;
+        return false;
+    };
+    if (!set.contains("camera") && !set.contains("light") &&
+        std::ranges::none_of(info_["things"], of_model))
+        return;
+    heading(tr("rooms.models_seen"));
+    const auto numbers = [&](const char* of,
+                             std::initializer_list<std::pair<const char*, int>> all) {
+        for (const auto& [key, usual] : all) {
+            json held = set.value(of, json::object());
+            json value = held.value(key, usual);
+            if (!whole_numbers(tr("rooms." + std::string(of) + "_" + key).c_str(), value, 1))
+                continue;
+            held[key] = value;
+            change("room.set", {{"room", room_}, {"values", {{of, held}}}});
+        }
+    };
+    const auto choice = [&](const char* key, const std::vector<std::string>& ways) {
+        json held = set.value("camera", json::object());
+        std::string now = held.value(key, std::string());
+        if (!combo(tr("rooms.camera." + std::string(key)), now, ways, "rooms.seen."))
+            return;
+        if (now.empty())
+            held.erase(key);
+        else
+            held[key] = now;
+        change("room.set", {{"room", room_}, {"values", {{"camera", held}}}});
+    };
+    const games::room::camera_record camera;
+    const games::room::figure_light light;
+    numbers("camera", {{"down", camera.down}, {"scale", camera.scale}, {"wide", camera.wide}});
+    choice("pixels", {"", "room", "window"});
+    choice("colours", {"", "palette", "full"});
+    numbers("light", {{"round", light.round},
+                      {"up", light.up},
+                      {"strength", light.strength},
+                      {"everywhere", light.everywhere}});
+}
+
 void room_view::thing_inspector(const json& one) {
     const auto id = one["id"].get<std::string>();
     json record = one["record"];
@@ -1259,15 +1324,29 @@ void room_view::thing_inspector(const json& one) {
     std::string facing = record.value("facing", std::string());
     if (combo(tr("rooms.facing"), facing, facings, "facing."))
         put("facing", facing.empty() ? json() : json(facing));
+    // (A sprite or a 3D model, which is named alike; what only a model has goes with it.)
+    const char* const looks = actor ? "costume" : "sprite";
+    std::string sprite = record.value(looks, std::string());
+    std::vector<std::string> sprites;
+    if (!actor)
+        sprites.emplace_back();
+    sprites.insert(sprites.end(), sprites_.begin(), sprites_.end());
+    for (const auto& model : info_["models"])
+        sprites.push_back(model.get<std::string>());
+    if (combo(tr("rooms.sprite"), sprite, sprites)) {
+        json values{{looks, sprite.empty() ? json() : json(sprite)}};
+        if (sprite.find(':') == std::string::npos)
+            for (const char* key : {"height", "origin", "turn", "held"})
+                if (record.contains(key))
+                    values[key] = json();
+        change("room.set_thing", {{"room", room_}, {"id", id}, {"values", values}});
+    }
+    if (sprite.find(':') != std::string::npos)
+        model_fields(record, actor, put);
     if (actor) {
         if (number_field(tr("rooms.speed"), record, "speed"))
             put("speed", record["speed"]);
     } else {
-        std::string sprite = record.value("sprite", std::string());
-        std::vector<std::string> sprites{""};
-        sprites.insert(sprites.end(), sprites_.begin(), sprites_.end());
-        if (combo(tr("rooms.sprite"), sprite, sprites))
-            put("sprite", sprite.empty() ? json() : json(sprite));
         std::string exit = !record.contains("exit") ? std::string()
                            : record["exit"].is_string()
                                ? "leave"
@@ -1441,6 +1520,7 @@ void room_view::room_inspector() {
     if (ImGui::Checkbox(tr("rooms.outline").c_str(), &outline))
         change("room.set",
                {{"room", room_}, {"values", {{"outline", outline ? json() : json(false)}}}});
+    camera_fields(set);
     ImGui::EndDisabled();
 
     if (!info_["problems"].empty()) {

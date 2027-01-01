@@ -9,7 +9,8 @@ as before; a sprite speaker is a second kind of scene, `kind: "sprite"`.
 
 A sprite is given as JSON and a picture (`sprites/<name>.json`, below), or as an Aseprite
 file the game reads as it is (`sprites/<name>.ase`, [below](#a-sprite-drawn-in-aseprite-spritesnamease)).
-A sprite may also be [drawn from a 3D model](#sprites-from-3d-models) by a tool.
+A sprite may also be [drawn from a 3D model](#sprites-from-3d-models) by a tool, and a room may show
+[the model itself](rooms.md#3d-models-in-a-room) in a sprite's place.
 The picture is a palette picture, whose pixels are there or not, or one
 [in full colour](#a-sprite-in-full-colour), whose pixels may be half clear: a figure then has smooth
 shading, soft edges and a soft shadow on the floor.

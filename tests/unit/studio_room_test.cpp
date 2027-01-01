@@ -554,6 +554,36 @@ TEST(StudioRooms, LampsAndTheLooksOfPeopleRaiseTheFormat) {
     }
 }
 
+TEST(StudioRooms, AThingIsMadeA3DModelAndTheCameraOfItsRoomIsSet) {
+    auto on = copy_of("models", "packs/examples/small-outpost");
+    const auto models = run(on, "room.info", {{"room", "hangar"}})["models"];
+    EXPECT_TRUE(std::ranges::any_of(models, [](const json& m) { return m == "ships:marine"; }));
+    run(on, "room.set_thing",
+        {{"room", "hangar"}, {"id", "crew"}, {"values", {{"costume", "ships:marine"}}}});
+    run(on, "room.set_thing",
+        {{"room", "hangar"},
+         {"id", "crate"},
+         {"values",
+          {{"sprite", "ships:crate"},
+           {"height", 90},
+           {"turn", 25},
+           {"states", json()},
+           {"state", json()}}}});
+    EXPECT_NE(refused(on, "room.set_thing",
+                      {{"room", "hangar"}, {"id", "bot"}, {"values", {{"height", 90}}}})
+                  .find("'height'"),
+              std::string::npos);
+    run(on, "room.set",
+        {{"room", "hangar"}, {"values", {{"camera", {{"down", 12}, {"scale", 417}}}}}});
+    const auto set = run(on, "room.info", {{"room", "hangar"}})["set"];
+    EXPECT_EQ(set["format"], 7);
+    EXPECT_EQ(set["camera"]["scale"], 417);
+    // (And the game enters it so.)
+    const auto out = on.pack.dir().parent_path() / "models.png";
+    run(on, "room.try", {{"room", "hangar"}, {"out", out.string()}});
+    EXPECT_TRUE(fs::is_regular_file(out));
+}
+
 TEST(StudioRooms, AGeneratedRoomChangedByHandIsKeptToo) {
 #ifdef _WIN32
     GTEST_SKIP() << "the generator is run with python3";

@@ -318,6 +318,10 @@ std::unique_ptr<ui::screen> wide_campaign_scenes::room_screen_of(campaign& game,
             return at->second;
         return read->emplace(sprite, self->content_->sprite(sprite)).first->second;
     };
+    setup.model = [store = std::make_shared<room::figure_store>(*self->content_)](
+                      const std::string& model, const room::figure_ask& ask) {
+        return store->find(model, ask);
+    };
     // (The pilot's suits, each in the colours the game holds for it, and which one is worn.)
     if (const auto page = self->content_->pilot()) {
         screens::pilot_choice chosen;

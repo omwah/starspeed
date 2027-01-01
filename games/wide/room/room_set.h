@@ -9,6 +9,7 @@
 #include "core/layout.h"
 #include "games/common/ui/colour_places.h"
 #include "games/wide/room/walkable.h"
+#include "games/wide/scene3d/scene3d_set.h"
 
 #include <array>
 #include <cstdint>
@@ -111,6 +112,41 @@ struct entry_record {
     std::optional<facing> faces; ///< none: as the actor faces in the set file
 };
 
+/// The set file's format that brought 3D models.
+inline constexpr int models_format = 7;
+
+/// How the room's 3D models are seen (format 7), all of them alike: as a sprite made from one is
+/// (`present::sprite_of_model`), or, where the backdrop was made with a perspective, in that.
+struct camera_record {
+    int down = 0;    ///< how far it looks down on them, in whole degrees
+    int scale = 100; ///< the room's units to a unit of a model, in per cent (at a scale of 100)
+    /// How much the whole room's width takes in, in degrees (0: no perspective).
+    int wide = 0;
+    bool fine = false; ///< drawn in the window's own pixels and not the room's
+    /// Drawn in the palette's colours with hard edges, or in their own with soft ones (none: as the
+    /// backdrop is).
+    std::optional<bool> in_palette;
+    friend bool operator==(const camera_record&, const camera_record&) = default;
+};
+
+/// The light on them (format 7), as a sprite made from a model has it: where it comes from, in
+/// degrees (round from the viewer to the right, and up), how much of a colour it gives a face that
+/// is turned to it, and how much each has from everywhere, in per cent.
+struct figure_light {
+    int round = -45, up = 35, strength = 65, everywhere = 35;
+    friend bool operator==(const figure_light&, const figure_light&) = default;
+};
+
+/// What an object whose sprite is a 3D model (format 7) says of it.
+struct model_record {
+    std::optional<int> height; ///< how tall it is in the room's units (none: by the camera's scale)
+    bool own_origin = false;   ///< put by its own origin, and not by the middle of its foot
+    /// How far a thing is turned, in degrees: 0 with its front to the viewer, 90 to the right.
+    std::optional<int> turn;
+    std::optional<scene3d::hold_order> held; ///< what holds it from the start
+    friend bool operator==(const model_record&, const model_record&) = default;
+};
+
 /// What makes an object an actor: its sprite (`costume`) has its tags by action and facing
 /// (`stand_s`, `walk_e`, `talk_n`...), and it walks in the room's walkable areas.
 struct actor_record {
@@ -127,7 +163,10 @@ struct object_record {
     std::string id;
     /// The words a pointer over it shows; an object without them is not pointed at (scenery).
     std::optional<std::string> name;
-    std::string sprite; ///< empty: none (a hotspot: an area, drawn as nothing)
+    /// Empty: none (a hotspot: an area, drawn as nothing). With a colon in it, a 3D model
+    /// (`names_model`), which `model` then tells more of.
+    std::string sprite;
+    model_record model{};
     int x = 0, y = 0;   ///< where the sprite's origin is put, in the room's units
     int layer = 0;      ///< drawn in the order of the layers, then of `y`, then as made
     bool shown = true;
@@ -249,8 +288,10 @@ struct room_set {
     /// The set file's format: 2 where it has anything of walking, 3 where it has entries or
     /// exits, 4 where it has windows, 5 where it has emitters, 6 where it says what the arrows do,
     /// what font its words are in or how its people are drawn, or has lamps or an object that is
-    /// `scaled`.
+    /// `scaled`, 7 where it has 3D models, or a camera and a light for them.
     int format = 1;
+    camera_record camera;
+    figure_light light;
     /// Where its actors walk (none: nowhere), its walk-behinds, its scale line and its actors.
     std::shared_ptr<const walk_map> walks;
     std::vector<walk_behind_record> walk_behinds;

@@ -6,6 +6,7 @@
 #include "games/common/sequence/front_json.h"
 #include "games/wide/room/room_script.h"
 #include "games/wide/room/room_state.h"
+#include "games/wide/scene3d/scene3d_hold.h"
 #include "games/wide/script/lua_args.h"
 #include "games/wide/supply/boxes_layout_json.h"
 #include "script/lua_fail.h"
@@ -46,6 +47,20 @@ struct mod_calls {
     int functions = LUA_NOREF;
     int object = LUA_NOREF;
 };
+
+/// The furthest a shape of a face is taken either way, in per cent.
+constexpr lua_Integer most_shape_level = 100000;
+
+/// The easing the table at `index` names in `ease` (evenly, where it names none).
+scene3d::ease ease_of(lua_State* l, int index, const char* call) {
+    const auto named = string_field(l, index, "ease", call);
+    if (!named)
+        return scene3d::ease::linear;
+    const auto e = scene3d::ease_named(*named);
+    if (!e)
+        starspeed::script::lua_fail(l, "lua_scene3d.ease_must_linear_out_out", {call});
+    return *e;
+}
 
 /// The text at `index` of `l` (a string), refused before it is copied where it is longer than a
 /// text may be: of 1 (or, where `empty` may be, 0) to the ceiling of letters and bytes. `what`
@@ -887,6 +902,95 @@ void give_calls(const std::shared_ptr<lua_rooms>& state, lua_mod& mod) {
             lua_pushnil(l);
         return 1;
     });
+    // ---- the calls of an object that is a 3D model
+    method("express", [object_at](lua_State* l) {
+        constexpr const char* call = "o:express";
+        const auto [d, slot] = object_at(l, 1, call);
+        std::string look;
+        if (lua_type(l, 2) == LUA_TSTRING && lua_rawlen(l, 2) > 0)
+            look = lua_tostring(l, 2);
+        else if (lua_type(l, 2) != LUA_TBOOLEAN || lua_toboolean(l, 2))
+            return starspeed::script::lua_fail(l, "lua_room.express_name_or_false", {call});
+        int level = 100;
+        std::int64_t ticks = 0;
+        auto ease = scene3d::ease::linear;
+        if (!lua_isnoneornil(l, 3)) {
+            luaL_checktype(l, 3, LUA_TTABLE);
+            only_keys(l, 3, {"level", "ticks", "ease"}, call);
+            level = static_cast<int>(
+                whole_field(l, 3, "level", -most_shape_level, most_shape_level, call)
+                    .value_or(100));
+            ticks = whole_field(l, 3, "ticks", 0, room::ceilings::ticks, call).value_or(0);
+            ease = ease_of(l, 3, call);
+        }
+        if (const auto shown = d->express(slot, look, level, ticks, ease); !shown)
+            return luaL_error(l, "%s: %s", call, shown.error().message.c_str());
+        return 0;
+    });
+    method("shape", [object_at](lua_State* l) {
+        constexpr const char* call = "o:shape";
+        const auto [d, slot] = object_at(l, 1, call);
+        const std::string shape = luaL_checkstring(l, 2);
+        const lua_Integer level = luaL_checkinteger(l, 3);
+        if (level < -most_shape_level || level > most_shape_level)
+            return starspeed::script::lua_fail(l, "lua_room.shape_level", {call});
+        std::int64_t ticks = 0;
+        auto ease = scene3d::ease::linear;
+        if (!lua_isnoneornil(l, 4)) {
+            luaL_checktype(l, 4, LUA_TTABLE);
+            only_keys(l, 4, {"ticks", "ease"}, call);
+            ticks = whole_field(l, 4, "ticks", 0, room::ceilings::ticks, call).value_or(0);
+            ease = ease_of(l, 4, call);
+        }
+        if (const auto taken = d->shape(slot, shape, static_cast<int>(level), ticks, ease); !taken)
+            return luaL_error(l, "%s: %s", call, taken.error().message.c_str());
+        return 0;
+    });
+    method("turn", [object_at](lua_State* l) {
+        constexpr const char* call = "o:turn";
+        const auto [d, slot] = object_at(l, 1, call);
+        if (!lua_isinteger(l, 2) || lua_tointeger(l, 2) < -360 || lua_tointeger(l, 2) > 360)
+            return starspeed::script::lua_fail(l, "lua_room.turn_degrees", {call});
+        if (const auto done = d->turn(slot, static_cast<int>(lua_tointeger(l, 2))); !done)
+            return luaL_error(l, "%s: %s", call, done.error().message.c_str());
+        return 0;
+    });
+    method("held", [object_at](lua_State* l) {
+        constexpr const char* call = "o:held";
+        const auto [d, slot] = object_at(l, 1, call);
+        if (lua_gettop(l) == 1) { // (asked, and not told)
+            if (const int by = d->holder_of(slot); by >= 0)
+                lua_pushstring(l, d->at(by).record.id.c_str());
+            else
+                lua_pushnil(l);
+            return 1;
+        }
+        if (lua_type(l, 2) == LUA_TBOOLEAN && !lua_toboolean(l, 2)) {
+            d->let_go_of(slot);
+            return 0;
+        }
+        if (!lua_istable(l, 2))
+            return starspeed::script::lua_fail(l, "lua_room.held_table_or_false", {call});
+        only_keys(l, 2, {"by", "part", "offset", "turn"}, call);
+        // (Who holds it: a handle, or an id.)
+        nlohmann::json given = nlohmann::json::object();
+        if (field(l, 2, "by") == LUA_TTABLE)
+            given["by"] = d->at(object_at(l, -1, call).second).record.id;
+        else if (lua_type(l, -1) == LUA_TSTRING)
+            given["by"] = lua_tostring(l, -1);
+        lua_pop(l, 1);
+        for (const char* key : {"part", "offset", "turn"}) {
+            if (field(l, 2, key) != LUA_TNIL)
+                given[key] = json_at(l, -1, call);
+            lua_pop(l, 1);
+        }
+        const auto order = scene3d::read_hold(given, call);
+        if (!order)
+            return luaL_error(l, "%s", order.error().message.c_str());
+        if (const auto done = d->hold(slot, *order); !done)
+            return luaL_error(l, "%s: %s", call, done.error().message.c_str());
+        return 0;
+    });
     // An actor's calls (an object that is no actor raises an error naming the call).
     const auto actor_at = [object_at](lua_State* l, int index, const char* call) {
         const auto [d, slot] = object_at(l, index, call);
@@ -987,7 +1091,7 @@ void give_calls(const std::shared_ptr<lua_rooms>& state, lua_mod& mod) {
         constexpr const char* call = "a:dress";
         const auto [d, slot] = actor_at(l, 1, call);
         const auto costume = text_at(l, 2, call, core::tr("lua_room.costume_sprite_sprites"));
-        if (!sequence::plain_name(costume))
+        if (!sequence::plain_name(costume) && !room::names_model(costume))
             return starspeed::script::lua_fail(l, "lua_room.costume_name_sprite_sprites_made",
                                                {call});
         if (auto done = d->dress(slot, costume); !done)

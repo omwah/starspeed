@@ -202,6 +202,18 @@ bool sprite_player::play(int index) {
     return true;
 }
 
+bool sprite_player::go_on_as(int index) {
+    if (!sheet_ || tag_ < 0 || index < 0 || static_cast<std::size_t>(index) >= sheet_->tags.size())
+        return false;
+    const auto& now = sheet_->tags[static_cast<std::size_t>(tag_)];
+    const auto& then = sheet_->tags[static_cast<std::size_t>(index)];
+    if (now.from != then.from || now.to != then.to || now.direction != then.direction ||
+        now.repeat != then.repeat)
+        return false;
+    tag_ = index;
+    return true;
+}
+
 void sprite_player::enter(int frame) {
     frame_ = frame;
     tick_in_frame_ = 0;

@@ -1,12 +1,12 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "room",
-  "description": "A room's set file, rooms/<name>.json of a pack: the space it is laid out in, the picture behind it, the objects it starts with, in format 2 where its actors walk and the actors, in format 3 its entries and its objects' exits, in format 4 its windows, and in format 5 its emitters of particles. A script registers the room (starspeed.room) and handles its objects. Experimental; pack format 4, 5 for a set file of format 2, 6 for one of format 3, 7 for one of format 4, and 8 for one of format 5.",
+  "description": "A room's set file, rooms/<name>.json of a pack: the space it is laid out in, the picture behind it, the objects it starts with, in format 2 where its actors walk and the actors, in format 3 its entries and its objects' exits, in format 4 its windows, and in format 5 its emitters of particles. A script registers the room (starspeed.room) and handles its objects. Experimental; pack format 4, 5 for a set file of format 2, 6 for one of format 3, 7 for one of format 4, 8 for one of format 5, 11 for one of format 6, and 13 for one of format 7.",
   "type": "object",
   "additionalProperties": false,
   "required": ["format"],
   "properties": {
-    "format": {"description": "The set file's format: 1; 2 for a room with walking ('walkable', 'walk_behinds', 'scale', 'actors', and an object's 'baseline', 'walk_to' and 'facing'); 3 for one with entries or exits ('entries', and an object's 'exit'); 4 for one with windows ('windows'); 5 for one with emitters ('emitters'); 6 for one that says what the arrows do ('arrows'), what font its words are in or how its people are drawn ('people', 'shadow', 'light') or that has lamps ('lamps').", "type": "integer", "enum": [1, 2, 3, 4, 5, 6]},
+    "format": {"description": "The set file's format: 1; 2 for a room with walking ('walkable', 'walk_behinds', 'scale', 'actors', and an object's 'baseline', 'walk_to' and 'facing'); 3 for one with entries or exits ('entries', and an object's 'exit'); 4 for one with windows ('windows'); 5 for one with emitters ('emitters'); 6 for one that says what the arrows do ('arrows'), what font its words are in or how its people are drawn ('people', 'shadow', 'light') or that has lamps ('lamps'); 7 for one with 3D models ('camera', 'light', and a model as a 'sprite' or a 'costume').", "type": "integer", "enum": [1, 2, 3, 4, 5, 6, 7]},
     "space": {"description": "The space the room is laid out in, two whole numbers across and down (default: the backdrop's size, else 320 by 200).", "type": "array", "minItems": 2, "maxItems": 2, "items": {"type": "integer", "minimum": 16, "maximum": 4096}},
     "made_by": {"description": "The script or tool that writes this file, such as \"tools/bridge_room.py\". The game does nothing with it; the studio then leaves the file alone.", "type": "string"},
     "made_print": {"description": "The generator's fingerprint of what it wrote: the SHA-256, as 64 hex digits, of the file with these digits as zeros and its line ends as LF. A file that no longer fits it was changed by hand: the generator leaves it as it is, and the studio may change it.", "type": "string"},
@@ -30,6 +30,19 @@
         "strength": {"description": "How strong its light is, per cent (default 100).", "type": "integer", "minimum": 0, "maximum": 200},
         "flicker": {"description": "How much of its light comes and goes as a flame's does, per cent (default 0: it burns evenly).", "type": "integer", "minimum": 0, "maximum": 100}
     }}},
+    "camera": {"description": "(Format 7.) How the room's 3D models are seen.", "type": "object", "additionalProperties": false, "properties": {
+        "down": {"description": "How far it looks down on them, in whole degrees (default 0).", "type": "integer", "minimum": -90, "maximum": 90},
+        "scale": {"description": "The room's units to a unit of a model, per cent, where the room's scale is 100 (default 100).", "type": "integer", "minimum": 1, "maximum": 10000000},
+        "wide": {"description": "How many degrees the room's whole width takes in, where the backdrop has a perspective (default 0: none).", "type": "integer", "minimum": 0, "maximum": 160},
+        "pixels": {"description": "\"room\" (the default): a model's pixels are as large as the room's units; \"window\": as small as the window's.", "enum": ["room", "window"]},
+        "colours": {"description": "\"palette\": the palette's colours alone, with hard edges; \"full\": all colours, with soft ones (default: as the backdrop is).", "enum": ["palette", "full"]}
+    }},
+    "light": {"description": "(Format 7.) How the room's 3D models are lit.", "type": "object", "additionalProperties": false, "properties": {
+        "round": {"description": "Where the light comes from, in degrees round from the viewer to the right (default -45).", "type": "integer", "minimum": -360, "maximum": 360},
+        "up": {"description": "How far above it is, in degrees (default 35).", "type": "integer", "minimum": -90, "maximum": 90},
+        "strength": {"description": "How much of its colour a face has from it, per cent (default 65).", "type": "integer", "minimum": 0, "maximum": 1000},
+        "everywhere": {"description": "How much every face has without it, per cent (default 35).", "type": "integer", "minimum": 0, "maximum": 100}
+    }},
     "arrows": {"description": "(Format 6.) \"walk\": the arrow keys and a pad's directions walk the player's actor while they are held, and Tab and a pad's shoulders go from one thing to the next; \"things\" (the default): the arrows go from one thing to the next.", "enum": ["things", "walk"]},
     "seed": {"description": "The room's own random numbers' seed, with the script's (default 1).", "type": "integer", "minimum": 0, "maximum": 2147483647},
     "objects": {
@@ -157,9 +170,16 @@
       "properties": {
         "id": {"description": "Its name, as an object's; no object or actor of the room shares it.", "$ref": "#/$defs/name"},
         "name": {"description": "The words a pointer over it shows (none: it is not pointed at): 1 to 4000 letters.", "type": "string", "minLength": 1, "maxLength": 4000},
-        "costume": {"description": "A sprite of sprites/ with the tags stand_s, stand_n, stand_e, stand_w, walk_s, walk_n, walk_e and walk_w (talk_<way> and the ways between as it likes).", "type": "string", "pattern": "^[A-Za-z0-9_-][A-Za-z0-9._-]*$", "maxLength": 64},
+        "costume": {"description": "A sprite of sprites/ with the tags stand_s, stand_n, stand_e, stand_w, walk_s, walk_n, walk_e and walk_w (talk_<way> and the ways between as it likes). In format 7 also a 3D model of a list of models/, as \"ships:marine\": the mesh \"marine\" of models/ships.json.", "type": "string", "pattern": "^[A-Za-z0-9_-][A-Za-z0-9._-]*(:[^:].*)?$", "maxLength": 130},
         "at": {"description": "Where its feet are (default [0, 0]).", "$ref": "#/$defs/place"},
         "facing": {"description": "The way it faces as the room is entered (default \"s\").", "$ref": "#/$defs/facing"},
+        "height": {"description": "(Format 7.) Of a 3D model: how tall it is in the room's units, at 100 per cent (default: by the camera's scale).", "type": "integer", "minimum": 1, "maximum": 65536},
+        "origin": {"description": "(Format 7.) Of a 3D model: \"feet\", the middle of its foot is at 'at' (the default), or \"model\", its own origin is.", "enum": ["feet", "model"]},
+        "held": {"description": "(Format 7.) Of a 3D model: the part of another model of the room that holds it.", "type": "object", "additionalProperties": false, "required": ["by", "part"], "properties": {
+            "by": {"description": "The id of the object or actor that holds it.", "type": "string", "minLength": 1},
+            "part": {"description": "The part's name in that one's model.", "type": "string", "minLength": 1},
+            "offset": {"description": "How far its origin is from the part's, in units of the models along the part's axes: right, ahead, up (default 0, 0, 0).", "type": "array", "minItems": 3, "maxItems": 3, "items": {"type": "number"}},
+            "turn": {"description": "How it is turned there, in whole degrees: heading, pitch, roll (default 0, 0, 0).", "type": "array", "minItems": 3, "maxItems": 3, "items": {"type": "number", "minimum": -360, "maximum": 360}}}},
         "speed": {"description": "Units a second it walks, at a scale of 100 percent (default 100).", "type": "integer", "minimum": 1, "maximum": 65536},
         "player": {"description": "true: the player's actor, walked by a click on the floor and to an object's 'walk_to'.", "type": "boolean"},
         "pilot": {"description": "true: it wears the chosen pilot's costume (pilot.json), in its chosen colours, in place of 'costume', which a game without a pilot wears.", "type": "boolean"},
@@ -178,13 +198,21 @@
       "properties": {
         "id": {"description": "Its name, which the script finds it by (r.object): 1 to 24 lower case letters, digits and '_', starting with a letter; no two of a room's share one.", "$ref": "#/$defs/name"},
         "name": {"description": "The words a pointer over it shows; an object without them is not pointed at (scenery): 1 to 4000 letters.", "type": "string", "minLength": 1, "maxLength": 4000},
-        "sprite": {"description": "A sprite of sprites/ it is drawn as (none: a hotspot, an area drawn as nothing, which needs 'area' and 'name').", "type": "string", "pattern": "^[A-Za-z0-9_-][A-Za-z0-9._-]*$", "maxLength": 64},
+        "sprite": {"description": "A sprite of sprites/ it is drawn as (none: a hotspot, an area drawn as nothing, which needs 'area' and 'name'). In format 7 also a 3D model of a list of models/, as \"ships:marine\": the mesh \"marine\" of models/ships.json.", "type": "string", "pattern": "^[A-Za-z0-9_-][A-Za-z0-9._-]*(:[^:].*)?$", "maxLength": 130},
         "at": {"description": "Where the sprite's origin is put, in the room's units; an area is measured from it (default [0, 0]).", "$ref": "#/$defs/place"},
         "layer": {"description": "Drawn in the order of the layers, then of its baseline (default 0).", "type": "integer", "minimum": -65536, "maximum": 65536},
         "baseline": {"description": "(Format 2.) The down it is drawn in the order of among those of its layer (default: 'at''s down).", "type": "integer", "minimum": -65536, "maximum": 65536},
         "shadow": {"description": "(Format 6.) How strong the soft shadow drawn on the floor at its 'at' is, per cent (default 0: none).", "type": "integer", "minimum": 0, "maximum": 200},
         "light": {"description": "(Format 6.) How strongly the light of the room's lamps falls on it, per cent (default 0: not at all).", "type": "integer", "minimum": 0, "maximum": 200},
         "scaled": {"description": "(Format 6.) true: its sprite is drawn at the room's 'scale' for where it stands, about its 'at', as an actor's is (default false: at 100 percent).", "type": "boolean"},
+        "height": {"description": "(Format 7.) Of a 3D model: how tall it is in the room's units, at 100 per cent (default: by the camera's scale).", "type": "integer", "minimum": 1, "maximum": 65536},
+        "origin": {"description": "(Format 7.) Of a 3D model: \"feet\", the middle of its foot is at 'at' (the default), or \"model\", its own origin is.", "enum": ["feet", "model"]},
+        "held": {"description": "(Format 7.) Of a 3D model: the part of another model of the room that holds it.", "type": "object", "additionalProperties": false, "required": ["by", "part"], "properties": {
+            "by": {"description": "The id of the object or actor that holds it.", "type": "string", "minLength": 1},
+            "part": {"description": "The part's name in that one's model.", "type": "string", "minLength": 1},
+            "offset": {"description": "How far its origin is from the part's, in units of the models along the part's axes: right, ahead, up (default 0, 0, 0).", "type": "array", "minItems": 3, "maxItems": 3, "items": {"type": "number"}},
+            "turn": {"description": "How it is turned there, in whole degrees: heading, pitch, roll (default 0, 0, 0).", "type": "array", "minItems": 3, "maxItems": 3, "items": {"type": "number", "minimum": -360, "maximum": 360}}}},
+        "turn": {"description": "(Format 7.) Of a 3D model: how far it is turned, in whole degrees: 0 with its front to the viewer, 90 to the right (default 0).", "type": "integer", "minimum": -360, "maximum": 360},
         "walk_to": {"description": "(Format 2.) [x, y] of the room: where the player's actor walks before the object is acted on.", "$ref": "#/$defs/place"},
         "facing": {"description": "(Format 2.) The way the player's actor then faces (default: toward its middle).", "$ref": "#/$defs/facing"},
         "exit": {

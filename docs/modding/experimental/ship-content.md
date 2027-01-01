@@ -50,6 +50,7 @@ own. Schema: [`meshes.schema.json`](../schemas/meshes.schema.json).
 | `clips` | further `.glb` files of the folder whose clips the mesh plays as its own, for characters with the same skeleton: `["crew_moves.glb"]`. See [clips that several models share](scenes-3d.md#clips-that-several-models-share) (`format = 13`) |
 | `expressions` | looks of the model's [face](scenes-3d.md#faces), each made of its shapes in whole per cent: `{"happy": {"smile": 100, "brows_up": 40}}` (`format = 13`) |
 | `mouth` | what the model [speaks with](scenes-3d.md#faces): shapes in `open`, `wide` and `round`, or a part in `jaw` with its `turn`; `level`, how far it opens in per cent. Left out: found by the names of its shapes and parts (`format = 13`) |
+| `actions` | the clips a [room](rooms.md#what-a-model-plays) plays by other names: `{"walk": "Stroll", "hammer": {"clip": "Work", "speed": 100, "loop": true, "blend": 12}}` (`format = 13`) |
 | `closed` | `true` where the surface closes on itself everywhere and every face's corners run anticlockwise as seen from outside, as glTF has a front face: the faces turned away from the eye are not drawn, which saves about half the work of the mesh (default `false`). Leave it out for an open or thin model, such as a flat panel of one face, which would not be seen from behind. While the eye may be inside the mesh's box (or nearer than the game draws), every face is drawn |
 
 ### What is read of a model

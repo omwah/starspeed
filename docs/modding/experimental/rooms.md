@@ -6,7 +6,7 @@ file of format 2: [walking](#walking)) says `format = 5`, and one with entries a
 menu line or a sequence step that enters a room, a talk's `room:<name>:<entry>` or `room_state:`, or saving in rooms
 says `format = 6`, one with [windows](#windows) (a set file of format 4) `format = 7`, and one with
 [particles](#particles) (a set file of format 5) `format = 8`, and one with a set file of format 6 (the arrows that
-walk) `format = 11` ([pack formats](packs.md#which-starspeed-a-pack-needs)).
+walk) `format = 11`, and one with a set file of format 7 ([3D models](#3d-models-in-a-room)) `format = 13` ([pack formats](packs.md#which-starspeed-a-pack-needs)).
 The words, choices and talks of rooms came later under format 4 too: they are a script's calls, options and an event,
 and the names of two boxes. A starspeed from before them switches the script off as it loads where its main chunk uses
 them (a room's `talks` in `starspeed.room`'s options, `on("room_choice", ...)`), saying so in its log; otherwise it
@@ -38,7 +38,7 @@ room), the trade page opens over it, a talk may change it, and the game may be s
 This page goes from an example to the reference: [a first room](#a-first-room), [registering](#registering-a-room)
 and [entering](#entering-a-room) one, [the set file](#the-set-file), [the room's function](#the-rooms-function),
 [words and choices](#words-and-choices), [talks in a room](#talks-in-a-room), [walking](#walking), [entries and
-exits](#entries-and-exits), [trade over a room](#trade-over-a-room), [a room's state from a
+exits](#entries-and-exits), [3D models](#3d-models-in-a-room), [trade over a room](#trade-over-a-room), [a room's state from a
 talk](#a-rooms-state-from-a-talk), [pointing, keys and a pad](#pointing-keys-and-a-pad), [leaving and
 errors](#leaving-and-errors), [time, numbers and saving](#time-numbers-and-saving), [drawing](#drawing),
 [checking](#checking-rooms), [trying a room](#trying-a-room) and the [technical ceilings](#technical-ceilings).
@@ -212,7 +212,7 @@ the script goes on with it) and `room_left{name}` (however it is left) are [told
 
 | Key | Meaning | Default |
 |---|---|---|
-| `format` | 1; 2 for a room with walking (`walkable`, `walk_behinds`, `scale`, `actors`, and an object's `baseline`, `walk_to` and `facing`); 3 for one with entries or exits (`entries`, and an object's `exit`); 4 for one with `windows`; 5 for one with `emitters`; 6 for one with `arrows`, a `font`, `people`, `lamps`, a `shadow` or `light` of one person, or an object that is `scaled`. A starspeed from before walking refuses a set file of format 2 as its room is entered, one from before entries a set file of format 3, one from before windows a set file of format 4, one from before emitters a set file of format 5, and one from before those a set file of format 6 | needed |
+| `format` | 1; 2 for a room with walking (`walkable`, `walk_behinds`, `scale`, `actors`, and an object's `baseline`, `walk_to` and `facing`); 3 for one with entries or exits (`entries`, and an object's `exit`); 4 for one with `windows`; 5 for one with `emitters`; 6 for one with `arrows`, a `font`, `people`, `lamps`, a `shadow` or `light` of one person, or an object that is `scaled`; 7 for one with [3D models](#3d-models-in-a-room), a `camera` or a `light` for them. A starspeed from before walking refuses a set file of format 2 as its room is entered, one from before entries a set file of format 3, one from before windows a set file of format 4, one from before emitters a set file of format 5, one from before those a set file of format 6, and one from before 3D models in rooms a set file of format 7 | needed |
 | `space`, `shape` | the space the room is laid out in, two whole numbers across and down (16 to 4096), and its pixels' shape (`"tall"` or `"square"`), as a [sequence's](../schemas/sequence.schema.json); the pointer is told in it, and the game fits it to the window | the backdrop's size, or else 320 by 200 |
 | `backdrop` | a picture of `pictures/` drawn behind everything, from the top left corner: a palette picture, or one in [full colour](#a-backdrop-in-full-colour) | none |
 | `colour` | [a colour](packs.md#how-a-colour-is-given) under everything | 0 |
@@ -615,7 +615,7 @@ Without the key, or with `"things"`, a room is played as before.
 | `a:moving()` | whether it walks |
 | `a:face(way)`, `a:face(x, y)`, `a:face(object)` | turns it at once: to a way (`"s"`, ..., `"se"`), or toward a place or an object's middle (a string that is a way is taken as one, not as an id) |
 | `a:facing()` | the way it faces |
-| `a:dress(costume)` | puts it in another costume, a sprite with the tags every costume has: it goes on standing, walking or talking where it is. An error where there is no such sprite or it lacks a tag; the costume is then as it was. A save does not keep it: the room's function dresses the actor again as a loaded game enters the room (the Long Ebb's bridge dresses its porter so, as it takes a part up and sets it down; the pilot's chosen costume comes from the actor's `pilot` key, not from this call) |
+| `a:dress(costume)` | puts it in another costume, a sprite with the tags every costume has or a [3D model](#3d-models-in-a-room): it goes on standing, walking or talking where it is. An error where there is no such sprite or it lacks a tag; the costume is then as it was. A save does not keep it: the room's function dresses the actor again as a loaded game enters the room (the Long Ebb's bridge dresses its porter so, as it takes a part up and sets it down; the pilot's chosen costume comes from the actor's `pilot` key, not from this call) |
 | `a:keep_ground(across, down)` | the other actors' walks go round the ground about its feet, `across` units to each side and `down` units up and down the picture (0 to 4096, at a scale of 100 percent; `0, 0`: none, as an actor is made): see below. A save does not keep it: the room's function gives it again |
 
 **Riding.** `a:raise(up)` draws the actor `up` units above its place (-4096 to 4096; below it where less than 0), as
@@ -1022,6 +1022,151 @@ A graphics card draws those in front by itself. Those at a depth line with other
 processor, which costs more: one depth line, or none, is best for slow machines. The emitters of a room may have 4
 different depth lines at most, besides those in front of everything.
 
+## 3D models in a room
+
+Where a room names a sprite it may name a 3D model: `"ships:marine"` is the mesh `marine` of
+[`models/ships.json`](ship-content.md). The model is then drawn anew as it moves, so a person turns to any side, goes
+from one movement over into the next, has a face that changes and a mouth that speaks, and holds things. Everything else
+of a room is the same for both: states, walking, pointing, words, walk-behinds, shadows, lamps and saving. So a pack can
+put a model in a sprite's place, or a sprite in a model's, and its script stays as it is.
+
+```json
+{
+  "format": 7,
+  "backdrop": "bay",
+  "camera": {"down": 20, "scale": 480},
+  "objects": [
+    {"id": "crate", "name": "A crate", "sprite": "ships:crate", "height": 90, "turn": 25, "at": [900, 560]},
+    {"id": "hammer", "sprite": "ships:hammer", "held": {"by": "mate", "part": "item_r"}}
+  ],
+  "actors": [
+    {"id": "crew", "costume": "ships:astronaut", "at": [420, 560], "player": true},
+    {"id": "mate", "name": "A mate", "costume": "ships:marine", "at": [820, 600]}
+  ],
+  "walkable": [{"outline": [[40, 460], [1240, 460], [1240, 690], [40, 690]]}]
+}
+```
+
+This takes a set file of format 7 and `format = 13` in `game.toml`. The bay of the example pack
+`packs/examples/small-outpost` is such a room, and its hangar is the same kind of room with sprites drawn from the same
+models.
+
+An object or an actor that is a model may have these keys too:
+
+| Key | Meaning | Default |
+|---|---|---|
+| `height` | how tall the model is, in the room's units, at a scale of 100 percent | by the camera's `scale` |
+| `origin` | `"feet"`: the middle of the model's foot is at its `at`; `"model"`: the model's own origin is | `"feet"` |
+| `turn` | of an object: how far it is turned, in whole degrees, -360 to 360. 0 has its front to the viewer, 90 to the right of the picture. An actor has its `facing` | 0 |
+| `held` | `{"by": id, "part": name, "offset": [right, ahead, up], "turn": [heading, pitch, roll]}`: a part of another model of the room holds it, as [in a 3D scene](scenes-3d.md#held-by-a-part-of-a-model). `offset` is in the units of the models | not held |
+
+### What a model plays
+
+The tags of a model are its clips, by their names: `mate:play("Wave")`, or `"tag": "Work"` for an object. A clip's name in
+small letters does as well. A name may end in a way (`wave_e`), and the model then turns that way as it plays.
+
+- **An actor** stands, walks and talks by the names `stand`, `walk` and `talk`, and an object without `states` plays `idle`. They
+  are the clips `Stand` or `Idle`, `Walk` and `Talk`, in any case. The model needs no clip for each way, because it turns.
+- **Where the clips have other names**, the list of the models says which are meant, and how they are played:
+
+  ```json
+  {"meshes": [{"name": "marine", "file": "marine.glb", "scale": 24, "radius": 54,
+               "actions": {"walk": "Stroll", "hammer": {"clip": "Work", "loop": true},
+                           "back_off": {"clip": "Stroll", "speed": -60, "loop": true}}}]}
+  ```
+
+  An action is a clip's name, or an object with the `clip`, its `speed` in per cent (below 0: backwards), `loop`, and
+  `blend`, the ticks the model takes to come to it from what it did before (12 if left out, 0: at once).
+- **What goes round.** `idle`, `stand`, `walk` and `talk` go round until something else is played. Any other clip plays
+  once and then stays on its last moment, unless its action says `"loop": true`.
+- **Without a clip** to stand in, the model stands as its file has it. Without one to walk in it slides over the floor,
+  and `starspeed-pack check` warns of it.
+- **[Marks](scenes-3d.md#marks-in-a-clip)** in a clip are what a sprite's events are: the object's `on_frame` is called
+  with the mark's name. A mark's `sound` is heard by itself while the object is shown.
+- **Turning.** A model turns by the shorter way, a half turn in a third of a second. An actor faces exactly along its walk, as the
+  floor lies in the picture, and toward the middle of what it is to face. `a:facing()` still answers the nearest
+  of the eight ways. How fast it walks and where it can go are as for any actor.
+
+### Calls of a model
+
+| Call | What it does |
+|---|---|
+| `o:express(name, {level, ticks, ease})` | its face comes to an [expression](scenes-3d.md#faces) of the model's list, or to one of its shapes, `level` per cent of it (100), in `ticks` (0), by `ease` (`"linear"`, `"in"`, `"out"`, `"in_out"`). `o:express(false)` takes it away |
+| `o:shape(name, level, {ticks, ease})` | one shape of its face comes to `level` per cent, and the others stay as they are |
+| `o:turn(degrees)` | turns it to an angle, -360 to 360: 0 to the viewer, 90 to the right of the picture |
+| `o:held{by, part, offset, turn}` | another model of the room holds it from now on: `by` is a handle or an id, and the rest is as in the key `held`. `o:held(false)` lets go of it, and it then stands where the other did. `o:held()` answers the id of the one that holds it, or nil |
+
+**The mouth** moves by itself while the object says a line (`r.say{by = ...}`, and a talk in the room), as
+[in a 3D scene](scenes-3d.md#faces), whether it has a clip to talk in or not. `tag = false` in `r.say` keeps the clip it
+plays.
+
+**What is held** goes with the hand that holds it: it is drawn with its holder, in front of it or behind it as it lies, and the
+pointer finds the holder there. It may hold something itself. It is not drawn while either of the two is hidden.
+
+A call for a sprite says so in an error, and so does a name that the model has not.
+
+### The camera and the light
+
+The room's `camera` says how all its models are seen. The keys `down` and `light` mean what they do for
+[`starspeed-pack sprite render`](sprites.md#sprites-from-3d-models), so a model can stand beside sprites made with the same numbers:
+
+| Key of `camera` | Meaning | Default |
+|---|---|---|
+| `down` | how far it looks down on them, in whole degrees, -90 to 90 | 0 |
+| `scale` | how many of the room's units a unit of the models is, in per cent, 1 to 10000000. A sprite drawn with `--scale S` from a model whose list says `"scale": L` is as large at 100 × S / L | 100 |
+| `wide` | how many degrees the room's whole width takes in, 0 to 160, where the backdrop has a perspective. A person at the side is then seen a little from the side, and one far off from less far above. 0: none | 0 |
+| `pixels` | `"room"`: a model's pixels are as large as the room's units, like a sprite's. `"window"`: as small as the window's | `"room"` |
+| `colours` | `"palette"`: the palette's colours alone, with hard edges. `"full"`: all colours, with soft edges | as the backdrop is |
+
+| Key of `light` | Meaning | Default |
+|---|---|---|
+| `round` | where the light comes from, in degrees round from the viewer: -90 from the left, 90 from the right | -45 |
+| `up` | how far above it is, in degrees, -90 to 90 | 35 |
+| `strength` | how much of its colour a face has from it, in per cent, 0 to 1000 | 65 |
+| `everywhere` | how much every face has without it, in per cent, 0 to 100 | 35 |
+
+**How large they are where they stand** is the room's `scale`, as for sprites; the camera's `wide` bends how a model
+looks and does not change where it is.
+
+**To match a picture made in 3D** (in Blender, say), give the room the picture's own camera. With the picture's
+width `W`, its field of view across `wide` and the camera `H` above the floor, one unit of the floor at the row `y` is as
+large as
+
+```
+focal = W / 2 / tan(wide / 2)
+pixels(y) = focal / H * (sin(down) + (y - middle) / focal * cos(down))
+```
+
+This is a straight line in `y`, which is what the room's `scale` is: give `camera.scale` the pixels of one row (times 100, over
+the `scale` of the models' list), and the `far` and `near` of `scale` the share of two other rows. `tools/bay.py` of small-outpost
+draws its backdrop and prints these numbers.
+
+### How a model is drawn
+
+The processor paints each model into a small picture of its own, which is then drawn where a sprite's frame would be.
+It looks at each pixel in four places, so the edges are smooth. The picture is the same with a graphics card and without.
+
+- **In a room in full colour** the model has its own colours and pictures, and soft edges.
+- **In a room on a palette**, at a low resolution for instance, each pixel takes the nearest entry of the palette (entries
+  240 to 255, the toolkit's, are left out), and a pixel is there or not: the model looks like a sprite drawn on that palette.
+  A game that draws in 256 colours alone has it so in every room. `"colours"` chooses otherwise for one room.
+- **The pixels** are the room's. In a room of 320 by 200 a person is made of as few pixels as a sprite there.
+  `"pixels": "window"` draws them as fine as the window can show, which suits a picture that is itself finer than
+  the room's units and costs a slow machine more.
+- **Patterns, markings and glass** of [`content/model_looks.json`](ship-content.md) are not painted on them, as they are not
+  on a sprite made from a model, and neither are the lamps and particles on a model's parts.
+- **What it costs** goes by the pixels they cover and by their triangles. One that stands still and plays nothing is painted
+  once. Those that move are painted each time the picture is drawn, on up to four processor cores at once. Where more than four of them move, each
+  is painted every second tick, 35 times a second, in turns; where it stands still changes at every tick. A model of a
+  few hundred triangles costs about a third of what one of 20 thousand does, so a crowd does well with simple models.
+
+### What is saved
+
+A saved game keeps what it keeps of any object, and of a model also how it is turned, the look of its face, and who
+holds it. As with sprites, what it was playing is not kept. Everything a model does goes by the room's ticks, so a
+replay shows it the same. What is drawn never changes where anybody can walk or what a click finds: that goes by a box about
+the model as it stands.
+
 ## The light on people
 
 ### Shadows
@@ -1150,6 +1295,11 @@ backdrop. A sprite that only an actor's `costume` names is not one "no one shows
 A map of the Tiled editor beside a set file (`rooms/<name>.tmj`, which the set file is imported from) is imported
 again as the check runs: a set file that is no longer what the map imports to is a warning, as are a map that cannot
 be imported, a map with no set file beside it, and a backdrop that is not what the map's tiles are drawn as ([rooms drawn in Tiled](tiled-rooms.md#room-import)).
+
+Of a room's [3D models](#3d-models-in-a-room) these are faults: a model the pack's lists have not or whose file cannot be read,
+a state that plays a clip it has not, one held by something that is no model of the room, by a part that one has not
+or by what it holds itself, and a set file of format 7 in a pack that does not say `format = 13`. An actor whose model has no
+clip to walk in is a warning.
 
 Entries and exits are judged too. Faults: a room named by an entry its set file has not (a talk's
 `room:<name>:<entry>`, a menu line's or a sequence step's `entry`, an exit's `entry`), an exit, a menu line or a sequence

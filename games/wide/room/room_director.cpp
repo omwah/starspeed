@@ -2,6 +2,9 @@
 #include "games/wide/room/room_director.h"
 
 #include "core/words.h"
+#include "games/wide/combat/wide_math.h"
+#include "games/wide/scene3d/scene3d_director.h"
+#include "games/wide/scene3d/scene3d_hold.h"
 #include "input/input.h"
 
 #include <algorithm>
@@ -20,6 +23,9 @@ bool walks_eight_ways(const animation::sprite_sheet& sheet) {
         std::initializer_list<std::string_view>{"walk_se", "walk_sw", "walk_ne", "walk_nw"},
         [&](std::string_view tag) { return sheet.tag_index(tag) >= 0; });
 }
+
+/// The furthest a shape of a face is taken either way, in per cent (a guard for a saved game).
+constexpr long long most_shape_level = 100000;
 
 std::string in_quotes(std::string_view key) {
     return "'" + std::string(key) + "'";
@@ -53,13 +59,33 @@ core::result<void> director::take_set(const room_set& set) {
     walks_ = set.walks;
     walk_behinds_ = set.walk_behinds;
     scale_ = set.scale;
+    setup_.camera = set.camera, setup_.light = set.light;
+    focal_ = 0;
+    if (set.camera.wide > 0) {
+        // (Half the room's width over the tangent of half the angle, in whole numbers.)
+        namespace wide = combat::wide;
+        const auto half = static_cast<wide::angle>(
+            static_cast<std::uint32_t>((static_cast<std::uint64_t>(set.camera.wide) << 32) / 720));
+        focal_ = static_cast<int>(std::max<std::int64_t>(
+            1, static_cast<std::int64_t>(setup_.space.width) * wide::cos30(half) /
+                   (2 * static_cast<std::int64_t>(wide::sin30(half)))));
+    }
     lamps_.clear();
     for (const auto& one : set.lamps)
         lamps_.push_back({one});
     for (const auto& list : {&set.objects, &set.actors})
-        for (const auto& one : *list)
-            if (auto made = add(one); !made)
+        for (const auto& one : *list) {
+            // (What holds a thing may be told of after it.)
+            auto free = one;
+            free.model.held.reset();
+            if (auto made = add(free); !made)
                 return std::unexpected(made.error());
+        }
+    for (const auto& list : {&set.objects, &set.actors})
+        for (const auto& one : *list)
+            if (one.model.held)
+                if (auto done = hold(find(one.id), *one.model.held); !done)
+                    return done;
     return {};
 }
 
@@ -77,22 +103,17 @@ core::result<int> director::add(const object_record& record) {
     if (record.actor && record.actor->pilot && !setup_.pilot_costume.empty())
         made.record.sprite = setup_.pilot_costume;
     if (!made.record.sprite.empty()) {
-        if (!setup_.sprite)
-            return core::fail(core::errc::not_found, core::tr("room_director.game_has_no_sprites"));
-        auto sheet = setup_.sprite(made.record.sprite);
-        if (!sheet)
+        if (auto taken = take_looks(made, made.record.sprite); !taken)
             return core::fail(core::errc::not_found,
                               core::tr("room_director.object_sprite",
                                        {in_quotes(record.id), in_quotes(made.record.sprite),
-                                        sheet.error().message}));
-        made.sheet = *sheet;
+                                        taken.error().message}));
         for (const auto& [name, state] : record.states)
             if (made.sheet->tag_index(state.tag) < 0)
                 return core::fail(core::errc::invalid,
                                   core::tr("room_director.object_state_sprite_has_no",
                                            {in_quotes(record.id), in_quotes(name),
                                             in_quotes(made.record.sprite), in_quotes(state.tag)}));
-        made.figure.emplace(made.sheet);
     }
     if (record.actor) {
         if (!made.sheet)
@@ -108,13 +129,23 @@ core::result<int> director::add(const object_record& record) {
                 core::errc::invalid,
                 core::tr("room_director.actor_players_room_has_players", {in_quotes(record.id)}));
         made.faces = made.seen = record.actor->faces;
-        made.eight = walks_eight_ways(*made.sheet);
         made.fx = static_cast<std::int64_t>(record.x) * 256;
         made.fy = static_cast<std::int64_t>(record.y) * 256;
     }
     made.state = record.state;
+    if (made.live) {
+        made.live->turn_toward(record.actor
+                                   ? turn_of(made.faces)
+                                   : scene3d::angle_of_degrees(record.model.turn.value_or(0)),
+                               tick_, true);
+    }
     objects_.push_back(std::move(made));
     const int index = count() - 1;
+    if (record.model.held)
+        if (auto done = hold(index, *record.model.held); !done) {
+            objects_.pop_back();
+            return std::unexpected(done.error());
+        }
     if (!record.state.empty())
         static_cast<void>(set_state(index, record.state));
     if (record.actor && room_for_events())
@@ -126,6 +157,38 @@ core::result<int> director::add(const object_record& record) {
         apply(index, saved);
     }
     return index;
+}
+
+core::result<void> director::take_looks(object& o, const std::string& name) {
+    if (names_model(name)) {
+        if (!setup_.model)
+            return core::fail(core::errc::not_found, core::tr("room_director.game_has_no_models"));
+        auto model = setup_.model(name, asked_by(setup_.camera, o.record));
+        if (!model)
+            return std::unexpected(model.error());
+        live_state live;
+        if (o.live) // (it is turned, and has its hands and its words, as it had)
+            live = std::move(*o.live);
+        live.of = *model;
+        live.from.clear();
+        live.action = -1, live.blend = 0;
+        std::erase_if(live.shapes, [&](const scene3d::shape_track& t) {
+            return !(*model)->moves->has_shape(t.shape);
+        });
+        o.live = std::move(live);
+        o.sheet = (*model)->sheet;
+    } else {
+        if (!setup_.sprite)
+            return core::fail(core::errc::not_found, core::tr("room_director.game_has_no_sprites"));
+        auto sheet = setup_.sprite(name);
+        if (!sheet)
+            return std::unexpected(sheet.error());
+        o.live.reset();
+        o.sheet = *sheet;
+    }
+    o.figure.emplace(o.sheet);
+    o.eight = walks_eight_ways(*o.sheet);
+    return {};
 }
 
 std::uint64_t director::ask_looks() {
@@ -205,6 +268,14 @@ kept_room director::kept() const {
         k.name = o.record.name;
         if (o.record.actor)
             k.faces = o.faces;
+        if (o.live) {
+            const auto turn = static_cast<std::uint32_t>(o.live->turn_to);
+            k.turned = static_cast<int>(((std::uint64_t{turn} * 360 + (1ull << 31)) >> 32) % 360);
+            for (const auto& t : o.live->shapes)
+                if (t.to != 0)
+                    k.shapes.emplace_back(t.shape, static_cast<int>(t.to / 256));
+            k.held = o.live->held;
+        }
         out.objects.emplace(o.record.id, std::move(k));
     }
     return out;
@@ -235,6 +306,16 @@ void director::apply(int index, const kept_object& saved) {
     rename(index, saved.name);
     if (o.record.actor && saved.faces)
         face_at_once(index, *saved.faces);
+    // (What only a model has: an object that is a sprite by now has no use for it.)
+    if (!o.live)
+        return;
+    if (saved.turned)
+        o.live->turn_toward(scene3d::angle_of_degrees(*saved.turned), tick_, true);
+    o.live->shapes.clear();
+    for (const auto& [shape, level] : saved.shapes)
+        if (o.live->of->moves->has_shape(shape))
+            scene3d::set_shape(o.live->shapes, shape, level, 0, scene3d::ease::linear, tick_);
+    o.live->held = saved.held;
 }
 
 nlohmann::json kept_json(const kept_room& kept) {
@@ -255,6 +336,19 @@ nlohmann::json kept_json(const kept_room& kept) {
             one["name"] = utf8_text(*o.name) ? *o.name : std::string();
         if (o.faces)
             one["facing"] = facing_name(*o.faces);
+        if (o.turned)
+            one["turned"] = *o.turned;
+        for (const auto& [shape, level] : o.shapes)
+            if (utf8_text(shape))
+                one["face"][shape] = level;
+        if (o.held && utf8_text(o.held->part)) {
+            const auto& h = *o.held;
+            const auto units = [](std::int64_t fine) { return static_cast<double>(fine) / 256; };
+            one["held"] = {{"by", h.by},
+                           {"part", h.part},
+                           {"offset", {units(h.offset[0]), units(h.offset[1]), units(h.offset[2])}},
+                           {"turn", h.turn}};
+        }
         objects[id] = std::move(one);
     }
     return out;
@@ -301,7 +395,8 @@ core::result<kept_room> kept_from_json(const nlohmann::json& in) {
         if (!one.is_object())
             return bad(core::tr("room_director.must_object_2", {where}));
         for (const auto& [key, value] : one.items())
-            if (key != "state" && key != "shown" && key != "at" && key != "name" && key != "facing")
+            if (key != "state" && key != "shown" && key != "at" && key != "name" &&
+                key != "facing" && key != "turned" && key != "face" && key != "held")
                 return bad(
                     core::tr("room_director.there_nothing_called_2", {where, key.substr(0, 32)}));
         kept_object k;
@@ -337,6 +432,26 @@ core::result<kept_room> kept_from_json(const nlohmann::json& in) {
             if (!way)
                 return bad(core::tr("room_director.facing_must_way_s_sw", {where}));
             k.faces = *way;
+        }
+        if (const auto t = one.find("turned"); t != one.end()) {
+            if (!whole(*t, 0, 359))
+                return bad(core::tr("room_director.turned_must_be", {where}));
+            k.turned = t->get<int>();
+        }
+        if (const auto f = one.find("face"); f != one.end()) {
+            if (!f->is_object())
+                return bad(core::tr("room_director.face_must_be", {where}));
+            for (const auto& [shape, level] : f->items()) {
+                if (shape.empty() || !whole(level, -most_shape_level, most_shape_level))
+                    return bad(core::tr("room_director.face_must_be", {where}));
+                k.shapes.emplace_back(shape, level.get<int>());
+            }
+        }
+        if (const auto h = one.find("held"); h != one.end()) {
+            auto read = scene3d::read_hold(*h, where + ".held");
+            if (!read)
+                return bad(read.error().message);
+            k.held = std::move(*read);
         }
         out.objects.emplace(id, std::move(k));
     }
@@ -393,6 +508,11 @@ core::result<void> director::play(int index, std::string_view tag) {
     o.talk_line = 0; // (the script takes the object over from its talking)
     o.turning.clear();
     o.seen = o.faces;
+    // (A model shown a way a sprite has pictures for turns that way.)
+    if (o.live)
+        if (const auto way =
+                o.live->of->tags[static_cast<std::size_t>(o.sheet->tag_index(tag))].way)
+            o.live->turn_toward(turn_of(*way), tick_);
     show(index, tag);
     return {};
 }
@@ -488,7 +608,7 @@ int director::scale_of(int index) const {
 
 bool director::pointable(int index) const {
     const auto& o = objects_[static_cast<std::size_t>(index)];
-    return o.record.shown && o.record.name.has_value() &&
+    return o.record.shown && o.record.name.has_value() && holder_of(index) < 0 &&
            (o.figure || o.record.area.what != area_record::kind::sprite);
 }
 
@@ -610,6 +730,14 @@ void director::step() {
         o.figure->step();
         for (const auto& e : o.figure->body().events())
             fire(i, e);
+        if (o.live) {
+            if (!o.figure->body().events().empty())
+                hear_marks(i);
+            if (o.live->says && o.live->says->line.ended < 0 && o.live->says->until <= tick_ + 1)
+                o.live->says->line.ended = tick_ + 1;
+            if (const int by = holder_of(i); by >= 0)
+                place(i, at(by).record.x, at(by).record.y);
+        }
         if (!o.figure->ended())
             continue;
         ++o.ends;
@@ -687,6 +815,15 @@ core::result<std::int64_t> director::say(line words) {
             o.talk_until = words.talk_until;
         }
     }
+    if (words.object >= 0 && words.object < count() && words.talk_until > tick_)
+        if (auto& live = objects_[static_cast<std::size_t>(words.object)].live;
+            live && live->of->moves->mouth.any()) {
+            auto& says = live->says.emplace();
+            says.words = words.id, says.until = words.talk_until;
+            says.line.sounds = std::make_shared<const std::vector<animation::mouth_sound>>(
+                animation::sounds_of(words.text));
+            says.line.begun = tick_;
+        }
     lines_.push_back(std::move(words));
     return lines_.back().id;
 }
@@ -697,6 +834,10 @@ void director::end_line(std::size_t at, bool skipped) {
     said_bytes_ -= gone.text.size() + gone.speaker.size();
     if (gone.waited)
         line_ends_[gone.id] = skipped;
+    if (gone.object >= 0 && gone.object < count())
+        if (auto& live = objects_[static_cast<std::size_t>(gone.object)].live;
+            live && live->says && live->says->words == gone.id && live->says->line.ended < 0)
+            live->says->line.ended = tick_;
     if (gone.object >= 0 && gone.object < count() &&
         objects_[static_cast<std::size_t>(gone.object)].talk_line == gone.id)
         stop_talking(gone.object);
@@ -859,11 +1000,17 @@ void director::show(int index, std::string_view tag) {
     // (The player keeps the names of the tick's frames until it steps: only those this tag's
     // first frame fires are new.)
     const std::size_t before = o.figure->body().events().size();
+    const int gone = gone_in(index);
     o.figure->show(tag);
     ++o.ends;
+    if (o.live)
+        o.live->play(o.live->of->tags[static_cast<std::size_t>(o.figure->body().tag())].action,
+                     gone, tick_);
     const auto& fired = o.figure->body().events();
     for (std::size_t i = before; i < fired.size(); ++i)
         fire(index, fired[i]);
+    if (fired.size() > before)
+        hear_marks(index);
 }
 
 void director::fire(int index, const std::string& name) {
@@ -1071,6 +1218,8 @@ void director::face_at_once(int index, facing way) {
         return;
     o.turning.clear();
     o.faces = o.seen = way;
+    if (o.live)
+        o.live->turn_toward(turn_of(way), tick_, true);
     if (room_for_events())
         pose(index);
 }
@@ -1109,6 +1258,9 @@ void director::pose(int index) {
         want = costume_tag(index, o.walk != 0 ? "walk" : "stand");
     if (want.empty() || o.figure->tag() == want)
         return;
+    // (A model that turns as it walks takes its next step, and not its first again.)
+    if (o.live && o.figure->go_on_as(want))
+        return;
     show(index, want);
 }
 
@@ -1121,20 +1273,26 @@ core::result<void> director::dress(int index, std::string_view costume) {
                                                         {in_quotes(o.record.id)}));
     if (auto room = room_for_events(); !room)
         return room;
-    if (!setup_.sprite)
+    // (Tried on first: where it cannot be worn, the actor stays as it is.)
+    object worn;
+    worn.record = o.record;
+    worn.live = o.live;
+    if (!names_model(costume) && !setup_.sprite)
         return core::fail(core::errc::not_found,
                           core::tr("room_director.game_has_no_sprites_there"));
-    auto sheet = setup_.sprite(std::string(costume));
-    if (!sheet)
+    if (auto taken = take_looks(worn, std::string(costume)); !taken)
         return core::fail(
             core::errc::not_found,
-            core::tr("room_director.cannot_used_give_name_sprite", {who, sheet.error().message}));
-    if (const auto missing = costume_fault(**sheet); !missing.empty())
+            core::tr("room_director.cannot_used_give_name_sprite", {who, taken.error().message}));
+    if (const auto missing = costume_fault(*worn.sheet); !missing.empty())
         return core::fail(core::errc::invalid,
                           core::tr("room_director.add_those_tags_sprite_name", {who, missing}));
+    if (worn.live && !o.live)
+        worn.live->turn_toward(turn_of(o.faces), tick_, true);
     o.record.sprite = costume;
-    o.sheet = *sheet;
-    o.eight = walks_eight_ways(*o.sheet);
+    o.sheet = std::move(worn.sheet);
+    o.eight = worn.eight;
+    o.live = std::move(worn.live);
     o.figure.emplace(o.sheet);
     o.talk_tag.clear();
     o.turning.clear();
@@ -1145,7 +1303,11 @@ core::result<void> director::dress(int index, std::string_view costume) {
 
 void director::face(int index, facing way) {
     auto& o = objects_[static_cast<std::size_t>(index)];
-    if (!o.record.actor || o.faces == way)
+    if (!o.record.actor)
+        return;
+    if (o.live)
+        o.live->turn_toward(turn_of(way), tick_);
+    if (o.faces == way)
         return;
     o.faces = way;
     if (room_for_events())
@@ -1153,11 +1315,146 @@ void director::face(int index, facing way) {
 }
 
 void director::face_toward(int index, int x, int y) {
-    const auto& o = objects_[static_cast<std::size_t>(index)];
+    auto& o = objects_[static_cast<std::size_t>(index)];
     if (!o.record.actor)
         return;
-    face(index, facing_toward(static_cast<std::int64_t>(x) * 256 - o.fx,
-                              static_cast<std::int64_t>(y) * 256 - o.fy, o.eight, o.faces));
+    const std::int64_t dx = static_cast<std::int64_t>(x) * 256 - o.fx,
+                       dy = static_cast<std::int64_t>(y) * 256 - o.fy;
+    face(index, facing_toward(dx, dy, o.eight, o.faces));
+    turn_along(o, dx, dy); // (a model, exactly)
+}
+
+void director::face_along(object& o, std::int64_t dx, std::int64_t dy) {
+    o.faces = facing_toward(dx, dy, o.eight, o.faces);
+    turn_along(o, dx, dy);
+}
+
+void director::turn_along(object& o, std::int64_t dx, std::int64_t dy, bool at_once) {
+    if (!o.live || (dx == 0 && dy == 0))
+        return;
+    // (A floor looked down on at a slant has its far side drawn near its near one: who goes a
+    // little up the picture goes far into the room. How much farther, by how far the eye looks down
+    // on that place, and four times at the most.)
+    namespace wide = combat::wide;
+    auto down = static_cast<std::uint32_t>(scene3d::angle_of_degrees(setup_.camera.down));
+    if (focal_ > 0)
+        down += static_cast<std::uint32_t>(
+            wide::atan2_turn(focal_, o.record.y - setup_.space.height / 2));
+    const std::int64_t sine = std::abs(std::int64_t{wide::sin30(static_cast<wide::angle>(down))});
+    const std::int64_t longer = std::clamp<std::int64_t>(
+        (std::int64_t{256} << 30) / std::max<std::int64_t>(sine, 1), 256, 1024);
+    o.live->turn_toward(wide::atan2_turn(dy * longer, dx * 256), tick_, at_once);
+}
+
+core::result<void> director::turn(int index, int degrees) {
+    auto& o = objects_[static_cast<std::size_t>(index)];
+    if (!o.live)
+        return core::fail(core::errc::invalid,
+                          core::tr("room_director.no_model_to_turn", {in_quotes(o.record.id)}));
+    const auto to = scene3d::angle_of_degrees(degrees);
+    if (o.record.actor)
+        face(index, way_of(to));
+    o.live->turn_toward(to, tick_);
+    return {};
+}
+
+int director::gone_in(int index) const {
+    const auto& o = at(index);
+    if (!o.live || o.live->action < 0)
+        return 0;
+    const auto& action = o.live->of->actions[static_cast<std::size_t>(o.live->action)];
+    const auto& body = o.figure->body();
+    if (body.finished())
+        return action.ticks;
+    int gone = body.ticks_in_frame();
+    for (int k = action.first; k < body.frame(); ++k)
+        gone += o.sheet->frames[static_cast<std::size_t>(k)].ticks;
+    return gone;
+}
+
+void director::hear_marks(int index) {
+    const auto& o = at(index);
+    if (!o.live || o.live->action < 0 || !o.record.shown)
+        return;
+    const int frame = o.figure->body().frame();
+    for (const auto& [at, cue] :
+         o.live->of->actions[static_cast<std::size_t>(o.live->action)].sounds)
+        if (at == frame)
+            static_cast<void>(sound(cue)); // (past the ceiling of sounds in a tick it is not heard)
+}
+
+core::result<void> director::express(int index, const std::string& look, int level,
+                                     std::int64_t ticks, scene3d::ease how) {
+    auto& o = objects_[static_cast<std::size_t>(index)];
+    if (!o.live)
+        return core::fail(core::errc::invalid,
+                          core::tr("room_director.no_model_with_face", {in_quotes(o.record.id)}));
+    supply::face_expression shown;
+    const auto& moves = *o.live->of->moves;
+    if (!look.empty()) {
+        auto found = moves.expression(look);
+        if (!found)
+            return core::fail(core::errc::not_found,
+                              scene3d::not_of_model(moves, o.record.sprite, look,
+                                                    supply::moved_kind::expression));
+        shown = std::move(*found);
+    }
+    scene3d::express(o.live->shapes, shown, level, ticks, how, tick_);
+    return {};
+}
+
+core::result<void> director::shape(int index, const std::string& shape, int level,
+                                   std::int64_t ticks, scene3d::ease how) {
+    auto& o = objects_[static_cast<std::size_t>(index)];
+    if (!o.live)
+        return core::fail(core::errc::invalid,
+                          core::tr("room_director.no_model_with_face", {in_quotes(o.record.id)}));
+    const auto& moves = *o.live->of->moves;
+    if (!moves.has_shape(shape))
+        return core::fail(
+            core::errc::not_found,
+            scene3d::not_of_model(moves, o.record.sprite, shape, supply::moved_kind::shape));
+    scene3d::set_shape(o.live->shapes, shape, level, ticks, how, tick_);
+    return {};
+}
+
+int director::holder_of(int index) const {
+    const auto& o = at(index);
+    if (!o.live || !o.live->held)
+        return -1;
+    const int by = find(o.live->held->by);
+    return by >= 0 && by != index && at(by).live &&
+                   at(by).live->of->moves->has_part(o.live->held->part)
+               ? by
+               : -1;
+}
+
+core::result<void> director::hold(int index, const scene3d::hold_order& order) {
+    auto& o = objects_[static_cast<std::size_t>(index)];
+    const int by = find(order.by);
+    if (!o.live || by < 0 || by == index || !at(by).live)
+        return core::fail(core::errc::invalid, core::tr("room_director.held_needs_two_models",
+                                                        {in_quotes(o.record.id), order.by}));
+    const auto& moves = *at(by).live->of->moves;
+    if (!moves.has_part(order.part))
+        return core::fail(core::errc::not_found,
+                          scene3d::not_of_model(moves, at(by).record.sprite, order.part,
+                                                supply::moved_kind::part));
+    int above = by;
+    for (int k = 0; above >= 0 && k <= count(); ++k) {
+        above = holder_of(above);
+        if (above == index)
+            return core::fail(core::errc::invalid, core::tr("room_director.held_by_what_it_holds",
+                                                            {in_quotes(o.record.id), order.by}));
+    }
+    o.live->held = order;
+    place(index, at(by).record.x, at(by).record.y);
+    return {};
+}
+
+void director::let_go_of(int index) {
+    if (auto& live = objects_[static_cast<std::size_t>(index)].live)
+        live->held.reset();
 }
 
 void director::count_ways() {
@@ -1247,9 +1544,8 @@ bool director::way_clear(int index) {
     o.leg = 0;
     o.walk_reaches = way.reaches;
     if (!o.path.empty())
-        o.faces = facing_toward(static_cast<std::int64_t>(o.path[0].first) * 256 - o.fx,
-                                static_cast<std::int64_t>(o.path[0].second) * 256 - o.fy, o.eight,
-                                o.faces);
+        face_along(o, static_cast<std::int64_t>(o.path[0].first) * 256 - o.fx,
+                   static_cast<std::int64_t>(o.path[0].second) * 256 - o.fy);
     return true;
 }
 
@@ -1276,7 +1572,7 @@ core::result<std::int64_t> director::walk(int index, int x, int y, bool waited) 
         return core::fail(core::errc::invalid, core::tr("room_director.ways_asked_tick_would_take",
                                                         {std::to_string(setup_.walk_work)}));
     if (o.walk != 0)
-        end_walk(index, walk_end::stopped);
+        end_walk(index, walk_end::stopped, o.live.has_value());
     const std::int64_t id = next_walk_++;
     if (waited)
         waited_walks_.insert(id);
@@ -1294,8 +1590,8 @@ core::result<std::int64_t> director::walk(int index, int x, int y, bool waited) 
         return id;
     }
     const auto& next = o.path[o.leg];
-    o.faces = facing_toward(static_cast<std::int64_t>(next.first) * 256 - o.fx,
-                            static_cast<std::int64_t>(next.second) * 256 - o.fy, o.eight, o.faces);
+    face_along(o, static_cast<std::int64_t>(next.first) * 256 - o.fx,
+               static_cast<std::int64_t>(next.second) * 256 - o.fy);
     if (room_for_events())
         pose(index);
     return id;
@@ -1363,6 +1659,8 @@ void director::steer(int index, int across, int down) {
             sideways || onward ? facing_toward(sideways ? dx : 0, onward ? dy : 0, o.eight, o.faces)
                                : facing_toward(dx, dy, o.eight, o.faces);
         o.faces = way_faced;
+        turn_along(o, sideways || onward ? (sideways ? dx : 0) : dx,
+                   sideways || onward ? (onward ? dy : 0) : dy);
         if (room_for_events())
             pose(index);
         return;
@@ -1377,7 +1675,7 @@ void director::stop(int index) {
         end_walk(index, walk_end::stopped);
 }
 
-void director::end_walk(int index, walk_end how) {
+void director::end_walk(int index, walk_end how, bool goes_on) {
     auto& o = objects_[static_cast<std::size_t>(index)];
     const std::int64_t id = std::exchange(o.walk, 0);
     o.steered = false;
@@ -1385,7 +1683,7 @@ void director::end_walk(int index, walk_end how) {
     o.leg = 0;
     if (waited_walks_.erase(id) != 0)
         walk_ends_[id] = how;
-    if (room_for_events())
+    if (!goes_on && room_for_events())
         pose(index);
 }
 
@@ -1430,9 +1728,8 @@ void director::walk_on() {
                 ++o.leg;
                 if (o.leg < o.path.size() && !o.steered) {
                     const auto& next = o.path[o.leg];
-                    o.faces = facing_toward(static_cast<std::int64_t>(next.first) * 256 - o.fx,
-                                            static_cast<std::int64_t>(next.second) * 256 - o.fy,
-                                            o.eight, o.faces);
+                    face_along(o, static_cast<std::int64_t>(next.first) * 256 - o.fx,
+                               static_cast<std::int64_t>(next.second) * 256 - o.fy);
                 }
             } else {
                 // (Along the line to the point, cut toward zero: the same on every machine. Where

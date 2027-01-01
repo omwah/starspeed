@@ -68,6 +68,8 @@ struct mesh_entry {
     std::vector<face_expression> expressions{};
     /// Its mouth (none given: found by the names of its shapes and parts, `mouth_by_names`).
     std::optional<model_mouth> mouth{};
+    /// What it does for the names a room has (none given: clips of those names do).
+    std::vector<model_action> actions{};
 };
 
 /// How the lamps of a set's meshes glow: how strongly and how far (`look`), and whether one glow
@@ -100,7 +102,8 @@ struct mesh_list {
 /// 1 to 100000 and less than the one before), its `clips` (names of `.glb` files), its
 /// `expressions` (`{"happy": {"smile": 100, "brows_up": 40}}`, shapes of the model in per cent) and
 /// its `mouth` (`open`, `wide` and `round`, shapes of the model; `jaw`, a part of it, with `turn`;
-/// `level`, 0 to 1000 per cent). `marks`, by a
+/// `level`, 0 to 1000 per cent), and its `actions` (`{"walk": "Walk cycle", "wave": {"clip":
+/// "Wave", "speed": 120, "loop": false, "blend": 10}}`, clips of the model). `marks`, by a
 /// `.glb` file and a clip in it, is a list of moments: `at` (seconds from the clip's start), `name`
 /// and, where it is heard, `sound` (a cue). `lamp_glow` may be left out, and each of its keys:
 /// `strength` (0 to 100 per cent of the glow's weight, 100), `reach` (10 to 400 per cent of its
@@ -144,6 +147,11 @@ with_shared_clips(std::shared_ptr<const formats::model_motion> own, const mesh_l
 core::result<model_moves> moves_of_mesh(const mesh_list& list, const mesh_entry& entry,
                                         const model_file_reader& read);
 
+struct mesh_alone;
+/// The mesh `entry` of a list decoded, as its finest file has it. An error names its file.
+core::result<std::shared_ptr<const mesh_alone>> read_mesh_alone(const mesh_entry& entry,
+                                                                const model_file_reader& read);
+
 /// The mesh of `list` called `name`, or whose number from 0 that is (null: it has none).
 const mesh_entry* mesh_called(const mesh_list& list, std::string_view name);
 
@@ -153,6 +161,12 @@ struct mesh_model_entry {
     formats::gltf_model model;
     float scale = 1.0f;
     int radius = 1;
+};
+
+/// One mesh of a set, decoded, with what its list says of it.
+struct mesh_alone {
+    mesh_entry entry;
+    formats::gltf_model model;
 };
 
 /// The meshes of one set, decoded, in the list's order.

@@ -238,6 +238,9 @@ public:
     bool play(std::string_view name);
     /// Starts the tag at place `index` of the sprite's tags.
     bool play(int index);
+    /// Goes on in the tag at place `index` where it is, with nothing fired: false, and nothing
+    /// changes, where that tag does not go through the same frames in the same way.
+    bool go_on_as(int index);
     /// One tick: the frame shown is held a tick longer, or the next comes up.
     void step();
 

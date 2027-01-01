@@ -13,6 +13,7 @@
 #include "games/common/screens/sprite_draw.h"
 #include "games/common/sequence/front_json.h"
 #include "games/common/ui/talk_boxes.h"
+#include "games/wide/room/room_figure.h"
 #include "games/wide/room/room_set.h"
 #include "render/renderer.h"
 
@@ -174,6 +175,10 @@ struct kept_object {
     int x = 0, y = 0;
     std::optional<std::string> name;
     std::optional<facing> faces;
+    // ---- of a 3D model
+    std::optional<int> turned{};                       ///< in degrees
+    std::vector<std::pair<std::string, int>> shapes{}; ///< of its face, in per cent
+    std::optional<scene3d::hold_order> held{};
 };
 struct kept_room {
     std::int64_t tick = 0;
@@ -189,6 +194,14 @@ struct room_setup {
     /// The sprite `name` (`sprites/<name>.json` or `.ase`), read, or why not.
     std::function<core::result<std::shared_ptr<const animation::sprite_sheet>>(const std::string&)>
         sprite;
+    /// The 3D model `name` ("ships:marine") as a room that asks for it so has it, or why not
+    /// (none: the game has no models).
+    std::function<core::result<std::shared_ptr<const model_figure>>(const std::string& name,
+                                                                    const figure_ask& ask)>
+        model;
+    /// How the room's 3D models are seen and lit (as its set file says: `take_set`).
+    camera_record camera;
+    figure_light light;
     /// The costume the chosen pilot wears, which an actor with 'pilot' takes in place of its own
     /// (empty: the game has no pilot, and it wears its own).
     std::string pilot_costume;
@@ -249,6 +262,9 @@ public:
         /// down at a scale of 100 percent (0: none).
         int ground_x = 0, ground_y = 0;
         int raised = 0; ///< how far above its feet's place it is drawn (`raise`)
+        /// What it has beside that where it is a 3D model and not a sprite (its `sheet` then has
+        /// no pictures).
+        std::optional<live_state> live;
     };
     int count() const { return static_cast<int>(objects_.size()); }
     const object& at(int index) const { return objects_[static_cast<std::size_t>(index)]; }
@@ -332,6 +348,28 @@ public:
     /// The objects pointed at, in the order the keys go through them: by the middle of their
     /// bounds from left to right, then from top to bottom, then as made.
     std::vector<int> key_order() const;
+
+    // ---- 3D models ------------------------------------------------------------------------------
+    /// Gives the face of the object's model a look its list names, or a shape of it (empty: none),
+    /// `level` per cent of it, in `ticks`. Why not, where it is no model or has no such look.
+    core::result<void> express(int index, const std::string& look, int level, std::int64_t ticks,
+                               scene3d::ease how);
+    core::result<void> shape(int index, const std::string& shape, int level, std::int64_t ticks,
+                             scene3d::ease how);
+    /// A part of another object's model holds the object from now on: it is where the other is, is
+    /// drawn with it, and is not pointed at. Why not, where either is no model, the other has no
+    /// such part, or is held by this one.
+    core::result<void> hold(int index, const scene3d::hold_order& order);
+    void let_go_of(int index);
+    /// The object that holds it (-1: none).
+    int holder_of(int index) const;
+    /// Turns the object so many degrees from facing the viewer, to the right (an actor then faces
+    /// the way nearest to that). Why not, where it is no model.
+    core::result<void> turn(int index, int degrees);
+    /// How far into the action it plays the object's model is, in ticks.
+    int gone_in(int index) const;
+    /// The room's units the eye is from the picture, where the room has a perspective (0: none).
+    int focal() const { return focal_; }
 
     // ---- time -----------------------------------------------------------------------------------
     std::int64_t tick() const { return tick_; }
@@ -536,7 +574,8 @@ private:
     /// Turns the actor with no turning seen (as the room is entered).
     void face_at_once(int index, facing way);
     /// The actor's walk ends, as `how` says.
-    void end_walk(int index, walk_end how);
+    /// (`goes_on`: another walk follows at once, and the actor does not stand between the two.)
+    void end_walk(int index, walk_end how, bool goes_on = false);
     /// The ground the other actors shown keep (with `standing`, those that stand still alone), each
     /// an eight-cornered ring; one the actor at `index` is inside is made smaller until it is not.
     std::vector<std::vector<walk_point>> grounds_about(int index, bool standing) const;
@@ -547,6 +586,15 @@ private:
     void count_ways();
     /// The actors walk on, a tick's worth.
     void walk_on();
+    /// Reads the sprite or the model `name`, and puts `o` in it.
+    core::result<void> take_looks(object& o, const std::string& name);
+    /// The model of `o` turns the way it goes, or looks: `dx` across and `dy` down the picture.
+    void turn_along(object& o, std::int64_t dx, std::int64_t dy, bool at_once = false);
+    /// The actor faces along its walk, which goes on `dx` across and `dy` down.
+    void face_along(object& o, std::int64_t dx, std::int64_t dy);
+    /// The sounds of the frame that has come up of a model's action.
+    void hear_marks(int index);
+    int focal_ = 0;
     std::shared_ptr<const walk_map> walks_;
     std::vector<walk_behind_record> walk_behinds_;
     std::vector<lamp> lamps_;

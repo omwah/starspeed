@@ -173,6 +173,13 @@ struct shape_track {
 };
 /// How much of it there is at `now` (256 to the per cent).
 std::int64_t shaped_by(const shape_track& t, std::int64_t now);
+/// Brings `shape` among `shapes` to `level` per cent in `ticks` from `now`, from as much of it as
+/// there is then; and brings them all to `look`, each of its shapes times `level` per cent, every
+/// other to none.
+void set_shape(std::vector<shape_track>& shapes, const std::string& shape, int level,
+               std::int64_t ticks, ease how, std::int64_t now);
+void express(std::vector<shape_track>& shapes, const supply::face_expression& look, int level,
+             std::int64_t ticks, ease how, std::int64_t now);
 
 /// The angles a turn or a spin has reached at `now`.
 std::array<angle, 3> turned_by(const turn_track& t, std::int64_t now, int ticks_per_second);

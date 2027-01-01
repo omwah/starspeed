@@ -705,3 +705,38 @@ TEST(pack_room_check, where_a_new_game_starts_is_judged_against_what_the_pack_ha
     EXPECT_NE(told(kept, "game.toml", "format", "The game is saved in a room by itself"), nullptr)
         << all_of(kept);
 }
+
+TEST(pack_room_check, a_rooms_3d_models_their_clips_their_holders_and_the_packs_format_are_judged) {
+    const fs::path pack = temp_root() / "room_check_models";
+    fs::remove_all(pack);
+    fs::copy(source / "packs/examples/small-outpost", pack, fs::copy_options::recursive);
+    EXPECT_TRUE(check_pack(pack).empty()) << all_of(check_pack(pack));
+    change(pack / "rooms/bay.json", R"("costume": "ships:astronaut")",
+           R"("costume": "ships:cosmonaut")");
+    change(pack / "rooms/bay.json", R"("part": "item_r")", R"("part": "tail")");
+    change(pack / "rooms/bay.json", R"("tag": "stand",)", R"("tag": "dance",)");
+    change(pack / "models/ships.json", R"({"clip": "Work", "loop": true})", R"("Toil")");
+    change(pack / "game.toml", "format = 13", "format = 12");
+    const auto found = check_pack(pack);
+    for (const auto& [file, place, what] :
+         {std::tuple{"rooms/bay.json", "actors[0] (crew).costume", "'cosmonaut'"},
+          std::tuple{"rooms/bay.json", "objects[4] (hammer).held", "'tail'"},
+          std::tuple{"rooms/bay.json", "objects[3] (officer)", "'dance'"},
+          std::tuple{"models/ships.json", "'marine'", "'Toil'"},
+          std::tuple{"game.toml", "format", "13"}}) {
+        const auto* const p = told(found, file, place, what);
+        ASSERT_NE(p, nullptr) << what << "\n" << all_of(found);
+        EXPECT_FALSE(p->warning) << what;
+    }
+    // (One that cannot walk may be an actor, and its author is told.)
+    const fs::path still = temp_root() / "room_check_still";
+    fs::remove_all(still);
+    fs::copy(source / "packs/examples/small-outpost", still, fs::copy_options::recursive);
+    change(still / "rooms/bay.json", R"("costume": "ships:marine")",
+           R"("costume": "ships:officer")");
+    change(still / "rooms/bay.json", R"("part": "item_r")", R"("part": "hand.r")");
+    const auto slides = check_pack(still);
+    const auto* const p = told(slides, "rooms/bay.json", "actors[1] (mate)", "no clip to walk in");
+    ASSERT_NE(p, nullptr) << all_of(slides);
+    EXPECT_TRUE(p->warning);
+}

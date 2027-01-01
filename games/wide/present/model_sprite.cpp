@@ -3,6 +3,7 @@
 #include "core/words.h"
 #include "games/wide/present/mesh_painter.h"
 #include "games/wide/present/mesh_pose.h"
+#include "games/wide/present/picture_levels.h"
 #include "games/wide/supply/sprite_ase.h"
 #include "render/surface.h"
 
@@ -87,78 +88,6 @@ struct viewer {
         return {g[0] * scale, (g[2] * down_sin - g[1] * down_cos) * scale,
                 (g[1] * down_sin + g[2] * down_cos) * scale};
     }
-};
-
-/// A picture of the model and the smaller ones made of it, each half as large as the one before.
-class picture_levels {
-public:
-    explicit picture_levels(const content::image& full) { levels_.push_back(full); }
-
-    /// Its colour and alpha (0 to 1) at (`u`, `v`), repeated past its edges, where a look covers
-    /// 2^`level` of its pixels.
-    std::array<float, 4> at(double u, double v, double level) {
-        const auto& from = of(level);
-        const auto wrapped = [](double place, int size) {
-            const double part = std::isfinite(place) ? place - std::floor(place) : 0;
-            return part * size - 0.5;
-        };
-        const double x = wrapped(u, from.width), y = wrapped(v, from.height);
-        const double x0 = std::floor(x), y0 = std::floor(y);
-        const auto fx = static_cast<float>(x - x0), fy = static_cast<float>(y - y0);
-        const auto pixel = [&](double px, double py) {
-            const int ix = (static_cast<int>(px) + from.width) % from.width;
-            const int iy = (static_cast<int>(py) + from.height) % from.height;
-            return &from.pixels[(static_cast<std::size_t>(iy) *
-                                     static_cast<std::size_t>(from.width) +
-                                 static_cast<std::size_t>(ix)) *
-                                4];
-        };
-        const auto *const a = pixel(x0, y0), *const b = pixel(x0 + 1, y0),
-                          *const c = pixel(x0, y0 + 1), *const d = pixel(x0 + 1, y0 + 1);
-        std::array<float, 4> out{};
-        for (std::size_t ch = 0; ch < 4; ++ch) {
-            const float top = static_cast<float>(a[ch]) * (1 - fx) + static_cast<float>(b[ch]) * fx;
-            const float low = static_cast<float>(c[ch]) * (1 - fx) + static_cast<float>(d[ch]) * fx;
-            out[ch] = (top * (1 - fy) + low * fy) / 255.0f;
-        }
-        return out;
-    }
-
-private:
-    const content::image& of(double level) {
-        const auto wanted =
-            static_cast<std::size_t>(level > 0 ? std::min(std::floor(level + 0.5), 31.0) : 0);
-        while (levels_.size() <= wanted && (levels_.back().width > 1 || levels_.back().height > 1))
-            levels_.push_back(half(levels_.back()));
-        return levels_[std::min(wanted, levels_.size() - 1)];
-    }
-    static content::image half(const content::image& from) {
-        content::image out;
-        out.format = content::pixel_format::rgba8;
-        out.width = std::max(1, from.width / 2), out.height = std::max(1, from.height / 2);
-        out.pixels.resize(static_cast<std::size_t>(out.width) *
-                          static_cast<std::size_t>(out.height) * 4);
-        for (int y = 0; y < out.height; ++y)
-            for (int x = 0; x < out.width; ++x)
-                for (int ch = 0; ch < 4; ++ch) {
-                    int sum = 2;
-                    for (int k = 0; k < 4; ++k) {
-                        const int fx = std::min(2 * x + (k & 1), from.width - 1);
-                        const int fy = std::min(2 * y + (k >> 1), from.height - 1);
-                        sum += from.pixels[(static_cast<std::size_t>(fy) *
-                                                static_cast<std::size_t>(from.width) +
-                                            static_cast<std::size_t>(fx)) *
-                                               4 +
-                                           static_cast<std::size_t>(ch)];
-                    }
-                    out.pixels[(static_cast<std::size_t>(y) * static_cast<std::size_t>(out.width) +
-                                static_cast<std::size_t>(x)) *
-                                   4 +
-                               static_cast<std::size_t>(ch)] = static_cast<std::uint8_t>(sum / 4);
-                }
-        return out;
-    }
-    std::vector<content::image> levels_;
 };
 
 /// Draws models on a picture of `width` by `height` pixels, whose top left corner is (`left`,

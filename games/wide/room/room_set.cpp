@@ -5,7 +5,9 @@
 #include "core/utf8.h"
 #include "core/words.h"
 #include "games/common/sequence/front_json.h"
+#include "games/wide/room/room_figure.h"
 #include "games/wide/room/window_glass.h"
+#include "games/wide/scene3d/scene3d_hold.h"
 
 #include <algorithm>
 #include <array>
@@ -50,7 +52,7 @@ int depth_of(std::string_view text, int most) {
 }
 
 /// The latest format of a set file this program reads (a script's objects are read as of it).
-constexpr int latest_format = 6;
+constexpr int latest_format = 7;
 
 /// The keys of an object that came with the set file's format 2 (walking).
 constexpr std::string_view walking_keys[] = {"baseline", "walk_to", "facing"};
@@ -132,12 +134,97 @@ public:
         return look(one, "shadow", out.shadow, inside) && look(one, "light", out.light, inside);
     }
 
+    /// The sprite `named` of an object, or the 3D model where it has a colon in it: whether it may
+    /// be one of the two.
+    static bool sprite_name(const std::string& named) {
+        const auto colon = named.find(':');
+        if (colon == std::string::npos)
+            return sequence::plain_name(named);
+        return sequence::plain_name(named.substr(0, colon)) && names_model(named) &&
+               named.size() <= 130;
+    }
+
+    /// What an object or an actor says of its 3D model (format 7).
+    bool model(const json& one, object_record& out, const std::string& inside) {
+        const bool is_model = names_model(out.sprite);
+        if (is_model && format_ < 7)
+            return in_.fail(inside, core::tr("room_set.models_came_format_7", {out.sprite}));
+        for (const char* key : {"height", "origin", "turn", "held"})
+            if (one.contains(key) && !is_model)
+                return in_.fail(inside, core::tr("room_set.key_of_a_model_alone", {key}));
+        if (!is_model)
+            return true;
+        auto& m = out.model;
+        int number = 0;
+        if (one.contains("height")) {
+            if (!in_.number(one, "height", 1, ceilings::place, number, inside))
+                return false;
+            m.height = number;
+        }
+        if (one.contains("turn")) {
+            if (!in_.number(one, "turn", -360, 360, number, inside))
+                return false;
+            m.turn = number;
+        }
+        if (const auto at = one.find("origin"); at != one.end()) {
+            if (*at != "feet" && *at != "model")
+                return in_.fail(inside, core::tr("room_set.origin_must_be"));
+            m.own_origin = *at == "model";
+        }
+        if (const auto at = one.find("held"); at != one.end()) {
+            auto read = scene3d::read_hold(*at, "'held'");
+            if (!read)
+                return in_.fail(inside, read.error().message);
+            m.held = std::move(*read);
+        }
+        return true;
+    }
+
+    /// The set's `camera` and `light` (format 7).
+    bool view(const json& doc, room_set& out) {
+        for (const char* key : {"camera", "light"})
+            if (doc.contains(key) && format_ < 7)
+                return in_.fail("", core::tr("room_set.camera_came_format_7", {key}));
+        if (const auto at = doc.find("camera"); at != doc.end()) {
+            auto& c = out.camera;
+            if (!at->is_object())
+                return in_.fail("", core::tr("room_set.camera_must_be"));
+            if (!in_.keys(*at, {"down", "scale", "wide", "pixels", "colours"}, "camera") ||
+                !in_.number(*at, "down", -90, 90, c.down, "camera") ||
+                !in_.number(*at, "scale", 1, 10000000, c.scale, "camera") ||
+                !in_.number(*at, "wide", 0, 160, c.wide, "camera"))
+                return false;
+            if (const auto p = at->find("pixels"); p != at->end()) {
+                if (*p != "room" && *p != "window")
+                    return in_.fail("camera", core::tr("room_set.camera_pixels"));
+                c.fine = *p == "window";
+            }
+            if (const auto p = at->find("colours"); p != at->end()) {
+                if (*p != "palette" && *p != "full")
+                    return in_.fail("camera", core::tr("room_set.camera_colours"));
+                c.in_palette = *p == "palette";
+            }
+        }
+        if (const auto at = doc.find("light"); at != doc.end()) {
+            auto& l = out.light;
+            if (!at->is_object())
+                return in_.fail("", core::tr("room_set.light_must_be"));
+            return in_.keys(*at, {"round", "up", "strength", "everywhere"}, "light") &&
+                   in_.number(*at, "round", -360, 360, l.round, "light") &&
+                   in_.number(*at, "up", -90, 90, l.up, "light") &&
+                   in_.number(*at, "strength", 0, 1000, l.strength, "light") &&
+                   in_.number(*at, "everywhere", 0, 100, l.everywhere, "light");
+        }
+        return true;
+    }
+
     bool actor(const json& one, object_record& out, const std::string& where) {
         if (!one.is_object())
             return in_.fail(where, core::tr("room_set.actor_object_id_costume"));
         if (!in_.keys(one,
                       {"id", "name", "costume", "at", "facing", "speed", "player", "pilot", "layer",
-                       "shown", "scaled", "scale_speed", "shadow", "light"},
+                       "shown", "scaled", "scale_speed", "shadow", "light", "height", "origin",
+                       "held"},
                       where))
             return false;
         const auto id = one.find("id");
@@ -155,9 +242,11 @@ public:
         }
         const auto costume = one.find("costume");
         if (costume == one.end() || !costume->is_string() ||
-            !sequence::plain_name(costume->get<std::string>()))
+            !sprite_name(costume->get<std::string>()))
             return in_.fail(inside, core::tr("room_set.costume_needed_sprite_sprites_letters"));
         out.sprite = costume->get<std::string>();
+        if (!model(one, out, inside))
+            return false;
         if (const auto at = one.find("at");
             at != one.end() && !pair(*at, out.x, out.y, inside, "'at'"))
             return false;
@@ -343,10 +432,9 @@ public:
     bool object(const json& one, object_record& out, const std::string& where) {
         if (!one.is_object())
             return in_.fail(where, core::tr("room_set.object_object_id"));
-        if (!in_.keys(one,
-                      {"id", "name", "sprite", "at", "layer", "shown", "tag", "states", "state",
-                       "area", "baseline", "walk_to", "facing", "exit", "scaled", "shadow",
-                       "light"},
+        if (!in_.keys(one, {"id",     "name",   "sprite", "at",       "layer",   "shown",  "tag",
+                            "states", "state",  "area",   "baseline", "walk_to", "facing", "exit",
+                            "scaled", "shadow", "light",  "height",   "origin",  "turn",   "held"},
                       where))
             return false;
         const auto id = one.find("id");
@@ -367,10 +455,12 @@ public:
         if (!in_.flag(one, "scaled", out.scaled, inside) || !looks(one, out, inside))
             return false;
         if (const auto sprite = one.find("sprite"); sprite != one.end()) {
-            if (!sprite->is_string() || !sequence::plain_name(sprite->get<std::string>()))
+            if (!sprite->is_string() || !sprite_name(sprite->get<std::string>()))
                 return in_.fail(inside, core::tr("room_set.sprite_must_name_sprite_sprites"));
             out.sprite = sprite->get<std::string>();
         }
+        if (!model(one, out, inside))
+            return false;
         if (const auto at = one.find("at");
             at != one.end() && !pair(*at, out.x, out.y, inside, "'at'"))
             return false;
@@ -875,10 +965,11 @@ core::result<room_set> read_set(std::string_view text, const std::string& file,
     }
     sequence::json_reader in(file, names);
     const auto bad = [&]() -> core::result<room_set> { return std::unexpected(in.error()); };
-    if (!in.keys(doc, {"format",  "space",   "shape",      "backdrop",      "colour",    "outline",
-                       "seed",    "objects", "walkable",   "walk_behinds",  "scale",     "actors",
-                       "entries", "windows", "emitters",   "arrows",        "font",      "made_by",
-                       "people",  "lamps",   "made_print", "improved_from", "base_print"},
+    if (!in.keys(doc, {"format",     "space",         "shape",      "backdrop", "colour",
+                       "outline",    "seed",          "objects",    "walkable", "walk_behinds",
+                       "scale",      "actors",        "entries",    "windows",  "emitters",
+                       "arrows",     "font",          "made_by",    "people",   "lamps",
+                       "made_print", "improved_from", "base_print", "camera",   "light"},
                  ""))
         return bad();
     room_set out;
@@ -901,6 +992,8 @@ core::result<room_set> read_set(std::string_view text, const std::string& file,
             in.fail("", core::tr("room_set.came_set_files_format_6", {key}));
             return bad();
         }
+    if (!object_reader(in, out.format).view(doc, out))
+        return bad();
     if (const auto people = doc.find("people"); people != doc.end()) {
         object_reader r(in, out.format);
         if (!people->is_object()) {

@@ -118,19 +118,19 @@ objects or actors share one, and no two lamps). A **custom property** is the set
 
 | Layer | Properties | Of the kind |
 |---|---|---|
-| `objects` | `name`, `sprite`, `facing`, `exit`, `tag`, `state` | string |
-|  | `layer`, `baseline`, `shadow`, `light` | int |
+| `objects` | `name`, `sprite`, `facing`, `exit`, `tag`, `state`, `origin` | string |
+|  | `layer`, `baseline`, `shadow`, `light`, `height`, `turn` | int |
 |  | `shown`, `scaled` | bool |
 |  | `walk_to`, `at` | a string `"x, y"`, or an object (a point of `marks`) |
-| `actors` | `name`, `costume`, `facing` | string |
-|  | `speed`, `layer`, `shadow`, `light` | int |
+| `actors` | `name`, `costume`, `facing`, `origin` | string |
+|  | `speed`, `layer`, `shadow`, `light`, `height` | int |
 |  | `player`, `shown`, `scaled`, `scale_speed` | bool |
 | `entries` | `facing` | string |
 | `walk_behinds` | `baseline` (needed) | int |
 | `lamps` | `colour` (needed) | color |
 |  | `reach` (needed), `strength`, `flicker` | int |
-| the map | `shape`, `backdrop`, `scale_far`, `scale_near`, `arrows`, `font` | string |
-|  | `seed`, `colour`, `people_shadow`, `people_light` | int |
+| the map | `shape`, `backdrop`, `scale_far`, `scale_near`, `arrows`, `font`, `camera_pixels`, `camera_colours` | string |
+|  | `seed`, `colour`, `people_shadow`, `people_light`, `camera_down`, `camera_scale`, `camera_wide`, `light_round`, `light_up`, `light_strength`, `light_everywhere` | int |
 |  | `outline`, `paletted` | bool |
 
 - `exit` is `leave`, `<room>` or `<room>:<entry>`: `{"room": ..., "entry": ...}` in the set file.
@@ -140,6 +140,8 @@ objects or actors share one, and no two lamps). A **custom property** is the set
   the set file. One that is partly clear (its Alpha not 255), or not set, is refused: a weaker light has a darker colour
   or a lower `strength`.
 - `people_shadow` and `people_light` are the set file's `people`: `{"shadow": 70, "light": 120}`.
+- The map's properties that begin with `camera_` and `light_` are the keys of the set file's `camera` and `light`, for a room
+  with [3D models](rooms.md#3d-models-in-a-room). What holds a model (`held`) is given by the room's script.
 - An int may be given as a float with nothing after the point (`300.0`), and a string as Tiled's `file` (a path
   picked in its dialog). A property the layer has not is refused, naming it and the ones the layer has; one of
   another kind is refused, naming the kind it needs and the kind it is. A string is at most 16000 bytes of UTF-8.

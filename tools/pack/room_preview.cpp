@@ -10,6 +10,9 @@
 #include "games/common/sequence/front_json.h"
 #include "games/common/ui/colour_places.h"
 #include "games/wide/room/full_colour.h"
+#include "games/wide/room/live_pictures.h"
+#include "games/wide/room/room_director.h"
+#include "games/wide/room/room_figure.h"
 #include "games/wide/room/room_set.h"
 #include "games/wide/room/walkable.h"
 #include "games/wide/supply/pack_colours.h"
@@ -313,6 +316,17 @@ public:
                 lay(x * s_ + drawn.x + dx, y * s_ + drawn.y + dy, full_at(drawn.picture, dx, dy));
     }
 
+    /// A picture in full colour over the `w` by `h` units from (`x`, `y`) on, blended.
+    void draw_fitted(const content::image& picture, int x, int y, int w, int h) {
+        const long long wide = static_cast<long long>(w) * s_,
+                        high = static_cast<long long>(h) * s_;
+        for (long long dy = 0; dy < high; ++dy)
+            for (long long dx = 0; dx < wide; ++dx)
+                lay(static_cast<int>(x * s_ + dx), static_cast<int>(y * s_ + dy),
+                    full_at(picture, static_cast<int>(dx * picture.width / wide),
+                            static_cast<int>(dy * picture.height / high)));
+    }
+
     int width() const { return w_; }
 
 private:
@@ -608,6 +622,52 @@ core::result<std::string> preview_room(const fs::path& room, const room_preview_
                 sheets.emplace(sprite, out);
             return out;
         };
+        // Its 3D models, in a room of their own alone, as they stand in the game as it is entered.
+        rm::figure_store figures([&](const std::string& file) -> core::result<core::byte_vector> {
+            const auto bytes =
+                pack ? read_text(*pack / "models" / file, 256u << 20)
+                     : core::result<std::string>(core::fail(core::errc::not_found, std::string()));
+            if (!bytes)
+                return std::unexpected(bytes.error());
+            return core::byte_vector(bytes->begin(), bytes->end());
+        });
+        rm::room_setup live_setup;
+        live_setup.space = {w, h};
+        live_setup.model = [&](const std::string& model, const rm::figure_ask& ask) {
+            return figures.find(model, ask);
+        };
+        rm::director live(std::move(live_setup));
+        rm::live_pictures live_pictures;
+        rm::live_look live_look;
+        {
+            auto only = *set;
+            const auto sprite = [&](const rm::object_record& o) {
+                return !rm::names_model(o.sprite) ||
+                       !figures.find(o.sprite, rm::asked_by(set->camera, o));
+            };
+            std::erase_if(only.objects, sprite);
+            std::erase_if(only.actors, sprite);
+            for (auto* const list : {&only.objects, &only.actors})
+                for (auto& o : *list)
+                    if (o.model.held &&
+                        std::ranges::none_of(
+                            only.objects,
+                            [&](const auto& by) { return by.id == o.model.held->by; }) &&
+                        std::ranges::none_of(
+                            only.actors, [&](const auto& by) { return by.id == o.model.held->by; }))
+                        o.model.held.reset();
+            if (!live.take_set(only))
+                live.take_set(rm::room_set{}).value();
+            if (set->camera.fine)
+                live_look.per_unit = options.scale;
+            if (set->camera.in_palette.value_or(backdrop && !full_colour) && pal)
+                live_look.entries = pal;
+            std::vector<int> which;
+            for (int i = 0; i < live.count(); ++i)
+                if (live.holder_of(i) < 0)
+                    which.push_back(i);
+            live_pictures.prepare(live, which, live_look);
+        }
         /// The frame a tag starts on, or the sprite's first.
         const auto first_frame = [](const anim::sprite_sheet& s, const std::string& tag,
                                     bool& flipped) -> const anim::sprite_frame* {
@@ -682,7 +742,10 @@ core::result<std::string> preview_room(const fs::path& room, const room_preview_
                 continue;
             }
             const auto* o = d.o;
-            const auto sheet = sheet_of(o->sprite, true);
+            const int model = live.find(o->id);
+            if (model >= 0 && live.holder_of(model) >= 0)
+                continue; // (in the picture of the one that holds it)
+            const auto sheet = model >= 0 ? live.at(model).sheet : sheet_of(o->sprite, true);
             if (!sheet)
                 continue;
             std::string tag = "idle";
@@ -712,7 +775,10 @@ core::result<std::string> preview_room(const fs::path& room, const room_preview_
             const int left =
                 o->x * s - (flipped ? static_cast<int>(frame->w * step / 100) - ox : ox);
             const int top = o->y * s - oy;
-            if (o->shown) {
+            if (o->shown && model >= 0) {
+                if (const auto made = live_pictures.of(live, model, {}, live_look); made.picture)
+                    c.draw_fitted(*made.picture, made.x, made.y, made.w, made.h);
+            } else if (o->shown) {
                 const auto* sheet_pal = sheet->palette ? &*sheet->palette : pal;
                 if (frame->picture.format == content::pixel_format::rgba8)
                     c.draw_full_frame(*frame, o->x, o->y, percent, flipped);
@@ -821,6 +887,8 @@ core::result<std::string> preview_room(const fs::path& room, const room_preview_
         }
         // The objects: their areas, exits, baselines and walk_to.
         for (const auto& o : set->objects) {
+            if (o.model.held)
+                continue; // (it is where its holder is, and is not pointed at)
             const bool exit = o.exit.has_value();
             const rgb colour = exit ? exit_colour : object_colour;
             std::vector<std::pair<int, int>> corners;

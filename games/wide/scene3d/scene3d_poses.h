@@ -22,6 +22,9 @@ class director;
 /// it stands as its file leaves it).
 std::optional<present::model_pose> pose_of(const world& bodies, int slot, double now);
 
+/// Adds to `out` what `shapes` give the face of its model at the tick `now`.
+void lay_shapes(present::model_pose& out, const std::vector<shape_track>& shapes, double now);
+
 /// Where the parts of the body's model are at the tick `now` (null: nothing of it can be moved).
 std::unique_ptr<present::carried_parts> parts_of_model(const director& scene, int slot, double now);
 

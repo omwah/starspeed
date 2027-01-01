@@ -54,6 +54,11 @@ public:
     /// Plays the tag `tag` from its start, the layers following. False, and nothing changes,
     /// where the sprite has no such tag.
     bool show(std::string_view tag);
+    /// Goes on in the tag `tag` where the body is, where both go through the same frames (a figure
+    /// with layers does not). False, and nothing changes, where it cannot.
+    bool go_on_as(std::string_view tag) {
+        return layers_.empty() && body_.go_on_as(sheet_->tag_index(tag));
+    }
     /// One tick of the game's clock.
     void step();
     /// Whether the last `step` ended the body's tag (it holds its last frame, or went on to its

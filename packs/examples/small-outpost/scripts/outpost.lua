@@ -126,3 +126,62 @@ ss.room("hangar", function(r)
 
   function door:on_click() r.leave() end
 end)
+
+-- The bay: the same kind of room, whose people are the 3D models themselves (rooms/bay.json names a model of
+-- models/ships.json where the hangar names a sprite), so they turn to any side, and have faces and hands.
+ss.room("bay", function(r)
+  local crew, mate, hammer = r.object("crew"), r.object("mate"), r.object("hammer")
+  local officer, door = r.object("officer"), r.object("door")
+  local screen, crates = r.object("screen"), r.object("crates")
+
+  -- The mate works while the hammer is there. The knocks and the steps are heard at the marks of the clips.
+  local function work()
+    if hammer:held() == "mate" then
+      mate:face("e")
+      mate:play("hammer")
+    end
+  end
+  work()
+
+  function officer:on_click()
+    self:turn(-60)
+    self:express("happy", { ticks = 20, ease = "in_out" })
+    r.say({ by = self, text = "Good morning! All doors are shut, and the coffee is hot." })
+    self:express("worried", { ticks = 15, ease = "in_out" })
+    r.say({ by = self, text = "Could you stop that hammering, though?" })
+    self:express(false, { ticks = 30 })
+    self:turn(20)
+  end
+
+  -- The hammer is an object of its own, which goes from hand to hand. Who holds it is saved with the game.
+  function mate:on_click()
+    local was_working = hammer:held() == "mate"
+    local giver, taker = crew, mate
+    if was_working then giver, taker = mate, crew end
+    mate:face("w")
+    giver:play("wave")
+    giver:wait_tag()
+    giver:play("stand")
+    hammer:held({ by = taker, part = "item_r", turn = { 0, 75, 0 } })
+    work()
+    if was_working then
+      officer:express("surprised", { ticks = 6 })
+      r.say({ by = officer, text = "Oh. That is better." })
+      officer:express(false, { ticks = 30 })
+    end
+  end
+
+  function screen:on_click()
+    crew:face("s")
+    crew:play("wave")
+    crew:wait_tag()
+    crew:play("stand")
+    r.say({ by = crew, text = "Nobody out there yet." })
+  end
+
+  function crates:on_click()
+    r.say({ by = crew, text = "Spare parts for the gun." })
+  end
+
+  function door:on_click() r.leave() end
+end)

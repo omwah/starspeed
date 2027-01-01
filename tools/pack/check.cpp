@@ -57,11 +57,13 @@
 #include "games/wide/present/surface_looks.h"
 #include "games/wide/room/room_base.h"
 #include "games/wide/room/room_director.h"
+#include "games/wide/room/room_figure.h"
 #include "games/wide/room/room_particles.h"
 #include "games/wide/room/room_script.h"
 #include "games/wide/room/room_set.h"
 #include "games/wide/room/room_state.h"
 #include "games/wide/room/window_glass.h"
+#include "games/wide/scene3d/scene3d_director.h"
 #include "games/wide/scene3d/scene3d_screen.h"
 #include "games/wide/scene3d/scene3d_script.h"
 #include "games/wide/scene3d/scene3d_set.h"
@@ -1474,10 +1476,12 @@ private:
             used.insert(entry.clips.begin(), entry.clips.end());
             if (!entry.clips.empty())
                 need_animation_format(core::tr("check.mesh_with_clips", {path, entry.name}));
+            if (!entry.actions.empty())
+                need_animation_format(core::tr("check.mesh_with_actions", {path, entry.name}));
             if (!entry.expressions.empty() || entry.mouth)
                 need_animation_format(core::tr("check.mesh_with_face", {path, entry.name}));
             if ((entry.clips.empty() && list.marks.empty() && entry.expressions.empty() &&
-                 !entry.mouth) ||
+                 !entry.mouth && entry.actions.empty()) ||
                 pointer(entry.file) || std::ranges::any_of(entry.clips, pointer))
                 continue;
             const auto moves =
@@ -1514,6 +1518,9 @@ private:
         std::string file, place, sound;
     };
     std::vector<mark_sound> mark_sounds_;
+    /// The 3D models of the pack's rooms, each read once.
+    games::room::figure_store figures_{
+        [this](const std::string& file) { return files_.read("models/" + file); }};
     void check_mark_sounds() {
         for (const auto& one : mark_sounds_)
             if (!cues_ || !cues_->find(one.sound))
@@ -4724,13 +4731,15 @@ private:
             if (in.is_object() && in.contains("objects") && in.at("objects").is_array())
                 for (const auto& object : in.at("objects"))
                     if (object.is_object() && object.contains("sprite") &&
-                        object.at("sprite").is_string())
+                        object.at("sprite").is_string() &&
+                        !games::room::names_model(object.at("sprite").get<std::string>()))
                         named.insert(object.at("sprite").get<std::string>());
             // (And its actors' costumes.)
             if (in.is_object() && in.contains("actors") && in.at("actors").is_array())
                 for (const auto& actor : in.at("actors"))
                     if (actor.is_object() && actor.contains("costume") &&
-                        actor.at("costume").is_string())
+                        actor.at("costume").is_string() &&
+                        !games::room::names_model(actor.at("costume").get<std::string>()))
                         named.insert(actor.at("costume").get<std::string>());
         }
         // (And the pilot page's suits, which a room's pilot wears too.)
@@ -6439,6 +6448,10 @@ private:
                     add(std::string(gp::manifest_file), "format",
                         core::tr("check.rooms_set_file_has_emitters",
                                  {rm::set_path(name), std::to_string(gp::room_emitters_format)}));
+        // (And one from before rooms had 3D models a set file of format 7.)
+        for (const auto& [name, set] : read_sets)
+            if (set.format >= rm::models_format)
+                need_animation_format(core::tr("check.room_with_models", {rm::set_path(name)}));
         // (And one from before the arrows walked a set file of format 6.)
         if (manifest_ && manifest_->format < gp::room_arrows_format)
             for (const auto& [name, set] : read_sets)
@@ -6686,6 +6699,7 @@ private:
     /// with a space, of its size: a warning), and each object's sprite is one of the pack's
     /// with the tags its states play, and is on the room's space (a warning).
     void check_room_set(const std::string& file, const games::room::room_set& set) {
+        check_room_models(file, set);
         namespace rm = games::room;
         core::layout_space space = set.space;
         core::layout_space backdrop = space; // (the backdrop's own size, where it can be read)
@@ -6715,11 +6729,14 @@ private:
             const std::string place = "objects[" + std::to_string(i) + "] (" + o.id + ")";
             std::optional<render::rect> box;
             if (!o.sprite.empty()) {
-                const auto& sprite = known(o.sprite).sheet;
+                const auto sprite = looks_of(set, o);
                 if (!sprite) {
-                    add(file, place + ".sprite",
-                        core::tr("check.names_sprite_which_cannot_had",
-                                 {o.sprite, sprite.error().message}));
+                    if (!in_lfs_alone(o.sprite))
+                        add(file, place + ".sprite",
+                            core::tr(rm::names_model(o.sprite)
+                                         ? "check.names_model_it_has_not"
+                                         : "check.names_sprite_which_cannot_had",
+                                     {o.sprite, sprite.error().message}));
                     continue;
                 }
                 for (const auto& [name, state] : o.states)
@@ -6900,6 +6917,94 @@ private:
         }
     }
 
+    /// The sprite of an object or an actor of the room `set`, or what its 3D model has in place of
+    /// one, which the room's camera and its height have a say in.
+    core::result<std::shared_ptr<const games::animation::sprite_sheet>>
+    looks_of(const games::room::room_set& set, const games::room::object_record& o) {
+        if (!games::room::names_model(o.sprite))
+            return known(o.sprite).sheet;
+        const auto model = figures_.find(o.sprite, games::room::asked_by(set.camera, o));
+        if (!model)
+            return std::unexpected(model.error());
+        return (*model)->sheet;
+    }
+
+    /// Whether the files of the model `name` are not here but as pointers of Git LFS, which is told
+    /// of once for all.
+    bool in_lfs_alone(const std::string& name) const {
+        if (!games::room::names_model(name))
+            return false;
+        const auto colon = name.find(':');
+        const auto pointer = [this](const std::string& file) {
+            return lfs_.contains(vfs::normalise_path("models/" + file));
+        };
+        const std::string file = name.substr(0, colon) + ".json";
+        if (pointer(file))
+            return true;
+        const auto bytes = files_.read("models/" + file);
+        const auto list = bytes ? games::supply::read_mesh_list_json(
+                                      std::string(bytes->begin(), bytes->end()), file)
+                                : std::unexpected(bytes.error());
+        const auto* const entry =
+            list ? games::supply::mesh_called(*list, name.substr(colon + 1)) : nullptr;
+        return entry && (pointer(entry->file) || std::ranges::any_of(entry->clips, pointer));
+    }
+
+    /// What a room's 3D models need: the pack's format, a clip for those that walk, and for one
+    /// that is held, another of the room with the part that holds it.
+    void check_room_models(const std::string& file, const games::room::room_set& set) {
+        namespace rm = games::room;
+        std::vector<std::pair<std::string, const rm::object_record*>> all;
+        for (std::size_t i = 0; i < set.objects.size(); ++i)
+            all.emplace_back("objects[" + std::to_string(i) + "] (" + set.objects[i].id + ")",
+                             &set.objects[i]);
+        for (std::size_t i = 0; i < set.actors.size(); ++i)
+            all.emplace_back("actors[" + std::to_string(i) + "] (" + set.actors[i].id + ")",
+                             &set.actors[i]);
+        for (const auto& [place, o] : all) {
+            if (!rm::names_model(o->sprite))
+                continue;
+            const auto model = figures_.find(o->sprite, rm::asked_by(set.camera, *o));
+            if (!model)
+                continue; // (told of with its sprite or its costume)
+            const auto action = [&](const char* tag) {
+                const auto& m = **model;
+                return m.tags[static_cast<std::size_t>(m.sheet->tag_index(tag))].action;
+            };
+            if (o->actor && action("walk") == action("stand"))
+                add_warning(file, place + ".costume",
+                            core::tr("check.model_has_no_walk", {o->sprite}));
+            if (!o->model.held)
+                continue;
+            const auto& held = *o->model.held;
+            const auto by = std::ranges::find_if(
+                all, [&](const auto& other) { return other.second->id == held.by; });
+            if (by == all.end() || by->second == o || !rm::names_model(by->second->sprite)) {
+                add(file, place + ".held", core::tr("check.held_by_no_model", {held.by}));
+                continue;
+            }
+            const auto& holder = *by->second;
+            const auto hand = figures_.find(holder.sprite, rm::asked_by(set.camera, holder));
+            if (hand && !(*hand)->moves->has_part(held.part))
+                add(file, place + ".held",
+                    games::scene3d::not_of_model(*(*hand)->moves, holder.sprite, held.part,
+                                                 games::supply::moved_kind::part));
+            const rm::object_record* above = &holder;
+            for (std::size_t n = 0; above && above != o && n < all.size(); ++n) {
+                const auto next =
+                    above->model.held
+                        ? std::ranges::find_if(all,
+                                               [&](const auto& other) {
+                                                   return other.second->id == above->model.held->by;
+                                               })
+                        : all.end();
+                above = next == all.end() ? nullptr : next->second;
+            }
+            if (above == o)
+                add(file, place + ".held", core::tr("check.held_by_what_it_holds", {held.by}));
+        }
+    }
+
     /// A room's walking: each actor's costume is a sprite of the pack's with the tags an actor
     /// stands and walks by; an actor stands in a walkable area, and a place an object walks the
     /// player's actor to is in one and can be reached from where that actor stands (warnings);
@@ -6913,11 +7018,13 @@ private:
             const std::string place = "actors[" + std::to_string(i) + "] (" + a.id + ")";
             if (a.actor && a.actor->player)
                 player = static_cast<int>(i);
-            const auto& sprite = known(a.sprite).sheet;
+            const auto sprite = looks_of(set, a);
             if (!sprite) {
-                add(file, place + ".costume",
-                    core::tr("check.names_sprite_which_cannot_had",
-                             {a.sprite, sprite.error().message}));
+                if (!in_lfs_alone(a.sprite))
+                    add(file, place + ".costume",
+                        core::tr(rm::names_model(a.sprite) ? "check.names_model_it_has_not"
+                                                           : "check.names_sprite_which_cannot_had",
+                                 {a.sprite, sprite.error().message}));
             } else if (const auto missing = rm::costume_fault(**sprite); !missing.empty()) {
                 add(file, place + ".costume", core::tr("check.sprite", {a.sprite, missing}));
             }

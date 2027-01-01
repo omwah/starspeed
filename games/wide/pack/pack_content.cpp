@@ -1119,6 +1119,17 @@ public:
             return std::unexpected(moves.error());
         return std::make_shared<const supply::model_moves>(std::move(*moves));
     }
+    core::result<std::shared_ptr<const supply::mesh_alone>>
+    mesh_of(std::string_view set, std::string_view mesh) const override {
+        const auto list = mesh_list_of(set);
+        if (!list)
+            return std::unexpected(list.error());
+        const auto* const entry = *list ? supply::mesh_called(**list, mesh) : nullptr;
+        if (!entry)
+            return std::shared_ptr<const supply::mesh_alone>();
+        return supply::read_mesh_alone(
+            *entry, [this](const std::string& file) { return files_.read("models/" + file); });
+    }
     /// The meshes the pack lists for the set, decoded from the glTF files beside the list.
     core::result<std::shared_ptr<const supply::mesh_set>>
     meshes(std::string_view name) const override {

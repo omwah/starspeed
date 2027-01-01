@@ -1560,10 +1560,29 @@ void screen::draw_particles(render::renderer& r, const emitter_group& group,
 }
 
 const figure_shape& screen::figure_of(const director::object& o) {
+    if (o.live)
+        return o.live->of->shape;
     const auto found = figures_.find(o.sheet);
     return found != figures_.end()
                ? found->second
                : figures_.emplace(o.sheet, figure_shape_of(*o.sheet)).first->second;
+}
+
+live_look screen::live_look_for(const render::renderer& r, content::palette& colours) const {
+    const auto& camera = assets_.room->setup().camera;
+    live_look out;
+    if (camera.fine)
+        out.per_unit = std::max(1, r.pixels_per_unit());
+    const bool palette = camera.in_palette.value_or(
+        assets_.backdrop && assets_.backdrop->format == content::pixel_format::indexed8);
+    if (r.draws_full_colour() && !palette)
+        return out;
+    // (The toolkit's entries change with the scheme of its pages: no person is drawn in them.)
+    colours = r.palette();
+    for (std::size_t i = 240; i < colours.colors.size(); ++i)
+        colours.colors[i] = colours.colors[1];
+    out.entries = &colours;
+    return out;
 }
 
 bool screen::lights_off() const {
@@ -1582,7 +1601,7 @@ screens::sprite_light screen::light_at(int index) {
 
 int screen::shadow_at(int index) {
     const auto& o = assets_.room->at(index);
-    if (!o.record.shown || !o.figure)
+    if (!o.record.shown || !o.figure || assets_.room->holder_of(index) >= 0)
         return 0;
     const auto& own = o.record.shadow;
     const int rooms = o.record.actor ? assets_.people.shadow : 0;
@@ -1700,6 +1719,14 @@ void screen::draw(ui::screen_context& ctx) {
             if (const auto& o = d.at(i); o.sheet && o.record.shown == shown)
                 o.sheet->begin_pictures();
     const auto things = d.draw_list();
+    content::palette live_colours;
+    const auto look = live_look_for(r, live_colours);
+    std::vector<int> live;
+    for (const auto& item : things)
+        if (item.object >= 0 && d.at(item.object).live && d.at(item.object).record.shown &&
+            d.holder_of(item.object) < 0)
+            live.push_back(item.object);
+    live_.prepare(d, live, look);
     const auto shadows = shadows_among(r, things);
     for (std::size_t at = 0; at < things.size(); ++at) {
         const auto& item = things[at];
@@ -1721,6 +1748,14 @@ void screen::draw(ui::screen_context& ctx) {
         const auto dyed = d.setup().dyes.find(o.record.sprite);
         const auto* const dye = dyed != d.setup().dyes.end() ? &dyed->second : nullptr;
         const auto light = light_at(item.object);
+        if (o.live) {
+            // (What another holds is in that one's picture.)
+            if (d.holder_of(item.object) >= 0)
+                continue;
+            if (const auto made = live_.of(d, item.object, light, look); made.picture)
+                r.draw_sprite_scaled({}, made.x, made.y, made.w, made.h, *made.picture);
+            continue;
+        }
         // (An actor at its scale, about its feet.)
         if (const int percent = d.scale_of(item.object); percent != 100)
             o.figure->draw(r, {}, o.record.x, o.record.y - o.raised, 0, 0, {percent, 100}, dye,

@@ -16,7 +16,7 @@ licence = "CC0-1.0"
 [[file]]
 path = "README.md"
 generator = "hand-written"
-sha256 = "5a215feade412fe42cbb5b135a338612d6767c48aa0e886fead253f0eaffd510"
+sha256 = "8e2fc5fff676c75d9a0ccb0280a1925fe59487ac20dc7b0ad8d9b3b2bd103c1a"
 licence = "CC0-1.0"
 
 [[file]]
@@ -137,7 +137,7 @@ licence = "Bitstream-Vera"
 [[file]]
 path = "game.toml"
 generator = "hand-written"
-sha256 = "11dca2ef810ba2bf3941f695f06c6a71870323a7bbf74c19a6895c0eb6181a57"
+sha256 = "e8aa50ba885761331dcee0d249706b1fd18d839e8296d3551a7b8b83d5a896ad"
 licence = "CC0-1.0"
 
 [[file]]
@@ -149,7 +149,7 @@ licence = "CC0-1.0"
 [[file]]
 path = "menus.json"
 generator = "hand-written"
-sha256 = "9ab119d437dc8a0d7a5956e28344af7703684dcf6e29c20176c2882c636c210b"
+sha256 = "fb5c07b6a1db196266bc4e6487ab5619a3ca2fb43879eb1cda3bebb2f8cd5e40"
 licence = "CC0-1.0"
 
 [[file]]
@@ -243,7 +243,15 @@ licence = "CC0-1.0"
 [[file]]
 path = "models/ships.json"
 generator = "hand-written"
-sha256 = "4c204bc76fb72b7980e7d0cd7efdd064daf38f2acfe00404ab8d95a16027a4a8"
+sha256 = "a805d23b5835006b64f644f63c5fa2aefa618e9c8d29582d9ac59b5cf7d83b61"
+licence = "CC0-1.0"
+
+[[file]]
+path = "pictures/bay.png"
+generator = "tools/bay.py"
+command = "blender -b --factory-startup --python tools/bay.py"
+inputs = ["models/base_airlock.glb", "models/cargo_crate.glb", "models/repair_bot.glb"]
+sha256 = "468a27116113e514a3593b8a9ecc3787368ba595fc4c3a2efbdf4210e0524cd2"
 licence = "CC0-1.0"
 
 [[file]]
@@ -259,6 +267,12 @@ path = "pictures/title.png"
 generator = "starspeed"
 command = "starspeed --data packs/examples/small-outpost --scene3d outpost --video title.png --shot-tick 200"
 sha256 = "b17f5e275319b7407e8f0a98fa9cca9d5877648a37dc6b8d586ea0610e1eb8f9"
+licence = "CC0-1.0"
+
+[[file]]
+path = "rooms/bay.json"
+generator = "hand-written"
+sha256 = "95f8edbef86fb641b53b271fd52400a3c9f18afbba3fa799a7eb10ccad3ff19b"
 licence = "CC0-1.0"
 
 [[file]]
@@ -288,7 +302,7 @@ licence = "CC0-1.0"
 [[file]]
 path = "scripts/outpost.lua"
 generator = "hand-written"
-sha256 = "915061bf8b8a66aa38ab1e5a866919ab464cfbc497feebfb73f529e71511a5bb"
+sha256 = "01c9185814935ec2e74b4e18f52acaae89d3eac76779f3d8b88ddd852e9155eb"
 licence = "CC0-1.0"
 
 [[file]]
@@ -340,9 +354,15 @@ sha256 = "a43c16acf7437387ef2ba0d6ee773a09d139700addb2d4c41008c7b30c3680b3"
 licence = "CC0-1.0"
 
 [[file]]
+path = "tools/bay.py"
+generator = "hand-written"
+sha256 = "a8666f9d9c97c498d2d639c8d01496d4b4126a8f2afb5122219cf7defa80022f"
+licence = "CC0-1.0"
+
+[[file]]
 path = "tools/ledger.py"
 generator = "hand-written"
-sha256 = "48ef27d2378b7197d78d100a629fc36dd65ed7bda8313eee181f785652a6c67b"
+sha256 = "40b2c5e313863ba1c3fec4ec95bf5231e09d8dbb78e19f66e5fb694ef79081ff"
 licence = "CC0-1.0"
 
 [[file]]

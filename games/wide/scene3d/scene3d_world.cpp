@@ -468,29 +468,14 @@ void world::slide_part(int slot, const std::string& part, const vec64& to, std::
 
 void world::set_shape(int slot, const std::string& shape, int level, std::int64_t ticks, ease how,
                       std::int64_t now) {
-    auto* const e = at_slot(slot);
-    if (!e)
-        return;
-    auto at = std::ranges::find(e->shapes, shape, &shape_track::shape);
-    if (at == e->shapes.end())
-        at = e->shapes.insert(at, {shape, 0, 0, now, 0, how});
-    *at = {shape, shaped_by(*at, now), std::int64_t{256} * level, now, ticks, how};
+    if (auto* const e = at_slot(slot))
+        scene3d::set_shape(e->shapes, shape, level, ticks, how, now);
 }
 
 void world::express(int slot, const supply::face_expression& look, int level, std::int64_t ticks,
                     ease how, std::int64_t now) {
-    const auto* const e = at_slot(slot);
-    if (!e)
-        return;
-    std::vector<std::string> gone;
-    for (const auto& t : e->shapes)
-        if (!std::ranges::contains(look.shapes, t.shape, &std::pair<std::string, int>::first))
-            gone.push_back(t.shape);
-    for (const auto& shape : gone)
-        set_shape(slot, shape, 0, ticks, how, now);
-    for (const auto& [shape, whole] : look.shapes)
-        set_shape(slot, shape, static_cast<int>(std::int64_t{whole} * level / 100), ticks, how,
-                  now);
+    if (auto* const e = at_slot(slot))
+        scene3d::express(e->shapes, look, level, ticks, how, now);
 }
 
 const std::vector<shape_track>& world::shapes_of(int slot) const {
