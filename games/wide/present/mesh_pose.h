@@ -15,6 +15,7 @@
 #include <optional>
 #include <span>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 namespace starspeed::games::present {
@@ -119,8 +120,13 @@ public:
     /// to where it is then, both right, ahead and up: a turn alone, whatever the part is stretched
     /// by, and the part's own place (none: no such part).
     std::optional<part_carry> hung_on(std::string_view name) const;
+    /// Keeps `owner`, which holds the model given above, for as long as this is kept.
+    void keep(std::shared_ptr<const void> owner) {
+        owner_ = std::move(owner);
+    }
 
 private:
+    std::shared_ptr<const void> owner_;
     const formats::model_motion& motion_;
     double scale_;
     std::vector<formats::affine> rest_, now_;

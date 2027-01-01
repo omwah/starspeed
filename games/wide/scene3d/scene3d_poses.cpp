@@ -92,8 +92,10 @@ std::unique_ptr<present::carried_parts> parts_in(const director& scene, int slot
     const auto moves = scene.moves_of(slot);
     if (!moves || !(*moves)->motion)
         return nullptr;
-    return std::make_unique<present::carried_parts>(*(*moves)->motion,
-                                                    static_cast<float>((*moves)->scale), pose);
+    auto parts = std::make_unique<present::carried_parts>(
+        *(*moves)->motion, static_cast<float>((*moves)->scale), pose);
+    parts->keep(*moves); // (it may have been made for this call alone)
+    return parts;
 }
 
 } // namespace
