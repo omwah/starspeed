@@ -1231,6 +1231,9 @@ void give_calls(const std::shared_ptr<lua_scene3d>& state, lua_mod& mod) {
         if (!record->animate.clip.empty())
             if (const auto played = now.scene->animate(*made, record->animate); !played)
                 return luaL_error(l, "s.spawn: %s", played.error().message.c_str());
+        if (!record->expression.empty())
+            if (const auto shown = now.scene->express(*made, record->expression); !shown)
+                return luaL_error(l, "s.spawn: %s", shown.error().message.c_str());
         if (record->held)
             if (const auto held = now.scene->hold(*made, *record->held); !held)
                 return luaL_error(l, "s.spawn: %s", held.error().message.c_str());

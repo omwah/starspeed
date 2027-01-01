@@ -1182,6 +1182,10 @@ ss.scene3d("outpost", {}, function(s)
   told("blend", function() crew:animate("Walk", { blend = -1 }) end)
   hammer:follow{ of = crew, part = "item_r", turn = { 0, 75, 0 }, offset = { 0, 0.5, 0 } }
   s.spawn{ id = "spare", model = "ships:hammer", held = { by = "crew", part = "head" } }
+  s.spawn{ id = "glad", model = "ships:officer", expression = "happy" }
+  told("no look", function()
+    s.spawn{ id = "cross", model = "ships:officer", expression = "furious" }
+  end)
   local heard = 0
   s.on_mark(function(body, mark, clip)
     if body == airlock then
@@ -1206,7 +1210,7 @@ end)
     std::string said;
     launch(pack, "--scene3d outpost --log --ticks 400", said);
     for (const char* words :
-         {"no mark: ", "'ajar'", "no marks: ", "no part: ", "'tail'",
+         {"no mark: ", "'ajar'", "no marks: ", "no part: ", "'tail'", "no look: ", "'furious'",
           "turn alone: ", "blend: ", "heard Open shut 1", "first shut", "heard Open slide",
           "open open 70 heard 3", "none nil", "let go 30", "a fault of the handler"})
         EXPECT_NE(said.find(words), std::string::npos) << words << "\n" << said;

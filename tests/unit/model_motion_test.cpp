@@ -6,12 +6,15 @@
 #include "unit/moving_models.h"
 #include "wide/formats/gltf_read.h"
 
+#include <algorithm>
+#include <array>
 #include <cmath>
 #include <gtest/gtest.h>
 #include <limits>
 #include <map>
 #include <numbers>
 #include <set>
+#include <span>
 
 using namespace starspeed;
 using namespace starspeed::games;
@@ -700,4 +703,30 @@ TEST(model_motion, damaged_shapes_are_left_out_or_refused_and_never_read_out_of_
         EXPECT_EQ(model.motion->nodes[0].shapes, (std::vector<std::string>{"1", "2"}))
             << "shapes with no names go by their numbers";
     }
+}
+
+TEST(model_motion, names_of_shapes_without_end_are_refused_and_not_kept) {
+    // (A short file: one mesh of many empty shapes, and as many parts that all have the mesh.)
+    test::glb_maker many;
+    const auto box = many.box({0, 0, 0}, {1, 1, 1});
+    auto& json = many.json;
+    json["meshes"] = {
+        {{"primitives", {{{"attributes", {{"POSITION", box.first}}}, {"indices", box.second}}}}}};
+    json["meshes"][0]["primitives"][0]["targets"] =
+        nlohmann::json(2000, nlohmann::json{{"POSITION", box.first}});
+    json["nodes"] = nlohmann::json(600, nlohmann::json{{"mesh", 0}});
+    std::vector<int> all;
+    for (int n = 0; n < 600; ++n)
+        all.push_back(n);
+    json["scenes"] = {{{"nodes", all}}};
+    json["scene"] = 0;
+    json["animations"] = {
+        {{"name", "turn"},
+         {"samplers",
+          {{{"input", many.floats({0, 1}, 1)}, {"output", many.floats({0, 0, 0, 1, 1, 1}, 3)}}}},
+         {"channels", {{{"sampler", 0}, {"target", {{"node", 0}, {"path", "translation"}}}}}}}};
+    const auto read = formats::decode_gltf(many.file());
+    ASSERT_TRUE(read) << read.error().message;
+    EXPECT_EQ(read->motion, nullptr);
+    EXPECT_NE(read->motion_fault.find("1048576 shapes"), std::string::npos) << read->motion_fault;
 }

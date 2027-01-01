@@ -2061,6 +2061,7 @@
   "gltf_read.clip_too_long": "the clip '{0}' is longer than a million seconds. Its last time must be less, for example 2.5",
   "gltf_read.clip_shapes_cannot_read": "the clip '{0}' moves the shapes of the part '{1}' by numbers that cannot be read, so it leaves them still. It needs times in seconds that never go back, and one finite number for each time and shape, for example 0.5: export the model again",
   "gltf_read.shape_cannot_read": "shape {1} of the mesh '{0}' cannot be read, so the mesh has none of its shapes. Each shape needs three finite numbers for every point: export the model again",
+  "gltf_read.more_shape_names_than_game": "its parts have more than the 1048576 shapes the game reads, counted once for each part that has the mesh. Export the model with fewer shapes, or with fewer parts that share a mesh",
   "gltf_read.more_shapes_than_game": "the shapes of the mesh '{0}' and those before it hold more than the 64 million numbers the game reads, so the mesh has none of its shapes. Export the model with fewer shapes, or with fewer points",
   "gltf_read.joints_without_weights": "the mesh '{0}' has joints without their weights, or weights without their joints. Each point needs both: export the model again",
   "gltf_read.joints_cannot_read": "the joints and weights of the mesh '{0}' cannot be read. There must be four of each for every point: export the model again",

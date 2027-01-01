@@ -34,6 +34,7 @@ constexpr std::size_t most_points = 4000000;         ///< points in all the mesh
 constexpr double most_seconds = 1000000;             ///< of a clip: eleven days
 constexpr std::size_t most_motion = 64u << 20;       ///< numbers of all the clips together
 constexpr std::size_t most_shifts = 64u << 20;       ///< numbers of all the shapes together
+constexpr std::size_t most_shape_names = 1u << 20;   ///< of all the parts together
 constexpr float farthest_shift = 1e12f;              ///< of a point by a shape: as above
 constexpr float most_level = 1e6f;                   ///< of a shape: what comes of it is a number
 constexpr std::size_t most_image_bytes = 256u << 20; ///< bytes of all the pictures together
@@ -291,6 +292,14 @@ std::size_t shapes_of(const cgltf_node& node) {
                                                         : 0;
 }
 
+/// How much of its shape `n` the file leaves the part in.
+double level_of(const cgltf_node& node, std::size_t n) {
+    const float level = n < node.weights_count         ? node.weights[n]
+                        : n < node.mesh->weights_count ? node.mesh->weights[n]
+                                                       : 0;
+    return std::abs(level) <= most_level ? static_cast<double>(level) : 0;
+}
+
 /// The names of the shapes of the part's mesh (one with none goes by its number from 1), and how
 /// much of each the file leaves it in.
 void read_shape_names(const cgltf_node& node, motion_node& made) {
@@ -299,10 +308,7 @@ void read_shape_names(const cgltf_node& node, motion_node& made) {
         const char* const name =
             n < node.mesh->target_names_count ? node.mesh->target_names[n] : nullptr;
         made.shapes.push_back(name && *name ? plain_text(name) : std::to_string(n + 1));
-        const float level = n < node.weights_count         ? node.weights[n]
-                            : n < node.mesh->weights_count ? node.mesh->weights[n]
-                                                           : 0;
-        made.levels.push_back(std::abs(level) <= most_level ? static_cast<double>(level) : 0);
+        made.levels.push_back(level_of(node, n));
     }
 }
 
@@ -332,6 +338,7 @@ core::result<model_motion> read_motion(const cgltf_data& data, std::vector<std::
         return std::unexpected(core::error{core::errc::bad_format, why});
     };
     model_motion out;
+    std::size_t shape_names = 0;
     for (cgltf_size n = 0; n < data.nodes_count; ++n) {
         const cgltf_node& node = data.nodes[n];
         motion_node made;
@@ -345,6 +352,9 @@ core::result<model_motion> read_motion(const cgltf_data& data, std::vector<std::
             made.turn = {node.rotation[0], node.rotation[1], node.rotation[2], node.rotation[3]};
         if (node.has_scale)
             made.size = {node.scale[0], node.scale[1], node.scale[2]};
+        // (Each part has names of its own: many parts of one mesh would fill the memory.)
+        if (shape_names += shapes_of(node); shape_names > most_shape_names)
+            return wrong(core::tr("gltf_read.more_shape_names_than_game"));
         read_shape_names(node, made);
         out.nodes.push_back(std::move(made));
     }
@@ -644,6 +654,8 @@ std::string read_shifts(const cgltf_primitive& prim, gltf_mesh& mesh, const floa
             if (!read_shape(*attribute.data, count, place ? by : tip))
                 return core::tr("gltf_read.shape_cannot_read", {mesh.name, std::to_string(t + 1)});
         }
+        if (by.empty() && tip.empty())
+            continue;
         const std::size_t first = all.size();
         before.clear(), after.clear();
         for (std::size_t i = 0; i < count; ++i) {
@@ -690,15 +702,14 @@ std::string read_shifts(const cgltf_primitive& prim, gltf_mesh& mesh, const floa
 
 /// Has the points of `mesh`, placed, be as the file leaves them in its shapes.
 void leave_in_shapes(gltf_mesh& mesh, const cgltf_node& node) {
-    motion_node part;
-    read_shape_names(node, part);
-    if (mesh.shifts.empty() ||
-        std::ranges::all_of(part.levels, [](double level) { return level == 0; }))
+    if (std::ranges::all_of(mesh.shifts, [&](const gltf_mesh::shift& shift) {
+            return level_of(node, shift.shape) == 0;
+        }))
         return;
     for (std::size_t i = 0; i < mesh.positions.size(); ++i)
         for (auto n = mesh.shifts_from[i]; n < mesh.shifts_from[i + 1]; ++n) {
             const auto& shift = mesh.shifts[n];
-            const auto level = static_cast<float>(part.levels[shift.shape]);
+            const auto level = static_cast<float>(level_of(node, shift.shape));
             for (std::size_t r = 0; r < 3; ++r) {
                 mesh.positions[i][r] += level * shift.by[r];
                 if (!mesh.normals.empty())
