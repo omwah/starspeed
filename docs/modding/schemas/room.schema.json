@@ -35,7 +35,8 @@
         "scale": {"description": "The room's units to a unit of a model, per cent, where the room's scale is 100 (default 100).", "type": "integer", "minimum": 1, "maximum": 10000000},
         "wide": {"description": "How many degrees the room's whole width takes in, where the backdrop has a perspective (default 0: none).", "type": "integer", "minimum": 0, "maximum": 160},
         "pixels": {"description": "\"room\" (the default): a model's pixels are as large as the room's units; \"window\": as small as the window's.", "enum": ["room", "window"]},
-        "colours": {"description": "\"palette\": the palette's colours alone, with hard edges; \"full\": all colours, with soft ones (default: as the backdrop is).", "enum": ["palette", "full"]}
+        "colours": {"description": "\"palette\": the palette's colours alone, with hard edges; \"full\": all colours, with soft ones (default: as the backdrop is).", "enum": ["palette", "full"]},
+        "walk": {"description": "How an actor that is a 3D model keeps its speed. \"picture\" (the default): as fast on the picture whichever way it goes, as a sprite; \"floor\": as fast on the floor as this camera sees it, so slower up and down the picture, and its feet do not glide.", "enum": ["picture", "floor"]}
     }},
     "light": {"description": "(Format 7.) How the room's 3D models are lit.", "type": "object", "additionalProperties": false, "properties": {
         "round": {"description": "Where the light comes from, in degrees round from the viewer to the right (default -45).", "type": "integer", "minimum": -360, "maximum": 360},

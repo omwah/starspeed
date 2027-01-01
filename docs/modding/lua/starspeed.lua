@@ -834,7 +834,7 @@ function starspeed.control_schemes() end
 ---@field name? string the words a pointer over it shows (none: it is not pointed at)
 ---@field at? integer[] where its feet are, {x, y} (default {0, 0})
 ---@field facing? starspeed.facing (default "s")
----@field speed? integer units a second, 1 to 65536 (default 100)
+---@field speed? integer units a second, 1 to 65536 (default 100): on the picture, or for a 3D model on the floor, where the room's camera has "walk": "floor"
 ---@field player? boolean the player's actor (at most one a room)
 ---@field layer? integer (default 0)
 ---@field shown? boolean
@@ -915,7 +915,8 @@ function object:held(by) end
 
 ---Walks by the shortest way in its walkable area to a place, or to an object (its handle or id: its walk_to, else
 ---its place), and waits until it ends: true where it arrived at the place asked, false where it ended short of it or
----was stopped. With {wait = false} it returns at once.
+---was stopped. With {wait = false} it returns at once. Where the room's camera has "walk": "floor", a 3D model takes longer
+---for a way up or down the picture than for one as long across it, as the floor is deeper there than it looks.
 ---@overload fun(self: starspeed.room_object, object: starspeed.room_object|string, opts?: {wait?: boolean}): boolean?
 ---@param x integer
 ---@param y integer

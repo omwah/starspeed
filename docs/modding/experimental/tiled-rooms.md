@@ -129,7 +129,7 @@ objects or actors share one, and no two lamps). A **custom property** is the set
 | `walk_behinds` | `baseline` (needed) | int |
 | `lamps` | `colour` (needed) | color |
 |  | `reach` (needed), `strength`, `flicker` | int |
-| the map | `shape`, `backdrop`, `scale_far`, `scale_near`, `arrows`, `font`, `camera_pixels`, `camera_colours` | string |
+| the map | `shape`, `backdrop`, `scale_far`, `scale_near`, `arrows`, `font`, `camera_pixels`, `camera_colours`, `camera_walk` | string |
 |  | `seed`, `colour`, `people_shadow`, `people_light`, `camera_down`, `camera_scale`, `camera_wide`, `light_round`, `light_up`, `light_strength`, `light_everywhere` | int |
 |  | `outline`, `paletted` | bool |
 

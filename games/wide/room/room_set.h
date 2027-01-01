@@ -130,6 +130,9 @@ struct camera_record {
     /// Drawn in the palette's colours with hard edges, or in their own with soft ones (none: as the
     /// backdrop is).
     std::optional<bool> in_palette;
+    /// An actor that is a model walks as fast on the floor whichever way it goes, as this camera
+    /// sees the floor, and not as fast on the picture.
+    bool floor_walks = false;
     friend bool operator==(const camera_record&, const camera_record&) = default;
 };
 

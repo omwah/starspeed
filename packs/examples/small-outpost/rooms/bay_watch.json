@@ -2,7 +2,7 @@
   "format": 7,
   "space": [1280, 720],
   "backdrop": "bay",
-  "camera": {"down": 20, "wide": 44, "scale": 484},
+  "camera": {"down": 20, "wide": 44, "scale": 484, "walk": "floor"},
   "light": {"round": -35, "up": 45, "strength": 60, "everywhere": 45},
   "objects": [
     {"id": "door", "name": "The airlock", "area": {"box": [64, 126, 340, 334]}, "walk_to": [310, 492], "facing": "n"},
@@ -28,6 +28,6 @@
   ],
   "scale": {"far": [406, 87], "near": [672, 124]},
   "actors": [
-    {"id": "officer", "costume": "ships:officer", "at": [690, 520], "facing": "s", "speed": 160, "player": true}
+    {"id": "officer", "costume": "ships:officer", "at": [690, 520], "facing": "s", "speed": 145, "player": true}
   ]
 }

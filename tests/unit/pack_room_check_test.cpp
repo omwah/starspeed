@@ -728,6 +728,16 @@ TEST(pack_room_check, a_rooms_3d_models_their_clips_their_holders_and_the_packs_
         ASSERT_NE(p, nullptr) << what << "\n" << all_of(found);
         EXPECT_FALSE(p->warning) << what;
     }
+    // (One who walks on the floor needs a camera that sees it.)
+    const fs::path level = temp_root() / "room_check_level";
+    fs::remove_all(level);
+    fs::copy(source / "packs/examples/small-outpost", level, fs::copy_options::recursive);
+    change(level / "rooms/bay.json", R"("down": 20)", R"("down": 0)");
+    const auto edge_on = check_pack(level);
+    const auto* const floor =
+        told(edge_on, "rooms/bay.json", "camera.walk", "sees no floor at y 410");
+    ASSERT_NE(floor, nullptr) << all_of(edge_on);
+    EXPECT_TRUE(floor->warning);
     // (One that cannot walk may be an actor, and its author is told.)
     const fs::path still = temp_root() / "room_check_still";
     fs::remove_all(still);

@@ -7065,6 +7065,16 @@ private:
                 add_warning(file, place, core::tr("check.stands_outside_every_walkable_area"));
             }
         }
+        // (The farther up the picture, the more nearly along itself a floor is seen.)
+        if (set.camera.floor_walks && walks && !walks->empty()) {
+            int top = rm::ceilings::place;
+            for (const auto& area : walks->areas())
+                for (const auto& corner : area.outline)
+                    top = std::min(top, corner.second);
+            if (!rm::director::sees_floor(set.camera, set.space, top))
+                add_warning(file, "camera.walk",
+                            core::tr("check.camera_sees_no_floor", {std::to_string(top)}));
+        }
         for (std::size_t i = 0; i < set.objects.size(); ++i) {
             const auto& o = set.objects[i];
             if (!o.walk_to)

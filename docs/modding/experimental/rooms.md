@@ -518,7 +518,7 @@ An actor:
 | `id`, `name`, `at`, `layer`, `shown` | as an object's (an actor without a `name` is not pointed at: the captain usually has none). `at` is where its feet are; no object or actor of the room shares its `id` | `id` needed |
 | `costume` | the sprite it is drawn as | needed |
 | `facing` | the way it faces as the room is entered | `"s"` |
-| `speed` | how fast it walks, in units a second (1 to 65536), at a scale of 100 percent | 100 |
+| `speed` | how fast it walks, in units a second (1 to 65536), at a scale of 100 percent: on the picture, or for a 3D model [on the floor](#walking-on-the-floor-as-it-is-seen) where the room's camera says so | 100 |
 | `player` | `true`: the player's actor, at most one a room | `false` |
 | `pilot` | `true`: it wears the chosen pilot's costume and colours in place of `costume` ([the pilot of a new game](pilot.md#the-pilot-in-a-room)); a game without a pilot wears `costume` | `false` |
 | `scaled` | `false`: always drawn at 100 percent, whatever the room's `scale` | `true` |
@@ -556,7 +556,8 @@ room's areas together as the room is entered, and all the ways asked for in one 
 - **Movement.** Each tick an actor goes its speed: units a second times 256 over 70, in 256ths of a unit, rounded down
   (times its scale over 100 where it `scale_speed`s; one 256th at the least), along the lines of its way, the rest of
   a tick's step going on past a corner. Its place is kept in 256ths; the place it is drawn and pointed at is the
-  nearest whole unit (a half rounded up). A walk of 100 units a second goes 365 256ths a tick. A step cut to nothing
+  nearest whole unit (a half rounded up). A walk of 100 units a second goes 365 256ths a tick. These are lengths on the
+  picture, or for a 3D model in a room with `"walk": "floor"` [on the floor](#walking-on-the-floor-as-it-is-seen). A step cut to nothing
   both ways (a step of a 256th, on a line not straight across or down) goes a 256th along the longer way, so every
   walk ends.
 - **Facing.** As it starts and at each corner it faces the way of its next line (of four ways, or of eight for a
@@ -1118,6 +1119,7 @@ The room's `camera` says how all its models are seen. The keys `down` and `light
 | `wide` | how many degrees the room's whole width takes in, 0 to 160, where the backdrop has a perspective. A person at the side is then seen a little from the side, and one far off from less far above. 0: none | 0 |
 | `pixels` | `"room"`: a model's pixels are as large as the room's units, like a sprite's. `"window"`: as small as the window's | `"room"` |
 | `colours` | `"palette"`: the palette's colours alone, with hard edges. `"full"`: all colours, with soft edges | as the backdrop is |
+| `walk` | `"picture"`: an actor walks as fast on the picture whichever way it goes, like a sprite. `"floor"`: one that is a model walks [as fast on the floor](#walking-on-the-floor-as-it-is-seen) | `"picture"` |
 
 | Key of `light` | Meaning | Default |
 |---|---|---|
@@ -1141,6 +1143,40 @@ pixels(y) = focal / H * (sin(down) + (y - middle) / focal * cos(down))
 This is a straight line in `y`, which is what the room's `scale` is: give `camera.scale` the pixels of one row (times 100, over
 the `scale` of the models' list), and the `far` and `near` of `scale` the share of two other rows. `tools/bay.py` of small-outpost
 draws its backdrop and prints these numbers.
+
+### Walking on the floor as it is seen
+
+A floor seen at a slant has its far side near its near one on the picture: at 20 degrees, a step toward the viewer is
+about a third as long there as a step to the side. An actor that goes as fast both ways on the picture then crosses three
+times as much floor with each step toward the viewer, and its feet glide. With `"walk": "floor"` in the room's `camera`
+
+```json
+"camera": {"down": 20, "wide": 44, "scale": 484, "walk": "floor"}
+```
+
+- **its speed is even on the floor.** An actor's `speed` is what it goes straight across the picture. Up, down and aslant it
+  goes as much slower on the picture as the camera (`down`, and `wide` where it is given) has the floor look shorter there. The
+  room's `scale` slows it farther off as before (`scale_speed`), which is right for a floor too.
+- **it is turned the way it goes on the floor.** With a perspective, one at the side of the room that walks straight up the picture
+  goes a little aside on the floor, and is turned so.
+- **Everything else is as it was:** the way it takes (the shortest on the picture), where a walk ends and what waits for it, corners,
+  walk-behinds, the arrow keys. A walk into the room only takes longer. Sprites walk as they do in any room.
+- It is counted in whole numbers, and a saved game and a replay need nothing more.
+
+The camera has to look down on the floor. Where it sees the floor nearly along itself (under about 4 degrees), or above the
+horizon, the floor is taken as 16 times as deep as it looks, and `starspeed-pack check` warns where the walkable area goes there.
+
+**The steps have to fit the speed.** The clip walks on its spot, so its feet stay where they are put down only at one
+speed:
+
+```
+speed = two steps of the clip, in the model's own units × the scale of the models' list × camera.scale / 100
+        × the action's speed / 100 / the clip's length in seconds
+```
+
+(With a `height` in place of the camera's `scale`, the room's units to one of the model's are the `height` over the model's own.)
+Choose the one and work out the other: the actor's `speed` in the set file, or the `speed` of the action `walk` in the models'
+list. With `"walk": "floor"` it then fits whichever way the actor goes.
 
 ### How a model is drawn
 

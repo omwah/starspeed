@@ -189,7 +189,7 @@ public:
             auto& c = out.camera;
             if (!at->is_object())
                 return in_.fail("", core::tr("room_set.camera_must_be"));
-            if (!in_.keys(*at, {"down", "scale", "wide", "pixels", "colours"}, "camera") ||
+            if (!in_.keys(*at, {"down", "scale", "wide", "pixels", "colours", "walk"}, "camera") ||
                 !in_.number(*at, "down", -90, 90, c.down, "camera") ||
                 !in_.number(*at, "scale", 1, 10000000, c.scale, "camera") ||
                 !in_.number(*at, "wide", 0, 160, c.wide, "camera"))
@@ -203,6 +203,11 @@ public:
                 if (*p != "palette" && *p != "full")
                     return in_.fail("camera", core::tr("room_set.camera_colours"));
                 c.in_palette = *p == "palette";
+            }
+            if (const auto p = at->find("walk"); p != at->end()) {
+                if (*p != "picture" && *p != "floor")
+                    return in_.fail("camera", core::tr("room_set.camera_walk"));
+                c.floor_walks = *p == "floor";
             }
         }
         if (const auto at = doc.find("light"); at != doc.end()) {

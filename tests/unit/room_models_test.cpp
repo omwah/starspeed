@@ -15,8 +15,10 @@
 #include <gtest/gtest.h>
 #include <memory>
 #include <nlohmann/json.hpp>
+#include <numbers>
 #include <set>
 #include <string>
+#include <tuple>
 
 namespace {
 
@@ -124,9 +126,9 @@ TEST(room_models, the_set_file_holds_models_to_their_format_and_their_keys_to_mo
                   .find("'height'"),
               std::string::npos);
     for (const char* wrong :
-         {R"("camera": {"wide": 170})", R"("camera": {"pixels": "small"})", R"("camera": [20])",
-          R"("light": {"strength": -1})", R"("light": {"colour": 3})",
-          R"("objects": [{"id": "a", "sprite": "ships:"}])",
+         {R"("camera": {"wide": 170})", R"("camera": {"pixels": "small"})",
+          R"("camera": {"walk": "slow"})", R"("camera": [20])", R"("light": {"strength": -1})",
+          R"("light": {"colour": 3})", R"("objects": [{"id": "a", "sprite": "ships:"}])",
           R"("objects": [{"id": "a", "sprite": ":gate"}])",
           R"("objects": [{"id": "a", "sprite": "ships:gate", "height": 0}])",
           R"("objects": [{"id": "a", "sprite": "ships:gate", "held": {"by": "b"}}])"})
@@ -160,6 +162,117 @@ TEST(room_models, a_walker_turns_the_way_it_goes_and_takes_its_next_step_at_a_co
     steps(d, 20);
     EXPECT_GT(degrees_of(d, "walker"), 130);
     EXPECT_LT(degrees_of(d, "walker"), 175);
+}
+
+namespace {
+
+/// The same room with a wider floor, its camera looking at it as `camera` says.
+std::string a_floor(const std::string& camera) {
+    return R"({"format": 7, "space": [1280, 720], "camera": {)" + camera + R"(},
+  "scale": {"far": [200, 50], "near": [700, 100]},
+  "actors": [{"id": "walker", "costume": "ships:gate", "at": [640, 500], "speed": 140,
+              "player": true}],
+  "walkable": [{"outline": [[0, 200], [1280, 200], [1280, 700], [0, 700]],
+                "holes": [[[500, 300], [600, 300], [600, 400], [500, 400]]]}]})";
+}
+
+/// Where a place of the picture is on the floor, worked out apart from the game: the eye is one
+/// high over it (or, without a perspective, infinitely far).
+std::array<double, 2> floor_place(double x, double y, int down, int wide) {
+    const double angle = down * std::numbers::pi / 180;
+    if (wide == 0)
+        return {x, y / std::sin(angle)};
+    const double focal = 640 / std::tan(wide * std::numbers::pi / 360);
+    const double under = (y - 360) * std::cos(angle) + focal * std::sin(angle);
+    return {(x - 640) / under, -(focal * std::cos(angle) - (y - 360) * std::sin(angle)) / under};
+}
+
+} // namespace
+
+TEST(room_models, one_who_walks_on_the_floor_goes_as_fast_every_way_and_is_turned_that_way) {
+    for (const int wide : {0, 44})
+        for (const auto& [x, y, tx, ty] :
+             {std::array{200, 600, 500, 600}, std::array{640, 420, 640, 690},
+              std::array{640, 690, 640, 420}, std::array{100, 420, 100, 690},
+              std::array{1200, 690, 1200, 420}, std::array{200, 420, 470, 690},
+              std::array{1100, 690, 800, 420}}) {
+            SCOPED_TRACE(std::format("wide {}: {}, {} to {}, {}", wide, x, y, tx, ty));
+            auto d = director_of(a_floor(
+                std::format(R"("down": 20, "scale": 400, "walk": "floor", "wide": {})", wide)));
+            const int walker = d.find("walker");
+            d.place(walker, x, y);
+            ASSERT_TRUE(d.walk(walker, tx, ty, false));
+            steps(d, 45);
+            const auto there = [&] {
+                const auto& o = d.at(walker);
+                return floor_place(static_cast<double>(o.fx) / 256, static_cast<double>(o.fy) / 256,
+                                   20, wide);
+            };
+            const auto from = there();
+            const double row = static_cast<double>(d.at(walker).fy) / 256;
+            steps(d, 1);
+            ASSERT_TRUE(d.moving(walker));
+            const auto to = there();
+            // (A unit to the right, where it stands, is as long as the floor is there.)
+            const double unit =
+                floor_place(641, row, 20, wide)[0] - floor_place(640, row, 20, wide)[0];
+            const double right = to[0] - from[0], near = to[1] - from[1];
+            EXPECT_NEAR(std::hypot(right, near) / unit, 2.0 * d.scale_of(walker) / 100, 0.03);
+            EXPECT_NEAR(std::remainder(degrees_of(d, "walker") -
+                                           std::atan2(right, near) * 180 / std::numbers::pi,
+                                       360),
+                        0, 1);
+        }
+}
+
+TEST(room_models, a_walk_on_the_floor_goes_its_way_round_corners_to_its_end_and_is_the_same_again) {
+    const std::string set = a_floor(R"("down": 20, "wide": 44, "scale": 400, "walk": "floor")");
+    const auto walked = [&](const std::string& text, bool restored) {
+        auto d = director_of(text);
+        const int walker = d.find("walker");
+        d.place(walker, 550, 250);
+        if (restored) {
+            const auto kept = room::kept_from_json(room::kept_json(d.kept()));
+            EXPECT_TRUE(kept);
+            d = director_of(text);
+            d.restore(*kept);
+        }
+        const auto id = d.walk(walker, 560, 450, true);
+        EXPECT_TRUE(id);
+        std::vector<std::pair<std::int64_t, std::int64_t>> places;
+        for (int i = 0; i < 5000 && d.moving(walker); ++i) {
+            d.step();
+            places.emplace_back(d.at(walker).fx, d.at(walker).fy);
+        }
+        EXPECT_EQ(d.take_walk_end(*id), room::walk_end::arrived);
+        EXPECT_EQ(d.at(walker).record.x, 560);
+        EXPECT_EQ(d.at(walker).record.y, 450);
+        return places;
+    };
+    const auto once = walked(set, false);
+    EXPECT_EQ(once, walked(set, false));
+    EXPECT_EQ(once, walked(set, true));
+    EXPECT_GT(once.size(), walked(a_floor(R"("down": 20, "wide": 44, "scale": 400)"), false).size())
+        << "a room that does not ask for it has its models walk as fast on the picture";
+    // (A camera that sees no floor: the walk is slow, and ends all the same.)
+    walked(a_floor(R"("down": 0, "scale": 400, "walk": "floor")"), false);
+    walked(a_floor(R"("down": -30, "wide": 100, "scale": 400, "walk": "floor")"), false);
+}
+
+TEST(room_models, the_keys_turn_one_who_walks_on_the_floor_all_the_way_round) {
+    // (Turned anew at each tick, by a hair's breadth otherwise each time: it still comes round.)
+    for (const auto& [across, down, degrees] :
+         {std::tuple{0, -1, 180}, std::tuple{1, 0, 90}, std::tuple{1, -1, 160}}) {
+        auto d = director_of(a_floor(R"("down": 20, "wide": 44, "scale": 400, "walk": "floor")"));
+        const int walker = d.find("walker");
+        for (int i = 0; i < 40; ++i) {
+            d.steer(walker, across, down);
+            d.step();
+        }
+        EXPECT_NEAR(degrees_of(d, "walker"), degrees, 8) << across << " " << down;
+        d.steer(walker, 0, 0);
+        EXPECT_FALSE(d.moving(walker));
+    }
 }
 
 TEST(room_models, clips_are_played_by_their_names_and_their_marks_are_events_and_sounds) {

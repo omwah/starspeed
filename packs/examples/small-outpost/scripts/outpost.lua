@@ -164,8 +164,8 @@ ss.room("bay", { talks = { officer = { by = "officer", talk = "officer" } } }, f
 
   -- The mate works while the hammer is there. The knocks and the steps are heard at the marks of the clips.
   -- The room's variable `hammering` is 1 while the mate works, and the officer's conversation reads it as
-  -- `room.bay.hammering` (dialog/officer.json). A saved game keeps who holds the hammer, and this function runs again as
-  -- one is loaded, so the variable is right then too. (Without a game there are no variables, and no conversation.)
+  -- `room.bay.hammering` (dialog/officer.json). This function runs each time the room is entered, so the variable is right from
+  -- the start. (Without a game there are no variables, and no conversation.)
   local function hammering(on)
     if ss.game.playing() then r.set_var("hammering", on and 1 or 0) end
   end
@@ -185,7 +185,7 @@ ss.room("bay", { talks = { officer = { by = "officer", talk = "officer" } } }, f
     self:turn(20)
   end
 
-  -- The hammer is an object of its own, which goes from hand to hand. Who holds it is saved with the game.
+  -- The hammer is an object of its own, which goes from hand to hand.
   function mate:on_click()
     local was_working = hammer:held() == "mate"
     local giver, taker = crew, mate

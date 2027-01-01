@@ -152,7 +152,7 @@ def main():
         return seen([(0, away, 0)], camera)[0][1]
 
     usual = metre(500)
-    print('"camera": {"down": %d, "wide": %d, "scale": %d}' % (DOWN, WIDE, round(usual / UNIT * 100)))
+    print('"camera": {"down": %d, "wide": %d, "scale": %d, "walk": "floor"}' % (DOWN, WIDE, round(usual / UNIT * 100)))
     for y in (row(8.6), row(3.6)):
         print("scale at y %d: %.1f per cent" % (y, metre(y) / usual * 100))
     corners = []

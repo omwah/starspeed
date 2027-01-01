@@ -1256,12 +1256,14 @@ void room_view::camera_fields(const json& set) {
             change("room.set", {{"room", room_}, {"values", {{of, held}}}});
         }
     };
-    const auto choice = [&](const char* key, const std::vector<std::string>& ways) {
+    // (`usual`: what it is where the set file has no such key.)
+    const auto choice = [&](const char* key, const std::vector<std::string>& ways,
+                            const std::string& usual = {}) {
         json held = set.value("camera", json::object());
-        std::string now = held.value(key, std::string());
+        std::string now = held.value(key, usual);
         if (!combo(tr("rooms.camera." + std::string(key)), now, ways, "rooms.seen."))
             return;
-        if (now.empty())
+        if (now == usual)
             held.erase(key);
         else
             held[key] = now;
@@ -1272,6 +1274,7 @@ void room_view::camera_fields(const json& set) {
     numbers("camera", {{"down", camera.down}, {"scale", camera.scale}, {"wide", camera.wide}});
     choice("pixels", {"", "room", "window"});
     choice("colours", {"", "palette", "full"});
+    choice("walk", {"picture", "floor"}, "picture");
     numbers("light", {{"round", light.round},
                       {"up", light.up},
                       {"strength", light.strength},

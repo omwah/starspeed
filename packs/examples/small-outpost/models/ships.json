@@ -1,9 +1,9 @@
 {
  "meshes": [
   {"name": "astronaut", "file": "astronaut.glb", "clips": ["crew_moves.glb"], "scale": 11, "radius": 25,
-   "actions": {"walk": {"clip": "Walk", "speed": 150, "loop": true}}},
+   "actions": {"walk": {"clip": "Walk", "speed": 165, "loop": true}}},
   {"name": "marine", "file": "marine.glb", "clips": ["crew_moves.glb"], "scale": 11, "radius": 25,
-   "actions": {"walk": {"clip": "Walk", "speed": 150, "loop": true}, "hammer": {"clip": "Work", "loop": true}}},
+   "actions": {"walk": {"clip": "Walk", "speed": 165, "loop": true}, "hammer": {"clip": "Work", "loop": true}}},
   {"name": "officer", "file": "officer.glb", "scale": 28, "radius": 49, "smooth": true,
    "actions": {"walk": {"clip": "Walk", "speed": 125, "loop": true}},
    "expressions": {

@@ -1176,7 +1176,8 @@ names cannot be removed until that step is taken out. Nothing happens yet when s
 
 An object's `sprite` and an actor's `costume` may be a 3D model of the pack (`"ships:marine"`). The studio then sets the set
 file's format. In the window, **Drawn as** lists the sprites and the models together, and a model also has its height and
-its turn. With nothing chosen, the room's own panel has the camera and the light of its models. The picture shows them as
+its turn. With nothing chosen, the room's own panel has the camera and the light of its models,
+and whether their walking speed is even on the picture or [on the floor](rooms.md#walking-on-the-floor-as-it-is-seen). The picture shows them as
 the game does.
 
 The studio keeps a room's steps and triggers in `scripts/studio/room_<name>.lua`: plain Lua, with the same held as

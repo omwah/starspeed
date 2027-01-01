@@ -370,6 +370,16 @@ public:
     int gone_in(int index) const;
     /// The room's units the eye is from the picture, where the room has a perspective (0: none).
     int focal() const { return focal_; }
+    /// The way (`dx`, `dy`) on the picture, in 256ths of a unit, from the object's place, as a way
+    /// on the floor there: to the right, and toward the viewer, in lengths of which one to the
+    /// right is as long as on the picture. So the camera sees the floor, which lies level. A floor
+    /// seen nearly along itself is taken as `floor_most` times as deep as it looks at the most.
+    std::pair<std::int64_t, std::int64_t> on_floor(const object& o, std::int64_t dx,
+                                                   std::int64_t dy) const;
+    static constexpr int floor_most = 16;
+    /// Whether the camera sees a level floor at the row `y`, and not so nearly along it that
+    /// `floor_most` holds it.
+    static bool sees_floor(const camera_record& camera, const core::layout_space& space, int y);
 
     // ---- time -----------------------------------------------------------------------------------
     std::int64_t tick() const { return tick_; }

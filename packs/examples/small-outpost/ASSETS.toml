@@ -16,7 +16,7 @@ licence = "CC0-1.0"
 [[file]]
 path = "README.md"
 generator = "hand-written"
-sha256 = "e5fa2824e5fe8bd217c32e425624238f723eb3043ff9c878406c455821a5dddc"
+sha256 = "47c47a49f12cac137f9c7d52569361eddb0be354ab50e95d3024555e3f5ba588"
 licence = "CC0-1.0"
 
 [[file]]
@@ -255,7 +255,7 @@ licence = "CC0-1.0"
 [[file]]
 path = "models/ships.json"
 generator = "hand-written"
-sha256 = "a845d8e06e15d67fab444a9200b9abaebf0d3225ee5b02aef7cf5e68f27492a7"
+sha256 = "8349ed363b5a6ed873ccb1ae56836482d76e78a9fdbcf086c8de151e40e6dddb"
 licence = "CC0-1.0"
 
 [[file]]
@@ -284,13 +284,13 @@ licence = "CC0-1.0"
 [[file]]
 path = "rooms/bay.json"
 generator = "hand-written"
-sha256 = "51f49e4e52b796f85cb09f14cda74a2f29530c50584bc08254687283eb0fa2ce"
+sha256 = "781a01cb583e8cf96d355a6d86547b1de46fbfd52a4534dcf4a8cf4cf2a80850"
 licence = "CC0-1.0"
 
 [[file]]
 path = "rooms/bay_watch.json"
 generator = "hand-written"
-sha256 = "1f1272394aafa070b45be65210de1b5d59bd104b7a24a5a03447764a83f61c52"
+sha256 = "7b5ff2dff64c8eafbd953e30b493a64ae4f0c587a820e2561a00de888928e0fe"
 licence = "CC0-1.0"
 
 [[file]]
@@ -302,7 +302,7 @@ licence = "CC0-1.0"
 [[file]]
 path = "rooms/hangar_watch.json"
 generator = "hand-written"
-sha256 = "1a32eec276fce7566c22f735a92d17b83f0c143f7fc7440a9bcdf3950d16c656"
+sha256 = "30edd7e6d10bbe2858e8fa080f7c7e05e44cda6d02ad7a5d1c04f2d5801ea8d4"
 licence = "CC0-1.0"
 
 [[file]]
@@ -338,7 +338,7 @@ licence = "CC0-1.0"
 [[file]]
 path = "scripts/outpost.lua"
 generator = "hand-written"
-sha256 = "dfe9e03fe9574975f6ded4a12e7179cbdc54e28f81f4d151ea676ad08903519a"
+sha256 = "54fc7305d41b7a06eee147a57d1fb4b4831c9e7af6e8f8ddb57e186f8ed03fe8"
 licence = "CC0-1.0"
 
 [[file]]
@@ -392,7 +392,7 @@ licence = "CC0-1.0"
 [[file]]
 path = "tools/bay.py"
 generator = "hand-written"
-sha256 = "5378939253465397158e51c94ab868149d34c759ce4462985f4bad75e68c903d"
+sha256 = "f78de346a21a70419e43a62835edfad9130f1fbee57f1489911a49df17c64fb3"
 licence = "CC0-1.0"
 
 [[file]]

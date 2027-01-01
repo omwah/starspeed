@@ -475,7 +475,8 @@ std::shared_ptr<const animation::sprite_sheet> costume(bool diagonals) {
 
 /// A room of 200 by 120 on a floor of all of it but a hole (60 to 100 across, 40 to 80 down), with
 /// the costumes `captain` (no diagonals) and `mate` (diagonals).
-std::unique_ptr<room::director> walking_room(std::optional<room::scale_line> scale = {}) {
+std::unique_ptr<room::director> walking_room(std::optional<room::scale_line> scale = {},
+                                             room::camera_record camera = {}) {
     room::room_setup s;
     s.space = {200, 120};
     s.sprite = [plain = costume(false), eight = costume(true)](const std::string& name)
@@ -492,6 +493,7 @@ std::unique_ptr<room::director> walking_room(std::optional<room::scale_line> sca
         map_of({{{{0, 0}, {200, 0}, {200, 120}, {0, 120}},
                  {{{60, 40}, {100, 40}, {100, 80}, {60, 80}}}}}));
     set.scale = scale;
+    set.camera = camera;
     EXPECT_TRUE(d->take_set(set));
     return d;
 }
@@ -1015,6 +1017,19 @@ TEST(room_actor, an_actor_is_scaled_by_where_it_stands_and_walks_slower_so) {
     d->step();
     EXPECT_EQ(d->at(far).fx, 10 * 256 + 128);
     EXPECT_EQ(d->at(near).fx, 10 * 256 + 384);
+}
+
+TEST(room_actor, a_sprite_walks_as_fast_on_the_picture_where_models_walk_on_the_floor) {
+    room::camera_record camera;
+    camera.down = 20, camera.floor_walks = true;
+    for (const bool floor : {false, true}) {
+        auto d = walking_room({}, floor ? camera : room::camera_record{});
+        const int captain = actor_in(*d, R"({"id": "c", "costume": "captain", "at": [10, 10],
+                                             "speed": 70})");
+        ASSERT_TRUE(d->walk(captain, 10, 100, false));
+        d->step();
+        EXPECT_EQ(d->at(captain).fy, 11 * 256);
+    }
 }
 
 TEST(room_actor, actors_objects_and_walk_behinds_are_drawn_by_their_baselines) {

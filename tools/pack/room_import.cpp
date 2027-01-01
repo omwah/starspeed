@@ -189,7 +189,8 @@ const std::map<std::string, std::vector<std::string>, std::less<>>& allowed_prop
                    "font",          "people_shadow",  "people_light",
                    "camera_down",   "camera_scale",   "camera_wide",
                    "camera_pixels", "camera_colours", "light_round",
-                   "light_up",      "light_strength", "light_everywhere"}},
+                   "light_up",      "light_strength", "light_everywhere",
+                   "camera_walk"}},
     };
     return allowed;
 }
@@ -1302,7 +1303,8 @@ private:
         }
         // How its 3D models are seen and lit.
         for (const auto& [key, parts] :
-             {std::pair{"camera", std::vector{"down", "scale", "wide", "pixels", "colours"}},
+             {std::pair{"camera",
+                        std::vector{"down", "scale", "wide", "pixels", "colours", "walk"}},
               std::pair{"light", std::vector{"round", "up", "strength", "everywhere"}}}) {
             ordered given = ordered::object();
             for (const char* part : parts)

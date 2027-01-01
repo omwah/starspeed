@@ -25,6 +25,31 @@ bool walks_eight_ways(const animation::sprite_sheet& sheet) {
         [&](std::string_view tag) { return sheet.tag_index(tag) >= 0; });
 }
 
+/// The room's units its camera's eye is from the picture (0: it has no perspective): half the
+/// room's width over the tangent of half the angle, in whole numbers.
+int focal_of(const camera_record& camera, const core::layout_space& space) {
+    if (camera.wide <= 0)
+        return 0;
+    namespace wide = combat::wide;
+    const auto half = static_cast<wide::angle>(
+        static_cast<std::uint32_t>((static_cast<std::uint64_t>(camera.wide) << 32) / 720));
+    return static_cast<int>(
+        std::max<std::int64_t>(1, static_cast<std::int64_t>(space.width) * wide::cos30(half) /
+                                      (2 * static_cast<std::int64_t>(wide::sin30(half)))));
+}
+
+/// How steeply a camera that looks `down` degrees down, its eye `focal` units from the picture,
+/// sees a level floor `below` 256ths of a unit under the picture's middle, in Q30: as long as a way
+/// to the viewer looks there, of one as long to the right (0 or less: no floor is seen there).
+std::int64_t slant_of(int down, int focal, std::int64_t below) {
+    namespace wide = combat::wide;
+    const auto angle = scene3d::angle_of_degrees(down);
+    std::int64_t out = wide::sin30(angle);
+    if (focal > 0)
+        out += below * wide::cos30(angle) / focal / 256;
+    return out;
+}
+
 /// The furthest a shape of a face is taken either way, in per cent (a guard for a saved game).
 constexpr long long most_shape_level = 100000;
 
@@ -61,16 +86,7 @@ core::result<void> director::take_set(const room_set& set) {
     walk_behinds_ = set.walk_behinds;
     scale_ = set.scale;
     setup_.camera = set.camera, setup_.light = set.light;
-    focal_ = 0;
-    if (set.camera.wide > 0) {
-        // (Half the room's width over the tangent of half the angle, in whole numbers.)
-        namespace wide = combat::wide;
-        const auto half = static_cast<wide::angle>(
-            static_cast<std::uint32_t>((static_cast<std::uint64_t>(set.camera.wide) << 32) / 720));
-        focal_ = static_cast<int>(std::max<std::int64_t>(
-            1, static_cast<std::int64_t>(setup_.space.width) * wide::cos30(half) /
-                   (2 * static_cast<std::int64_t>(wide::sin30(half)))));
-    }
+    focal_ = focal_of(set.camera, setup_.space);
     lamps_.clear();
     for (const auto& one : set.lamps)
         lamps_.push_back({one});
@@ -1331,9 +1347,50 @@ void director::face_along(object& o, std::int64_t dx, std::int64_t dy) {
     turn_along(o, dx, dy);
 }
 
+bool director::sees_floor(const camera_record& camera, const core::layout_space& space, int y) {
+    return slant_of(camera.down, focal_of(camera, space),
+                    (std::int64_t{2} * y - space.height) * 128) >= combat::wide::one / floor_most;
+}
+
+std::pair<std::int64_t, std::int64_t> director::on_floor(const object& o, std::int64_t dx,
+                                                         std::int64_t dy) const {
+    // (A level floor and an eye over it: a unit to the right is as long anywhere on a row, one
+    // toward the viewer looks shorter by the slant, and the ways that go straight from the viewer
+    // all lean to the one point of the horizon, so that one off the middle goes aside too where it
+    // goes straight up the picture.)
+    const std::int64_t slant = std::max<std::int64_t>(
+        slant_of(setup_.camera.down, focal_, o.fy - std::int64_t{setup_.space.height} * 128),
+        combat::wide::one / floor_most);
+    const std::int64_t deep = (std::int64_t{1} << 46) / slant; // (in 65536ths)
+    std::int64_t lean = 0;
+    if (focal_ > 0) {
+        constexpr std::int64_t most = std::int64_t{1} << 54;
+        const std::int64_t aside =
+            (o.fx - std::int64_t{setup_.space.width} * 128) *
+            combat::wide::cos30(scene3d::angle_of_degrees(setup_.camera.down)) / focal_;
+        lean = std::clamp<std::int64_t>(std::clamp(aside, -most, most) * 256 / slant,
+                                        -floor_most * 65536, floor_most * 65536);
+    }
+    return {dx - dy * lean / 65536, dy * deep / 65536};
+}
+
 void director::turn_along(object& o, std::int64_t dx, std::int64_t dy, bool at_once) {
     if (!o.live || (dx == 0 && dy == 0))
         return;
+    if (setup_.camera.floor_walks) {
+        const auto [right, near] = on_floor(o, dx * 256, dy * 256);
+        const auto to = combat::wide::atan2_turn(near, right);
+        // (One whom the keys walk is turned anew at every tick, each time a hair's breadth
+        // otherwise: a turn that goes on goes on, or it would begin again and again.)
+        const auto off =
+            static_cast<std::uint32_t>(to) - static_cast<std::uint32_t>(o.live->turn_to);
+        constexpr std::uint32_t near_enough = 1u << 22; // (a third of a degree)
+        if (!at_once && tick_ < o.live->turn_begun + o.live->turn_ticks &&
+            std::min(off, 0u - off) < near_enough)
+            return;
+        o.live->turn_toward(to, tick_, at_once);
+        return;
+    }
     // (A floor looked down on at a slant has its far side drawn near its near one: who goes a
     // little up the picture goes far into the room. How much farther, by how far the eye looks down
     // on that place, and four times at the most.)
@@ -1712,8 +1769,12 @@ void director::walk_on() {
             const std::int64_t tx = static_cast<std::int64_t>(o.path[o.leg].first) * 256;
             const std::int64_t ty = static_cast<std::int64_t>(o.path[o.leg].second) * 256;
             const std::int64_t dx = tx - o.fx, dy = ty - o.fy;
+            // (As long as it is on the picture, or for a model, where the room's camera says so, on
+            // the floor.)
+            const auto [lx, ly] =
+                o.live && setup_.camera.floor_walks ? on_floor(o, dx, dy) : std::pair{dx, dy};
             const auto length = static_cast<std::int64_t>(
-                whole_root(static_cast<std::uint64_t>(dx * dx + dy * dy)));
+                whole_root(static_cast<std::uint64_t>(lx * lx + ly * ly)));
             if (length <= budget) {
                 o.fx = tx, o.fy = ty;
                 budget -= length;

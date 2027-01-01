@@ -48,6 +48,7 @@ astronaut answers your questions, and the mate stops hammering when you say so, 
 | A machine with two clips, and a crate that stands still, drawn so | `sprites/repair_bot.json`, `sprites/crate.json` |
 | 3D models in a 2D room, beside a painted picture: they walk, turn to any side and go behind the crates | `rooms/bay.json`, where the hangar's has sprites |
 | The camera of a picture made in Blender, given to the room | `camera` and `scale` in `rooms/bay.json`; `tools/bay.py` prints them |
+| People who walk as fast on the floor whichever way they go, so that their feet stay where they are put down | `"walk": "floor"` in the `camera` of `rooms/bay.json`, `rooms/bay_watch.json` and `rooms/hangar_watch.json` |
 | A clip under another name, that goes round | `actions` of the marine in `models/ships.json`; `mate:play("hammer")` |
 | An expression and a mouth in a room | `officer:express` and `r.say` in `scripts/outpost.lua` |
 | A conversation with a look for each thing that is said | `expression` in `dialog/officer.json`; its words in `words/officer.json` |
@@ -55,7 +56,7 @@ astronaut answers your questions, and the mate stops hammering when you say so, 
 | The 3D model as the speaker of a talk's page, in the place of a sprite | `scenes/2d/officer.json`, which `dialog/conversations.json` names as `pan` |
 | The same rooms with another person as the player | `rooms/bay_watch.json`, `rooms/hangar_watch.json`; the page `as_officer` in `menus.json` |
 | Questions and answers in a room without a conversation | `r.choice` in the room `bay_watch` of `scripts/outpost.lua` |
-| A hammer that goes from hand to hand, saved with the game | `held` in `rooms/bay.json`; `hammer:held` in `scripts/outpost.lua` |
+| A hammer that goes from hand to hand | `held` in `rooms/bay.json`; `hammer:held` in `scripts/outpost.lua` |
 
 ## The sprites
 
@@ -82,8 +83,9 @@ with their marks.
   still needs one called `ships`, an (empty) `content/hit_boxes.json` and a `content/cockpit.json` whose picture gives
   the colours, before a 3D scene can be drawn.
 - The `scale` of each model in that list makes the officer 1.8 metres tall (24 units are a metre) and the robots, the crew
-  among them, about half of that, wherever they are seen. So their walk is played at half again its speed: short legs
-  take quick steps. The speed they move at, 26 units a second in the scene and `speed` in the bay, goes with it.
+  among them, about half of that, wherever they are seen. So their walk is played at half again its speed, and a little
+  faster still in the bay: short legs take quick steps. The speed they move at, 26 units a second in the scene and `speed`
+  in the bay, goes with it.
 - `tools/space-armada/` and `tools/survival-kit/` have the models as their makers released them. `tools/models.py`
   writes `models/` from them: it gives each face the plain colour its picture has there, leaves out the clips the pack
   does not want, and puts the crew's in a file of their own, as free packs of characters often come. The marine's rifle
@@ -91,7 +93,8 @@ with their marks.
 - `tools/officer.py` writes `models/officer.glb` with Blender from the download of its maker, which is too large to keep
   here: it makes the face a mesh of its own, keeps eleven of its shapes, and adds the blink to the clip.
   The `speed` of the officer in `rooms/bay_watch.json` and `rooms/hangar_watch.json` goes with the length of the steps in
-  the clip `Walk`, so that the feet stay where they are put down as the officer walks across the picture.
+  the clip `Walk`, so that the feet stay where they are put down, and so does the astronaut's in `rooms/bay.json`. The `camera` of
+  those rooms says `"walk": "floor"`, which keeps that true for a walk toward the viewer, away and aslant.
   The maker's surprised eyes have a small iris: the script keeps the lids of that shape, and leaves the iris as it is.
 - `tools/room.py` draws the hangar, `pictures/hangar.png`, and `tools/bay.py` the bay, `pictures/bay.png`, with Blender
   from the pack's own models.
