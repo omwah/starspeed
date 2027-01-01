@@ -1,16 +1,22 @@
 #include "core/script_watch.h"
 #include "core/words.h"
 #include "pack/pack_tool.h"
+#include "pack/sprite_render.h"
 #include "wide/formats/png_read.h"
 
 #include <algorithm>
+#include <charconv>
 #include <cstddef>
 #include <cstdint>
 #include <filesystem>
+#include <map>
 #include <new>
 #include <optional>
 #include <ostream>
+#include <set>
 #include <string>
+#include <string_view>
+#include <system_error>
 #include <utility>
 #include <vector>
 
@@ -110,8 +116,132 @@ int run_picture(const std::vector<std::string>& args, std::ostream& out, std::os
     return 0;
 }
 
+/// A number, all of `text`.
+std::optional<double> number_in(std::string_view text) {
+    double out = 0;
+    const auto end = std::from_chars(text.data(), text.data() + text.size(), out);
+    if (end.ec != std::errc() || end.ptr != text.data() + text.size())
+        return std::nullopt;
+    return out;
+}
+
+/// `starspeed-pack sprite render`: draws a sprite from a 3D model's clips.
+int run_sprite_render(const std::vector<std::string>& args, std::ostream& out, std::ostream& err) {
+    sprite_render_options options;
+    auto& order = options.order;
+    std::string file;
+    std::set<std::string> given;
+    for (std::size_t i = 2; i < args.size(); ++i) {
+        const std::string& option = args[i];
+        if (!option.starts_with("--")) {
+            if (!file.empty())
+                return usage(err);
+            file = option;
+            continue;
+        }
+        const bool again = !given.insert(option).second;
+        if (option == "--feet") {
+            order.origin_at_feet = true;
+            continue;
+        }
+        if (option == "--replace") {
+            options.replace = true;
+            continue;
+        }
+        if (i + 1 == args.size())
+            return usage(err);
+        const std::string& value = args[++i];
+        if (option == "--clip" || option == "--once") {
+            const auto equals = value.rfind('=');
+            order.clips.push_back(
+                {value.substr(0, equals),
+                 equals == std::string::npos ? std::string() : value.substr(equals + 1),
+                 option == "--once",
+                 {}});
+            if (order.clips.back().clip.empty()) {
+                err << core::tr("run.sprite_render_clip", {option, value});
+                return 2;
+            }
+            continue;
+        }
+        if (option == "--still") {
+            order.clips.push_back({{}, value, false, {}});
+            continue;
+        }
+        if (again)
+            return usage(err);
+        if (option == "--name") {
+            options.name = value;
+        } else if (option == "--out") {
+            options.out = value;
+        } else if (option == "--licence") {
+            options.licence = value;
+        } else if (option == "--source") {
+            options.source = value;
+        } else if (option == "--ways") {
+            order.ways.clear();
+            for (std::size_t at = 0; at <= value.size();) {
+                const auto comma = std::min(value.find(',', at), value.size());
+                const auto way = value.substr(at, comma - at);
+                const auto turn = games::present::turn_of_way(way);
+                if (!turn) {
+                    err << core::tr("run.sprite_render_ways", {value, way});
+                    return 2;
+                }
+                order.ways.push_back({way, *turn});
+                at = comma + 1;
+            }
+        } else if (option == "--light") {
+            const auto comma = value.find(',');
+            const auto round = number_in(value.substr(0, comma));
+            const auto up =
+                comma == std::string::npos ? std::nullopt : number_in(value.substr(comma + 1));
+            if (!round || !up) {
+                err << core::tr("run.sprite_render_light", {value});
+                return 2;
+            }
+            order.light.round = *round, order.light.up = *up;
+        } else {
+            double scale = 0;
+            const std::map<std::string, double*> numbers{
+                {"--turn", &order.ways.front().turn},  {"--down", &order.down},
+                {"--height", &order.height},           {"--scale", &scale},
+                {"--fps", &order.frames_a_second},     {"--light-strength", &order.light.strength},
+                {"--ambient", &order.light.everywhere}};
+            const auto into = numbers.find(option);
+            if (into == numbers.end())
+                return usage(err);
+            const auto number = number_in(value);
+            if (!number) {
+                err << core::tr("run.sprite_render_number", {option, value});
+                return 2;
+            }
+            *into->second = *number;
+            if (option == "--scale")
+                order.scale = scale;
+        }
+    }
+    if (file.empty())
+        return usage(err);
+    for (const auto& [one, other] :
+         {std::pair{"--ways", "--turn"}, std::pair{"--height", "--scale"}})
+        if (given.contains(one) && given.contains(other)) {
+            err << core::tr("run.sprite_render_one_of_two", {one, other});
+            return 2;
+        }
+    const auto done = render_sprite_files(file, options);
+    if (!done) {
+        err << done.error().message << "\n";
+        return 1;
+    }
+    out << *done;
+    return 0;
+}
+
 /// `starspeed-pack sprite import`: writes an Aseprite file's sprite as its JSON and sheet.
 int run_sprite(const std::vector<std::string>& args, std::ostream& out, std::ostream& err) {
+    if (args.size() >= 3 && args[1] == "render")
+        return run_sprite_render(args, out, err);
     if (args.size() < 3 || args[1] != "import")
         return usage(err);
     sprite_import_options options;

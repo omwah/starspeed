@@ -5,6 +5,7 @@
 // resource has it chosen here too.
 
 #include "engine/render/gpu_surface.h"
+#include "games/common/animation/sprite.h"
 #include "studio/core/commands.h"
 #include "studio/core/resources.h"
 #include "studio/window/resource_picture.h"
@@ -132,6 +133,9 @@ private:
     void clips_of_model(const resource& one);
     void face_of_model(const resource& one);
     void sprite_preview(const resource& one);
+    void sprite_maker(const resource& one, double passed);
+    void sprite_as_asked(const resource& one, double passed);
+    nlohmann::ordered_json sprite_asked(bool only_shown) const;
     sound_player::maker made_of(const resource& one) const;
     void links(const char* heading_key, const std::vector<std::string>& ids);
     core::result<void> draw_big(const resource& one, const resource_look& look);
@@ -163,6 +167,27 @@ private:
     nlohmann::ordered_json moves_; ///< a model's clips and parts, as `resource.show` tells them
     double ticks_ = 0;
     std::string look_name_; ///< the expression shown or to be saved
+    /// The form that draws a sprite from the model shown.
+    struct sprite_form {
+        struct clip_asked {
+            std::string clip, tag; ///< (an empty clip: the model stands still)
+            bool drawn = false, once = false;
+        };
+        std::string of; ///< the model's id
+        std::vector<clip_asked> clips;
+        int ways = 1;                   ///< 1, 4 or 8
+        std::size_t shown = 0, way = 0; ///< what of it is played in the form
+        nlohmann::ordered_json values;  ///< its numbers, as `sprite.make` calls them
+        bool feet = true, replace = false;
+        std::string name, licence, source;
+        nlohmann::ordered_json drawn_from; ///< what the picture was drawn from
+        games::animation::sprite_sheet sheet;
+        held_picture picture;
+        std::string trouble; ///< why it cannot be drawn
+        double ticks = 0;
+        std::vector<std::string> says; ///< what the command said
+        std::string made;              ///< the sprite it made, as an id
+    } sprite_form_;
     sound_player player_; ///< its sound
     // the small pictures
     std::map<std::string, small_picture> small_;

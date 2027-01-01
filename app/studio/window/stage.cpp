@@ -22,6 +22,7 @@
 #include "games/wide/scene3d/scene3d_track.h"
 #include "settings/settings.h"
 #include "studio/core/held_game.h"
+#include "studio/core/sprite_make.h"
 #include "studio/core/star_map.h"
 #include "studio/core/strings.h"
 #include "vfs/vfs.h"
@@ -280,7 +281,7 @@ core::result<void> stage::state::load(const project& pack, std::shared_ptr<rende
                (path.starts_with("scenes/3d/") || path.starts_with("rooms/") ||
                 path.starts_with("dialog/") || path.starts_with("words/") ||
                 path.starts_with("encounters/") || path.starts_with("bodies/"))) ||
-              is_sun_picture(path)))
+              is_sun_picture(path) || is_sprite_file(path)))
             continue;
         const auto text = pack.read(path);
         if (!text)

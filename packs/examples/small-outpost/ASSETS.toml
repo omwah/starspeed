@@ -16,7 +16,7 @@ licence = "CC0-1.0"
 [[file]]
 path = "README.md"
 generator = "hand-written"
-sha256 = "d832e11e9fb7edef466a00be56b3bd2a50bba1917fbe3ce05e8ea7223dc6a38a"
+sha256 = "7ceeeacc0db6bd3d456c6e4d87c178b8e4bdbcae84fb79af1719a429e7268fb7"
 licence = "CC0-1.0"
 
 [[file]]
@@ -137,7 +137,7 @@ licence = "Bitstream-Vera"
 [[file]]
 path = "game.toml"
 generator = "hand-written"
-sha256 = "71abcf2a75300b5664f28ac605fdcdd6cc43413cc1d9241e23fadb7a53474ebf"
+sha256 = "11dca2ef810ba2bf3941f695f06c6a71870323a7bbf74c19a6895c0eb6181a57"
 licence = "CC0-1.0"
 
 [[file]]
@@ -149,7 +149,7 @@ licence = "CC0-1.0"
 [[file]]
 path = "menus.json"
 generator = "hand-written"
-sha256 = "17462b4909c458af1ec2b0f90e63c5fd740c527804f5e627d39cc0f2a0af9b5c"
+sha256 = "9ab119d437dc8a0d7a5956e28344af7703684dcf6e29c20176c2882c636c210b"
 licence = "CC0-1.0"
 
 [[file]]
@@ -246,12 +246,25 @@ generator = "hand-written"
 sha256 = "4c204bc76fb72b7980e7d0cd7efdd064daf38f2acfe00404ab8d95a16027a4a8"
 licence = "CC0-1.0"
 
+[[file]]
+path = "pictures/hangar.png"
+generator = "tools/room.py"
+command = "python3 tools/room.py"
+sha256 = "7abc1c7971a4fa5d28d3d5a6f234c2d18756eda2cda803e367538a1d5f8c0d28"
+licence = "CC0-1.0"
+
 # the scene itself, made smaller
 [[file]]
 path = "pictures/title.png"
 generator = "starspeed"
 command = "starspeed --data packs/examples/small-outpost --scene3d outpost --video title.png --shot-tick 200"
 sha256 = "b17f5e275319b7407e8f0a98fa9cca9d5877648a37dc6b8d586ea0610e1eb8f9"
+licence = "CC0-1.0"
+
+[[file]]
+path = "rooms/hangar.json"
+generator = "hand-written"
+sha256 = "dbedd06e415f53cb24f5ec2a5e918f0aa79d2e836faa1168b0e3f18a3598de1d"
 licence = "CC0-1.0"
 
 [[file]]
@@ -275,13 +288,61 @@ licence = "CC0-1.0"
 [[file]]
 path = "scripts/outpost.lua"
 generator = "hand-written"
-sha256 = "8d93759977069452b48c8e2cdc2e8fbdc21b27b688d92e7bf573faaf246aaf5e"
+sha256 = "c8f6714fff9cc7f595314c5b84e3cf1bb45efc8d5a0f8ea8e14e33fb535f1cbd"
+licence = "CC0-1.0"
+
+[[file]]
+path = "sprites/astronaut.json"
+generator = "starspeed-pack sprite render"
+command = "starspeed-pack sprite render models/astronaut.glb --clip Idle=stand --clip Walk=walk --once Wave=wave --ways s,e,n,w --down 12 --scale 100 --fps 12 --feet"
+inputs = ["models/astronaut.glb"]
+sha256 = "3cc8d70d7f7519ed2c2f2474c4f9e2598e82743f7abf8b967f2993e0516e2427"
+licence = "CC0-1.0"
+
+[[file]]
+path = "sprites/astronaut.png"
+generator = "starspeed-pack sprite render"
+command = "starspeed-pack sprite render models/astronaut.glb --clip Idle=stand --clip Walk=walk --once Wave=wave --ways s,e,n,w --down 12 --scale 100 --fps 12 --feet"
+inputs = ["models/astronaut.glb"]
+sha256 = "eae573bf18e96187326e0fbce05eecfd0a3cc475ed0ac849307408e34e9899ad"
+licence = "CC0-1.0"
+
+[[file]]
+path = "sprites/crate.json"
+generator = "starspeed-pack sprite render"
+command = "starspeed-pack sprite render models/cargo_crate.glb --name crate --still crate --turn 25 --down 12 --scale 55 --fps 12 --feet"
+inputs = ["models/cargo_crate.glb"]
+sha256 = "ad7761844ba8735a23e09f98fbc1cc83a483dd12bc315df341216ce867a01462"
+licence = "CC0-1.0"
+
+[[file]]
+path = "sprites/crate.png"
+generator = "starspeed-pack sprite render"
+command = "starspeed-pack sprite render models/cargo_crate.glb --name crate --still crate --turn 25 --down 12 --scale 55 --fps 12 --feet"
+inputs = ["models/cargo_crate.glb"]
+sha256 = "18083533483eea30ce5bde4c41e7d898cb7965c4713a2d445990b9166374e25f"
+licence = "CC0-1.0"
+
+[[file]]
+path = "sprites/repair_bot.json"
+generator = "starspeed-pack sprite render"
+command = "starspeed-pack sprite render models/repair_bot.glb --clip Idle=rest --clip Work=work --turn 50 --down 12 --scale 100 --fps 12 --feet"
+inputs = ["models/repair_bot.glb"]
+sha256 = "9a18c119101a6241e30a2d25f59de7e75ff740cf52fb203b4a4d161cdbe332d9"
+licence = "CC0-1.0"
+
+[[file]]
+path = "sprites/repair_bot.png"
+generator = "starspeed-pack sprite render"
+command = "starspeed-pack sprite render models/repair_bot.glb --clip Idle=rest --clip Work=work --turn 50 --down 12 --scale 100 --fps 12 --feet"
+inputs = ["models/repair_bot.glb"]
+sha256 = "a43c16acf7437387ef2ba0d6ee773a09d139700addb2d4c41008c7b30c3680b3"
 licence = "CC0-1.0"
 
 [[file]]
 path = "tools/ledger.py"
 generator = "hand-written"
-sha256 = "339847ff12293fdfedac3d9c1d1a2b18ceb2cdc361527a02e12e7a2d410f0b29"
+sha256 = "20216e02811e15ed3681768660de115cb55aa5f26bc77cab145e113f55763577"
 licence = "CC0-1.0"
 
 [[file]]
@@ -294,6 +355,12 @@ licence = "CC0-1.0"
 path = "tools/officer.py"
 generator = "hand-written"
 sha256 = "57b3152906a73c2328daad43c2c5294969e69d7aa5e060693002415fa451268e"
+licence = "CC0-1.0"
+
+[[file]]
+path = "tools/room.py"
+generator = "hand-written"
+sha256 = "a40e4ab1f45d2ddff9ea61f20b055fdf62a91dab7a3e640b6b01b78c5c1e1e27"
 licence = "CC0-1.0"
 
 # as its maker released it

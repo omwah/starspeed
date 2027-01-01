@@ -36,6 +36,7 @@ RULES = [
     ("audio/LICENSE-sci-fi-sounds.txt", SCI_FI, None, [], "CC0-1.0", None),
     ("pictures/title.png", "starspeed", "starspeed --data packs/examples/small-outpost --scene3d outpost "
      "--video title.png --shot-tick 200", [], "CC0-1.0", "the scene itself, made smaller"),
+    ("pictures/hangar.png", "tools/room.py", "python3 tools/room.py", [], "CC0-1.0", None),
     ("fonts/LICENSE-DejaVu.txt", "hand-written", None, [], "Bitstream-Vera", None),
     ("fonts/*.png", *FONTS, "Bitstream-Vera", None),
     ("fonts/*.json", *FONTS, "CC0-1.0", None),
@@ -63,10 +64,24 @@ def shipped():
     return sorted(out)
 
 
+# The sprites drawn from the models: the model, and what was asked for.
+RENDER = "starspeed-pack sprite render"
+SPRITES = {
+    "astronaut": ("models/astronaut.glb", "--clip Idle=stand --clip Walk=walk --once Wave=wave --ways s,e,n,w --down 12 "
+                  "--scale 100 --fps 12 --feet"),
+    "crate": ("models/cargo_crate.glb", "--name crate --still crate --turn 25 --down 12 --scale 55 --fps 12 --feet"),
+    "repair_bot": ("models/repair_bot.glb", "--clip Idle=rest --clip Work=work --turn 50 --down 12 --scale 100 --fps 12 "
+                   "--feet"),
+}
+
+
 def entry(path):
     if path == "models/officer.glb":
         return ("tools/officer.py", "blender -b --factory-startup --python tools/officer.py -- <download>/Model", [],
                 "CC0-1.0", "made from " + ADVENTURER)
+    if path.startswith("sprites/"):
+        model, asked = SPRITES[path[8:].rsplit(".", 1)[0]]
+        return RENDER, " ".join([RENDER, model, asked]), [model], "CC0-1.0", None
     if path.startswith("models/") and path.endswith(".glb"):
         made_from = {"models/hammer.glb": ["tools/survival-kit/tool-hammer.glb", "tools/survival-kit/colormap.png"],
                      "models/crew_moves.glb": ["tools/space-armada/astronaut.glb"]}

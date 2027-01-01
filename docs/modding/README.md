@@ -7,7 +7,8 @@ trades and talks, with a room or two;
 [`packs/examples/small-flight`](../../packs/examples/small-flight/README.md), a game of files and one Lua script that
 flies and fights, with its own cockpit, ship, engine room, 3D models and raiders, and a depot to
 [dock at](../../packs/examples/small-flight/README.md#docking-at-havens-depot) with a room to go aboard;
-[`packs/examples/small-outpost`](../../packs/examples/small-outpost/README.md), one short 3D scene whose models move; and
+[`packs/examples/small-outpost`](../../packs/examples/small-outpost/README.md), one short 3D scene whose models move, and
+a 2D room with sprites drawn from them; and
 [`packs/examples/small-rooms`](../../packs/examples/small-rooms/README.md), the 2D layer of sprites and rooms in one
 place: sprite speakers, rooms drawn in the Tiled editor, objects, walking, talks, trade and saves in rooms. The
 [sprites and rooms](experimental/sprites-and-rooms.md) page tells that layer in one read.

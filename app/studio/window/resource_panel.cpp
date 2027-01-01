@@ -129,6 +129,7 @@ resource_panel::~resource_panel() {
     for (auto& [id, one] : small_)
         SDL_DestroyTexture(one.now.held);
     SDL_DestroyTexture(big_.held);
+    SDL_DestroyTexture(sprite_form_.picture.held);
     for (auto* const old : retired_)
         SDL_DestroyTexture(old);
 }
@@ -159,6 +160,7 @@ void resource_panel::make_again() {
     trouble_.clear();
     frames_ = nullptr;
     moves_ = nullptr;
+    sprite_form_.drawn_from = nullptr;
     big_of_.clear();
     player_.forget();
     stamp_ = stamp_of(chosen_);
@@ -963,8 +965,11 @@ void resource_panel::preview(const resource& one) {
         if (!look_.clip.empty() || !look_.says.empty())
             look_.tick = static_cast<std::int64_t>(ticks_);
         turning_preview(one);
-        if (one.kind == "model")
-            clips_of_model(one), face_of_model(one);
+        if (one.kind == "model") {
+            clips_of_model(one);
+            face_of_model(one);
+            sprite_maker(one, passed);
+        }
     } else if (one.kind == "scene" || one.kind == "movement") {
         moving_preview(one);
     } else if (one.kind == "sprite") {

@@ -9,6 +9,7 @@ as before; a sprite speaker is a second kind of scene, `kind: "sprite"`.
 
 A sprite is given as JSON and a picture (`sprites/<name>.json`, below), or as an Aseprite
 file the game reads as it is (`sprites/<name>.ase`, [below](#a-sprite-drawn-in-aseprite-spritesnamease)).
+A sprite may also be [drawn from a 3D model](#sprites-from-3d-models) by a tool.
 The picture is a palette picture, whose pixels are there or not, or one
 [in full colour](#a-sprite-in-full-colour), whose pixels may be half clear: a figure then has smooth
 shading, soft edges and a soft shadow on the floor.
@@ -209,6 +210,36 @@ another picture behind the menus, give that picture with `--palette`. The game t
 where the JSON is no longer what the `.ase` imports to. See [the pack tool](pack-tool.md#sprite-import),
 which also gives the ledger's entries of the two files (`generator = "starspeed-pack sprite
 import"`, the `.ase` as their input).
+
+## Sprites from 3D models
+
+`starspeed-pack sprite render` draws a [model's clips](scenes-3d.md#models-that-move) into a sprite: the clips become
+tags, and the sheet is in full colour with nothing behind the figure. The game needs no model to show it.
+
+```
+starspeed-pack sprite render models/astronaut.glb --clip Idle=stand --clip Walk=walk --once Wave=wave \
+                             --ways s,e,n,w --down 12 --height 180 --feet
+```
+
+This writes `sprites/astronaut.json` and `sprites/astronaut.png`, with the tags `stand_s`, `stand_e`, `walk_s` and so
+on: a costume that an [actor of a room](rooms.md#walking) can wear. [The pack tool's page](pack-tool.md#sprite-render)
+tells each option, and [starspeed-studio](studio.md#sprites-from-models) does the same with a form and a moving
+picture.
+
+- **Time.** A clip that goes round has as many frames as fit its length, and they last as long as it does. One given
+  with `--once` ends on the clip's last moment and stays there.
+- **Size.** Every frame is as large as the largest needs. The sprite's origin is the model's own, or with `--feet` the
+  middle of its foot. The point `head` is above the figure, where a room puts its words.
+- **The picture.** The model's own colours and pictures are painted, lit from one side, with soft edges and no
+  perspective. The light stays where it is as the figure turns. No graphics card is used, so the same model and options
+  give the same picture each time.
+- **What you add by hand stays.** As with an import, `events`, `layers`, `dye_mask`, `hit`, points of your own and the
+  `next` and `mirror_as` of tags are kept when the sprite is drawn again. A footstep, for instance, is an entry of
+  `events`.
+- **Licence.** The sprite is made from the model, so the pack's ledger gets the model's licence for it.
+
+The figures of [`packs/examples/small-outpost`](../../../packs/examples/small-outpost/README.md#the-sprites)'s hangar are made so. A
+pack that shows one says `format = 11`, as for any sprite [in full colour](#a-sprite-in-full-colour).
 
 ## A speaker that is a sprite: `scenes/2d/<name>.json`
 

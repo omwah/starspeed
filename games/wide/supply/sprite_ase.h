@@ -58,13 +58,15 @@ core::result<animation::sprite_sheet> read_aseprite_sprite(std::span<const std::
 /// colour.
 content::image sheet_of(const animation::sprite_sheet& sprite);
 
-/// The text of `sprites/<name>.json` for a sprite read from an .ase whose sheet is called
-/// `sheet`: its frames, tags and points; and what an Aseprite file cannot say, from `kept` (the
-/// text of a sprite's JSON there before; nothing where it is empty or not an object of JSON): its
-/// `events`, `layers`, `dye_mask` and `hit`, and the `next` and `mirror_as` of each tag the .ase
-/// has too.
+/// The text of `sprites/<name>.json` for a sprite read from an .ase, or made from a model, whose
+/// sheet is called `sheet`: its frames, tags and points; and what an Aseprite file cannot say, from
+/// `kept` (the text of a sprite's JSON there before; nothing where it is empty or not an object of
+/// JSON): its `events`, `layers`, `dye_mask` and `hit`, and the `next` and `mirror_as` of each tag
+/// the .ase has too. A tag of `sprite` with events of its own has those and none of the kept. With
+/// `points_kept`, the points of `kept` that `sprite` has not are kept as well (an .ase has slices
+/// for all of them; a model has not).
 std::string sprite_json_text(const animation::sprite_sheet& sprite, const std::string& sheet,
-                             std::string_view kept);
+                             std::string_view kept, bool points_kept = false);
 
 /// The first way the frames, tags and points of `json` (a sprite's JSON, read) differ from those
 /// of `ase` (the sprite's .ase, read), in words ("frame 3 is shown for 8 ticks, in the .ase 9");

@@ -1,7 +1,9 @@
 # Small Outpost
 
-A small example pack of 3D models that move: two short scenes, made of data files and one short Lua script. It is experimental, as the
-[3D scenes](../../../docs/modding/experimental/scenes-3d.md#models-that-move) page tells.
+A small example pack of 3D models that move: two short scenes, and a 2D room with sprites drawn from the same models, made
+of data files and one short Lua script. It is experimental, as the pages on
+[3D scenes](../../../docs/modding/experimental/scenes-3d.md#models-that-move) and
+[sprites from 3D models](../../../docs/modding/experimental/sprites.md#sprites-from-3d-models) tell.
 
 ```
 starspeed --data packs/examples/small-outpost
@@ -12,7 +14,8 @@ starspeed-pack check packs/examples/small-outpost
 
 An airlock opens, an astronaut walks out, looks aside and waves, a mate hammers at a chest, a robot mends a crate, and a
 gun turns. In the other scene the officer of the watch makes a report: the face changes with what is said, and the mouth
-moves with the words.
+moves with the words. In the hangar, the menu's third line, the astronaut walks where you click: the robot stops and
+starts its work, the window gets a wave, and the airlock (or Escape) leads back.
 
 | Part | Where |
 |---|---|
@@ -28,6 +31,23 @@ moves with the words.
 | A mouth that moves while a line is typed out | `mouth` in `models/ships.json`; `body` and `letters_per_second` of `s.say` |
 | Eyes that blink in a clip | the clip `Idle` of `models/officer.glb` |
 | A lamp and sparks on a part, which go where the part goes | `node` in `content/model_looks.json`: the astronaut's head, the robot's arm |
+| A figure of a 2D room drawn from a model: it stands, walks and waves four ways | `sprites/astronaut.json`, an actor of `rooms/hangar.json` |
+| A machine with two clips, and a crate that stands still, drawn so | `sprites/repair_bot.json`, `sprites/crate.json` |
+
+## The sprites
+
+`starspeed-pack sprite render` drew them from the models, with these commands. They draw the same files again, after a
+model is changed for instance, and write their entries in `ASSETS.toml`:
+
+```
+cd packs/examples/small-outpost
+starspeed-pack sprite render models/astronaut.glb --clip Idle=stand --clip Walk=walk --once Wave=wave --ways s,e,n,w --down 12 --scale 100 --feet
+starspeed-pack sprite render models/repair_bot.glb --clip Idle=rest --clip Work=work --turn 50 --down 12 --scale 100 --feet
+starspeed-pack sprite render models/cargo_crate.glb --name crate --still crate --turn 25 --down 12 --scale 55 --feet
+```
+
+The tags `stand_s`, `walk_e` and so on are what a room's actor needs. The same `--scale` keeps the astronaut and the
+robot as large beside each other as they are in the scene.
 
 ## Files
 
@@ -41,6 +61,7 @@ moves with the words.
   is left out, for the hand holds the hammer.
 - `tools/officer.py` writes `models/officer.glb` with Blender from the download of its maker, which is too large to keep
   here: it makes the face a mesh of its own, keeps eleven of its shapes, and adds the blink to the clip.
+- `tools/room.py` draws the hangar, `pictures/hangar.png`.
 - `tools/ledger.py` writes `ASSETS.toml`, the list of every file with its licence and what made it. Run it last.
 
 ## Credits

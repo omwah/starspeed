@@ -4,6 +4,7 @@
 #include "studio/core/looks.h"
 #include "studio/core/project.h"
 #include "studio/core/resources.h"
+#include "studio/core/sprite_make.h"
 #include "studio/core/timeline_script.h"
 #include "temp_root.h"
 
@@ -365,4 +366,70 @@ TEST(StudioResources, AModelTellsItsClipsAndParts) {
         }
     EXPECT_FALSE(shown.contains("says")) << shown.dump(1);
     EXPECT_TRUE(parts.contains("head") && parts.contains("arm_r")) << shown.dump(1);
+}
+
+TEST(StudioSprites, ASpriteOfAModelIsOneStepAndIsListedAndSaved) {
+    auto on = opened("sprites_made", "packs/examples/small-outpost");
+    const auto dir = on.pack.dir();
+    json asked{{"name", "model:ships:repair_bot"},
+               {"sprite", "mender"},
+               {"clips", {{{"clip", "Walk"}, {"tag", "go"}}}},
+               {"ways", {"s", "e"}},
+               {"height", 40}};
+    const auto made = run(on, "sprite.make", asked);
+    EXPECT_EQ(made["sprite"], "mender");
+    EXPECT_EQ(made["changed"].size(), 3u) << made.dump(1);
+    EXPECT_TRUE(names(run(on, "resource.list", {{"kind", "sprite"}})).contains("sprite:mender"));
+    EXPECT_FALSE(fs::exists(dir / "sprites/mender.png"));
+    run(on, "undo");
+    EXPECT_FALSE(on.pack.unsaved());
+
+    run(on, "sprite.make", asked);
+    run(on, "save");
+    EXPECT_NE(slurp(dir / "ASSETS.toml").find("\"sprites/mender.png\""), std::string::npos);
+    EXPECT_EQ(slurp(dir / "sprites/mender.png").substr(1, 3), "PNG");
+    // (Drawn again, its entries are changed and not added once more.)
+    asked["height"] = 50;
+    run(on, "sprite.make", asked);
+    run(on, "save");
+    EXPECT_EQ(slurp(dir / "ASSETS.toml").find("--height 40"), std::string::npos);
+    const json check = run(on, "check");
+    for (const auto& problem : check["problems"]) // (that no room shows it yet)
+        EXPECT_TRUE(problem.get<std::string>().starts_with("warning: sprites/mender.json"));
+}
+
+TEST(StudioSprites, WhatCannotBeMadeIsRefusedAndNothingHeld) {
+    auto on = opened("sprites_refused", "packs/examples/small-outpost");
+    std::ofstream(on.pack.dir() / "sprites/mine.json") << "{}";
+    const json clips{"Walk"};
+    refused(on, "sprite.make",
+            {{"name", "model:ships:astronaut"}, {"sprite", "mine"}, {"clips", clips}},
+            "replace=true");
+    refused(on, "sprite.make", {{"name", "picture:pictures/title.png"}, {"clips", clips}}, "model");
+    refused(on, "sprite.make", {{"name", "model:ships:astronaut"}, {"clips", {3}}}, "not a clip");
+    refused(on, "sprite.make",
+            {{"name", "model:ships:astronaut"}, {"clips", clips}, {"ways", {"up"}}}, "'up'");
+    refused(on, "sprite.make",
+            {{"name", "model:ships:astronaut"}, {"clips", clips}, {"fps", "fast"}},
+            "must be a number");
+    refused(on, "sprite.make",
+            {{"name", "model:ships:astronaut"}, {"clips", clips}, {"sprite", "../x"}}, "'../x'");
+}
+
+TEST(StudioSprites, OnlyTheEntriesOfSpritesDrawnFromModelsMayChangeInALedger) {
+    const std::string sprite = "[[file]]\npath = \"sprites/a.png\"\n"
+                               "generator = \"starspeed-pack sprite render\"\nsha256 = \"1\"\n"
+                               "licence = \"CC0-1.0\"\n",
+                      other = "[[file]]\npath = \"models/a.glb\"\ngenerator = \"Jo\"\n"
+                              "sha256 = \"2\"\nlicence = \"CC0-1.0\"\n";
+    const auto with = [](std::string text, const std::string& from, const std::string& to) {
+        return text.replace(text.find(from), from.size(), to);
+    };
+    const std::string head = "[ledger]\nversion = 1\n\n";
+    EXPECT_TRUE(studio::only_sprites_listed(head + other, head + other + "\n" + sprite));
+    EXPECT_TRUE(studio::only_sprites_listed(
+        head + other + "\n" + sprite, head + other + "\n" + with(sprite, "CC0-1.0", "CC-BY-4.0")));
+    EXPECT_FALSE(studio::only_sprites_listed(head + other + "\n" + sprite,
+                                             head + with(other, "CC0-1.0", "MIT") + "\n" + sprite));
+    EXPECT_FALSE(studio::only_sprites_listed(head + other + "\n" + sprite, head + sprite));
 }

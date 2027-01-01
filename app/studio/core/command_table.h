@@ -119,6 +119,9 @@ void add_particle_commands(std::vector<command>& all);
 /// Adds the commands of everything a pack has (resource_commands.cpp).
 void add_resource_commands(std::vector<command>& all);
 
+/// Adds the command that draws a sprite from a model (sprite_commands.cpp).
+void add_sprite_commands(std::vector<command>& all);
+
 /// Adds the commands of what the sounds are (sound_commands.cpp).
 void add_sound_commands(std::vector<command>& all);
 

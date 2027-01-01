@@ -2590,6 +2590,26 @@ TEST(StudioBrowser, ASmallPictureOfASceneIsMadeAgainWhenAModelInItChanges) {
     EXPECT_EQ(kept().size(), 1u);
 }
 
+/// A picture of the form that makes sprites, saved where STARSPEED_STUDIO_STILLS names a folder.
+TEST(StudioBrowser, TheMakerOfSpritesIsPicturedForApproval) {
+    const char* const into = std::getenv("STARSPEED_STUDIO_STILLS");
+    if (!into)
+        GTEST_SKIP() << "STARSPEED_STUDIO_STILLS names no folder to save pictures into.";
+    const auto work = fresh("studio_browser_sprite_stills");
+    fs::copy(source / "packs/examples/small-outpost", work / "pack", fs::copy_options::recursive);
+    auto pack = studio::project::open(work / "pack", work / "state");
+    ASSERT_TRUE(pack);
+    studio::studio_session on{std::move(*pack), STARSPEED_LAUNCHER, "test"};
+    panels_alone window(on, 1600, 1900);
+    window.paint();
+    window.panels->resources().draw_at_once();
+    window.panels->resources().choose("model:ships:astronaut");
+    settle(window);
+    press_button(window, studio::panel("inspector"), studio::tr("sprite_maker.title").c_str());
+    settle(window);
+    window.save(fs::path(into) / "studio_sprite_maker.png");
+}
+
 /// Pictures of the Browser, saved where STARSPEED_STUDIO_STILLS names a folder.
 TEST(StudioBrowser, IsPicturedForApproval) {
     const char* const into = std::getenv("STARSPEED_STUDIO_STILLS");
@@ -2738,6 +2758,34 @@ TEST(StudioPanels, AClipOfAModelAndWhatHoldsABodyAreShownAndChangeNothingByThems
         window.frame();
     }
     EXPECT_FALSE(on.pack.unsaved());
+}
+
+TEST(StudioBrowser, ASpriteIsMadeOfTheModelShown) {
+    const auto work = fresh("studio_browser_sprite");
+    fs::copy(source / "packs/examples/small-outpost", work / "pack", fs::copy_options::recursive);
+    auto pack = studio::project::open(work / "pack", work / "state");
+    ASSERT_TRUE(pack);
+    studio::studio_session on{std::move(*pack), STARSPEED_LAUNCHER, "test"};
+    panels_alone window(on, 1280, 2600);
+    auto& browser = window.panels->resources();
+    browser.choose("model:ships:cargo_crate");
+    settle(window);
+    browser.choose("model:ships:repair_bot");
+    settle(window);
+    const std::string inspector = studio::panel("inspector");
+    press_button(window, inspector, studio::tr("sprite_maker.title").c_str());
+    settle(window);
+    press_button(window, inspector, studio::tr("sprite_maker.make").c_str(), "sprite_maker");
+    // (The name is the model's file's, whose sprite this pack has from the same tool.)
+    const auto held = on.pack.read("sprites/repair_bot.json");
+    ASSERT_TRUE(held && *held);
+    EXPECT_TRUE(json::parse(**held)["tags"].contains("idle")) << **held;
+    EXPECT_TRUE(on.pack.unsaved());
+    settle(window);
+    press_button(window, inspector, studio::tr("sprite_maker.see").c_str(), "sprite_maker");
+    settle(window);
+    EXPECT_EQ(browser.chosen(), "sprite:repair_bot");
+    EXPECT_EQ(browser.trouble(), "");
 }
 
 TEST(StudioLayout, TheShipsAreDrawnWithTheirModels) {

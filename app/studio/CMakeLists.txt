@@ -17,12 +17,12 @@ add_library(starspeed_studio_core STATIC
     core/scratch.cpp core/ship_tool_commands.cpp core/trial.cpp
     core/feel_facts.cpp core/kept_sets.cpp core/feel_commands.cpp
     core/looks.cpp core/looks_edit.cpp core/light_commands.cpp core/particles.cpp core/particle_commands.cpp
-    core/resources.cpp core/resource_commands.cpp
+    core/resources.cpp core/resource_commands.cpp core/sprite_commands.cpp
     core/sounds.cpp core/sound_commands.cpp core/strings.cpp)
 add_library(starspeed::studio_core ALIAS starspeed_studio_core)
 target_include_directories(starspeed_studio_core PUBLIC ${PROJECT_SOURCE_DIR}/app ${PROJECT_SOURCE_DIR})
 target_link_libraries(starspeed_studio_core PUBLIC starspeed::core nlohmann_json::nlohmann_json
-                      PRIVATE starspeed::pack_tool starspeed::game_modules starspeed::game_wide_pack starspeed::game_wide_scenes
+                      PRIVATE starspeed::pack_tool starspeed::game_model_sprite starspeed::game_modules starspeed::game_wide_pack starspeed::game_wide_scenes
                               starspeed::game_script starspeed::script starspeed::lua starspeed::formats)
 # What the values of a pack's data files mean and may be: their schemas, built in byte by byte
 # (Microsoft's compiler refuses a string literal as long as some of them).
@@ -83,7 +83,7 @@ if(TARGET starspeed::platform)
               window/window.cpp window/editor.cpp window/encounter_view.cpp
               window/camera_path.cpp window/camera_view.cpp window/light_view.cpp
               window/particle_view.cpp window/path_model.cpp
-              window/video_panel.cpp window/resource_panel.cpp
+              window/video_panel.cpp window/resource_panel.cpp window/sprite_maker.cpp
               window/layout_view.cpp window/layout_boxes.cpp window/layout_composed.cpp
               window/layout_draw.cpp window/encounter_picture.cpp window/view_controls.cpp window/layout_panel.cpp window/body_panel.cpp
               window/system_view.cpp window/system_chart.cpp window/system_goods.cpp window/system_map.cpp
@@ -95,7 +95,7 @@ if(TARGET starspeed::platform)
   add_library(starspeed::studio_ui ALIAS starspeed_studio_ui)
   target_link_libraries(starspeed_studio_ui PUBLIC starspeed::studio_stage starspeed_imgui
                         PRIVATE starspeed::platform starspeed::formats starspeed::wide_formats
-                        starspeed::game_wide_scenes)
+                        starspeed::game_wide_scenes starspeed::game_model_sprite)
   target_link_libraries(starspeed-studio PRIVATE starspeed::studio_ui)
   target_compile_definitions(starspeed-studio PRIVATE STARSPEED_STUDIO_HAS_WINDOW)
 

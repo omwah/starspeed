@@ -2,22 +2,15 @@
 // `<name>.json` and its sheet `<name>.png`, to be seen and added to (layers, events, hit).
 #include "core/sha256.h"
 #include "core/words.h"
-#include "formats/modern/png.h"
 #include "games/wide/supply/sprite_ase.h"
-#include "games/wide/supply/sprite_json.h"
 #include "pack/pack_tool.h"
 #include "pack/palettes.h"
-#include "vfs/vfs.h"
-#include "wide/formats/png_read.h"
+#include "pack/sprite_files.h"
 
 #include <cstddef>
 #include <cstdint>
 #include <filesystem>
 #include <fstream>
-#include <functional>
-#include <iterator>
-#include <memory>
-#include <nlohmann/json.hpp>
 #include <optional>
 #include <string>
 #include <system_error>
@@ -31,25 +24,6 @@ namespace supply = games::supply;
 namespace anim = games::animation;
 
 namespace {
-
-/// The bytes of a file of at most `most` bytes, or why not.
-core::result<std::vector<std::uint8_t>> read_bytes(const fs::path& path, std::uintmax_t most) {
-    std::error_code error;
-    const auto size = fs::file_size(path, error);
-    if (error)
-        return core::fail(core::errc::not_found,
-                          core::tr("sprite_import.cannot_read", {path.generic_string()}));
-    if (size > most)
-        return core::fail(core::errc::invalid,
-                          core::tr("sprite_import.larger_than_bytes",
-                                   {path.generic_string(), std::to_string(most)}));
-    std::ifstream in(path, std::ios::binary);
-    if (!in)
-        return core::fail(core::errc::not_found,
-                          core::tr("sprite_import.cannot_read", {path.generic_string()}));
-    return std::vector<std::uint8_t>(std::istreambuf_iterator<char>(in),
-                                     std::istreambuf_iterator<char>());
-}
 
 /// Writes `bytes` to `path`, or says why not.
 core::result<void> write_bytes(const fs::path& path, const std::vector<std::uint8_t>& bytes) {
@@ -89,17 +63,6 @@ std::string shown(const fs::path& path, const std::optional<fs::path>& pack) {
 }
 
 /// The ledger's entry for a file the import wrote.
-/// `text` as a TOML string, its quotes and backslashes escaped.
-std::string toml_string(const std::string& text) {
-    std::string out = "\"";
-    for (const char c : text) {
-        if (c == '"' || c == '\\')
-            out += '\\';
-        out += c;
-    }
-    return out + "\"";
-}
-
 std::string ledger_entry(const std::string& path, const std::vector<std::uint8_t>& bytes,
                          const std::string& command, const std::string& input,
                          const std::string& licence) {
@@ -136,7 +99,7 @@ core::result<std::string> import_sprite(const fs::path& ase, const sprite_import
         palette = std::move(*own);
     }
 
-    const auto bytes = read_bytes(ase, 64u * 1024 * 1024);
+    const auto bytes = sprite_file_bytes(ase, 64u * 1024 * 1024);
     if (!bytes)
         return std::unexpected(bytes.error());
     auto sprite = supply::read_aseprite_sprite(*bytes, from, palette ? &*palette : nullptr);
@@ -147,90 +110,17 @@ core::result<std::string> import_sprite(const fs::path& ase, const sprite_import
     const fs::path folder = options.out.empty() ? ase.parent_path() : options.out;
     const fs::path json_path = folder / (name + ".json");
     const fs::path png_path = folder / (name + ".png");
-    std::string kept;
-    if (std::error_code error; fs::is_regular_file(json_path, error)) {
-        // (What it holds by hand, its events, layers and "hit", and its tags' next and mirror_as,
-        // is kept: a file there before that cannot be read would lose them, so it refuses the
-        // import, as the room import does.)
-        const auto lost = [&](const std::string& why) {
-            return core::fail(core::errc::invalid,
-                              core::tr("sprite_import.sprites_json_there_before_what",
-                                       {json_path.generic_string(), why}));
-        };
-        const auto old = read_bytes(json_path, 16u * 1024 * 1024);
-        if (!old)
-            return lost(core::tr("sprite_import.cannot_read_2", {old.error().message}));
-        kept.assign(old->begin(), old->end());
-        const auto parsed = nlohmann::json::parse(kept, nullptr, false);
-        if (parsed.is_discarded())
-            return lost(core::tr("sprite_import.not_json"));
-        if (!parsed.is_object())
-            return lost(core::tr("sprite_import.not_object"));
-    }
-    const std::string text = supply::sprite_json_text(*sprite, name + ".png", kept);
-    const auto sheet = supply::sheet_of(*sprite);
-    const auto png = formats::encode_png(sheet);
-    if (!png)
-        return core::fail(png.error().code, png_path.generic_string() + ": " + png.error().message);
-
-    // (What is written is read first as the game reads it: a layer or an event kept from the
-    // JSON there before that the new frames and tags do not allow is told, and nothing written.)
-    const std::function<core::result<std::shared_ptr<const anim::sprite_sheet>>(const std::string&)>
-        layer = [&](const std::string& other)
-        -> core::result<std::shared_ptr<const anim::sprite_sheet>> {
-        // (In the folder written into, else beside the Aseprite file.)
-        fs::path where_from = folder;
-        if (std::error_code error; !fs::is_regular_file(folder / (other + ".json"), error) &&
-                                   !fs::is_regular_file(folder / (other + ".ase"), error))
-            where_from = ase.parent_path();
-        const auto other_json = where_from / (other + ".json");
-        if (std::error_code error; fs::is_regular_file(other_json, error)) {
-            const auto other_text = read_bytes(other_json, 16u * 1024 * 1024);
-            if (!other_text)
-                return std::unexpected(other_text.error());
-            auto read = supply::read_sprite(
-                std::string(other_text->begin(), other_text->end()), "sprites/" + other + ".json",
-                [&](const std::string& file) -> core::result<content::image> {
-                    const auto picture = read_bytes(where_from / file, 64u * 1024 * 1024);
-                    if (!picture)
-                        return std::unexpected(picture.error());
-                    return formats::decode_png(*picture);
-                },
-                {});
-            if (!read)
-                return std::unexpected(read.error());
-            return std::make_shared<const anim::sprite_sheet>(std::move(*read));
-        }
-        const auto other_ase = read_bytes(where_from / (other + ".ase"), 64u * 1024 * 1024);
-        if (!other_ase)
-            return core::fail(core::errc::invalid,
-                              core::tr("sprite_import.sprites_json_there_no_such", {other}));
-        auto read = supply::read_aseprite_sprite(*other_ase, "sprites/" + other + ".ase",
-                                                 palette ? &*palette : nullptr);
-        if (!read)
-            return std::unexpected(read.error());
-        return std::make_shared<const anim::sprite_sheet>(std::move(*read));
-    };
-    const auto check = supply::read_sprite(
-        text, shown(json_path, pack),
-        [&](const std::string& file) -> core::result<content::image> {
-            if (file == name + ".png")
-                return sheet;
-            // (The dye mask named by hand, beside the sheet.)
-            const auto picture = read_bytes(folder / file, 64u * 1024 * 1024);
-            if (!picture)
-                return std::unexpected(picture.error());
-            return formats::decode_png(*picture);
-        },
-        layer);
-    if (!check)
-        return core::fail(core::errc::invalid, core::tr("sprite_import.kept_from_json_there_before",
-                                                        {check.error().message}));
+    const auto files =
+        files_of_sprite(*sprite, {name, folder, ase.parent_path(), shown(json_path, pack), palette,
+                                  false, false, std::nullopt});
+    if (!files)
+        return std::unexpected(files.error());
+    const auto& [text, png, full_colour] = *files;
 
     std::error_code error;
     fs::create_directories(folder, error);
     const std::vector<std::uint8_t> json_bytes(text.begin(), text.end());
-    if (auto done = write_bytes(png_path, *png); !done)
+    if (auto done = write_bytes(png_path, png); !done)
         return std::unexpected(done.error());
     if (auto done = write_bytes(json_path, json_bytes); !done)
         return std::unexpected(done.error());
@@ -238,14 +128,14 @@ core::result<std::string> import_sprite(const fs::path& ase, const sprite_import
     const auto told = [](std::size_t n, const std::string& what) {
         return std::to_string(n) + " " + what + (n == 1 ? "" : "s");
     };
-    std::string out =
-        "wrote " + shown(json_path, pack) + " and " + shown(png_path, pack) + ": " +
-        told(sprite->frames.size(), "frame") + ", " + told(sprite->tags.size(), "tag") + ", " +
-        told(sprite->points.size(), "point") + ", from " + from +
-        (sheet.format == content::pixel_format::rgba8 ? core::tr("sprite_import.full_colour")
-         : palette ? core::tr("sprite_import.on_games_palette", {palette->from})
-                   : std::string()) +
-        "\n";
+    std::string out = "wrote " + shown(json_path, pack) + " and " + shown(png_path, pack) + ": " +
+                      told(sprite->frames.size(), "frame") + ", " +
+                      told(sprite->tags.size(), "tag") + ", " +
+                      told(sprite->points.size(), "point") + ", from " + from +
+                      (full_colour ? core::tr("sprite_import.full_colour")
+                       : palette   ? core::tr("sprite_import.on_games_palette", {palette->from})
+                                   : std::string()) +
+                      "\n";
     if (options.ledger) {
         const std::string command =
             "starspeed-pack sprite import " + from +
@@ -253,7 +143,7 @@ core::result<std::string> import_sprite(const fs::path& ase, const sprite_import
                                      : " --palette " + options.palette.generic_string());
         out += "\n" +
                ledger_entry(shown(json_path, pack), json_bytes, command, from, options.licence) +
-               "\n" + ledger_entry(shown(png_path, pack), *png, command, from, options.licence);
+               "\n" + ledger_entry(shown(png_path, pack), png, command, from, options.licence);
     }
     return out;
 }
