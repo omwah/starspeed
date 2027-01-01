@@ -327,3 +327,32 @@ TEST(model_motion, the_gpu_draws_each_body_in_its_own_pose_whether_or_not_it_can
         }
     }
 }
+
+TEST(model_motion, a_stretched_parts_normals_stay_square_to_its_faces_and_one_long) {
+    // (A slope whose normal is (1, 1, 0) over the root of two, twice as high and as large again.)
+    test::glb_maker maker;
+    const float half = std::sqrt(0.5f);
+    const int points = maker.floats({1, 0, 0, 0, 1, 0, 0, 1, 1}, 3),
+              normals = maker.floats({half, half, 0, half, half, 0, half, half, 0}, 3);
+    maker.json["meshes"] = {
+        {{"primitives", {{{"attributes", {{"POSITION", points}, {"NORMAL", normals}}}}}}}};
+    const auto read_as = [&](const nlohmann::json& scale) {
+        maker.json["nodes"] = {{{"mesh", 0}, {"scale", scale}}};
+        const auto read = formats::decode_gltf(maker.file());
+        EXPECT_TRUE(read);
+        return read ? read->meshes.at(0).normals.at(0) : std::array<float, 3>{};
+    };
+    for (const float size : {1.0f, 0.01f, 40.0f}) {
+        const auto n = read_as({size, size, size});
+        EXPECT_NEAR(n[0], half, 1e-5) << size;
+        EXPECT_NEAR(n[1], half, 1e-5) << size;
+    }
+    // (The slope goes from (1, 0) to (0, 2) now, and its normal leans as (2, 1).)
+    const auto n = read_as({1, 2, 1});
+    EXPECT_NEAR(n[0], 2 / std::sqrt(5.0f), 1e-5);
+    EXPECT_NEAR(n[1], 1 / std::sqrt(5.0f), 1e-5);
+    // (Mirrored, it still leans the way the face does.)
+    const auto m = read_as({-1, 1, 1});
+    EXPECT_NEAR(m[0], -half, 1e-5);
+    EXPECT_NEAR(m[1], half, 1e-5);
+}

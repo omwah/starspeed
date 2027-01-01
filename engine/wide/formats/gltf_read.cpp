@@ -401,6 +401,51 @@ std::vector<std::string> left_out(const cgltf_data& data) {
     return out;
 }
 
+/// Turns `normals` as the node matrix `m` turns the faces they are of. One that only turns is taken
+/// as it is. One that stretches would tip them off their faces and change their length, and the
+/// light on them with it: they go by its cofactors then, and come out one long.
+void turn_normals(std::vector<std::array<float, 3>>& normals, const float* m) {
+    const auto along = [m](std::size_t a, std::size_t b) {
+        return m[4 * a] * m[4 * b] + m[4 * a + 1] * m[4 * b + 1] + m[4 * a + 2] * m[4 * b + 2];
+    };
+    bool only_turns = true;
+    for (std::size_t a = 0; a < 3; ++a)
+        for (std::size_t b = a; b < 3; ++b)
+            only_turns = only_turns && std::abs(along(a, b) - (a == b ? 1.0f : 0.0f)) < 1e-4f;
+    if (only_turns) {
+        for (auto& v : normals) {
+            const float x = v[0], y = v[1], z = v[2];
+            v = {m[0] * x + m[4] * y + m[8] * z, m[1] * x + m[5] * y + m[9] * z,
+                 m[2] * x + m[6] * y + m[10] * z};
+        }
+        return;
+    }
+    const auto cofactor = [m](std::size_t row, std::size_t column) {
+        const auto at = [m](std::size_t r, std::size_t c) {
+            return static_cast<double>(m[4 * (c % 3) + r % 3]);
+        };
+        return at(row + 1, column + 1) * at(row + 2, column + 2) -
+               at(row + 1, column + 2) * at(row + 2, column + 1);
+    };
+    std::array<std::array<double, 3>, 3> by{};
+    for (std::size_t r = 0; r < 3; ++r)
+        for (std::size_t c = 0; c < 3; ++c)
+            by[r][c] = cofactor(r, c);
+    const double size = static_cast<double>(m[0]) * by[0][0] + static_cast<double>(m[4]) * by[0][1] +
+                        static_cast<double>(m[8]) * by[0][2];
+    for (auto& v : normals) {
+        std::array<double, 3> to{};
+        for (std::size_t r = 0; r < 3; ++r)
+            for (std::size_t c = 0; c < 3; ++c)
+                to[r] += by[r][c] * static_cast<double>(v[c]) * (size < 0 ? -1 : 1);
+        // (Folded flat by the matrix, or of no length: left as it is.)
+        const double length = std::hypot(to[0], to[1], to[2]);
+        if (length > 0)
+            for (std::size_t r = 0; r < 3; ++r)
+                v[r] = static_cast<float>(to[r] / length);
+    }
+}
+
 core::result<gltf_model> read_model(std::span<const std::uint8_t> file) {
     auto opened = open_file(file);
     if (!opened)
@@ -481,20 +526,15 @@ core::result<gltf_model> read_model(std::span<const std::uint8_t> file) {
                     mesh.pulls_from.clear(), mesh.pulls.clear();
                 }
             }
-            // The node's place: points by the whole matrix, normals by its rotation part (as it is,
-            // for a transform that does not stretch).
+            // The node's place: points by the whole matrix, normals by what keeps them square to the
+            // faces.
             for (auto& v : mesh.positions) {
                 const float x = v[0], y = v[1], z = v[2];
                 v = {world[0] * x + world[4] * y + world[8] * z + world[12],
                      world[1] * x + world[5] * y + world[9] * z + world[13],
                      world[2] * x + world[6] * y + world[10] * z + world[14]};
             }
-            for (auto& v : mesh.normals) {
-                const float x = v[0], y = v[1], z = v[2];
-                v = {world[0] * x + world[4] * y + world[8] * z,
-                     world[1] * x + world[5] * y + world[9] * z,
-                     world[2] * x + world[6] * y + world[10] * z};
-            }
+            turn_normals(mesh.normals, world);
             // (What is painted by them takes them for numbers.)
             if (!all_finite(mesh.positions))
                 return std::unexpected(
