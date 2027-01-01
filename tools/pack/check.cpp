@@ -1416,7 +1416,8 @@ private:
     }
 
     /// The lists of `models/` and the models they name, each once: one that cannot be read, and a
-    /// picture that one is painted with and the game cannot use.
+    /// picture that one is painted with and the game cannot use, and what else a model holds that
+    /// the game makes nothing of.
     void check_models() {
         std::set<std::string> told;
         for (const auto& path : in_folder("models", ".json")) {
@@ -1454,6 +1455,10 @@ private:
     void check_model(const std::string& file, const formats::gltf_model& model) {
         for (const auto& why : games::present::pictures_of(model).refused)
             add_warning(file, "(model)", why);
+        for (const auto& what : model.ignored)
+            add_warning(file, "(model)", what);
+        if (!model.motion_fault.empty())
+            add_warning(file, "(model)", model.motion_fault);
     }
 
     /// The lists of meshes in `models/`: one the game cannot read, where nothing has told of it yet

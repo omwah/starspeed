@@ -391,6 +391,8 @@ std::vector<std::string> left_out(const cgltf_data& data) {
         }
     for (cgltf_size m = 0; m < data.materials_count; ++m) {
         const auto& material = data.materials[m];
+        if (material.alpha_mode == cgltf_alpha_mode_blend)
+            out.push_back(core::tr("gltf_read.left_blend", {named(material.name)}));
         if (!material.has_pbr_metallic_roughness)
             continue;
         const auto& picture = material.pbr_metallic_roughness.base_color_texture;
@@ -580,6 +582,9 @@ core::result<gltf_model> read_model(std::span<const std::uint8_t> file) {
                 std::copy(std::begin(prim.material->emissive_factor),
                           std::end(prim.material->emissive_factor), mesh.emissive.begin());
                 mesh.run = colour_run(prim.material->extras.data);
+                if (prim.material->alpha_mode == cgltf_alpha_mode_mask &&
+                    prim.material->alpha_cutoff > 0) // (not so of one that is no number)
+                    mesh.cutoff = prim.material->alpha_cutoff;
             }
             if (prim.material && prim.material->has_pbr_metallic_roughness) {
                 const auto& pbr = prim.material->pbr_metallic_roughness;

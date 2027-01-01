@@ -134,3 +134,49 @@ TEST(model_pictures, without_a_gpu_each_face_has_the_colour_of_its_picture) {
     EXPECT_TRUE(red);
     EXPECT_TRUE(blue);
 }
+
+TEST(model_pictures, a_picture_that_cuts_holes_leaves_out_the_faces_it_cuts_away) {
+    // (A PNG of four pixels with a palette: red, and green with no alpha, two of each side by
+    // side.)
+    const std::string cut =
+        "iVBORw0KGgoAAAANSUhEUgAAAAQAAAABAQMAAADD8p2OAAAABlBMVEX/AAAA/wDSh+9xAAAAAnRSTlP/"
+        "AOW3MEoAAAAKSURBVHicYzAAAAAyADFpyJj6AAAAAElFTkSuQmCC";
+    const auto read = [&](const char* mode) {
+        test::glb_maker maker;
+        const int at = maker.floats({0, 0, 0, 1, 0, 0, 0, 1, 0, 2, 0, 0, 3, 0, 0, 2, 1, 0}, 3);
+        const int on = maker.floats({0, 0, 0.45f, 0, 0.45f, 1, 0.55f, 0, 1, 0, 0.55f, 1}, 2);
+        maker.json["meshes"] = {
+            {{"primitives",
+              {{{"attributes", {{"POSITION", at}, {"TEXCOORD_0", on}}}, {"material", 0}}}}}};
+        maker.json["nodes"] = {{{"mesh", 0}}};
+        maker.json["materials"] = nlohmann::json::parse(
+            R"([{"name":"net","pbrMetallicRoughness":{"baseColorTexture":{"index":0}}}])");
+        maker.json["materials"][0]["alphaMode"] = mode;
+        maker.json["textures"] = {{{"source", 0}}};
+        maker.json["images"] = {{{"uri", "data:image/png;base64," + cut}}};
+        const auto made = formats::decode_gltf(maker.file());
+        EXPECT_TRUE(made) << (made ? "" : made.error().message);
+        return made ? *made : formats::gltf_model{};
+    };
+    const auto cutting = present::make_mesh_model(read("MASK"));
+    ASSERT_EQ(cutting.parts.at(0).faces.size(), 2u);
+    EXPECT_EQ(cutting.parts[0].cutoff, 0.5f);
+    EXPECT_EQ(cutting.parts[0].faces[0][3], 1);
+    EXPECT_EQ(cutting.parts[0].faces[1][3], 0);
+    EXPECT_EQ(cutting.textures.at(0).pixels[3], 255);
+    EXPECT_EQ(cutting.textures[0].pixels[15], 0);
+    // In any other material the alpha does nothing, and one that is see-through is told of.
+    for (const auto* mode : {"OPAQUE", "BLEND"}) {
+        const auto file = read(mode);
+        const auto whole = present::make_mesh_model(file);
+        EXPECT_EQ(whole.parts.at(0).cutoff, 0);
+        EXPECT_EQ(whole.parts[0].faces.at(1)[3], 1);
+        EXPECT_EQ(whole.textures.at(0).pixels[15], 255);
+        EXPECT_EQ(std::ranges::count_if(file.ignored,
+                                        [](const auto& what) {
+                                            return what.find("'net' is see-through") !=
+                                                   std::string::npos;
+                                        }),
+                  std::string(mode) == "BLEND" ? 1 : 0);
+    }
+}

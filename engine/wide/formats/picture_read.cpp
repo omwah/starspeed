@@ -75,4 +75,8 @@ core::result<content::image> decode_picture(std::span<const std::uint8_t> file) 
     return core::fail(core::errc::bad_format, core::tr("picture_read.no_picture"));
 }
 
+core::result<content::image> decode_picture_rgba(std::span<const std::uint8_t> file) {
+    return starts(file, "\x89PNG") ? decode_png_rgba(file) : decode_picture(file);
+}
+
 } // namespace starspeed::formats

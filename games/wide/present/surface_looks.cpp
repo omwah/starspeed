@@ -98,6 +98,7 @@ mesh_model::part taken(const mesh_model::part& from, const std::vector<std::size
     mesh_model::part out;
     static_cast<render::surface&>(out) = from;
     out.texture = from.texture;
+    out.cutoff = from.cutoff;
     out.glow = from.glow;
     out.raised = from.raised;
     out.pattern = from.pattern, out.mark = from.mark;
@@ -354,7 +355,7 @@ private:
             std::vector<std::uint32_t> now;
             now.reserve(had.size());
             auto& faces = parts_[p].faces;
-            std::vector<std::array<float, 3>> faces_now;
+            std::vector<std::array<float, 4>> faces_now;
             faces_now.reserve(faces.size());
             for (std::size_t t = 0; now.size() < had.size(); t = after_[p][t / 3]) {
                 now.insert(now.end(), {had[t], had[t + 1], had[t + 2]});

@@ -26,6 +26,10 @@ inline constexpr std::uint64_t most_png_pixels = 64ull * 1024 * 1024;
 /// `most_png_pixels` in all, is refused.
 core::result<content::image> decode_png(std::span<const std::uint8_t> file);
 
+/// Decodes a PNG file as `decode_png` does, but always into an rgba8 image with the file's own
+/// alpha, which an indexed8 one has no place for.
+core::result<content::image> decode_png_rgba(std::span<const std::uint8_t> file);
+
 /// The first `rows` rows of a PNG file, as `decode_png` gives them, for one who needs only the top
 /// of a large picture: the rest is not unpacked where the file holds a palette of 8 bits or 8 bits
 /// of red, green, blue (and alpha), its rows in order. What is wrong further down such a file is

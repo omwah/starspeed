@@ -122,6 +122,12 @@ private:
                                std::span<const std::uint32_t> fragment_code,
                                std::uint32_t samplers) const;
     void release_three(three_pipelines& three) const;
+    /// The pipelines of a mesh whose picture cuts holes in it, made when first asked for (none:
+    /// they could not be had, and the mesh is drawn whole).
+    const three_pipelines& cutting(bool sunlit, bool patterned) const;
+    /// And of its shadow, in the sun's maps or a lamp's.
+    SDL_GPUGraphicsPipeline* cutting_shadow(bool lamps) const;
+    void release_cutting() const;
     void release_patterned();
     sdl_gpu_surface() = default;
     /// Draws the layer, reads it back and maps what was read: its pixels until the read-back
@@ -203,6 +209,12 @@ private:
     /// throws any: the same picture, drawn quicker (none: the others draw it).
     mutable bool sharp_tried_ = false, patterned_sharp_tried_ = false;
     mutable three_pipelines sharp_sunlit_, patterned_sharp_;
+    /// Those of what has holes cut in it by its picture: plain, sunlit, patterned, and both.
+    mutable std::array<bool, 4> cutting_tried_{};
+    mutable std::array<three_pipelines, 4> cutting_{};
+    mutable bool cutting_shadow_tried_ = false;
+    mutable SDL_GPUGraphicsPipeline* cutting_shadow_ = nullptr;
+    mutable SDL_GPUGraphicsPipeline* cutting_lamp_shadow_ = nullptr;
     SDL_GPUSampler* pattern_sampler_ = nullptr; ///< repeated
     SDL_GPUSampler* mark_sampler_ = nullptr;    ///< held to its edge
     static constexpr int none_yet = -1, being_made = -2;

@@ -44,8 +44,11 @@ struct mesh_model {
         int texture = -1;                   ///< in `textures`, or -1
         /// What the software painter, which paints no pictures, has of the one a glTF model gives
         /// the part: for each triangle the colour its stretch of the picture comes to (red, green
-        /// and blue, 0 to 1), which the base colour is multiplied by. Empty: nothing.
-        std::vector<std::array<float, 3>> faces;
+        /// and blue, 0 to 1), which the base colour is multiplied by, and how much of the triangle
+        /// is there (0 to 1: one of which less than half is left is not painted). Empty: nothing.
+        std::vector<std::array<float, 4>> faces;
+        /// Above 0: the picture cuts holes in the part (`render::gpu_draw::cutoff`).
+        float cutoff = 0;
         /// A lamp's glow colour (the emissive factor's, or the base colour where that is black
         /// and white).
         std::array<float, 3> glow{0, 0, 0};
@@ -231,6 +234,8 @@ struct model_pictures {
     /// Each of the model's pictures as RGBA pixels; none of one that paints nothing, or that cannot
     /// be used.
     std::vector<std::optional<content::image>> of;
+    /// The same with its own alpha, of each that cuts holes in what it paints.
+    std::vector<std::optional<content::image>> cutting;
     /// Why each of those that cannot be used is not, in a sentence that names it.
     std::vector<std::string> refused;
 };

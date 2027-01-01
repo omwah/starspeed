@@ -830,6 +830,8 @@ void part_triangles(const mesh_model& model, const mesh_model::part& part,
         std::array<std::array<double, 3>, 3> at{};
         std::array<double, 3> facing{};
         bool behind = false, ahead = false;
+        if (by_face && part.faces[t / 3][3] < 0.5f)
+            continue; // (cut out of it)
         for (std::size_t n = 0; n < 3; ++n) {
             const auto& p = part.points[part.indices[t + n]];
             at[n] = {p.x, p.y, p.z};
@@ -876,7 +878,8 @@ void part_triangles(const mesh_model& model, const mesh_model::part& part,
         if (wears) {
             laid.paint.towards = towards;
             if (by_face)
-                laid.paint.tint = part.faces[t / 3];
+                laid.paint.tint = {part.faces[t / 3][0], part.faces[t / 3][1],
+                                   part.faces[t / 3][2]};
             laid.paint.strength = strength_of(part, lit) * static_cast<float>(place.patterned);
             if (part.lay == render::pattern_lay::round && towards && !laid.paint.from_corners)
                 laid.paint.strength *= lit_share(*towards);
@@ -2162,12 +2165,24 @@ private:
         std::array<double, 3> from{};
         double size = 1;
         std::array<float, 3> lo{}, hi{}; ///< the model's box
-        std::vector<int> meshes;
+        /// A part of it on the device, and what cuts holes in it (`sun_caster`).
+        struct solid {
+            int mesh = -1, texture = -1;
+            float alpha = 1, cutoff = 0;
+        };
+        std::vector<solid> meshes;
         float share = 1;
         bool on_screen = false;
         std::array<float, 3> own_light{}; ///< towards the light it has without a sun (model axes)
         std::shared_ptr<const render::lamp_set> lamps;
     };
+
+    /// The picture of `part` on the device (-1: none).
+    static int texture_of(const mesh_model::part& part, const kept_model& kept) {
+        return part.texture >= 0 && static_cast<std::size_t>(part.texture) < kept.textures.size()
+                   ? kept.textures[static_cast<std::size_t>(part.texture)]
+                   : -1;
+    }
 
     sunlit_body sunlit_of(const mesh_model& model, const kept_model& kept,
                           const draw_object& object, const mesh_placement& place) const {
@@ -2183,9 +2198,14 @@ private:
                     object.z + static_cast<double>(object.part[2])};
         out.lo = model.box->lo;
         out.hi = model.box->hi;
-        for (const int mesh : kept.meshes)
-            if (mesh >= 0)
-                out.meshes.push_back(mesh);
+        for (std::size_t p = 0; p < kept.meshes.size(); ++p) {
+            if (kept.meshes[p] < 0)
+                continue;
+            out.meshes.push_back({kept.meshes[p]});
+            if (const auto& part = model.parts[p]; part.cutoff > 0)
+                out.meshes.back() = {kept.meshes[p], texture_of(part, kept), part.colour[3],
+                                     part.cutoff};
+        }
         out.share = std::clamp(object.sun_share, 0.0f, 1.0f);
         out.on_screen = !wholly_outside(model, place, window_pixels(view_, target_));
         return out;
@@ -2357,8 +2377,10 @@ private:
                     caster.maps |= 1u << (render::sun_maps + static_cast<int>(k));
                 }
             if (caster.maps)
-                for (const int mesh : body.meshes) {
-                    caster.mesh = mesh;
+                for (const auto& solid : body.meshes) {
+                    caster.mesh = solid.mesh;
+                    caster.texture = solid.texture;
+                    caster.alpha = solid.alpha, caster.cutoff = solid.cutoff;
                     pass.casters.push_back(caster);
                 }
         }
@@ -2649,10 +2671,8 @@ private:
             const bool lamp = dimmed ? glass.of.lamp : part.lamp;
             render::gpu_draw d;
             d.mesh = kept.meshes[p];
-            d.texture =
-                part.texture >= 0 && static_cast<std::size_t>(part.texture) < kept.textures.size()
-                    ? kept.textures[static_cast<std::size_t>(part.texture)]
-                    : -1;
+            d.texture = texture_of(part, kept);
+            d.cutoff = part.cutoff;
             d.clip = place.clip;
             d.cull = culled_hand(model, place);
             if (model.ball) {
@@ -2847,8 +2867,8 @@ private:
                 for (auto& draw : sample.draws)
                     told(draw.mesh);
             for (auto& body : sunlit_)
-                for (auto& mesh : body.meshes)
-                    told(mesh);
+                for (auto& solid : body.meshes)
+                    told(solid.mesh);
         }
         moved_.clear();
         moved_in_.clear();
@@ -3359,10 +3379,11 @@ void add_panes(const mesh_model& model, const mesh_placement& place,
 namespace {
 
 /// The colour the stretch of `picture` on each triangle of `part` comes to (see
-/// `mesh_model::part::faces`): the mean of sixteen places spread evenly over the triangle.
-std::vector<std::array<float, 3>> face_colours(const mesh_model::part& part,
+/// `mesh_model::part::faces`): the mean of sixteen places spread evenly over the triangle, of those
+/// of them that are not cut out of it.
+std::vector<std::array<float, 4>> face_colours(const mesh_model::part& part,
                                                const content::image& picture) {
-    std::vector<std::array<float, 3>> out;
+    std::vector<std::array<float, 4>> out;
     if (!well_formed(part) || picture.width <= 0 || picture.height <= 0)
         return out;
     // (The middles of the triangles it falls into with each side cut in four.)
@@ -3386,17 +3407,21 @@ std::vector<std::array<float, 3>> face_colours(const mesh_model::part& part,
         const auto& a = part.points[part.indices[t]];
         const auto& b = part.points[part.indices[t + 1]];
         const auto& c = part.points[part.indices[t + 2]];
-        std::array<float, 3> sum{};
+        std::array<float, 4> sum{};
         for (const auto& [to_b, to_c] : spots) {
             const auto x = pixel(a.u + (b.u - a.u) * to_b + (c.u - a.u) * to_c, picture.width);
             const auto y = pixel(a.v + (b.v - a.v) * to_b + (c.v - a.v) * to_c, picture.height);
             const auto* const p =
                 &picture.pixels[(y * static_cast<std::size_t>(picture.width) + x) * 4];
+            if (part.cutoff > 0 && static_cast<float>(p[3]) / 255.0f * part.colour[3] < part.cutoff)
+                continue;
             for (std::size_t ch = 0; ch < 3; ++ch)
                 sum[ch] += static_cast<float>(p[ch]);
+            sum[3] += 1;
         }
-        for (auto& ch : sum)
-            ch /= 255.0f * static_cast<float>(spots.size());
+        for (std::size_t ch = 0; ch < 3; ++ch)
+            sum[ch] /= 255.0f * std::max(sum[3], 1.0f);
+        sum[3] /= static_cast<float>(spots.size());
         out.push_back(sum);
     }
     return out;
@@ -3407,23 +3432,39 @@ std::vector<std::array<float, 3>> face_colours(const mesh_model::part& part,
 model_pictures pictures_of(const formats::gltf_model& model) {
     model_pictures out;
     out.of.resize(model.images.size());
+    out.cutting.resize(model.images.size());
     for (std::size_t i = 0; i < model.images.size(); ++i) {
         // (A file may hold pictures of other things, as of how rough a surface is.)
-        if (std::ranges::find(model.meshes, static_cast<int>(i), &formats::gltf_mesh::texture) ==
-            model.meshes.end())
-            continue;
+        bool whole = false, cutting = false;
+        for (const auto& mesh : model.meshes)
+            if (mesh.texture == static_cast<int>(i))
+                (mesh.cutoff > 0 ? cutting : whole) = true;
         const bool held = i >= model.image_faults.size() || model.image_faults[i].empty();
-        auto picture = held ? formats::decode_picture(model.images[i])
-                            : core::result<content::image>(
-                                  core::fail(core::errc::not_found, model.image_faults[i]));
-        auto rgba = picture ? content::to_rgba(*picture) : std::unexpected(picture.error());
-        if (rgba)
-            out.of[i] = std::move(*rgba);
-        else
+        const auto decoded = [&](bool with_alpha) -> core::result<content::image> {
+            if (!held)
+                return core::fail(core::errc::not_found, model.image_faults[i]);
+            auto picture = with_alpha ? formats::decode_picture_rgba(model.images[i])
+                                      : formats::decode_picture(model.images[i]);
+            return picture ? content::to_rgba(*picture) : std::move(picture);
+        };
+        std::string why;
+        if (whole) {
+            if (auto rgba = decoded(false))
+                out.of[i] = std::move(*rgba);
+            else
+                why = rgba.error().message;
+        }
+        if (cutting) {
+            if (auto rgba = decoded(true))
+                out.cutting[i] = std::move(*rgba);
+            else
+                why = rgba.error().message;
+        }
+        if (!why.empty())
             out.refused.push_back(core::tr(
                 "mesh_painter.picture_cannot_use",
                 {i < model.image_names.size() ? model.image_names[i] : std::to_string(i + 1),
-                 rgba.error().message}));
+                 why}));
     }
     return out;
 }
@@ -3434,12 +3475,16 @@ mesh_model make_mesh_model(const formats::gltf_model& model, float scale,
     auto pictures = pictures_of(model);
     if (refused)
         *refused = std::move(pictures.refused);
-    std::vector<int> texture_of(model.images.size(), -1);
-    for (std::size_t i = 0; i < pictures.of.size(); ++i)
-        if (pictures.of[i]) {
-            texture_of[i] = static_cast<int>(out.textures.size());
-            out.textures.push_back(std::move(*pictures.of[i]));
-        }
+    const auto numbered = [&out](std::vector<std::optional<content::image>>& of) {
+        std::vector<int> numbers(of.size(), -1);
+        for (std::size_t i = 0; i < of.size(); ++i)
+            if (of[i]) {
+                numbers[i] = static_cast<int>(out.textures.size());
+                out.textures.push_back(std::move(*of[i]));
+            }
+        return numbers;
+    };
+    const auto texture_of = numbered(pictures.of), cutting_of = numbered(pictures.cutting);
     for (const auto& mesh : model.meshes) {
         mesh_model::part part;
         part.colour = mesh.colour;
@@ -3448,8 +3493,13 @@ mesh_model make_mesh_model(const formats::gltf_model& model, float scale,
         part.glow = mesh.emissive;
         part.run = mesh.run;
         if (mesh.texture >= 0 && static_cast<std::size_t>(mesh.texture) < texture_of.size())
-            part.texture = texture_of[static_cast<std::size_t>(mesh.texture)];
+            part.texture =
+                (mesh.cutoff > 0 ? cutting_of : texture_of)[static_cast<std::size_t>(mesh.texture)];
         part.indices = mesh.indices;
+        if (part.texture >= 0)
+            part.cutoff = mesh.cutoff;
+        else if (mesh.texture < 0 && mesh.colour[3] < mesh.cutoff)
+            part.indices.clear(); // (without a picture it is there as a whole, or not at all)
         part.points.resize(mesh.positions.size());
         for (std::size_t i = 0; i < mesh.positions.size(); ++i) {
             auto& p = part.points[i];
@@ -3913,6 +3963,7 @@ mesh_model::part piece_of(const mesh_model::part& part, const std::vector<std::s
     mesh_model::part made;
     static_cast<render::surface&>(made) = part;
     made.texture = part.texture;
+    made.cutoff = part.cutoff;
     made.glow = part.glow;
     made.raised = part.raised;
     made.lit_by = part.lit_by;

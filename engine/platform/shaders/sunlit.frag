@@ -10,6 +10,8 @@
 // face that shines catches the sun and the lamps in hard glints of two steps: towards the light's
 // colour, or, on a colour run, towards the run's last entry, so that no colour comes in that the
 // model has not.
+// With CUTOUT defined, for a mesh whose picture cuts holes in it, what the picture covers too little
+// of is left out.
 // With SHARP defined it is what a pass whose shadows have sharp edges, and none from lamps, takes:
 // the same picture from a much smaller shader. (The loops are asked to stay loops: written out they
 // are more than some graphics chips can run sixteen pixels of at a time.)
@@ -43,6 +45,9 @@ layout(set = 3, binding = 0) uniform paint {
     vec4 bias;   // x, y, z: of each map
     float fill;  // how far along a run a face in shade still is
     int lamps;   // how many lamps light the body
+#ifdef CUTOUT
+    float cutoff; // what covers less than this is not there
+#endif
     vec4 lamp_at[8];     // xyz: in model space; w: the reach
     vec4 lamp_colour[8]; // rgb; w: the strength
     vec4 lamp_facing[8]; // xyz: the way a cone points; w: the cosine of its half angle, -2: none
@@ -151,7 +156,22 @@ float lamplight(vec3 n, vec3 to_eye, out vec3 glow, out vec3 caught) {
     return amount;
 }
 
+#ifdef CUTOUT
+// How much the mesh's picture covers at a place on it (a marking has its place where it has none).
+float covered(vec2 at) {
+#ifdef PATTERNED
+    if (marked == 1)
+        return 1.0;
+#endif
+    return texture(picture, at).a;
+}
+#endif
+
 void main() {
+#ifdef CUTOUT
+    if (covered(uv) * colour.a < cutoff)
+        discard;
+#endif
 #ifdef PATTERNED
     vec4 found = pattern_here();
     vec4 over = laid_over(found, marking_here(uv));
@@ -213,6 +233,9 @@ void main() {
     c.rgb = (c.rgb * (1.0 - over.a) + over.rgb) * (1.0 + pattern_detail(found, 1.0));
 #else
     vec4 c = texture(picture, uv) * colour;
+#endif
+#ifdef CUTOUT
+    c.a = 1.0;
 #endif
     vec3 shown = min(c.rgb * (vec3(min(ambient + max(diffuse * sun, seen), 1.0)) + glow) + glow * 0.06,
                      vec3(1.0));

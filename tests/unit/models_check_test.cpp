@@ -98,3 +98,15 @@ TEST(models_check, a_set_or_a_model_that_cannot_be_read_is_told_first_with_the_r
     EXPECT_EQ(found.at(0).file, "models/props.json") << all(found);
     EXPECT_NE(found.at(0).what.find("gates.glb"), std::string::npos) << all(found);
 }
+
+TEST(models_check, what_a_model_holds_that_the_game_does_not_do_is_told) {
+    const pack_of_models pack("ignored");
+    auto gate = test::gate_maker();
+    gate.json["materials"][0]["name"] = "pane";
+    gate.json["materials"][0]["alphaMode"] = "BLEND";
+    pack.model(gate.file());
+    const auto found = pack.check();
+    const auto* const told = find(found, "models/gate.glb", "'pane' is see-through");
+    ASSERT_TRUE(told) << all(found);
+    EXPECT_TRUE(told->warning);
+}

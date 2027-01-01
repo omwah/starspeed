@@ -14,4 +14,7 @@ namespace starspeed::formats {
 /// says what the file is and what is read.
 core::result<content::image> decode_picture(std::span<const std::uint8_t> file);
 
+/// The same, always into an rgba8 image with the picture's own alpha (`decode_png_rgba`).
+core::result<content::image> decode_picture_rgba(std::span<const std::uint8_t> file);
+
 } // namespace starspeed::formats

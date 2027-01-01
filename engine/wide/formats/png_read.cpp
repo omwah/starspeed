@@ -118,6 +118,29 @@ core::result<content::image> decode_png(std::span<const std::uint8_t> file) {
     return out;
 }
 
+core::result<content::image> decode_png_rgba(std::span<const std::uint8_t> file) {
+    auto said = describe_png(file); // (which refuses one too large before its pixels are made)
+    if (!said)
+        return std::unexpected(said.error());
+    lodepng::State state;
+    state.decoder.zlibsettings.max_output_size =
+        static_cast<std::size_t>(said->width) * static_cast<std::size_t>(said->height) * 8 +
+        static_cast<std::size_t>(said->height) + 64;
+    std::vector<unsigned char> rgba;
+    unsigned width = 0, height = 0;
+    if (const unsigned error =
+            lodepng::decode(rgba, width, height, state, file.data(), file.size());
+        error)
+        return core::fail(core::errc::bad_format,
+                          core::tr("png_read.bad_png_file", {lodepng_error_text(error)}));
+    content::image out;
+    out.width = static_cast<int>(width);
+    out.height = static_cast<int>(height);
+    out.format = content::pixel_format::rgba8;
+    out.pixels = std::move(rgba);
+    return out;
+}
+
 core::result<content::image> decode_png_top(std::span<const std::uint8_t> file, int rows) {
     if (auto top = first_rows(file, rows))
         return std::move(*top);

@@ -41,6 +41,10 @@ inline constexpr float widest_shadow_cone = 0.4999f;
 /// A mesh that throws a shadow: where it lies in each of the shadow maps.
 struct sun_caster {
     int mesh = -1;
+    /// Of a mesh whose picture cuts holes in it: the picture, the base colour's alpha and the limit
+    /// (as `gpu_draw::cutoff`; 0: it is solid).
+    int texture = -1;
+    float alpha = 1, cutoff = 0;
     /// Model to the map's clip space, column-major: x and y across the map, z 1 nearest the sun.
     std::array<std::array<float, 16>, sun_maps> in_map{};
     /// And in each lamp's map: x and y across the cone, z over w 1 nearest the lamp.

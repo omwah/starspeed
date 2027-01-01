@@ -2045,6 +2045,7 @@
   "gltf_read.left_lights": "it holds {0} lights, which the game does not use: a model's lights are in content/model_looks.json",
   "gltf_read.left_matrix": "the clip '{0}' moves the part '{1}', whose place is given as a whole matrix, and a clip cannot move such a part: export it with a place, a turn and a size",
   "gltf_read.left_picture": "the picture of the material '{0}' is in a form the game does not read, so the material is drawn in its plain colour: save the picture as a PNG or a JPEG in the model",
+  "gltf_read.left_blend": "the material '{0}' is see-through (alpha mode BLEND), which the game does not draw well: what is behind it may not show. Make it opaque, or a cutout (alpha mode MASK), or name it as glass in content/model_looks.json",
   "gltf_read.left_shift": "the picture of the material '{0}' is moved, turned or sized on the mesh (KHR_texture_transform), or laid by the mesh's second set of places, which the game does not do: lay it where it goes by the mesh's first UV map",
   "gltf_read.picture_data_cannot_read": "the model holds no bytes of it that can be read",
   "gltf_read.picture_in_another_file": "it is the file '{0}', which is not in the model, and the game reads only what is: export the model as one .glb with its pictures in it",

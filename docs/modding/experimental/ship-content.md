@@ -49,6 +49,19 @@ own. Schema: [`meshes.schema.json`](../schemas/meshes.schema.json).
 | `levels` | coarser forms of the mesh, for when it is small on the picture: `[{"file": "hull_mid.glb", "under": 120}, {"file": "hull_far.glb", "under": 40}]`, at most 8, each `under` less than the one before. While the radius of the sphere about the mesh is under `under` pixels of the picture, that file is drawn in its place; the finer form comes back only once the radius is 15% over that, so that a mesh at the limit does not change from picture to picture. The radius is worked out from the distance and the camera's focal length, at the picture's own size. Each file takes the mesh's `scale`, `decal_gap`, `closed` and `smooth` and the set's `lamp_glow`; give it the same lamps, or their glows will jump. Hit boxes, brackets and docking are always the mesh's own |
 | `closed` | `true` where the surface closes on itself everywhere and every face's corners run anticlockwise as seen from outside, as glTF has a front face: the faces turned away from the eye are not drawn, which saves about half the work of the mesh (default `false`). Leave it out for an open or thin model, such as a flat panel of one face, which would not be seen from behind. While the eye may be inside the mesh's box (or nearer than the game draws), every face is drawn |
 
+### What is read of a model
+
+Of each material the game takes the base colour, the base colour's picture, the emissive colour (the material is then a
+lamp) and the colour run of its `extras`. A picture is a PNG or a JPEG inside the `.glb`; `starspeed-pack check` names
+each that is in a file of its own, of another kind (WebP, KTX) or damaged, and the game says so once and draws the part
+in its base colour. Without a graphics card no picture is painted: each face has the colour its stretch of the picture
+comes to.
+
+A material of alpha mode `MASK` (a cutout: a net, a grille, leaves) is there only where its picture's alpha times the
+base colour's is at least its `alphaCutoff`, and its shadow has the same holes. Without a graphics card a face is there
+or not as a whole. Alpha mode `BLEND` is not done: such a part is drawn in one pass with the rest and may hide what is
+behind it, which the check warns about. Make a window [glass](lighting.md) instead.
+
 ### A ball's picture with a palette
 
 A ball's picture may be a palette picture instead. Its palette is then runs of eight tones, one run after another, a

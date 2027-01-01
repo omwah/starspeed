@@ -332,6 +332,76 @@ TEST_F(gpu, the_sun_throws_a_near_plates_shadow_on_a_far_one) {
     EXPECT_GT(lit.at(188, 100)[0], 150) << "facing the sun";
 }
 
+TEST_F(gpu, what_a_picture_cuts_out_of_a_mesh_is_not_there_and_throws_no_shadow) {
+    // As above, the near plate painted red in its upper half and cut away in its lower.
+    auto view = test::straight_view(320, 200);
+    view.shaded = true;
+    view.light = {0, 0, 1000};
+    const auto plate = [](float half) {
+        auto model = test::square(half, {1, 1, 1, 1});
+        model.box = {{-half, -half, -1}, {half, half, 1}};
+        return model;
+    };
+    auto near = plate(20);
+    auto far = plate(90);
+    content::image half;
+    half.width = 1, half.height = 2;
+    half.format = content::pixel_format::rgba8;
+    half.pixels = {255, 0, 0, 200, 255, 0, 0, 100};
+    near.textures.push_back(half);
+    near.parts[0].texture = 0;
+    near.parts[0].cutoff = 0.5f;
+    const present::mesh_model* shown = &near;
+    const auto draw = [&](rgba_canvas& canvas) {
+        auto painter = present::make_gpu_painter(always(shown), device);
+        painter->begin(view, canvas.target());
+        for (const auto& [model, distance] : {std::pair{&near, 200}, std::pair{&far, 260}}) {
+            shown = model;
+            auto object =
+                test::object_at(0, static_cast<std::int16_t>(distance), 0, test::identity_q15());
+            object.sunlit = true;
+            painter->draw(object);
+        }
+        painter->end();
+    };
+    const std::array<std::uint8_t, 4> red{255, 0, 0, 255};
+    rgba_canvas unlit(320, 200, 1);
+    draw(unlit);
+    EXPECT_EQ(unlit.at(160, 90), red) << "what is left of it is solid";
+    EXPECT_EQ(unlit.at(160, 110), unlit.at(188, 110)) << "the far plate shows through the rest";
+    render::sun_light sun;
+    sun.toward = {0.7071, 0.0, 0.7071};
+    view.sun = sun;
+    rgba_canvas lit(320, 200, 1);
+    draw(lit);
+    EXPECT_FALSE(device->lost());
+    EXPECT_EQ(lit.at(160, 90)[1], 0);
+    EXPECT_EQ(lit.at(160, 110), lit.at(188, 110));
+    EXPECT_NEAR(lit.at(132, 96)[0], sun.ambient * 255, 3) << "in the shadow of what is left";
+    EXPECT_GT(lit.at(132, 104)[0], 150) << "the sun falls through the hole";
+    // With a marking the shaders are others, and cut the same.
+    auto lined = std::make_shared<render::pattern>();
+    content::image grey;
+    grey.width = grey.height = 1;
+    grey.format = content::pixel_format::indexed8;
+    grey.pixels = {render::middle_grey};
+    lined->levels.push_back(grey);
+    near.patterns.push_back(lined);
+    near.parts[0].pattern = 0;
+    near.parts[0].strength = 0.5f;
+    view.sun.reset();
+    rgba_canvas patterned(320, 200, 1);
+    draw(patterned);
+    EXPECT_EQ(patterned.at(160, 90), red);
+    EXPECT_EQ(patterned.at(160, 110), patterned.at(188, 110));
+    view.sun = sun;
+    rgba_canvas both(320, 200, 1);
+    draw(both);
+    EXPECT_EQ(both.at(160, 90)[1], 0);
+    EXPECT_EQ(both.at(160, 110), both.at(188, 110));
+    EXPECT_FALSE(device->lost());
+}
+
 namespace {
 
 /// The device, passed through, keeping the draws of the last layer laid over a target.

@@ -43,7 +43,8 @@ struct paint_block {
     float colour[4];
     float run[8][4];
     std::int32_t steps, smooth;
-    std::int32_t unused[2];
+    float cutoff; ///< (read only by the shaders of what has holes)
+    std::int32_t unused;
 };
 static_assert(sizeof(paint_block) == 160);
 
@@ -68,7 +69,8 @@ struct sunlit_paint_block {
     float bias[4];
     float fill;
     std::int32_t lamps;
-    std::int32_t unused2[2];
+    float cutoff; ///< (read only by the shaders of what has holes)
+    std::int32_t unused2;
     float lamp_at[render::lamps_a_body][4];
     float lamp_colour[render::lamps_a_body][4];
     float lamp_facing[render::lamps_a_body][4];
@@ -157,6 +159,80 @@ void sdl_gpu_surface::release_three(three_pipelines& three) const {
         if (pipeline)
             SDL_ReleaseGPUGraphicsPipeline(device_, pipeline);
     three = {};
+}
+
+const sdl_gpu_surface::three_pipelines& sdl_gpu_surface::cutting(bool sunlit,
+                                                                 bool patterned) const {
+    const std::size_t which = (sunlit ? 1u : 0u) + (patterned ? 2u : 0u);
+    auto& made = cutting_[which];
+    if (std::exchange(cutting_tried_[which], true))
+        return made;
+    const std::uint32_t samplers = (sunlit ? sunlit_samplers : 1) + (patterned ? 2 : 0);
+    if (sunlit)
+        made = patterned
+                   ? make_three(shaders::sunlit_patterned_vertex,
+                                shaders::sunlit_patterned_cutout_fragment, samplers)
+                   : make_three(shaders::sunlit_vertex, shaders::sunlit_cutout_fragment, samplers);
+    else
+        made = patterned
+                   ? make_three(shaders::mesh_patterned_vertex,
+                                shaders::mesh_patterned_cutout_fragment, samplers)
+                   : make_three(shaders::mesh_vertex, shaders::mesh_cutout_fragment, samplers);
+    return made;
+}
+
+SDL_GPUGraphicsPipeline* sdl_gpu_surface::cutting_shadow(bool lamps) const {
+    if (!std::exchange(cutting_shadow_tried_, true)) {
+        auto* vertex =
+            make_shader(device_, shaders::shadow_cutout_vertex, SDL_GPU_SHADERSTAGE_VERTEX, 0, 1);
+        auto* fragment = make_shader(device_, shaders::shadow_cutout_fragment,
+                                     SDL_GPU_SHADERSTAGE_FRAGMENT, 1, 1);
+        if (vertex && fragment) {
+            SDL_GPUVertexBufferDescription buffer{};
+            buffer.slot = 0;
+            buffer.pitch = sizeof(render::gpu_vertex);
+            buffer.input_rate = SDL_GPU_VERTEXINPUTRATE_VERTEX;
+            SDL_GPUVertexAttribute attributes[2]{};
+            attributes[0] = {0, 0, SDL_GPU_VERTEXELEMENTFORMAT_FLOAT3,
+                             offsetof(render::gpu_vertex, x)};
+            attributes[1] = {2, 0, SDL_GPU_VERTEXELEMENTFORMAT_FLOAT2,
+                             offsetof(render::gpu_vertex, u)};
+            SDL_GPUGraphicsPipelineCreateInfo pipe{};
+            pipe.vertex_shader = vertex;
+            pipe.fragment_shader = fragment;
+            pipe.vertex_input_state.vertex_buffer_descriptions = &buffer;
+            pipe.vertex_input_state.num_vertex_buffers = 1;
+            pipe.vertex_input_state.vertex_attributes = attributes;
+            pipe.vertex_input_state.num_vertex_attributes = 2;
+            pipe.primitive_type = SDL_GPU_PRIMITIVETYPE_TRIANGLELIST;
+            pipe.rasterizer_state.fill_mode = SDL_GPU_FILLMODE_FILL;
+            pipe.rasterizer_state.cull_mode = SDL_GPU_CULLMODE_NONE;
+            pipe.depth_stencil_state.enable_depth_test = true;
+            pipe.depth_stencil_state.enable_depth_write = true;
+            pipe.depth_stencil_state.compare_op = SDL_GPU_COMPAREOP_GREATER;
+            pipe.target_info.has_depth_stencil_target = true;
+            pipe.target_info.depth_stencil_format = shadow_format_;
+            cutting_shadow_ = SDL_CreateGPUGraphicsPipeline(device_, &pipe);
+            // (As the solid meshes' in a lamp's map: see `make_sunlit`.)
+            pipe.rasterizer_state.enable_depth_clip = true;
+            cutting_lamp_shadow_ = SDL_CreateGPUGraphicsPipeline(device_, &pipe);
+        }
+        if (vertex)
+            SDL_ReleaseGPUShader(device_, vertex);
+        if (fragment)
+            SDL_ReleaseGPUShader(device_, fragment);
+    }
+    return lamps ? cutting_lamp_shadow_ : cutting_shadow_;
+}
+
+void sdl_gpu_surface::release_cutting() const {
+    for (auto& three : cutting_)
+        release_three(three);
+    for (auto** pipeline : {&cutting_shadow_, &cutting_lamp_shadow_}) {
+        if (*pipeline)
+            SDL_ReleaseGPUGraphicsPipeline(device_, *pipeline);
+        *pipeline = nullptr;
+    }
 }
 
 core::result<void> sdl_gpu_surface::make_patterned() {
@@ -534,11 +610,24 @@ void sdl_gpu_surface::record_shadows(SDL_GPUCommandBuffer* cmd,
         if (!pass)
             return;
         ++shadow_work_.maps;
-        SDL_BindGPUGraphicsPipeline(pass, of_lamp < 0 ? shadow_ : lamp_shadow_);
+        auto* const solid = of_lamp < 0 ? shadow_ : lamp_shadow_;
+        SDL_GPUGraphicsPipeline* bound = nullptr;
         for (const auto& caster : sun.casters) {
             const auto mesh = meshes_.find(caster.mesh);
             if (mesh == meshes_.end() || !(caster.maps >> n & 1u))
                 continue;
+            auto* wanted = solid;
+            if (const auto picture = textures_.find(caster.texture);
+                caster.cutoff > 0 && picture != textures_.end())
+                if (auto* const cut = cutting_shadow(of_lamp >= 0)) {
+                    wanted = cut;
+                    const SDL_GPUTextureSamplerBinding on{picture->second, sampler_};
+                    SDL_BindGPUFragmentSamplers(pass, 0, &on, 1);
+                    const float limit[4]{caster.alpha, caster.cutoff, 0, 0};
+                    SDL_PushGPUFragmentUniformData(cmd, 0, limit, sizeof limit);
+                }
+            if (wanted != bound)
+                SDL_BindGPUGraphicsPipeline(pass, bound = wanted);
             const auto& to_map = of_lamp < 0
                                      ? caster.in_map[static_cast<std::size_t>(n)]
                                      : caster.in_lamp_map[static_cast<std::size_t>(of_lamp)];
@@ -703,6 +792,7 @@ void sdl_gpu_surface::shut_down() {
     patterns_.clear();
     no_round_ = none_yet;
     release_patterned();
+    release_cutting();
     release_layer();
     release_sunlit();
     samples_.reset();
@@ -1076,6 +1166,9 @@ void sdl_gpu_surface::record_draws(SDL_GPUCommandBuffer* cmd, SDL_GPURenderPass*
             else
                 laid = {};
         }
+        if (d.cutoff > 0 && !ball)
+            if (const auto& three = cutting(sunlit, laid.any()); three.both)
+                wanted = three.of(d.cull);
         if (wanted != bound)
             SDL_BindGPUGraphicsPipeline(pass, bound = wanted);
         const auto texture = textures_.find(d.texture);
@@ -1112,6 +1205,7 @@ void sdl_gpu_surface::record_draws(SDL_GPUCommandBuffer* cmd, SDL_GPURenderPass*
             std::memcpy(paint.run, d.run.data(), sizeof paint.run);
             paint.steps = std::clamp(d.steps, 0, 8);
             paint.smooth = d.smooth ? 1 : 0;
+            paint.cutoff = d.cutoff;
             paint.ambient = own + d.light[3] * fallen;
             paint.diffuse = d.sun->diffuse * fallen;
             paint.turned = d.sun->turned;
@@ -1185,6 +1279,7 @@ void sdl_gpu_surface::record_draws(SDL_GPUCommandBuffer* cmd, SDL_GPURenderPass*
         std::memcpy(paint.run, d.run.data(), sizeof paint.run);
         paint.steps = std::clamp(d.steps, 0, 8);
         paint.smooth = d.smooth ? 1 : 0;
+        paint.cutoff = d.cutoff;
         SDL_PushGPUFragmentUniformData(cmd, 0, &paint, sizeof paint);
         if (laid.any())
             bind_laid(cmd, pass, d, laid, 1);
