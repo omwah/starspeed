@@ -40,8 +40,8 @@ std::optional<affine> inverse(const affine& a) {
     const auto& m = a.m;
     const double whole = determinant(a);
     // (Against the lengths of its columns: a small model is not a flat one.)
-    const double most = std::hypot(m[0], m[1], m[2]) * std::hypot(m[3], m[4], m[5]) *
-                        std::hypot(m[6], m[7], m[8]);
+    const double most =
+        std::hypot(m[0], m[1], m[2]) * std::hypot(m[3], m[4], m[5]) * std::hypot(m[6], m[7], m[8]);
     if (!std::isfinite(whole) || !(std::abs(whole) > most * 1e-9))
         return std::nullopt;
     affine out;
@@ -114,8 +114,8 @@ quaternion value_at(const motion_channel& channel, double seconds) {
     const auto value = [&](std::size_t time, std::size_t part) {
         quaternion out{};
         for (std::size_t n = 0; n < width; ++n)
-            out[n] = static_cast<double>(
-                channel.values[(curve ? time * 3 + part : time) * width + n]);
+            out[n] =
+                static_cast<double>(channel.values[(curve ? time * 3 + part : time) * width + n]);
         return out;
     };
     const auto finished = [&](const quaternion& v) { return width == 4 ? unit(v) : v; };
@@ -209,8 +209,7 @@ std::vector<affine> places_at(const model_motion& model, const motion_clip* clip
         for (const auto& channel : clip->channels) {
             int node = channel.node;
             if (names != &model) {
-                const auto found =
-                    by_name.find(names->nodes[static_cast<std::size_t>(node)].name);
+                const auto found = by_name.find(names->nodes[static_cast<std::size_t>(node)].name);
                 node = found == by_name.end() ? -1 : found->second;
             }
             if (node < 0 || model.nodes[static_cast<std::size_t>(node)].whole)
@@ -218,9 +217,15 @@ std::vector<affine> places_at(const model_motion& model, const motion_clip* clip
             auto& to = moved[static_cast<std::size_t>(node)];
             const auto v = value_at(channel, seconds);
             switch (channel.what) {
-            case motion_channel::of::place: to.place = {v[0], v[1], v[2]}; break;
-            case motion_channel::of::turn: to.turn = v; break;
-            case motion_channel::of::size: to.size = {v[0], v[1], v[2]}; break;
+            case motion_channel::of::place:
+                to.place = {v[0], v[1], v[2]};
+                break;
+            case motion_channel::of::turn:
+                to.turn = v;
+                break;
+            case motion_channel::of::size:
+                to.size = {v[0], v[1], v[2]};
+                break;
             }
             to.touched = true;
         }

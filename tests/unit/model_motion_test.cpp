@@ -67,8 +67,9 @@ TEST(model_motion, a_files_parts_and_clips_are_read_and_a_clip_moves_what_it_nam
     const int door = motion.node("door");
     ASSERT_GE(door, 0);
     const auto at = [&](double seconds) {
-        return formats::places_at(motion, motion.clip("open"), seconds)[static_cast<std::size_t>(
-            door)].origin();
+        return formats::places_at(motion, motion.clip("open"),
+                                  seconds)[static_cast<std::size_t>(door)]
+            .origin();
     };
     EXPECT_NEAR(at(0)[1], 2, 1e-6);
     EXPECT_NEAR(at(1)[1], 4, 1e-6);
@@ -84,8 +85,9 @@ TEST(model_motion, clips_that_step_and_that_curve_are_read_as_the_file_says) {
     const auto steps = formats::decode_gltf(maker.file());
     ASSERT_TRUE(steps && steps->motion);
     const auto door = static_cast<std::size_t>(steps->motion->node("door"));
-    EXPECT_NEAR(formats::places_at(*steps->motion, steps->motion->clip("open"), 1.9)[door].origin()[1],
-                2, 1e-6);
+    EXPECT_NEAR(
+        formats::places_at(*steps->motion, steps->motion->clip("open"), 1.9)[door].origin()[1], 2,
+        1e-6);
     // (A curve that leaves and comes at rest: half way at half time, slower at its ends.)
     const int values = maker.floats({0, 0, 0, 1, 2, 0, 0, 0, 0, 0, 0, 0, 1, 6, 0, 0, 0, 0}, 3);
     maker.json["animations"][0]["samplers"][0]["interpolation"] = "CUBICSPLINE";
@@ -93,7 +95,8 @@ TEST(model_motion, clips_that_step_and_that_curve_are_read_as_the_file_says) {
     const auto curves = formats::decode_gltf(maker.file());
     ASSERT_TRUE(curves && curves->motion) << curves->motion_fault;
     const auto height = [&](double s) {
-        return formats::places_at(*curves->motion, curves->motion->clip("open"), s)[door].origin()[1];
+        return formats::places_at(*curves->motion, curves->motion->clip("open"), s)[door]
+            .origin()[1];
     };
     EXPECT_NEAR(height(1), 4, 1e-6);
     EXPECT_NEAR(height(0.2), 2 + 4 * (3 * 0.01 - 2 * 0.001), 1e-5);
@@ -142,7 +145,7 @@ TEST(model_motion, a_damaged_motion_is_told_of_and_the_model_stays_whole_and_sti
     }
     {
         auto maker = test::gate_maker();
-        maker.json["animations"][0]["samplers"][0]["output"] = 
+        maker.json["animations"][0]["samplers"][0]["output"] =
             maker.floats({1, 2, 0, std::numeric_limits<float>::infinity(), 6, 0}, 3);
         fault(maker, "open");
     }
@@ -303,8 +306,8 @@ TEST(model_motion, the_gpu_draws_each_body_in_its_own_pose_whether_or_not_it_can
     const auto gate = made(test::gate_maker());
     for (const bool updates : {true, false}) {
         auto device = std::make_shared<noting_gpu>(updates);
-        const auto painter = present::make_gpu_painter(
-            [&gate](const present::model_ref&) { return &gate; }, device);
+        const auto painter =
+            present::make_gpu_painter([&gate](const present::model_ref&) { return &gate; }, device);
         present::model_pose open;
         open.clip = "open";
         for (int picture = 0; picture < 4; ++picture) {

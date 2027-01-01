@@ -324,8 +324,9 @@ private:
                                        half(p.u, q.u), half(p.v, q.v), half(p.s, q.s),
                                        half(p.t, q.t)});
                 if (!part.holds.empty() && rig_)
-                    part.holds.push_back(rig_->between(part.holds[part.indices[t.first + n]],
-                                                       part.holds[part.indices[t.first + (n + 1) % 3]]));
+                    part.holds.push_back(
+                        rig_->between(part.holds[part.indices[t.first + n]],
+                                      part.holds[part.indices[t.first + (n + 1) % 3]]));
                 const auto j = part.indices[t.first + (n + 1) % 3];
                 const auto k = part.indices[t.first + (n + 2) % 3];
                 const triangle second{t.part, part.indices.size()};

@@ -94,9 +94,8 @@ std::array<float, 3> moved_to(const mover& by, const std::array<float, 3>& p) {
 
 /// Where each holder takes its points (in the painters' space of the model), and whether it leaves
 /// them as they are.
-std::vector<std::pair<affine, bool>> holders_at(const mesh_rig& rig,
-                                                const formats::model_motion* clips,
-                                                const model_pose& pose) {
+std::vector<std::pair<affine, bool>>
+holders_at(const mesh_rig& rig, const formats::model_motion* clips, const model_pose& pose) {
     const auto now = places_of(*rig.motion, clips, static_cast<double>(rig.scale), pose);
     const auto rest = formats::rest_places(*rig.motion);
     const auto out_of = to_model(static_cast<double>(rig.scale)),
@@ -154,8 +153,9 @@ void give_rig(mesh_model& out, const formats::gltf_model& model, float scale) {
     rig->motion = model.motion;
     rig->scale = scale;
     const auto rest = formats::rest_places(*model.motion);
-    std::map<std::pair<int, int>, std::uint32_t> joints; // (the mesh's part and the joint of a skin)
-    std::map<int, std::uint32_t> own;                    // a part's way of holding its own mesh
+    std::map<std::pair<int, int>, std::uint32_t>
+        joints;                       // (the mesh's part and the joint of a skin)
+    std::map<int, std::uint32_t> own; // a part's way of holding its own mesh
     std::map<std::vector<mesh_rig::pull>, std::uint32_t> ways;
     for (std::size_t p = 0; p < model.meshes.size() && p < out.parts.size(); ++p) {
         const auto& mesh = model.meshes[p];
@@ -192,8 +192,12 @@ void give_rig(mesh_model& out, const formats::gltf_model& model, float scale) {
                     0u);
                 if (added) {
                     at->second = static_cast<std::uint32_t>(rig->holders.size());
-                    rig->holders.push_back(
-                        {skin.joints[pull.joint], skin.binds[pull.joint] * *back, true, {}, {}, false});
+                    rig->holders.push_back({skin.joints[pull.joint],
+                                            skin.binds[pull.joint] * *back,
+                                            true,
+                                            {},
+                                            {},
+                                            false});
                 }
                 held.push_back({at->second, pull.weight});
             }
@@ -326,9 +330,8 @@ bool pose_mesh(const mesh_model& of, const formats::model_motion* clips, const m
     return true;
 }
 
-std::optional<mesh_model::mesh_box> posed_box(const mesh_model& of,
-                                              const formats::model_motion* clips,
-                                              const model_pose& pose) {
+std::optional<mesh_model::mesh_box>
+posed_box(const mesh_model& of, const formats::model_motion* clips, const model_pose& pose) {
     if (!of.rig || !of.box)
         return std::nullopt;
     mesh_model::mesh_box out;
@@ -431,8 +434,8 @@ std::optional<part_carry> carried_parts::of(std::string_view name) const {
     const auto back = formats::inverse(rest_[static_cast<std::size_t>(node)]);
     if (!back)
         return std::nullopt;
-    const auto whole = to_ahead(scale_) * (now_[static_cast<std::size_t>(node)] * *back) *
-                       from_ahead(scale_);
+    const auto whole =
+        to_ahead(scale_) * (now_[static_cast<std::size_t>(node)] * *back) * from_ahead(scale_);
     part_carry out;
     for (std::size_t r = 0; r < 3; ++r)
         for (std::size_t c = 0; c < 3; ++c)

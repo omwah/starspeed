@@ -962,8 +962,7 @@ core::result<int> sdl_gpu_surface::upload_mesh(std::span<const render::gpu_verte
     return next_++;
 }
 
-core::result<void>
-sdl_gpu_surface::update_meshes(std::span<const render::mesh_update> meshes) {
+core::result<void> sdl_gpu_surface::update_meshes(std::span<const render::mesh_update> meshes) {
     if (lost())
         return core::fail(errc::io, "gpu: the device is lost");
     std::uint64_t size = 0;

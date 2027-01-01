@@ -27,8 +27,8 @@ template <std::size_t N> bool all_finite(const std::vector<std::array<float, N>>
 
 constexpr std::size_t most_triangles = 1000000;
 constexpr std::size_t most_points = 4000000;         ///< points in all the meshes together
-constexpr double most_seconds = 1000000;              ///< of a clip: eleven days
-constexpr std::size_t most_motion = 64u << 20;        ///< numbers of all the clips together
+constexpr double most_seconds = 1000000;             ///< of a clip: eleven days
+constexpr std::size_t most_motion = 64u << 20;       ///< numbers of all the clips together
 constexpr std::size_t most_image_bytes = 256u << 20; ///< bytes of all the pictures together
 
 struct gltf_deleter {
@@ -259,12 +259,11 @@ core::result<model_motion> read_motion(const cgltf_data& data) {
                            : from.target_path == cgltf_animation_path_type_scale
                                ? motion_channel::of::size
                                : motion_channel::of::place;
-            channel.between =
-                from.sampler->interpolation == cgltf_interpolation_type_step
-                    ? motion_channel::way::step
-                : from.sampler->interpolation == cgltf_interpolation_type_cubic_spline
-                    ? motion_channel::way::curve
-                    : motion_channel::way::line;
+            channel.between = from.sampler->interpolation == cgltf_interpolation_type_step
+                                  ? motion_channel::way::step
+                              : from.sampler->interpolation == cgltf_interpolation_type_cubic_spline
+                                  ? motion_channel::way::curve
+                                  : motion_channel::way::line;
             const std::string part = out.nodes[static_cast<std::size_t>(channel.node)].name;
             if (!read_row(from.sampler->input, 1, channel.times) || channel.times.empty())
                 return wrong(core::tr("gltf_read.clip_times_cannot_read", {made.name, part}));
@@ -369,8 +368,8 @@ std::vector<std::string> left_out(const cgltf_data& data) {
             out.push_back(
                 core::tr("gltf_read.left_shapes", {named(mesh.name), std::to_string(shapes)}));
         if (other > 0)
-            out.push_back(
-                core::tr("gltf_read.left_not_triangles", {named(mesh.name), std::to_string(other)}));
+            out.push_back(core::tr("gltf_read.left_not_triangles",
+                                   {named(mesh.name), std::to_string(other)}));
     }
     if (data.cameras_count > 0)
         out.push_back(core::tr("gltf_read.left_cameras", {std::to_string(data.cameras_count)}));
@@ -384,9 +383,9 @@ std::vector<std::string> left_out(const cgltf_data& data) {
                 channel.target_path != cgltf_animation_path_type_weights &&
                 std::ranges::find(told, channel.target_node) == told.end()) {
                 told.push_back(channel.target_node);
-                out.push_back(core::tr(
-                    "gltf_read.left_matrix",
-                    {named(data.animations[a].name), named(channel.target_node->name)}));
+                out.push_back(
+                    core::tr("gltf_read.left_matrix",
+                             {named(data.animations[a].name), named(channel.target_node->name)}));
             }
         }
     for (cgltf_size m = 0; m < data.materials_count; ++m) {
@@ -436,8 +435,8 @@ void turn_normals(std::vector<std::array<float, 3>>& normals, const float* m) {
     for (std::size_t r = 0; r < 3; ++r)
         for (std::size_t c = 0; c < 3; ++c)
             by[r][c] = cofactor(r, c);
-    const double size = static_cast<double>(m[0]) * by[0][0] + static_cast<double>(m[4]) * by[0][1] +
-                        static_cast<double>(m[8]) * by[0][2];
+    const double size = static_cast<double>(m[0]) * by[0][0] +
+                        static_cast<double>(m[4]) * by[0][1] + static_cast<double>(m[8]) * by[0][2];
     for (auto& v : normals) {
         std::array<double, 3> to{};
         for (std::size_t r = 0; r < 3; ++r)
@@ -551,14 +550,15 @@ core::result<gltf_model> read_model(std::span<const std::uint8_t> file) {
             mesh.node = static_cast<int>(n);
             if (node.skin) {
                 mesh.skin = static_cast<int>(node.skin - data->skins);
-                if (const auto why = read_pulls(prim, node.skin->joints_count, mesh); !why.empty()) {
+                if (const auto why = read_pulls(prim, node.skin->joints_count, mesh);
+                    !why.empty()) {
                     still(why);
                     mesh.skin = -1;
                     mesh.pulls_from.clear(), mesh.pulls.clear();
                 }
             }
-            // The node's place: points by the whole matrix, normals by what keeps them square to the
-            // faces.
+            // The node's place: points by the whole matrix, normals by what keeps them square to
+            // the faces.
             for (auto& v : mesh.positions) {
                 const float x = v[0], y = v[1], z = v[2];
                 v = {world[0] * x + world[4] * y + world[8] * z + world[12],

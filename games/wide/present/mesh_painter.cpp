@@ -2027,12 +2027,12 @@ public:
         std::shared_ptr<const posed_mesh> posed;
         if (posed_as(*model, object)) {
             // (One out of the picture is posed where it may throw a shadow into it.)
-            const bool throws = (view_.sun || !view_.lamps.empty()) && view_.shaded && object.sunlit;
-            if (!throws &&
-                posed_outside(
-                    *model, clips, object,
-                    place_mesh(view_, object, target_.width, target_.height, target_.per_unit),
-                    window_pixels(view_, target_)))
+            const bool throws =
+                (view_.sun || !view_.lamps.empty()) && view_.shaded && object.sunlit;
+            if (!throws && posed_outside(*model, clips, object,
+                                         place_mesh(view_, object, target_.width, target_.height,
+                                                    target_.per_unit),
+                                         window_pixels(view_, target_)))
                 return;
             if ((posed = posed_.take(*model, clips, *object.pose))) {
                 model = &posed->model;
@@ -2090,9 +2090,9 @@ public:
                 target_.layer->add(
                     {cut, std::move(sample.draws),
                      [gpu = gpu_, placed = std::move(sample.placed), held = held_,
-                      per_unit = target_.per_unit](
-                         const render::mesh_layer::pass& self, std::uint8_t* rgba, int width,
-                         int height, std::vector<float>& depth) {
+                      per_unit = target_.per_unit](const render::mesh_layer::pass& self,
+                                                   std::uint8_t* rgba, int width, int height,
+                                                   std::vector<float>& depth) {
                          lay_gpu_pass(*gpu, self.draws, placed,
                                       layer_target(rgba, width, height, per_unit), self.scissor,
                                       depth);

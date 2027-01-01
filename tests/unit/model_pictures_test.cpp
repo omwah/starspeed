@@ -64,7 +64,8 @@ TEST(model_pictures, a_damaged_jpeg_is_refused_and_does_no_harm) {
     const auto read = painted({{"uri", "data:image/jpeg;base64," + red_and_blue}});
     const auto& whole = read.images.at(0);
     for (std::size_t length = 0; length < whole.size(); length += 3) {
-        const core::byte_vector cut(whole.begin(), whole.begin() + static_cast<std::ptrdiff_t>(length));
+        const core::byte_vector cut(whole.begin(),
+                                    whole.begin() + static_cast<std::ptrdiff_t>(length));
         (void)formats::decode_picture(cut);
     }
     for (std::size_t at = 3; at < whole.size(); ++at) {

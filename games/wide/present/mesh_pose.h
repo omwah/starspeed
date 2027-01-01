@@ -65,7 +65,7 @@ struct posed_mesh {
     const mesh_model* of = nullptr;
     model_pose pose;
     mesh_model model;
-    std::vector<bool> moved;     ///< of each part: whether any of its points is not as in `of`
+    std::vector<bool> moved;   ///< of each part: whether any of its points is not as in `of`
     std::uint64_t version = 0; ///< told anew at each posing
 };
 
@@ -76,9 +76,8 @@ bool pose_mesh(const mesh_model& of, const formats::model_motion* clips, const m
                posed_mesh& out);
 
 /// A box that holds all of `of` posed so, worked out without its points (none: it has no rig).
-std::optional<mesh_model::mesh_box> posed_box(const mesh_model& of,
-                                              const formats::model_motion* clips,
-                                              const model_pose& pose);
+std::optional<mesh_model::mesh_box>
+posed_box(const mesh_model& of, const formats::model_motion* clips, const model_pose& pose);
 
 /// The models posed for the pictures of one painter. One that nothing drawn still holds is used
 /// again for the next pose of its model, and let go of when it has not been for a while.
@@ -87,8 +86,7 @@ public:
     /// A picture begins. `gone` is told of each that is let go of.
     void begin(const std::function<void(const posed_mesh&)>& gone = {});
     /// `of` in `pose` (see `pose_mesh`), or null.
-    std::shared_ptr<const posed_mesh> take(const mesh_model& of,
-                                           const formats::model_motion* clips,
+    std::shared_ptr<const posed_mesh> take(const mesh_model& of, const formats::model_motion* clips,
                                            const model_pose& pose);
 
 private:

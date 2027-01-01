@@ -43,7 +43,8 @@ struct motion_node {
     std::optional<affine> whole;
 };
 
-/// The joints that bend a mesh, and what takes the mesh, as it was bound, to each joint's own space.
+/// The joints that bend a mesh, and what takes the mesh, as it was bound, to each joint's own
+/// space.
 struct motion_skin {
     std::vector<int> joints; ///< in `model_motion::nodes`
     std::vector<affine> binds;
