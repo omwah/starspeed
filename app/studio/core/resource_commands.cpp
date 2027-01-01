@@ -1,6 +1,10 @@
 // The commands that look at everything a pack has, all named `resource.`: see resources.h.
 
+#include "games/wide/pack/pack_manifest.h"
+#include "games/wide/scene3d/scene3d_director.h"
 #include "studio/core/command_table.h"
+#include "studio/core/data_edit.h"
+#include "studio/core/json_edit.h"
 #include "studio/core/looks.h"
 #include "studio/core/resources.h"
 #include "studio/core/strings.h"
@@ -126,6 +130,25 @@ result show(studio_session& on, const std::string&, const json& args) {
                 out["clips"].push_back(std::move(entry));
             }
             out["parts"] = moves->parts;
+            if (!moves->shapes.empty())
+                out["shapes"] = moves->shapes;
+            for (const auto& look : moves->expressions) {
+                json shapes = json::object();
+                for (const auto& [shape, level] : look.shapes)
+                    shapes[shape] = level;
+                out["expressions"][look.name] = std::move(shapes);
+            }
+            if (const auto& mouth = moves->mouth; mouth.any()) {
+                for (const auto& [key, of] :
+                     {std::pair{"open", &mouth.open}, std::pair{"wide", &mouth.wide},
+                      std::pair{"round", &mouth.round}, std::pair{"jaw", &mouth.jaw}})
+                    if (!of->empty())
+                        out["mouth"][key] = *of;
+                if (!mouth.jaw.empty())
+                    out["mouth"]["turn"] = mouth.turn;
+                if (mouth.level != 100)
+                    out["mouth"]["level"] = mouth.level;
+            }
             if (!moves->fault.empty())
                 out["says"] = json::array({moves->fault});
             for (const auto& why : moves->left_out)
@@ -141,6 +164,93 @@ result show(studio_session& on, const std::string&, const json& args) {
             used.push_back(id);
     out["uses"] = std::move(used);
     return out;
+}
+
+/// Why `one` has nothing of the kind called `name`, as a whole sentence.
+std::string lacks(const games::supply::model_moves& moves, const resource& one,
+                  const std::string& name, games::supply::moved_kind kind) {
+    auto why = games::scene3d::not_of_model(moves, one.name, name, kind) + ".";
+    why.front() = static_cast<char>(std::toupper(static_cast<unsigned char>(why.front())));
+    return why;
+}
+
+/// The shapes of the model `one` that `given` has, each with its level in per cent.
+core::result<std::vector<std::pair<std::string, int>>>
+shapes_in(const json& given, const games::supply::model_moves& moves, const resource& one) {
+    std::vector<std::pair<std::string, int>> out;
+    for (const auto& [shape, level] : given.items()) {
+        if (!moves.has_shape(shape))
+            return refuse(lacks(moves, one, shape, games::supply::moved_kind::shape));
+        if (!whole_from(level, -100000, 100000))
+            return refuse(tr("resource.shape_level_must", {shape}));
+        out.emplace_back(shape, level.get<int>());
+    }
+    return out;
+}
+
+/// Writes an expression or the mouth of a model in the list that has it (`resource.expression`,
+/// `resource.mouth`).
+result set_face(studio_session& on, const std::string& command, const json& args) {
+    const auto one = resource_called(resources_of(on), text_arg(args, "name"));
+    if (!one)
+        return std::unexpected(one.error());
+    if (one->kind != "model")
+        return refuse(tr("resource.only_model_has_face", {one->id()}));
+    const auto moves = moves_of_model(on.pack, one->name);
+    if (!moves)
+        return std::unexpected(moves.error());
+    const auto game = read_game(on.pack);
+    if (!game)
+        return std::unexpected(game.error());
+    if (format_of(on.pack) < games::pack::animation_format)
+        return refuse(
+            tr("resource.faces_need_format", {std::to_string(games::pack::animation_format)}));
+    const auto colon = one->name.find(':');
+    const std::string file = "models/" + one->name.substr(0, colon) + ".json";
+    const std::string at = "meshes/" + place_part(one->name.substr(colon + 1));
+    data_edit edit(on);
+    core::result<void> done{};
+    if (command == "resource.mouth") {
+        const json& mouth = args["mouth"];
+        if (mouth.is_null()) {
+            if (edit.value(file, at + "/mouth").is_null())
+                return refuse(tr("resource.mouth_not_written", {one->id()}));
+            done = edit.remove(file, at + "/mouth");
+        } else {
+            if (!mouth.is_object())
+                return refuse(tr("resource.mouth_must"));
+            for (const char* key : {"open", "wide", "round"})
+                if (mouth.contains(key) && mouth[key].is_string() &&
+                    !moves->has_shape(mouth[key].get<std::string>()))
+                    return refuse(lacks(*moves, *one, mouth[key].get<std::string>(),
+                                        games::supply::moved_kind::shape));
+            if (mouth.contains("jaw") && mouth["jaw"].is_string() &&
+                !moves->has_part(mouth["jaw"].get<std::string>()))
+                return refuse(lacks(*moves, *one, mouth["jaw"].get<std::string>(),
+                                    games::supply::moved_kind::part));
+            // (The game's own reader judges the rest of it, with the whole list.)
+            done = edit.set(file, at + "/mouth", mouth);
+        }
+    } else {
+        const std::string look = text_arg(args, "expression");
+        if (look.empty())
+            return refuse(tr("resource.expression_needs_name"));
+        const std::string place = at + "/expressions/" + place_part(look);
+        if (const json& shapes = args["shapes"]; shapes.is_null()) {
+            if (edit.value(file, place).is_null())
+                return refuse(tr("resource.expression_not_there", {one->id(), look}));
+            done = edit.remove(file, place);
+        } else {
+            if (!shapes.is_object())
+                return refuse(tr("resource.expression_shapes_must"));
+            if (const auto judged = shapes_in(shapes, *moves, *one); !judged)
+                return std::unexpected(judged.error());
+            done = edit.set(file, place, shapes);
+        }
+    }
+    if (!done)
+        return std::unexpected(done.error());
+    return edit.finish(command, args, *game);
 }
 
 result preview(studio_session& on, const std::string&, const json& args) {
@@ -194,10 +304,36 @@ result preview(studio_session& on, const std::string&, const json& args) {
                               : tr("resource.model_has_no_clip", {one->id(), look.clip, have}));
         }
     }
+    if (args.contains("expression") || args.contains("shapes") || args.contains("says")) {
+        if (one->kind != "model")
+            return refuse(tr("resource.only_model_has_face", {one->id()}));
+        const auto moves = moves_of_model(on.pack, one->name);
+        if (!moves)
+            return std::unexpected(moves.error());
+        if (args.contains("expression")) {
+            const auto name = text_arg(args, "expression");
+            const auto found = moves->expression(name);
+            if (!found)
+                return refuse(lacks(*moves, *one, name, games::supply::moved_kind::expression));
+            look.shapes = found->shapes;
+        }
+        if (args.contains("shapes")) {
+            const auto shapes = shapes_in(args["shapes"], *moves, *one);
+            if (!shapes)
+                return std::unexpected(shapes.error());
+            for (const auto& [shape, level] : *shapes) {
+                std::erase_if(look.shapes, [&](const auto& s) { return s.first == shape; });
+                look.shapes.emplace_back(shape, level);
+            }
+        }
+        look.says = text_arg(args, "says");
+        if (!look.says.empty() && !moves->mouth.any())
+            return refuse(tr("resource.model_has_no_mouth", {one->id()}));
+    }
     if (args.contains("tick")) {
         look.tick = args["tick"].get<std::int64_t>();
         if (one->kind != "scene" && one->kind != "movement" && one->kind != "particle" &&
-            look.clip.empty())
+            look.clip.empty() && look.says.empty())
             return refuse(tr("resource.only_scene_movement_particles_have", {one->id()}));
         if (look.tick < 0 || look.tick > 360000)
             return refuse(tr("resource.tick_must_whole_number_from"));
@@ -250,8 +386,21 @@ void add_resource_commands(std::vector<command>& all) {
                     {"yaw", type::any, false, tr("resource.model_star_system_degrees_round")},
                     {"down", type::any, false, tr("resource.model_star_system_degrees_above")},
                     {"clip", type::text, false, tr("resource.model_clip_plays")},
-                    {"tick", type::whole, false, tr("resource.scene_movement_particles_tick_70")}},
+                    {"tick", type::whole, false, tr("resource.scene_movement_particles_tick_70")},
+                    {"expression", type::text, false, tr("resource.model_expression_has")},
+                    {"shapes", type::object, false, tr("resource.model_shapes_has")},
+                    {"says", type::text, false, tr("resource.model_says")}},
                    preview});
+    all.push_back(
+        {"resource.expression", true, tr("resource.writes_expression"),
+         with_data_arguments({name,
+                              {"expression", type::text, true, tr("resource.expression_name")},
+                              {"shapes", type::any, true, tr("resource.expression_shapes")}}),
+         set_face});
+    all.push_back(
+        {"resource.mouth", true, tr("resource.writes_mouth"),
+         with_data_arguments({name, {"mouth", type::any, true, tr("resource.mouth_what")}}),
+         set_face});
     all.push_back({"resource.star",
                    false,
                    tr("resource.stars_resource_takes_star_away"),

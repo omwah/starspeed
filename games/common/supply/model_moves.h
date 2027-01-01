@@ -1,9 +1,12 @@
 #pragma once
-/// What of a 3D model can be moved: its clips and its named parts, read without its meshes and
-/// pictures. For looks alone: no rule of a game reads it.
+/// What of a 3D model can be moved: its clips, its named parts and the shapes of its face, read
+/// without its meshes and pictures. For looks alone: no rule of a game reads it.
 
+#include <algorithm>
+#include <array>
 #include <cstdint>
 #include <memory>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -23,6 +26,31 @@ struct clip_mark {
     friend bool operator==(const clip_mark&, const clip_mark&) = default;
 };
 
+/// A look of a face, by its name: how much of each of the model's shapes it has, in per cent.
+struct face_expression {
+    std::string name;
+    std::vector<std::pair<std::string, int>> shapes;
+    friend bool operator==(const face_expression&, const face_expression&) = default;
+};
+
+/// What of a model is its mouth: the shapes it takes to speak, or the part that is its jaw, or
+/// both.
+struct model_mouth {
+    std::string open, wide, round; ///< shapes: for "ah", "ee" and "oh" (empty: it has none)
+    std::string jaw;               ///< a part (empty: it has none)
+    /// How the jaw is turned when the mouth is wide open: heading, pitch and roll in whole degrees,
+    /// as `b:turn_part` has them.
+    std::array<int, 3> turn{0, -15, 0};
+    int level = 100; ///< how far it opens, in per cent
+    /// Whether it has anything to speak with.
+    bool any() const { return !open.empty() || !wide.empty() || !round.empty() || !jaw.empty(); }
+    friend bool operator==(const model_mouth&, const model_mouth&) = default;
+};
+
+/// The kinds of names a model has for what of it can be moved.
+enum class moved_kind { clip, part, shape, expression };
+
+/// What of a 3D model can be moved.
 struct model_moves {
     struct clip {
         std::string name;
@@ -31,15 +59,18 @@ struct model_moves {
         std::string file{};             ///< the file it was taken from (empty: the model's own)
     };
     std::vector<clip> clips;
-    std::vector<std::string> parts; ///< the names of its parts, each once
+    std::vector<std::string> parts;  ///< the names of its parts, each once
+    std::vector<std::string> shapes; ///< the names of the shapes its meshes can take, each once
+    std::vector<face_expression> expressions; ///< those its list gives it, of shapes it has
+    model_mouth mouth;                        ///< of shapes and a part it has
     /// What they do (null: nothing of the model can be moved).
     std::shared_ptr<const formats::model_motion> motion;
     double scale = 1; ///< the game's units to one of the file's
     /// Why nothing of it can be moved, in a sentence, where the file's own account of it is
     /// damaged (empty: it is not).
     std::string fault;
-    /// Why the clips of a file it shares, or a mark of a clip, could not be used, a sentence each:
-    /// it is without them.
+    /// Why the clips of a file it shares, a mark of a clip, or a shape or a part that an expression
+    /// or its mouth names, could not be used, a sentence each: it is without them.
     std::vector<std::string> left_out{};
     /// What its shared clips move that the model has no part for, by their file.
     std::vector<std::pair<std::string, std::vector<std::string>>> lacking{};
@@ -52,10 +83,45 @@ struct model_moves {
         return nullptr;
     }
     bool has_part(std::string_view name) const {
-        for (const auto& one : parts)
-            if (one == name)
-                return true;
+        return std::ranges::find(parts, name) != parts.end();
+    }
+    bool has_shape(std::string_view name) const {
+        return std::ranges::find(shapes, name) != shapes.end();
+    }
+    /// Whether it has one of the kind and the name (an expression may be a shape alone).
+    bool has(moved_kind kind, std::string_view name) const {
+        switch (kind) {
+        case moved_kind::clip:
+            return clip_of(name) != nullptr;
+        case moved_kind::part:
+            return has_part(name);
+        case moved_kind::shape:
+            return has_shape(name);
+        case moved_kind::expression:
+            return has_shape(name) ||
+                   std::ranges::contains(expressions, name, &face_expression::name);
+        }
         return false;
+    }
+    /// The expression of the name: one its list gives it, or else a shape alone, the whole of it
+    /// (none: it has neither).
+    std::optional<face_expression> expression(std::string_view name) const {
+        if (const auto at = std::ranges::find(expressions, name, &face_expression::name);
+            at != expressions.end())
+            return *at;
+        if (!has_shape(name))
+            return std::nullopt;
+        return face_expression{std::string(name), {{std::string(name), 100}}};
+    }
+    /// The names of them all: the list's, and then the shapes that are none of those.
+    std::vector<std::string> expression_names() const {
+        std::vector<std::string> out;
+        for (const auto& one : expressions)
+            out.push_back(one.name);
+        for (const auto& shape : shapes)
+            if (std::ranges::find(out, shape) == out.end())
+                out.push_back(shape);
+        return out;
     }
 };
 

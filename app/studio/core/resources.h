@@ -91,6 +91,9 @@ struct resource_look {
     std::int64_t tick =
         -1; ///< a scene's, a movement's, particles' or a clip's moment (-1: one that shows it)
     std::string clip; ///< a model's: the clip it plays (empty: it stands as its file leaves it)
+    /// A model's: how much of each shape of its face it has, in per cent.
+    std::vector<std::pair<std::string, int>> shapes{};
+    std::string says{}; ///< a model's: words its mouth says, over and over (empty: none)
 };
 
 } // namespace starspeed::studio

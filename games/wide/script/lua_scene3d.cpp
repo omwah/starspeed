@@ -52,6 +52,9 @@ struct mod_calls {
     int cockpit = LUA_NOREF;   ///< the metatable of a cockpit's handle
 };
 
+/// The furthest a shape of a face is taken either way, in per cent: a guard alone.
+constexpr int most_level = 100000;
+
 constexpr const char* no_game_random = "lua_scene3d.no_game_random";
 
 } // namespace
@@ -953,6 +956,52 @@ void give_calls(const std::shared_ptr<lua_scene3d>& state, lua_mod& mod) {
         d->bodies().slide_part(slot, part, {to[0], to[1], to[2]}, ticks_field(l, 3, call, 0),
                                ease_field(l, 3, call), d->tick());
         log(*d, std::string("body:slide_part ") + d->bodies().id_of(slot) + " " + part);
+        return 0;
+    });
+    method("express", [moved_slot, log](lua_State* l) {
+        constexpr const char* call = "body:express";
+        const auto [d, slot] = moved_slot(l, 1, call);
+        std::string look;
+        if (lua_type(l, 2) == LUA_TSTRING && lua_rawlen(l, 2) > 0)
+            look = lua_tostring(l, 2);
+        else if (lua_type(l, 2) != LUA_TBOOLEAN || lua_toboolean(l, 2))
+            return starspeed::script::lua_fail(l, "lua_scene3d.express_name_or_false", {call});
+        int level = 100;
+        std::int64_t ticks = 0;
+        auto ease = scene3d::ease::linear;
+        if (!lua_isnoneornil(l, 3)) {
+            luaL_checktype(l, 3, LUA_TTABLE);
+            only_keys(l, 3, {"level", "ticks", "ease"}, call);
+            level = static_cast<int>(
+                whole_field(l, 3, "level", -most_level, most_level, call).value_or(100));
+            ticks = ticks_field(l, 3, call, 0);
+            ease = ease_field(l, 3, call);
+        }
+        if (const auto shown = d->express(slot, look, level, ticks, ease); !shown)
+            return luaL_error(l, "%s: %s", call, shown.error().message.c_str());
+        log(*d, std::string("body:express ") + d->bodies().id_of(slot) + " " +
+                    (look.empty() ? std::string("-") : look));
+        return 0;
+    });
+    method("shape", [moved_slot, log](lua_State* l) {
+        constexpr const char* call = "body:shape";
+        const auto [d, slot] = moved_slot(l, 1, call);
+        const std::string shape = luaL_checkstring(l, 2);
+        const lua_Integer level = luaL_checkinteger(l, 3);
+        if (level < -most_level || level > most_level)
+            return starspeed::script::lua_fail(l, "lua_scene3d.shape_level", {call});
+        std::int64_t ticks = 0;
+        auto ease = scene3d::ease::linear;
+        if (!lua_isnoneornil(l, 4)) {
+            luaL_checktype(l, 4, LUA_TTABLE);
+            only_keys(l, 4, {"ticks", "ease"}, call);
+            ticks = ticks_field(l, 4, call, 0);
+            ease = ease_field(l, 4, call);
+        }
+        if (const auto taken = d->shape(slot, shape, static_cast<int>(level), ticks, ease); !taken)
+            return luaL_error(l, "%s: %s", call, taken.error().message.c_str());
+        log(*d, std::string("body:shape ") + d->bodies().id_of(slot) + " " + shape + " " +
+                    std::to_string(level));
         return 0;
     });
     method("lights", [body_slot, log](lua_State* l) {
@@ -2186,14 +2235,23 @@ void give_calls(const std::shared_ptr<lua_scene3d>& state, lua_mod& mod) {
                                         {call, key, static_cast<int>(most)});
         return text.value_or("");
     };
-    fn("say", [scene, log, box_at, words_field, skips_by](lua_State* l) {
+    // Who says words, and how fast they are typed out.
+    const auto spoken = [body_at_key](lua_State* l, int index, const char* call,
+                                      scene3d::saying& said) {
+        said.body = body_at_key(l, index, "body", call);
+        said.letters_per_second = static_cast<int>(
+            whole_field(l, index, "letters_per_second", 0, 1000, call).value_or(0));
+    };
+    fn("say", [scene, log, box_at, words_field, skips_by, spoken](lua_State* l) {
         constexpr const char* call = "s.say";
         auto& now = scene(l, "say");
         luaL_checktype(l, 1, LUA_TTABLE);
-        only_keys(l, 1, {"text", "speaker", "box", "ticks", "key"}, call);
+        only_keys(l, 1, {"text", "speaker", "box", "ticks", "key", "body", "letters_per_second"},
+                  call);
         scene3d::saying said;
         said.text = words_field(l, 1, "text", call, scene3d::ceilings::words, true);
         said.speaker = words_field(l, 1, "speaker", call, scene3d::ceilings::message, false);
+        spoken(l, 1, call, said);
         field(l, 1, "box");
         said.look = box_at(l, -1, *now.scene, call, {ui::box_kind::words}, "words", said.box);
         lua_pop(l, 1);
@@ -2246,11 +2304,14 @@ void give_calls(const std::shared_ptr<lua_scene3d>& state, lua_mod& mod) {
                                     : std::string()));
         return lua_mod::yield(l, 0);
     });
-    fn("choice", [scene, log, box_at, words_field](lua_State* l) {
+    fn("choice", [scene, log, box_at, words_field, spoken](lua_State* l) {
         constexpr const char* call = "s.choice";
         auto& now = scene(l, "choice");
         luaL_checktype(l, 1, LUA_TTABLE);
-        only_keys(l, 1, {"words", "speaker", "box", "answers", "default", "timeout", "name"}, call);
+        only_keys(l, 1,
+                  {"words", "speaker", "box", "answers", "default", "timeout", "name", "body",
+                   "letters_per_second"},
+                  call);
         if (now.plain)
             return starspeed::script::lua_fail(l, "lua_scene3d.scenes_on_skip_on_end_cannot_wait",
                                                {call});
@@ -2323,6 +2384,7 @@ void give_calls(const std::shared_ptr<lua_scene3d>& state, lua_mod& mod) {
                 return luaL_error(l, "%s: %s", call, problem.c_str());
             question->text = words;
             question->speaker = speaker;
+            spoken(l, 1, call, *question);
         }
         const auto shown = up.answers.size();
         now.scene->put_choice(std::move(up), std::move(question));

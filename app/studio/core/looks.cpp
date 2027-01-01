@@ -7,7 +7,9 @@
 #include "studio/core/strings.h"
 
 #include <algorithm>
+#include <cmath>
 #include <cstdint>
+#include <limits>
 #include <regex>
 
 namespace starspeed::studio {
@@ -103,6 +105,45 @@ core::result<games::supply::model_moves> moves_of_model(const project& pack,
                                   tr("looks.no_model_file", {path, path_of_file}));
             return core::byte_vector((*file)->begin(), (*file)->end());
         });
+}
+
+std::optional<model_face> face_of_model(const project& pack, const std::string& model) {
+    const auto colon = model.find(':');
+    const auto path = "models/" + model.substr(0, colon) + ".json";
+    const auto text = pack.read(path);
+    if (!text || !*text || colon == std::string::npos)
+        return std::nullopt;
+    const auto list = games::supply::read_mesh_list_json(**text, path);
+    const auto* const mesh =
+        list ? games::supply::mesh_called(*list, model.substr(colon + 1)) : nullptr;
+    const auto file = mesh ? pack.read("models/" + mesh->file) : decltype(pack.read(path)){};
+    if (!file || !*file)
+        return std::nullopt;
+    const auto read = games::supply::read_mesh_file(
+        {reinterpret_cast<const std::uint8_t*>((*file)->data()), (*file)->size()}, mesh->scale);
+    if (!read)
+        return std::nullopt;
+    constexpr double far = std::numeric_limits<double>::max();
+    std::array<double, 3> lo{far, far, far}, hi{-far, -far, -far};
+    for (const auto& part : read->meshes)
+        for (std::size_t n = 0; n + 1 < part.shifts_from.size(); ++n) {
+            if (part.shifts_from[n] == part.shifts_from[n + 1])
+                continue;
+            // (The file has x to the left, y up and z ahead.)
+            const auto& p = part.positions[n];
+            const std::array<float, 3> at{-p[0], p[2], p[1]};
+            for (std::size_t k = 0; k < 3; ++k) {
+                lo[k] = std::min(lo[k], static_cast<double>(at[k] * mesh->scale));
+                hi[k] = std::max(hi[k], static_cast<double>(at[k] * mesh->scale));
+            }
+        }
+    if (lo[0] > hi[0])
+        return std::nullopt;
+    model_face out;
+    for (std::size_t k = 0; k < 3; ++k)
+        out.middle[k] = (lo[k] + hi[k]) / 2;
+    out.radius = std::hypot(hi[0] - lo[0], hi[1] - lo[1], hi[2] - lo[2]) / 2;
+    return out;
 }
 
 int format_of(const project& pack) {

@@ -89,7 +89,10 @@ bool dark(const content::image& picture) {
 struct shown_model {
     std::string set, entry, trouble;
     std::string clip; ///< the clip it plays (empty: none)
+    std::vector<std::pair<std::string, int>> shapes; ///< of its face, in per cent
+    std::string says;                                ///< what its mouth says, over and over
     double radius = 0;
+    std::optional<model_face> face; ///< looked at where it makes one, or its mouth speaks
 };
 
 /// The studio's own scene of one model in empty space.
@@ -114,6 +117,10 @@ public:
                 order.loop = true;
                 if (const auto played = d.animate(*made, order); !played)
                     on_->trouble = played.error().message;
+                for (const auto& [shape, level] : on_->shapes)
+                    if (const auto taken = d.shape(*made, shape, level); !taken)
+                        on_->trouble = taken.error().message;
+                slot_ = *made;
             } else {
                 on_->trouble = made.error().message;
             }
@@ -126,7 +133,7 @@ public:
             else
                 on_->trouble = made.error().message;
         }
-        d.wait_ticks(1);
+        d.wait_ticks(speak(d));
         return state::waiting;
     }
     void skipped(s3d::director&) override {}
@@ -134,7 +141,25 @@ public:
     void drop() override {}
 
 private:
+    /// Has the model say its words, and returns how many ticks there are till it says them again.
+    std::int64_t speak(s3d::director& d) {
+        const auto moves = on_->says.empty() || slot_ < 0 ? nullptr : d.moves_of(slot_);
+        if (!moves || !*moves || !(*moves)->mouth.any())
+            return 1;
+        namespace speech = games::animation;
+        speech::spoken_line line;
+        line.sounds =
+            std::make_shared<const std::vector<speech::mouth_sound>>(speech::sounds_of(on_->says));
+        line.begun = d.tick();
+        line.ticks_per_second = d.bodies().ticks_per_second();
+        d.bodies().speak(slot_, {line, (*moves)->mouth, 0});
+        return speech::ticks_to_say(speech::letters_in(on_->says), line.a_second,
+                                    line.ticks_per_second) +
+               line.ticks_per_second / 2;
+    }
+
     std::shared_ptr<shown_model> on_;
+    int slot_ = -1;
     std::string name_ = "studio_model";
     s3d::scene_options options_;
     bool begun_ = false;
@@ -455,10 +480,15 @@ core::result<content::image> resource_viewer::state::of_model(const resource& wh
     const auto on = opened(screens);
     if (!on)
         return std::unexpected(on.error());
-    if (model != what.name || with->clip != look.clip) {
+    if (model != what.name || with->clip != look.clip || with->shapes != look.shapes ||
+        with->says != look.says) {
         model.clear();
         with = std::make_shared<shown_model>();
         with->clip = look.clip;
+        with->shapes = look.shapes;
+        with->says = look.says;
+        if (!look.shapes.empty() || !look.says.empty())
+            with->face = face_of_model(pack, what.name);
         const auto colon = what.name.find(':');
         with->set = what.name.substr(0, colon);
         with->entry = colon == std::string::npos ? "0" : what.name.substr(colon + 1);
@@ -481,15 +511,19 @@ core::result<content::image> resource_viewer::state::of_model(const resource& wh
                               tr("assets.error.not_shown", {what.name, with->trouble}));
         model = what.name;
     }
-    if (!look.clip.empty())
+    if (!look.clip.empty() || !look.says.empty())
         if (const auto ran = (*on)->seek(1 + std::max<std::int64_t>(look.tick, 0)); !ran)
             return std::unexpected(ran.error());
     constexpr int fov = 40;
-    const double off = std::min(std::max(with->radius, 10.0) * radii_away(fov) * .85 *
-                                    std::clamp(look.away, 0.2, 10.0),
-                                farthest);
+    // (A face is looked at with room about it: the clip it plays may move the head.)
+    const auto at = with->face ? with->face->middle : std::array<double, 3>{};
+    const double radius =
+        with->face ? std::max(with->face->radius * 1.5, 1.0) : std::max(with->radius, 10.0) * .85;
+    const double off =
+        std::min(radius * radii_away(fov) * std::clamp(look.away, 0.2, 10.0), farthest);
     const auto way = way_to(look);
-    (*on)->look_from(stage_viewpoint{{way[0] * off, way[1] * off, way[2] * off}, {0, 0, 0}, fov});
+    (*on)->look_from(stage_viewpoint{
+        {at[0] + way[0] * off, at[1] + way[1] * off, at[2] + way[2] * off}, at, fov});
     return drawn(**on, look.size);
 }
 

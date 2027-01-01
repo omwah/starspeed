@@ -12,6 +12,7 @@ gathers the names.
 | [Kenney](https://kenney.nl) | Space Kit 2.0, Weapon Pack 1.0, Watercraft Kit 2.1: five models, made into the ships, the missile and the buoy, which its title picture shows too (Kenney's own files are included, in `packs/examples/small-flight/tools/kenney/`) | Small Flight | CC0 1.0 |
 | [Kenney](https://kenney.nl) | Factory, Food, Furniture, Holiday, Platformer, Space and Survival kits, Planets, Board Game Icons, Game Icons, Fantasy UI Borders: drawn into pictures (`games/common/art/LICENSE`) | the default trade and system pages | CC0 1.0 |
 | [Kenney](https://kenney.nl) | Survival Kit 2.0: the hammer (Kenney's own file is included, in `packs/examples/small-outpost/tools/survival-kit/`) | Small Outpost | CC0 1.0 |
+| [Dawn to Dusk Games](https://dawn-to-dusk-games.itch.io/3d-anime-female-adventurer) | 3D Anime Female Adventurer 1.2: the watch officer and two clips, with fewer shapes and smaller pictures | Small Outpost | CC0 1.0 |
 | [Pocket Hearth](https://pocket-heart.itch.io/space-armada-sampler) | Space Armada Sampler: eight models and their clips (the maker's own files are included, in `packs/examples/small-outpost/tools/space-armada/`) | Small Outpost | CC0 1.0 |
 
 Some pictures of the example packs Small Flight and Small Trade were made with an image-generation tool and then

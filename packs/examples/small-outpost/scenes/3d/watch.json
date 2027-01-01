@@ -1,0 +1,18 @@
+{
+  "format": 1,
+  "seed": 4,
+  "space": [640, 360],
+  "shape": "square",
+  "sky": {"stars": true},
+  "light": {"sun_from": [-300, 700, 320]},
+  "bodies": [
+    {"id": "pad", "model": "ships:pad"},
+    {"id": "airlock", "model": "ships:airlock", "at": [-30, -110, 24]},
+    {"id": "crate", "model": "ships:crate", "at": [60, -60, 24], "turn": [20, 0, 0]},
+    {"id": "officer", "model": "ships:officer", "at": [0, 0, 24], "animate": {"clip": "Idle", "loop": true}}
+  ],
+  "cameras": {
+    "face": {"at": [-3, 27, 60], "look_at": [0, 0, 55], "fov": 40},
+    "side": {"at": [13, 22, 60], "look_at": [0, 0, 55], "fov": 42}
+  }
+}

@@ -163,6 +163,7 @@ struct body_record {
     /// whole units (none: the cockpit layout's eye for the player's ship, its centre for others).
     std::optional<std::array<std::int64_t, 3>> eye;
     clip_order animate; ///< the clip its model plays from the scene's start
+    std::string expression; ///< the look of its model's face from the scene's start (empty: none)
     std::optional<hold_order> held; ///< what holds it from the scene's start
     friend bool operator==(const body_record&, const body_record&) = default;
 };

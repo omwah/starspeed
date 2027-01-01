@@ -2,6 +2,13 @@
  "meshes": [
   {"name": "astronaut", "file": "astronaut.glb", "clips": ["crew_moves.glb"], "scale": 24, "radius": 54},
   {"name": "marine", "file": "marine.glb", "clips": ["crew_moves.glb"], "scale": 24, "radius": 54},
+  {"name": "officer", "file": "officer.glb", "scale": 24, "radius": 42, "smooth": true,
+   "expressions": {
+    "happy": {"smile": 100, "eyes_smile": 60},
+    "worried": {"frown": 100, "eyes_wide": 30},
+    "surprised": {"eyes_wide": 100, "mouth_round": 35}
+   },
+   "mouth": {"open": "mouth_open", "round": "mouth_round", "level": 70}},
   {"name": "hammer", "file": "hammer.glb", "scale": 70, "radius": 11},
   {"name": "repair_bot", "file": "repair_bot.glb", "scale": 24, "radius": 48},
   {"name": "airlock", "file": "base_airlock.glb", "scale": 24, "radius": 120},

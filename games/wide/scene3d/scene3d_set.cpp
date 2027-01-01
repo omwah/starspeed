@@ -233,7 +233,7 @@ public:
                 return in_.fail(where, quoted(later) + " " + core::tr(not_yet));
         if (!in_.keys(one,
                       {"id", "model", "kind", "owner", "radius", "at", "turn", "shown", "lights",
-                       "species", "eye", "launch_type", "animate", "held"},
+                       "species", "eye", "launch_type", "animate", "held", "expression"},
                       where))
             return false;
         if (!one.contains("id"))
@@ -304,6 +304,11 @@ public:
         if (const auto clip = one.find("animate");
             clip != one.end() && !animate(*clip, b.animate, where))
             return false;
+        if (const auto look = one.find("expression"); look != one.end()) {
+            if (!look->is_string() || look->get<std::string>().empty())
+                return in_.fail(where, core::tr("scene3d_set.expression_must"));
+            b.expression = look->get<std::string>();
+        }
         if (const auto held = one.find("held"); held != one.end()) {
             auto read = read_hold(*held, "'held'");
             if (!read)

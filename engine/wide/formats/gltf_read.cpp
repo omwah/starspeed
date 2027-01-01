@@ -10,10 +10,13 @@
 #include <iterator>
 #include <memory>
 #include <new>
+#include <optional>
+#include <ranges>
 #include <set>
 #include <stdexcept>
 #include <string>
 #include <string_view>
+#include <utility>
 
 namespace starspeed::formats {
 
@@ -30,6 +33,9 @@ constexpr std::size_t most_triangles = 1000000;
 constexpr std::size_t most_points = 4000000;         ///< points in all the meshes together
 constexpr double most_seconds = 1000000;             ///< of a clip: eleven days
 constexpr std::size_t most_motion = 64u << 20;       ///< numbers of all the clips together
+constexpr std::size_t most_shifts = 64u << 20;       ///< numbers of all the shapes together
+constexpr float farthest_shift = 1e12f;              ///< of a point by a shape: as above
+constexpr float most_level = 1e6f;                   ///< of a shape: what comes of it is a number
 constexpr std::size_t most_image_bytes = 256u << 20; ///< bytes of all the pictures together
 
 struct gltf_deleter {
@@ -59,9 +65,8 @@ namespace {
 using gltf_file = std::unique_ptr<cgltf_data, gltf_deleter>;
 core::result<gltf_file> open_file(std::span<const std::uint8_t> file);
 core::result<gltf_model> read_model(std::span<const std::uint8_t> file);
-core::result<model_motion> read_motion(const cgltf_data& data);
 void add_motion(const cgltf_data& data, std::shared_ptr<const model_motion>& motion,
-                std::string& fault);
+                std::string& fault, std::vector<std::string>& ignored);
 
 /// A material's colour run from the text of its `extras` (a JSON object): the rows of `colours`,
 /// one to eight of three whole numbers 0 to 255 each. Anything else: none.
@@ -124,7 +129,7 @@ core::result<gltf_motion> decode_gltf_motion(std::span<const std::uint8_t> file)
         if (!data)
             return std::unexpected(data.error());
         gltf_motion out;
-        add_motion(**data, out.motion, out.motion_fault);
+        add_motion(**data, out.motion, out.motion_fault, out.ignored);
         return out;
     } catch (const std::bad_alloc&) {
         return std::unexpected(bad(core::tr("gltf_read.needs_more_memory_than_game")));
@@ -280,8 +285,49 @@ bool finite(const affine& a) {
     return std::ranges::all_of(a.m, [](double v) { return std::isfinite(v); });
 }
 
+/// How many shapes the mesh of a part can take (0: it has no mesh).
+std::size_t shapes_of(const cgltf_node& node) {
+    return node.mesh && node.mesh->primitives_count > 0 ? node.mesh->primitives[0].targets_count
+                                                        : 0;
+}
+
+/// The names of the shapes of the part's mesh (one with none goes by its number from 1), and how
+/// much of each the file leaves it in.
+void read_shape_names(const cgltf_node& node, motion_node& made) {
+    const std::size_t count = shapes_of(node);
+    for (std::size_t n = 0; n < count; ++n) {
+        const char* const name =
+            n < node.mesh->target_names_count ? node.mesh->target_names[n] : nullptr;
+        made.shapes.push_back(name && *name ? plain_text(name) : std::to_string(n + 1));
+        const float level = n < node.weights_count         ? node.weights[n]
+                            : n < node.mesh->weights_count ? node.mesh->weights[n]
+                                                           : 0;
+        made.levels.push_back(std::abs(level) <= most_level ? static_cast<double>(level) : 0);
+    }
+}
+
+/// What a clip does to the shapes of a part, or a sentence that says what is wrong of it.
+std::string read_shape_levels(const cgltf_animation_channel& from, const std::string& clip,
+                              motion_channel& channel) {
+    const std::size_t count = shapes_of(*from.target_node);
+    const std::string part = plain_text(from.target_node->name);
+    channel.what = motion_channel::of::shapes;
+    if (count == 0 || !read_row(from.sampler->input, 1, channel.times) || channel.times.empty() ||
+        !std::ranges::is_sorted(channel.times) || channel.times.front() < 0 ||
+        static_cast<double>(channel.times.back()) > most_seconds ||
+        !read_row(from.sampler->output, 1, channel.values) ||
+        channel.values.size() != channel.times.size() * count *
+                                     (channel.between == motion_channel::way::curve ? 3u : 1u) ||
+        !std::ranges::all_of(channel.values, [](float v) { return std::abs(v) <= most_level; }))
+        return core::tr("gltf_read.clip_shapes_cannot_read", {clip, part});
+    for (std::size_t n = 0; n < count; ++n)
+        channel.shapes.push_back(static_cast<int>(n));
+    return {};
+}
+
 /// The model's tree, skins and clips; an error is a sentence that says what is wrong of them.
-core::result<model_motion> read_motion(const cgltf_data& data) {
+/// `ignored` is told what is left out of the clips.
+core::result<model_motion> read_motion(const cgltf_data& data, std::vector<std::string>& ignored) {
     const auto wrong = [](const std::string& why) {
         return std::unexpected(core::error{core::errc::bad_format, why});
     };
@@ -299,6 +345,7 @@ core::result<model_motion> read_motion(const cgltf_data& data) {
             made.turn = {node.rotation[0], node.rotation[1], node.rotation[2], node.rotation[3]};
         if (node.has_scale)
             made.size = {node.scale[0], node.scale[1], node.scale[2]};
+        read_shape_names(node, made);
         out.nodes.push_back(std::move(made));
     }
     // (Each after its parent. There is no ring: the file was judged.)
@@ -345,8 +392,9 @@ core::result<model_motion> read_motion(const cgltf_data& data) {
                         : core::tr("gltf_read.clip_with_no_name", {std::to_string(a + 1)});
         for (cgltf_size c = 0; c < animation.channels_count; ++c) {
             const cgltf_animation_channel& from = animation.channels[c];
+            const bool shapes = from.target_path == cgltf_animation_path_type_weights;
             if (!from.target_node || !from.sampler ||
-                (from.target_path != cgltf_animation_path_type_translation &&
+                (!shapes && from.target_path != cgltf_animation_path_type_translation &&
                  from.target_path != cgltf_animation_path_type_rotation &&
                  from.target_path != cgltf_animation_path_type_scale))
                 continue;
@@ -362,6 +410,21 @@ core::result<model_motion> read_motion(const cgltf_data& data) {
                               : from.sampler->interpolation == cgltf_interpolation_type_cubic_spline
                                   ? motion_channel::way::curve
                                   : motion_channel::way::line;
+            const auto keep = [&] {
+                held += channel.times.size() + channel.values.size();
+                made.seconds = std::max(made.seconds, static_cast<double>(channel.times.back()));
+                made.channels.push_back(std::move(channel));
+            };
+            if (shapes) {
+                // (Without them the clip moves what else it moves.)
+                if (auto why = read_shape_levels(from, made.name, channel); !why.empty())
+                    ignored.push_back(std::move(why));
+                else
+                    keep();
+                if (held > most_motion)
+                    return wrong(core::tr("gltf_read.more_motion_than_game"));
+                continue;
+            }
             const std::string part = out.nodes[static_cast<std::size_t>(channel.node)].name;
             if (!read_row(from.sampler->input, 1, channel.times) || channel.times.empty())
                 return wrong(core::tr("gltf_read.clip_times_cannot_read", {made.name, part}));
@@ -372,11 +435,9 @@ core::result<model_motion> read_motion(const cgltf_data& data) {
                     channel.times.size() * (turn ? 4u : 3u) *
                         (channel.between == motion_channel::way::curve ? 3u : 1u))
                 return wrong(core::tr("gltf_read.clip_values_cannot_read", {made.name, part}));
-            held += channel.times.size() + channel.values.size();
+            keep();
             if (held > most_motion)
                 return wrong(core::tr("gltf_read.more_motion_than_game"));
-            made.seconds = std::max(made.seconds, static_cast<double>(channel.times.back()));
-            made.channels.push_back(std::move(channel));
         }
         if (made.seconds > most_seconds)
             return wrong(core::tr("gltf_read.clip_too_long", {made.name}));
@@ -386,8 +447,8 @@ core::result<model_motion> read_motion(const cgltf_data& data) {
 }
 
 void add_motion(const cgltf_data& data, std::shared_ptr<const model_motion>& motion,
-                std::string& fault) {
-    if (auto read = read_motion(data))
+                std::string& fault, std::vector<std::string>& ignored) {
+    if (auto read = read_motion(data, ignored))
         motion = std::make_shared<const model_motion>(std::move(*read));
     else
         fault = read.error().message;
@@ -463,14 +524,9 @@ std::vector<std::string> left_out(const cgltf_data& data) {
     const auto named = [](const char* name) { return plain_text(name); };
     for (cgltf_size m = 0; m < data.meshes_count; ++m) {
         const auto& mesh = data.meshes[m];
-        std::size_t shapes = 0, other = 0;
-        for (cgltf_size p = 0; p < mesh.primitives_count; ++p) {
-            shapes = std::max(shapes, static_cast<std::size_t>(mesh.primitives[p].targets_count));
+        std::size_t other = 0;
+        for (cgltf_size p = 0; p < mesh.primitives_count; ++p)
             other += mesh.primitives[p].type != cgltf_primitive_type_triangles;
-        }
-        if (shapes > 0)
-            out.push_back(
-                core::tr("gltf_read.left_shapes", {named(mesh.name), std::to_string(shapes)}));
         if (other > 0)
             out.push_back(core::tr("gltf_read.left_not_triangles",
                                    {named(mesh.name), std::to_string(other)}));
@@ -553,6 +609,110 @@ void turn_normals(std::vector<std::array<float, 3>>& normals, const float* m) {
     }
 }
 
+/// The three numbers of each point an accessor of a shape gives, which most often has those of the
+/// points the shape moves alone (a sparse one). `count`: the points of the mesh.
+bool read_shape(const cgltf_accessor& a, std::size_t count,
+                std::vector<std::array<float, 3>>& out) {
+    // (The reader takes the numbers of a sparse one to be as far apart as those it is laid over.)
+    if (a.count != count || a.type != cgltf_type_vec3 || (!a.buffer_view && !a.is_sparse) ||
+        (a.is_sparse && a.stride != cgltf_calc_size(a.type, a.component_type)))
+        return false;
+    out.assign(count, {});
+    return cgltf_accessor_unpack_floats(&a, out.front().data(), 3 * count) == 3 * count &&
+           all_finite(out);
+}
+
+/// How each shape of `prim` moves the points of `mesh`, whose points and normals are as the file
+/// has them still and are to be placed by `world`; or a sentence that says what is wrong of it.
+/// `held` counts the numbers of all the meshes together.
+std::string read_shifts(const cgltf_primitive& prim, gltf_mesh& mesh, const float* world,
+                        std::size_t& held) {
+    const std::size_t count = mesh.positions.size();
+    std::vector<std::pair<std::uint32_t, gltf_mesh::shift>> all;
+    std::vector<std::array<float, 3>> by, tip, before, after;
+    for (cgltf_size t = 0; t < prim.targets_count; ++t) {
+        by.clear(), tip.clear();
+        const auto& target = prim.targets[t];
+        for (cgltf_size a = 0; a < target.attributes_count; ++a) {
+            const auto& attribute = target.attributes[a];
+            const bool place = attribute.type == cgltf_attribute_type_position;
+            if (attribute.index != 0 || (!place && attribute.type != cgltf_attribute_type_normal))
+                continue;
+            held += 3 * count;
+            if (held > most_shifts)
+                return core::tr("gltf_read.more_shapes_than_game", {mesh.name});
+            if (!read_shape(*attribute.data, count, place ? by : tip))
+                return core::tr("gltf_read.shape_cannot_read", {mesh.name, std::to_string(t + 1)});
+        }
+        const std::size_t first = all.size();
+        before.clear(), after.clear();
+        for (std::size_t i = 0; i < count; ++i) {
+            constexpr std::array<float, 3> none{};
+            gltf_mesh::shift one;
+            one.shape = static_cast<std::uint32_t>(t);
+            const auto d = by.empty() ? none : by[i];
+            const auto n = tip.empty() || mesh.normals.empty() ? none : tip[i];
+            if (d == none && n == none)
+                continue;
+            for (std::size_t r = 0; r < 3; ++r)
+                one.by[r] = world[r] * d[0] + world[4 + r] * d[1] + world[8 + r] * d[2];
+            if (!mesh.normals.empty()) {
+                const auto& was = mesh.normals[i];
+                before.push_back(was);
+                after.push_back({was[0] + n[0], was[1] + n[1], was[2] + n[2]});
+            }
+            all.emplace_back(static_cast<std::uint32_t>(i), one);
+        }
+        turn_normals(before, world), turn_normals(after, world);
+        for (std::size_t k = 0; k < before.size(); ++k)
+            for (std::size_t r = 0; r < 3; ++r)
+                all[first + k].second.tip[r] = after[k][r] - before[k][r];
+    }
+    if (all.empty())
+        return {};
+    for (const auto& [point, one] : all)
+        for (std::size_t r = 0; r < 3; ++r)
+            if (!(std::abs(one.by[r]) <= farthest_shift && std::abs(one.tip[r]) <= farthest_shift))
+                return core::tr("gltf_read.shape_cannot_read",
+                                {mesh.name, std::to_string(one.shape + 1)});
+    std::ranges::stable_sort(all, {}, &std::pair<std::uint32_t, gltf_mesh::shift>::first);
+    mesh.shifts_from.reserve(count + 1);
+    mesh.shifts.reserve(all.size());
+    std::size_t at = 0;
+    for (std::size_t i = 0; i < count; ++i) {
+        mesh.shifts_from.push_back(static_cast<std::uint32_t>(at));
+        for (; at < all.size() && all[at].first == i; ++at)
+            mesh.shifts.push_back(all[at].second);
+    }
+    mesh.shifts_from.push_back(static_cast<std::uint32_t>(at));
+    return {};
+}
+
+/// Has the points of `mesh`, placed, be as the file leaves them in its shapes.
+void leave_in_shapes(gltf_mesh& mesh, const cgltf_node& node) {
+    motion_node part;
+    read_shape_names(node, part);
+    if (mesh.shifts.empty() ||
+        std::ranges::all_of(part.levels, [](double level) { return level == 0; }))
+        return;
+    for (std::size_t i = 0; i < mesh.positions.size(); ++i)
+        for (auto n = mesh.shifts_from[i]; n < mesh.shifts_from[i + 1]; ++n) {
+            const auto& shift = mesh.shifts[n];
+            const auto level = static_cast<float>(part.levels[shift.shape]);
+            for (std::size_t r = 0; r < 3; ++r) {
+                mesh.positions[i][r] += level * shift.by[r];
+                if (!mesh.normals.empty())
+                    mesh.normals[i][r] += level * shift.tip[r];
+            }
+        }
+    for (auto& v : mesh.normals) {
+        const float length = std::hypot(v[0], v[1], v[2]);
+        if (length > 0)
+            for (float& part_of : v)
+                part_of /= length;
+    }
+}
+
 /// The bytes of a "data:" address that gives them as base64 (none: it is not one).
 core::byte_vector from_base64(std::string_view address) {
     const auto comma = address.find(',');
@@ -579,30 +739,83 @@ core::byte_vector from_base64(std::string_view address) {
     return out;
 }
 
+/// Whether the box from `lo` to `hi` goes to the same place by both, but for a thousandth of it.
+bool same_place(const affine& a, const affine& b, const std::array<double, 3>& lo,
+                const std::array<double, 3>& hi) {
+    const auto apart = [](const std::array<double, 3>& p, const std::array<double, 3>& q) {
+        return std::hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2]);
+    };
+    const double most = 1e-3 * std::min(apart(a.at(lo), a.at(hi)), apart(b.at(lo), b.at(hi)));
+    for (unsigned corner = 0; corner < 8; ++corner) {
+        std::array<double, 3> p{};
+        for (std::size_t k = 0; k < 3; ++k)
+            p[k] = corner >> k & 1 ? hi[k] : lo[k];
+        if (!(apart(a.at(p), b.at(p)) <= most))
+            return false;
+    }
+    return true;
+}
+
+/// Where the joints that bend a mesh have it, as the file leaves them, where they all have it in
+/// one place and it is not that of its part (`part`): programs that make models often leave a part
+/// at another size than its skin. (Where the joints disagree, the model is not left as it was
+/// bound, and it is where its part is.)
+std::optional<affine> place_by_joints(const model_motion& motion, const std::vector<affine>& rest,
+                                      const gltf_mesh& mesh, const affine& part) {
+    if (mesh.skin < 0 || mesh.pulls.empty())
+        return std::nullopt;
+    std::array<double, 3> lo, hi;
+    for (std::size_t k = 0; k < 3; ++k) {
+        const auto [least, most] = std::ranges::minmax(
+            mesh.positions | std::views::transform([k](const auto& p) { return p[k]; }));
+        lo[k] = static_cast<double>(least), hi[k] = static_cast<double>(most);
+    }
+    const auto& skin = motion.skins[static_cast<std::size_t>(mesh.skin)];
+    std::vector<bool> seen(skin.joints.size());
+    std::optional<affine> out;
+    for (const auto& pull : mesh.pulls) {
+        if (seen[pull.joint])
+            continue;
+        seen[pull.joint] = true;
+        const auto at =
+            rest[static_cast<std::size_t>(skin.joints[pull.joint])] * skin.binds[pull.joint];
+        if (!out)
+            out = at;
+        else if (!same_place(*out, at, lo, hi))
+            return std::nullopt;
+    }
+    if (!out || !finite(*out) || !inverse(*out) || same_place(*out, part, lo, hi))
+        return std::nullopt;
+    return out;
+}
+
 core::result<gltf_model> read_model(std::span<const std::uint8_t> file) {
     auto opened = open_file(file);
     if (!opened)
         return std::unexpected(opened.error());
     const gltf_file data = std::move(*opened);
     gltf_model model;
-    add_motion(*data, model.motion, model.motion_fault);
     model.ignored = left_out(*data);
+    add_motion(*data, model.motion, model.motion_fault, model.ignored);
+    const auto rest = model.motion ? rest_places(*model.motion) : std::vector<affine>{};
     const auto still = [&model](const std::string& why) {
         model.motion.reset();
         if (model.motion_fault.empty())
             model.motion_fault = why;
     };
-    std::size_t triangles = 0, points = 0, image_bytes = 0, held = 0;
+    std::size_t triangles = 0, points = 0, image_bytes = 0, held = 0, shifted = 0;
+    std::set<const cgltf_mesh*>
+        told; // (one whose shapes are damaged, which several parts may have)
     for (cgltf_size n = 0; n < data->nodes_count; ++n) {
         const cgltf_node& node = data->nodes[n];
         if (!node.mesh)
             continue;
-        float world[16];
-        cgltf_node_transform_world(&node, world);
         for (cgltf_size p = 0; p < node.mesh->primitives_count; ++p) {
             const cgltf_primitive& prim = node.mesh->primitives[p];
             if (prim.type != cgltf_primitive_type_triangles)
                 continue;
+            float world[16];
+            cgltf_node_transform_world(&node, world);
             gltf_mesh mesh;
             mesh.name = node.mesh->name ? node.mesh->name : (node.name ? node.name : "");
             for (cgltf_size a = 0; a < prim.attributes_count; ++a) {
@@ -660,6 +873,18 @@ core::result<gltf_model> read_model(std::span<const std::uint8_t> file) {
                     mesh.pulls_from.clear(), mesh.pulls.clear();
                 }
             }
+            if (model.motion)
+                mesh.laid = place_by_joints(*model.motion, rest, mesh, place_in(world));
+            if (mesh.laid)
+                for (std::size_t column = 0; column < 4; ++column)
+                    for (std::size_t row = 0; row < 3; ++row)
+                        world[4 * column + row] =
+                            static_cast<float>(mesh.laid->m[3 * column + row]);
+            if (const auto why = read_shifts(prim, mesh, world, shifted); !why.empty()) {
+                mesh.shifts_from.clear(), mesh.shifts.clear();
+                if (told.insert(node.mesh).second)
+                    model.ignored.push_back(why);
+            }
             // The node's place: points by the whole matrix, normals by what keeps them square to
             // the faces.
             for (auto& v : mesh.positions) {
@@ -669,6 +894,7 @@ core::result<gltf_model> read_model(std::span<const std::uint8_t> file) {
                      world[2] * x + world[6] * y + world[10] * z + world[14]};
             }
             turn_normals(mesh.normals, world);
+            leave_in_shapes(mesh, node);
             // (What is painted by them takes them for numbers.)
             if (!all_finite(mesh.positions))
                 return std::unexpected(

@@ -105,11 +105,15 @@ starspeed-studio my-pack timeline.drop scene=fly_by name=model:ships:tug at=6
   data files and the words between quotes in its scripts. A name that a script puts together as it runs is not found, so
   an empty `used_by` is a strong hint and no proof that a thing can be taken away.
 - Of a model, `resource.show` also tells its `clips`, each with its length in seconds, the file it is from
-  where the model shares it with others, and its marks, and the names of its `parts`
-  (see [models that move](scenes-3d.md#models-that-move)).
+  where the model shares it with others, and its marks, the names of its `parts`
+  (see [models that move](scenes-3d.md#models-that-move)), and the `shapes`, the `expressions` and the `mouth` of its
+  [face](scenes-3d.md#faces).
+- `resource.expression name=model:ships:officer expression=happy shapes='{"smile": 80}'` writes an expression of a
+  model into its list, and `resource.mouth name=model:ships:officer mouth='{"open": "mouth_open"}'` its mouth; `null`
+  takes either away.
 - `resource.preview` draws a picture into `out`, no more than `size` pixels (256) wide or tall. The game draws a model, a
   star system, a room, a conversation, an encounter, and a scene or a movement at `tick`. `yaw` and `down` turn a model or
-  a star system. With `clip`, a model plays that clip, over and over, and is drawn at `tick` of it. Particles are drawn as they leave one place. A sound is drawn as its shape. A script has no picture.
+  a star system. With `clip`, a model plays that clip, over and over, and is drawn at `tick` of it. With `expression`, `shapes` (each in per cent, over the expression's) and `says` (words its mouth says, drawn at `tick` of them), it shows its face, from near by. Particles are drawn as they leave one place. A sound is drawn as its shape. A script has no picture.
 - `resource.star` marks what you use often (`on=false` takes the star away). Stars are yours: they are kept beside the
   undo histories, not in the pack, and `resource.list starred=true` lists them.
 - `timeline.drop` puts a resource on a [timeline](#timeline-scenes) as one step to undo. A sound goes on the row `row`,
@@ -122,7 +126,7 @@ starspeed-studio my-pack timeline.drop scene=fly_by name=model:ships:tug at=6
 
 ## What it writes and what it leaves alone
 
-- Only set files (`scenes/3d/*.json`, `rooms/*.json`), conversations (`dialog/*.json`, `words/*.json`), encounters it wrote (`encounters/*.json`), systems' layouts it wrote (`bodies/*.json`), [data files](#any-value-of-a-data-file) and scripts. A change to a set file keeps the rest of the
+- Only set files (`scenes/3d/*.json`, `rooms/*.json`), conversations (`dialog/*.json`, `words/*.json`), encounters it wrote (`encounters/*.json`), systems' layouts it wrote (`bodies/*.json`), [data files](#any-value-of-a-data-file), the `expressions` and the `mouth` of models (`models/<set>.json`) and scripts. A change to a set file keeps the rest of the
   file as it was, byte for byte: its layout, its order, its numbers' spelling.
 - Of pictures only the small ones of suns that `starmap.make_picture` makes (`pictures/suns/*.png`). Undo takes one away
   again, or brings back the one it was put in the place of.
@@ -976,14 +980,15 @@ The kinds of clip, each with `at` (its beat) and what follows:
 | `cockpit` | `cockpit` (of the set file), `hud` |
 | `sound` | `cue`, `beats`, `fade_in`, `fade_out`, `row` |
 | `music` | `cue`, `beats`, `fade_in`, `fade_out` |
-| `words` | `text`, `speaker`, `beats` (left out: until other words) |
-| `choice` | `answers`, `default`, `words`, `speaker`, `name`, `timeout` |
+| `words` | `text`, `speaker`, `beats` (left out: until other words). With `body`, the [mouth](scenes-3d.md#faces) of that body's model moves as the words are said; `letters_per_second` types them out (`format = 13`) |
+| `choice` | `answers`, `default`, `words`, `speaker`, `name`, `timeout`. With `body`, the [mouth](scenes-3d.md#faces) of that body's model moves as the words are said; `letters_per_second` types them out (`format = 13`) |
 | `fade` | `fade` (`"out"` or `"in"`), `to` (`"black"` or `"white"`), `beats` |
 | `values` | `cockpit` and `values` (the readings of `s.readings`), or `body` and `values` (`lights`, and `shown`: false hides the body, true shows it); with `beats` the numbers go to their new values over that time |
 | `glow` | `body`, `level`, `beats` (to go to it over a time) |
 | `light` | `body`, `light` (one of its model's lights), `level` (0 to 100), `fade_in`, `beats`, `fade_out`: goes to the level over `fade_in`; with `beats` it goes back to what it was, over `fade_out`, by the clip's end, and without it stays |
 | `particles` | `body`, `emitter` (one of its model's emitters), `level` (0 to 100), `beats`: gives off so much from then on, 0 being none; with `beats` it goes to the level over that time |
 | `animate` | `body`, `clip` (one of its model's [clips](scenes-3d.md#models-that-move)), `loop`, `speed` (per cent, below 0 backwards), `beats`, `blend`: the model plays the clip; with `beats` it stands at rest again at the clip's end, unless it plays another by then. Over `blend` beats it goes to the clip from how it stood, and so back to rest. It needs `format = 13` in `game.toml` |
+| `express` | `body`, `expression` (one of its model's [expressions](scenes-3d.md#faces), or a shape), `level` (per cent, 100), `beats`, `blend`: the face comes to it over `blend` beats; with `beats` it goes back so at the clip's end, unless it has another by then. It needs `format = 13` in `game.toml` |
 | `hold` | `body`, `by` (another body), `part` (a part of that one's model), `offset`, `turn`: from then on the part [holds the body](scenes-3d.md#held-by-a-part-of-a-model), until a movement takes it or another part holds it. It needs `format = 13` in `game.toml` |
 | `drive` | `level`, `beats`, `ease`, `along` |
 | `blow` | `body`, `weapon`, `result`, `from`, `damage` |
@@ -1182,6 +1187,8 @@ Encounter, where the pictures need the room, it is a tab beside the Inspector.
 - Below a model are its clips, if it has any: choose one and it plays, round and round, and its marks are listed with their sounds. **Parts** lists the names of its
   parts, as a lamp, an emitter and a script call them. **Play a clip of its model**, in the menu of a body's row on the
   playlist of a timeline scene, puts a clip there.
+- A model whose [face](scenes-3d.md#faces) has shapes has a slider for each. **Expression** shows one of its list's; move the sliders, give the
+  look a name and **Save as an expression** writes it there. **Talks** has the mouth say a line, over and over.
 - A double click opens it where it is edited: a scene in Scene, a conversation in Talk, a room in Room, an encounter in
   Encounter, a star system in Systems. The other kinds have no such screen yet.
 - Drag a sound, a tune, a movement, a model or particles onto the Playlist of a timeline scene. The rows that can take it light up

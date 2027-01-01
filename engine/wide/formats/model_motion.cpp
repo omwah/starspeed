@@ -5,6 +5,7 @@
 #include <algorithm>
 #include <cmath>
 #include <unordered_map>
+#include <utility>
 
 namespace starspeed::formats {
 
@@ -109,44 +110,65 @@ quaternion turned(const quaternion& a, quaternion b, double k) {
     return unit(out);
 }
 
-/// The values of a channel at `seconds`: three numbers, or four of a turn.
-quaternion value_at(const motion_channel& channel, double seconds) {
-    const std::size_t width = channel.what == motion_channel::of::turn ? 4 : 3;
-    const bool curve = channel.between == motion_channel::way::curve;
-    const auto value = [&](std::size_t time, std::size_t part) {
-        quaternion out{};
-        for (std::size_t n = 0; n < width; ++n)
-            out[n] =
-                static_cast<double>(channel.values[(curve ? time * 3 + part : time) * width + n]);
-        return out;
-    };
-    const auto finished = [&](const quaternion& v) { return width == 4 ? unit(v) : v; };
+/// Where a channel is at `seconds`: between the times `before` and, where it is not that one's
+/// alone (`k` 0), the next, `k` of the way, `span` seconds apart.
+struct channel_moment {
+    std::size_t before = 0;
+    double k = 0, span = 0;
+};
+
+channel_moment moment_of(const motion_channel& channel, double seconds) {
     const auto next = std::ranges::upper_bound(channel.times, seconds, {},
                                                [](float t) { return static_cast<double>(t); });
     if (next == channel.times.begin())
-        return finished(value(0, 1));
-    const auto before = static_cast<std::size_t>(next - channel.times.begin()) - 1;
+        return {};
+    channel_moment out;
+    out.before = static_cast<std::size_t>(next - channel.times.begin()) - 1;
     if (next == channel.times.end() || channel.between == motion_channel::way::step)
-        return finished(value(before, 1));
-    const double from = static_cast<double>(channel.times[before]),
-                 span = static_cast<double>(channel.times[before + 1]) - from;
-    const double k = span > 0 ? (seconds - from) / span : 1;
-    const auto a = value(before, 1), b = value(before + 1, 1);
-    if (curve) {
-        const auto out_of = value(before, 2), in_to = value(before + 1, 0);
-        const double k2 = k * k, k3 = k2 * k;
-        quaternion out{};
-        for (std::size_t n = 0; n < width; ++n)
-            out[n] = (2 * k3 - 3 * k2 + 1) * a[n] + (k3 - 2 * k2 + k) * span * out_of[n] +
-                     (3 * k2 - 2 * k3) * b[n] + (k3 - k2) * span * in_to[n];
-        return finished(out);
-    }
-    if (width == 4)
-        return turned(unit(a), unit(b), k);
-    quaternion out{};
-    for (std::size_t n = 0; n < width; ++n)
-        out[n] = a[n] + (b[n] - a[n]) * k;
+        return out;
+    const double from = static_cast<double>(channel.times[out.before]);
+    out.span = static_cast<double>(channel.times[out.before + 1]) - from;
+    out.k = out.span > 0 ? (seconds - from) / out.span : 1;
     return out;
+}
+
+/// The number `n` of the `width` a channel has at each time, at the moment `at`, on a line or a
+/// curve.
+double number_at(const motion_channel& channel, const channel_moment& at, std::size_t width,
+                 std::size_t n) {
+    const bool curve = channel.between == motion_channel::way::curve;
+    const auto value = [&](std::size_t time, std::size_t part) {
+        return static_cast<double>(channel.values[(curve ? time * 3 + part : time) * width + n]);
+    };
+    const double a = value(at.before, 1);
+    if (!(at.k > 0))
+        return a;
+    const double b = value(at.before + 1, 1), k = at.k;
+    if (!curve)
+        return a + (b - a) * k;
+    const double k2 = k * k, k3 = k2 * k;
+    return (2 * k3 - 3 * k2 + 1) * a + (k3 - 2 * k2 + k) * at.span * value(at.before, 2) +
+           (3 * k2 - 2 * k3) * b + (k3 - k2) * at.span * value(at.before + 1, 0);
+}
+
+/// The values of a channel at `seconds`: three numbers, or four of a turn.
+quaternion value_at(const motion_channel& channel, double seconds) {
+    const std::size_t width = channel.what == motion_channel::of::turn ? 4 : 3;
+    auto at = moment_of(channel, seconds);
+    quaternion out{};
+    if (width == 4 && channel.between == motion_channel::way::line && at.k > 0) {
+        const double k = std::exchange(at.k, 0);
+        quaternion to{};
+        for (std::size_t n = 0; n < width; ++n)
+            out[n] = number_at(channel, at, width, n);
+        ++at.before;
+        for (std::size_t n = 0; n < width; ++n)
+            to[n] = number_at(channel, at, width, n);
+        return turned(unit(out), unit(to), k);
+    }
+    for (std::size_t n = 0; n < width; ++n)
+        out[n] = number_at(channel, at, width, n);
+    return width == 4 ? unit(out) : out;
 }
 
 affine place_of(const std::array<double, 3>& place, const quaternion& q,
@@ -217,7 +239,8 @@ void lay_clip(const model_motion& model, const motion_clip& clip, double seconds
     for (const auto& channel : clip.channels) {
         const int node =
             parts.empty() ? channel.node : parts[static_cast<std::size_t>(channel.node)];
-        if (node < 0 || model.nodes[static_cast<std::size_t>(node)].whole)
+        if (node < 0 || channel.what == motion_channel::of::shapes ||
+            model.nodes[static_cast<std::size_t>(node)].whole)
             continue;
         auto& part = to[static_cast<std::size_t>(node)];
         const auto v = value_at(channel, seconds);
@@ -230,6 +253,8 @@ void lay_clip(const model_motion& model, const motion_clip& clip, double seconds
             break;
         case motion_channel::of::size:
             part.size = {v[0], v[1], v[2]};
+            break;
+        case motion_channel::of::shapes:
             break;
         }
         part.touched = true;
@@ -314,6 +339,75 @@ std::vector<affine> places_at(const model_motion& model, std::span<const clip_mo
 
 namespace {
 
+/// Which of the shapes of `to` each of the shapes of `from` is, by its name (-1: none).
+std::vector<int> shapes_by_name(const motion_node& to, const motion_node& from) {
+    std::vector<int> out;
+    out.reserve(from.shapes.size());
+    for (const auto& shape : from.shapes) {
+        const auto found = std::ranges::find(to.shapes, shape);
+        out.push_back(found == to.shapes.end() ? -1 : static_cast<int>(found - to.shapes.begin()));
+    }
+    return out;
+}
+
+/// Lays what `channel` gives at `seconds` over `to`. Of a clip of another model (`names`; `parts`:
+/// the part of `model` each of its own is) the shapes go by their names.
+void lay_shapes(const model_motion& model, const motion_channel& channel, double seconds,
+                const std::vector<int>& parts, const model_motion* names,
+                std::vector<std::vector<double>>& to) {
+    const auto from = static_cast<std::size_t>(channel.node);
+    const int node = names ? parts[from] : channel.node;
+    if (node < 0)
+        return;
+    const auto own = static_cast<std::size_t>(node);
+    const auto which =
+        names ? shapes_by_name(model.nodes[own], names->nodes[from]) : std::vector<int>{};
+    const auto at = moment_of(channel, seconds);
+    for (std::size_t n = 0; n < channel.shapes.size(); ++n) {
+        const int shape =
+            names ? which[static_cast<std::size_t>(channel.shapes[n])] : channel.shapes[n];
+        if (shape >= 0)
+            to[own][static_cast<std::size_t>(shape)] =
+                number_at(channel, at, channel.shapes.size(), n);
+    }
+}
+
+} // namespace
+
+std::vector<std::vector<double>> shapes_at(const model_motion& model,
+                                           std::span<const clip_moment> moments,
+                                           const model_motion* names) {
+    std::vector<std::vector<double>> still;
+    still.reserve(model.nodes.size());
+    for (const auto& node : model.nodes)
+        still.push_back(node.levels);
+    const auto moves = [](const motion_channel& c) { return c.what == motion_channel::of::shapes; };
+    if (std::ranges::none_of(moments, [&](const clip_moment& m) {
+            return m.clip && std::ranges::any_of(m.clip->channels, moves);
+        }))
+        return still;
+    const bool other = names && names != &model;
+    const auto parts = other ? parts_by_name(model, *names) : std::vector<int>{};
+    auto out = still;
+    for (std::size_t m = 0; m < moments.size(); ++m) {
+        const auto& moment = moments[m];
+        const double share = m == 0 ? 1 : std::clamp(moment.share, 0.0, 1.0);
+        if (share <= 0)
+            continue;
+        auto now = still;
+        if (moment.clip)
+            for (const auto& channel : moment.clip->channels)
+                if (channel.what == motion_channel::of::shapes)
+                    lay_shapes(model, channel, moment.seconds, parts, other ? names : nullptr, now);
+        for (std::size_t n = 0; n < out.size(); ++n)
+            for (std::size_t k = 0; k < out[n].size(); ++k)
+                out[n][k] = share >= 1 ? now[n][k] : out[n][k] + (now[n][k] - out[n][k]) * share;
+    }
+    return out;
+}
+
+namespace {
+
 std::string called(const model_motion& model, int node) {
     if (node < 0)
         return core::tr("model_motion.nothing");
@@ -348,6 +442,37 @@ void measure_anew(motion_channel& channel, const std::array<double, 3>& to,
 
 } // namespace
 
+namespace {
+
+/// Gives `made`, a clip of a model whose part `own` is the part `face` of another, what `channel`
+/// does to the shapes of `face`: `which` has the model's own (-1: none, which `lacking` is told of,
+/// once).
+void take_shapes(const motion_channel& channel, const motion_node& face, int own,
+                 const std::vector<int>& which, motion_clip& made,
+                 std::vector<std::string>& lacking) {
+    std::vector<std::size_t> kept;
+    motion_channel out;
+    for (std::size_t n = 0; n < channel.shapes.size(); ++n) {
+        const auto shape = static_cast<std::size_t>(channel.shapes[n]);
+        if (which[shape] >= 0) {
+            kept.push_back(n);
+            out.shapes.push_back(which[shape]);
+        } else if (std::ranges::find(lacking, face.shapes[shape]) == lacking.end()) {
+            lacking.push_back(face.shapes[shape]);
+        }
+    }
+    if (kept.empty())
+        return;
+    out.node = own, out.what = channel.what, out.between = channel.between,
+    out.times = channel.times;
+    for (std::size_t row = 0; row < channel.values.size(); row += channel.shapes.size())
+        for (const auto n : kept)
+            out.values.push_back(channel.values[row + n]);
+    made.channels.push_back(std::move(out));
+}
+
+} // namespace
+
 core::result<shared_clips> clips_for(const model_motion& to, const model_motion& from) {
     const auto wrong = [](const std::string& why) {
         return std::unexpected(core::error{core::errc::bad_format, why});
@@ -357,7 +482,8 @@ core::result<shared_clips> clips_for(const model_motion& to, const model_motion&
     std::vector<bool> moved(from.nodes.size(), false);
     for (const auto& clip : from.clips)
         for (const auto& channel : clip.channels)
-            moved[at(channel.node)] = true;
+            if (channel.what != motion_channel::of::shapes)
+                moved[at(channel.node)] = true;
     shared_clips out;
     // The nearest part a part hangs on that the clips move (-1: none).
     const auto hangs_on = [&](int n) {
@@ -418,6 +544,13 @@ core::result<shared_clips> clips_for(const model_motion& to, const model_motion&
         motion_clip made{clip.name, clip.seconds, {}};
         for (const auto& channel : clip.channels) {
             const int own = parts[at(channel.node)];
+            if (channel.what == motion_channel::of::shapes) {
+                const auto& face = from.nodes[at(channel.node)];
+                const auto which = own < 0 ? std::vector<int>(face.shapes.size(), -1)
+                                           : shapes_by_name(to.nodes[at(own)], face);
+                take_shapes(channel, face, own, which, made, out.lacking);
+                continue;
+            }
             if (own < 0)
                 continue;
             auto& taken_over = made.channels.emplace_back(channel);

@@ -691,6 +691,7 @@ void resource_panel::choose(const std::string& id) {
         chosen_ = id;
         look_ = {};
         look_.size = big_size;
+        look_name_.clear();
         turning_ = true;
         running_ = false;
         ticks_ = 0;
@@ -959,11 +960,11 @@ void resource_panel::preview(const resource& one) {
     if (one.kind == "model" || one.kind == "system") {
         if (turning_ && gpu_ && one.kind == "model")
             look_.yaw = std::fmod(look_.yaw + passed * 24, 360.0);
-        if (!look_.clip.empty())
+        if (!look_.clip.empty() || !look_.says.empty())
             look_.tick = static_cast<std::int64_t>(ticks_);
         turning_preview(one);
         if (one.kind == "model")
-            clips_of_model(one);
+            clips_of_model(one), face_of_model(one);
     } else if (one.kind == "scene" || one.kind == "movement") {
         moving_preview(one);
     } else if (one.kind == "sprite") {
@@ -988,6 +989,7 @@ void resource_panel::preview(const resource& one) {
 void resource_panel::turning_preview(const resource& one) {
     const bool same = big_of_ == one.id() && drawn_.yaw == look_.yaw && drawn_.down == look_.down &&
                       drawn_.away == look_.away && drawn_.clip == look_.clip &&
+                      drawn_.shapes == look_.shapes && drawn_.says == look_.says &&
                       drawn_.tick == look_.tick;
     if (!same)
         if (const auto ok = draw_big(one, look_); !ok) {
@@ -1080,6 +1082,78 @@ void resource_panel::clips_of_model(const resource& one) {
     }
     for (const auto& why : moves_.value("says", json::array()))
         dim(why.get<std::string>());
+}
+
+/// The shapes of a model's face, each on a slider, its expressions, and its mouth.
+void resource_panel::face_of_model(const resource& one) {
+    const json shapes = moves_.value("shapes", json::array()),
+               looks = moves_.value("expressions", json::object());
+    const bool mouth = moves_.contains("mouth");
+    if (shapes.empty() && !mouth)
+        return;
+    if (!shapes.empty()) {
+        const auto none = tr("assets.no_expression");
+        ImGui::SetNextItemWidth(px(150));
+        if (!looks.empty() &&
+            ImGui::BeginCombo(tr("assets.expression").c_str(),
+                              looks.contains(look_name_) ? look_name_.c_str() : none.c_str())) {
+            if (ImGui::Selectable(none.c_str(), !looks.contains(look_name_)))
+                look_name_.clear(), look_.shapes.clear();
+            for (const auto& [name, of] : looks.items()) {
+                if (!ImGui::Selectable(name.c_str(), name == look_name_))
+                    continue;
+                look_name_ = name;
+                look_.shapes.clear();
+                for (const auto& [shape, level] : of.items())
+                    look_.shapes.emplace_back(shape, level.get<int>());
+            }
+            ImGui::EndCombo();
+        }
+        if (ImGui::TreeNodeEx(tr("assets.shapes").c_str(), ImGuiTreeNodeFlags_DefaultOpen)) {
+            for (const auto& shape : shapes) {
+                const auto name = shape.get<std::string>();
+                const auto at =
+                    std::ranges::find(look_.shapes, name, &std::pair<std::string, int>::first);
+                int level = at == look_.shapes.end() ? 0 : at->second;
+                ImGui::SetNextItemWidth(px(150));
+                // (Farther than these it goes by typing.)
+                if (!ImGui::SliderInt(name.c_str(), &level, 0, 100, "%d%%"))
+                    continue;
+                level = std::clamp(level, -100000, 100000);
+                if (at == look_.shapes.end())
+                    look_.shapes.emplace_back(name, level);
+                else
+                    at->second = level;
+            }
+            ImGui::TreePop();
+        }
+        ImGui::SetNextItemWidth(px(150));
+        ImGui::InputTextWithHint("##look", tr("assets.expression_name").c_str(), &look_name_);
+        ImGui::SameLine();
+        ImGui::BeginDisabled(look_name_.empty());
+        if (ImGui::Button(tr("assets.save_expression").c_str())) {
+            json of = json::object();
+            for (const auto& [shape, level] : look_.shapes)
+                if (level != 0)
+                    of[shape] = level;
+            app_.run("resource.expression",
+                     {{"name", one.id()}, {"expression", look_name_}, {"shapes", std::move(of)}});
+            moves_ = nullptr;
+        }
+        ImGui::EndDisabled();
+    }
+    if (!mouth) {
+        dim(tr("assets.no_mouth"));
+        return;
+    }
+    bool talks = !look_.says.empty();
+    if (ImGui::Checkbox(tr("assets.talks").c_str(), &talks)) {
+        look_.says = talks ? tr("assets.talk_line") : std::string();
+        running_ = talks || !look_.clip.empty();
+        ticks_ = 0;
+        if (!running_)
+            look_.tick = -1;
+    }
 }
 
 /// A scene or a movement, played as the game plays it.

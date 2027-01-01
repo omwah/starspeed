@@ -211,3 +211,44 @@ TEST(models_check, clips_shared_with_another_skeleton_and_marks_of_nothing_are_t
     found = pack.check();
     EXPECT_TRUE(find(found, "game.toml", "needs pack format 13")) << all(found);
 }
+
+TEST(models_check, expressions_and_mouths_name_what_the_model_has_and_need_their_format) {
+    const pack_of_models pack("faces");
+    pack.model(test::face_maker().file());
+    const auto list = [&](const std::string& more) {
+        pack.write("models/props.json",
+                   R"({"meshes": [{"name": "gate", "file": "gate.glb", "radius": 9, )" + more +
+                       "}]}");
+    };
+    const std::string good =
+        R"("expressions": {"happy": {"smile": 80}}, "mouth": {"jaw": "jaw", "turn": [0, -20, 0]})";
+    list(good);
+    EXPECT_TRUE(find(pack.check(), "game.toml", "needs pack format 13"));
+    pack.write("game.toml", "id = \"p\"\nname = \"P\"\napi = 1\nformat = 13\n");
+    pack.write(
+        "scenes/3d/yard.json",
+        R"({"format": 1, "bodies": [{"id": "gate", "model": "props:gate", "expression": "happy"}]})");
+    pack.write("main.lua", "starspeed.scene3d(\"yard\", {}, function(s)\n"
+                           "  s.body(\"gate\"):express(\"happy\")\n"
+                           "  s.body(\"gate\"):shape(\"smile\", 20)\nend)\n");
+    auto found = pack.check();
+    EXPECT_FALSE(find(found, "models/props.json", "")) << all(found);
+    EXPECT_FALSE(find(found, "scenes/3d/yard.json", "expression")) << all(found);
+    EXPECT_FALSE(find(found, "main.lua", "")) << all(found);
+
+    list(
+        R"("expressions": {"happy": {"smiel": 80}}, "mouth": {"open": "mouth_open", "jaw": "chin"})");
+    pack.write("main.lua", "starspeed.scene3d(\"yard\", {}, function(s)\n"
+                           "  s.body(\"gate\"):express(\"sad\")\nend)\n");
+    found = pack.check();
+    EXPECT_TRUE(find(found, "models/props.json", "'smiel'")) << all(found);
+    EXPECT_TRUE(find(found, "models/props.json", "'chin'")) << all(found);
+    EXPECT_TRUE(find(found, "main.lua", "no expression 'sad'")) << all(found);
+    for (const char* wrong :
+         {R"("expressions": {"happy": {"smile": 0.5}})", R"("expressions": [])", R"("mouth": {})",
+          R"("mouth": {"open": "smile", "turn": [0, 1, 0]})", R"("mouth": {"jaw": 3})",
+          R"("expressions": {"happy": {"smile": 1e300}})"}) {
+        list(wrong);
+        EXPECT_TRUE(find(pack.check(), "models/props.json", "must be an object")) << wrong;
+    }
+}

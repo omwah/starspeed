@@ -63,3 +63,36 @@ ss.scene3d("outpost", { skip = "escape" }, function(s)
   s.fade({ to = "black", ticks = 35 })
   s.wait(35)
 end)
+
+-- The officer of the watch makes a report. The shapes of the face are of its model (`officer.glb`), and models/ships.json
+-- makes expressions of them and says which are its mouth, which moves by itself while a line is typed out. The eyes blink
+-- in the clip the model plays.
+ss.scene3d("watch", { skip = "escape" }, function(s)
+  local officer = s.body("officer")
+
+  -- A line in the box below, typed out. The key shows all of it, and then goes on.
+  local function say(text)
+    s.say({ speaker = "Watch officer", text = text, body = officer, letters_per_second = 24, key = true, ticks = 420 })
+  end
+
+  s.view(s.camera("face"))
+  s.fade({ to = "black", ticks = 25, out = false })
+  s.wait(25)
+  officer:express("happy", { ticks = 20, ease = "in_out" })
+  say("Good morning! All doors are shut, and the coffee is hot.")
+
+  officer:express("worried", { ticks = 15, ease = "in_out" })
+  s.view(s.camera("side"), { blend = 60 })
+  say("One thing, though. Somebody has been hammering at that chest since five o'clock.")
+
+  -- One shape alone goes where the expression left it: here the eyes, to the side.
+  officer:shape("look_left", 100, { ticks = 8 })
+  s.wait(40)
+  officer:express("surprised", { ticks = 6 })
+  say("Oh. It is open.")
+  officer:express(false, { ticks = 20 })
+  s.wait(20)
+
+  s.fade({ to = "black", ticks = 25 })
+  s.wait(25)
+end)

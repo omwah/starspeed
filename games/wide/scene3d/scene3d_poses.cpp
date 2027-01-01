@@ -1,5 +1,6 @@
 #include "games/wide/scene3d/scene3d_poses.h"
 
+#include "games/wide/present/mouth_pose.h"
 #include "games/wide/scene3d/scene3d_director.h"
 
 #include <algorithm>
@@ -65,7 +66,10 @@ std::optional<present::model_pose> pose_of(const world& bodies, int slot, double
     const auto& clip = bodies.clip_of(slot);
     const auto& parts = bodies.parts_of(slot);
     const auto& fading = bodies.fading(slot);
-    if (clip.clip.empty() && parts.empty() && fading.empty())
+    const auto& shapes = bodies.shapes_of(slot);
+    const auto* const says = bodies.speech_of(slot);
+    const auto mouth = says ? animation::mouth_at(says->line, now) : animation::mouth_shape{};
+    if (clip.clip.empty() && parts.empty() && fading.empty() && shapes.empty() && mouth.shut())
         return std::nullopt;
     const int rate = std::max(1, bodies.ticks_per_second());
     present::model_pose out;
@@ -82,6 +86,17 @@ std::optional<present::model_pose> pose_of(const world& bodies, int slot, double
     }
     for (const auto& part : parts)
         out.parts.push_back(laid(part, now, rate));
+    const double whole = std::floor(now);
+    for (const auto& shape : shapes) {
+        const auto before = static_cast<double>(shaped_by(shape, static_cast<std::int64_t>(whole))),
+                   after =
+                       static_cast<double>(shaped_by(shape, static_cast<std::int64_t>(whole) + 1));
+        const double level = (before + (after - before) * (now - whole)) / 25600;
+        if (level != 0)
+            out.shapes.push_back({shape.shape, level});
+    }
+    if (says)
+        present::lay_mouth(out, says->mouth, mouth);
     return out;
 }
 

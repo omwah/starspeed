@@ -81,6 +81,12 @@ struct saying {
     std::string speaker, text;
     std::int64_t until = -1; ///< the tick the words go at (-1: when they are taken away)
     int serial = 0;          ///< told apart from the words said before in the box
+    /// The body that says them, whose mouth moves meanwhile (-1: none).
+    int body = -1;
+    /// How many letters a second they are typed out at (0: they are all there at once).
+    int letters_per_second = 0;
+    std::int64_t begun = 0; ///< the tick they were said at
+    bool whole = false;     ///< they are all there, typed out or not
 };
 
 /// A choice put up (`s.choice`): the answers shown, a question in the words box over them.
@@ -261,10 +267,10 @@ struct spot {
     std::optional<std::array<angle, 3>> turn;
 };
 
-/// Why the model `model` has no clip (or else no part) of the name, in words that list those it
-/// has; or why nothing of it can be moved.
+/// Why the model `model` has no clip, part, shape or expression of the name, in words that list
+/// those it has; or why nothing of it can be moved.
 std::string not_of_model(const supply::model_moves& moves, const std::string& model,
-                         const std::string& name, bool clip);
+                         const std::string& name, supply::moved_kind kind);
 
 class director {
 public:
@@ -375,6 +381,13 @@ public:
     core::result<void> animate(int slot, const clip_order& order);
     /// An error with words where the model of the body in `slot` has no part `part`.
     core::result<void> has_part(int slot, const std::string& part) const;
+    /// The body's face comes to an expression of its model, `level` per cent of it, in so many
+    /// ticks (no name: to none); or one shape of it does. An error with words where the model has
+    /// none of the name.
+    core::result<void> express(int slot, const std::string& expression, int level = 100,
+                               std::int64_t ticks = 0, ease how = ease::linear);
+    core::result<void> shape(int slot, const std::string& shape, int level, std::int64_t ticks = 0,
+                             ease how = ease::linear);
     /// Has a part of another body's model hold the body: an error with words where there is no such
     /// body or part.
     core::result<void> hold(int slot, const hold_order& order);
@@ -482,8 +495,12 @@ public:
     const ui::boxes_layout& boxes() const { return boxes_; }
     /// What is wrong with a box's font (empty: nothing, or it names none).
     std::string font_problem(const ui::box_record& box) const;
-    /// Puts words in a box (in place of what it says), from this tick on.
+    /// Puts words in a box (in place of what it says), from this tick on. The mouth of the body
+    /// that says them moves while they are typed out, or as long as they take to say, and goes shut
+    /// as they end or are taken away.
     void say(saying words);
+    /// How many letters of the words are there at the tick `at` (none: all of them).
+    std::optional<std::int64_t> letters_shown(const saying& words, std::int64_t at) const;
     /// Takes away what the box says (nothing said there: nothing).
     void unsay(std::string_view box);
     /// What the boxes say at the tick `at`, in the order said.
@@ -498,7 +515,8 @@ public:
     /// Waits for a key, until the tick `until` (-1: for ever); with `box`, the words said there
     /// go as the wait ends.
     void wait_key(std::int64_t until, std::string box = {});
-    /// The key the script waits for came.
+    /// The key the script waits for came. While words are being typed out it has them all there,
+    /// and is waited for still.
     void press_key();
     /// What has had its time: a key wait or a choice whose timeout is reached ends (the choice
     /// with its default).
@@ -637,6 +655,8 @@ private:
     ui::boxes_layout boxes_;
     std::vector<saying> sayings_;
     int sayings_made_ = 0;
+    /// Takes away the words `gone` tells, and has those who said them go quiet.
+    template <typename F> void take_away(F&& gone);
     std::optional<choice_up> choice_;
     int choices_made_ = 0;
     std::string key_box_; ///< the box whose words go as the key wait ends

@@ -825,6 +825,125 @@ TEST(scene3d_poses, a_clip_plays_at_its_speed_holds_its_end_and_a_loop_comes_rou
     EXPECT_FALSE(pose_of(w, f.slot, begun)) << "as its file leaves it again";
 }
 
+/// A director whose models are all the face of moving_models.h.
+struct face_scene {
+    toys::rig rig;
+    director d{[this] {
+        director_setup s;
+        s.env = rig.env();
+        s.models = any_model();
+        s.moves = [](std::string_view, std::string_view) {
+            auto moves = *starspeed::games::supply::read_model_moves(
+                starspeed::test::face_maker().file(), 10);
+            moves.expressions = {{"happy", {{"smile", 80}}}, {"stern", {}}};
+            return starspeed::core::result<
+                std::shared_ptr<const starspeed::games::supply::model_moves>>(
+                std::make_shared<const starspeed::games::supply::model_moves>(std::move(moves)));
+        };
+        return s;
+    }()};
+    int slot = *d.bodies().add(body("face"), any_model(), 0);
+    void run(std::int64_t ticks) {
+        for (std::int64_t t = 0; t < ticks; ++t) {
+            d.settle();
+            d.advance();
+        }
+    }
+    /// How much of a shape the face has now.
+    double level(const std::string& shape) const {
+        const auto pose = pose_of(d.bodies(), slot, static_cast<double>(d.tick()));
+        double out = 0;
+        if (pose)
+            for (const auto& one : pose->shapes)
+                out += one.shape == shape ? one.level : 0;
+        return out;
+    }
+    /// The widest its mouth is in so many ticks.
+    double widest(std::int64_t ticks) {
+        double out = 0;
+        for (std::int64_t t = 0; t < ticks; ++t) {
+            out = std::max(out, level("mouth_open"));
+            run(1);
+        }
+        return out;
+    }
+    saying line(const std::string& text, int letters_per_second = 0) const {
+        saying s;
+        s.box = "words";
+        s.text = text;
+        s.body = slot;
+        s.letters_per_second = letters_per_second;
+        return s;
+    }
+};
+
+TEST(scene3d_poses, a_face_comes_to_an_expression_from_where_it_was_and_back) {
+    face_scene f;
+    EXPECT_FALSE(pose_of(f.d.bodies(), f.slot, 0));
+    ASSERT_TRUE(f.d.express(f.slot, "happy", 100, 10));
+    f.run(5);
+    EXPECT_NEAR(f.level("smile"), 0.4, 0.01);
+    ASSERT_TRUE(f.d.express(f.slot, "stern", 100, 10));
+    EXPECT_NEAR(f.level("smile"), 0.4, 0.01) << "no jump";
+    f.run(10);
+    EXPECT_EQ(f.level("smile"), 0) << "what another expression has not goes";
+    ASSERT_TRUE(f.d.express(f.slot, "smile", 50)) << "a shape is an expression by itself";
+    ASSERT_TRUE(f.d.shape(f.slot, "mouth_open", 30));
+    EXPECT_NEAR(f.level("smile"), 0.5, 1e-9);
+    EXPECT_NEAR(f.level("mouth_open"), 0.3, 1e-9);
+    ASSERT_TRUE(f.d.express(f.slot, ""));
+    EXPECT_EQ(f.level("smile") + f.level("mouth_open"), 0);
+    const auto refused = f.d.express(f.slot, "angry");
+    ASSERT_FALSE(refused);
+    EXPECT_NE(refused.error().message.find("'happy', 'stern', 'mouth_open', 'smile'"),
+              std::string::npos)
+        << refused.error().message;
+    EXPECT_FALSE(f.d.shape(f.slot, "happy", 100));
+}
+
+TEST(scene3d_poses, the_mouth_of_who_speaks_moves_till_the_line_ends_is_replaced_or_taken_away) {
+    face_scene f;
+    const std::string text = "All aboard, and away we go again.";
+    f.d.say(f.line(text, 30));
+    const auto lasts = starspeed::games::animation::ticks_to_say(
+        static_cast<std::int64_t>(text.size()), 30, f.d.bodies().ticks_per_second());
+    EXPECT_GT(f.widest(lasts), 0.5);
+    EXPECT_EQ(f.widest(100), 0) << "the words still stand, and nobody says them";
+    // Words that are there at once are said meanwhile; words in their place end them.
+    f.d.say(f.line(text));
+    EXPECT_GT(f.widest(40), 0.5);
+    auto other = f.line("Hush");
+    other.body = -1;
+    f.d.say(other);
+    f.run(8);
+    EXPECT_EQ(f.widest(100), 0);
+    f.d.say(f.line(text));
+    f.run(20);
+    f.d.unsay("words");
+    f.run(8);
+    EXPECT_EQ(f.widest(100), 0);
+}
+
+TEST(scene3d_director, a_key_first_shows_all_of_what_is_typed_out_and_then_goes_on) {
+    face_scene f;
+    f.d.say(f.line("All aboard, and away we go again.", 10));
+    f.d.wait_key(-1, "words");
+    f.run(35);
+    ASSERT_EQ(f.d.sayings(f.d.tick()).size(), 1u);
+    const auto shown = [&] {
+        return f.d.letters_shown(*f.d.sayings(f.d.tick()).front(), f.d.tick());
+    };
+    EXPECT_EQ(shown(), 5) << "half a second of ten a second";
+    f.d.press_key();
+    EXPECT_FALSE(shown()) << "all of them";
+    EXPECT_FALSE(f.d.due());
+    f.run(8);
+    EXPECT_EQ(f.widest(100), 0) << "and the mouth is shut";
+    f.d.press_key();
+    EXPECT_TRUE(f.d.due());
+    EXPECT_TRUE(f.d.sayings(f.d.tick()).empty());
+}
+
 TEST(scene3d_poses, a_name_the_model_has_not_is_refused_with_those_it_has) {
     gate_scene f;
     const auto clip = f.d.animate(f.slot, clip_order{.clip = "shut"});

@@ -1256,6 +1256,41 @@ TEST(StudioTimeline, AModelPlaysItsClipsAndOneItHasNotIsRefused) {
     EXPECT_NE(why.find("format = 13"), std::string::npos) << why;
 }
 
+TEST(StudioTimeline, AFaceHasItsExpressionsAndMovesItsMouth) {
+    const fs::path work = fresh("timeline_express");
+    fs::copy(source / "packs/examples/small-outpost", work / "pack", fs::copy_options::recursive);
+    auto on = opened(work);
+    run(on, "timeline.new", {{"scene", "fly_by"}, {"from", "watch"}, {"beats", 16}});
+    const auto express = [](double at, const std::string& body, const std::string& look) {
+        return json{{"at", at}, {"kind", "express"}, {"body", body}, {"expression", look}};
+    };
+    json happy = express(0, "officer", "happy");
+    happy["beats"] = 4, happy["blend"] = 0.5, happy["level"] = 80;
+    add_clip(on, happy);
+    add_clip(on, express(6, "officer", "smile"));
+    json words{{"at", 1},          {"beats", 6},        {"kind", "words"},
+               {"text", "Hello!"}, {"body", "officer"}, {"letters_per_second", 20}};
+    add_clip(on, words);
+    const auto says = [&](const json& clip, const std::string& part) {
+        const std::string why = refused(on, "clip.add", {{"scene", "fly_by"}, {"clip", clip}});
+        EXPECT_NE(why.find(part), std::string::npos) << why;
+        EXPECT_EQ(why.back(), '.') << why;
+    };
+    says(express(12, "officer", "sly"), "no expression 'sly'");
+    says(express(12, "crate", "happy"), "no expression 'happy'");
+    says(express(6, "officer", "happy"), "two expressions");
+    words["at"] = 10, words["body"] = "nobody";
+    says(words, "no body named");
+    words["body"] = "officer", words["letters_per_second"] = -1;
+    says(words, "letters_per_second");
+    run(on, "save");
+    const std::string log = run(on, "scene.log", {{"scene", "fly_by"}})["lines"].dump(1);
+    for (const char* call : {"body:express officer happy", "body:express officer -",
+                             "body:express officer smile", "Hello!", "ended at tick"})
+        EXPECT_NE(log.find(call), std::string::npos) << call << "\n" << log;
+    EXPECT_EQ(log.find("a thread ended"), std::string::npos) << log;
+}
+
 TEST(StudioTimeline, AMovementsFileThatNeverEndsIsToldOf) {
     const fs::path work = fresh("timeline_endless");
     auto on = opened(work);

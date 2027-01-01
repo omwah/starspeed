@@ -1,7 +1,7 @@
 #pragma once
 /// How a mesh model stands for one picture: a moment of one of its clips (or of several, as it goes
-/// from one to the next), and turns and moves of
-/// its named parts over that. It is for looks alone: no rule of a game reads it.
+/// from one to the next), and turns and moves of its named parts and shapes of its face over that.
+/// It is for looks alone: no rule of a game reads it.
 
 #include <array>
 #include <string>
@@ -34,8 +34,17 @@ struct model_pose {
     std::vector<fading_clip> from;
     double share = 1;
     std::vector<part_pose> parts;
+    /// So much more of a shape of the model's meshes than the clip gives it: 1 is the whole of it.
+    /// It takes no shape past its whole, or below none of it, that the clip or `level` by itself
+    /// does not.
+    struct shape_level {
+        std::string shape;
+        double level = 0;
+        friend bool operator==(const shape_level&, const shape_level&) = default;
+    };
+    std::vector<shape_level> shapes;
     /// Whether it has the model stand in no other way than its file does.
-    bool still() const { return clip.empty() && from.empty() && parts.empty(); }
+    bool still() const { return clip.empty() && from.empty() && parts.empty() && shapes.empty(); }
     friend bool operator==(const model_pose&, const model_pose&) = default;
 };
 

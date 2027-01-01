@@ -178,6 +178,7 @@ const app::moved_names* app::moves_of_body(const std::string& body) const {
             for (const auto& clip : moves->clips)
                 at->second.clips.push_back(clip.name);
             at->second.parts = moves->parts;
+            at->second.expressions = moves->expression_names();
         }
     return &at->second;
 }
@@ -185,6 +186,11 @@ const app::moved_names* app::moves_of_body(const std::string& body) const {
 std::vector<std::string> app::clips_of_body(const std::string& body) const {
     const auto* const moves = moves_of_body(body);
     return moves ? moves->clips : std::vector<std::string>{};
+}
+
+std::vector<std::string> app::expressions_of_body(const std::string& body) const {
+    const auto* const moves = moves_of_body(body);
+    return moves ? moves->expressions : std::vector<std::string>{};
 }
 
 std::vector<std::string> app::parts_of_body(const std::string& body) const {

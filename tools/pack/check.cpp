@@ -139,6 +139,7 @@ constexpr std::uintmax_t largest_text = 64u * 1024u * 1024u;
 constexpr core::layout_space pilot_space{960, 540, core::layout_space::pixel_shape::square};
 
 using texture_look_of = games::supply::texture_look;
+using games::supply::moved_kind;
 
 /// The text of `path`, none if it cannot be read.
 std::optional<std::string> read_text(const fs::path& path) {
@@ -1473,8 +1474,11 @@ private:
             used.insert(entry.clips.begin(), entry.clips.end());
             if (!entry.clips.empty())
                 need_animation_format(core::tr("check.mesh_with_clips", {path, entry.name}));
-            if ((entry.clips.empty() && list.marks.empty()) || pointer(entry.file) ||
-                std::ranges::any_of(entry.clips, pointer))
+            if (!entry.expressions.empty() || entry.mouth)
+                need_animation_format(core::tr("check.mesh_with_face", {path, entry.name}));
+            if ((entry.clips.empty() && list.marks.empty() && entry.expressions.empty() &&
+                 !entry.mouth) ||
+                pointer(entry.file) || std::ranges::any_of(entry.clips, pointer))
                 continue;
             const auto moves =
                 games::supply::moves_of_mesh(list, entry, [this](const std::string& file) {
@@ -1910,7 +1914,7 @@ private:
                 need_animation_format(core::tr("check.looks_with_node", {file, name}));
                 for (const auto& [set, mesh] : having(name))
                     check_moves(file, std::string(key) + "." + name + " ('" + one.id + "')",
-                                set + ":" + mesh, one.node, false);
+                                set + ":" + mesh, one.node, moved_kind::part);
             }
         };
         for (const auto& [name, lights] : looks->lamps)
@@ -5188,14 +5192,20 @@ private:
                 add(file, at, "'model': " + found.error().message);
             else if (!b.animate.clip.empty()) {
                 need_animation_format(core::tr("check.body_that_animates", {file, b.id}));
-                check_moves(file, at + ".animate", b.set + ":" + b.entry, b.animate.clip, true);
+                check_moves(file, at + ".animate", b.set + ":" + b.entry, b.animate.clip,
+                            moved_kind::clip);
+            }
+            if (!b.expression.empty()) {
+                need_animation_format(core::tr("check.body_with_expression", {file, b.id}));
+                check_moves(file, at + ".expression", b.set + ":" + b.entry, b.expression,
+                            moved_kind::expression);
             }
             if (b.held) {
                 need_animation_format(core::tr("check.body_that_is_held", {file, b.id}));
                 for (const auto& by : set.bodies)
                     if (by.id == b.held->by)
                         check_moves(file, at + ".held", by.set + ":" + by.entry, b.held->part,
-                                    false);
+                                    moved_kind::part);
             }
             // (The game plays a body of any owner: one that is no species is of no one's side.)
             if (b.owner != "player" && b.owner != "none" && !species_known(b.owner))
@@ -5343,9 +5353,9 @@ private:
                      {what, std::to_string(gp::animation_format)}));
     }
 
-    /// Why the game's model `model` (`<set>:<mesh>`) has no clip (or else no part) `name`, or
-    /// nothing where it has. (One whose file cannot be read is told of with the models.)
-    std::string not_moved(const std::string& model, const std::string& name, bool clip) {
+    /// Why the game's model `model` (`<set>:<mesh>`) has none of the kind called
+    /// `name`, or nothing where it has. (One whose file cannot be read is told of with the models.)
+    std::string not_moved(const std::string& model, const std::string& name, moved_kind kind) {
         const auto colon = model.find(':');
         if (colon == std::string::npos)
             return {};
@@ -5361,34 +5371,36 @@ private:
         if (!at->second)
             return {};
         const auto& moves = **at->second;
-        if (clip ? moves.clip_of(name) != nullptr : moves.has_part(name))
+        if (moves.has(kind, name))
             return {};
-        return games::scene3d::not_of_model(moves, model, name, clip);
+        return games::scene3d::not_of_model(moves, model, name, kind);
     }
     void check_moves(const std::string& file, const std::string& place, const std::string& model,
-                     const std::string& name, bool clip) {
-        if (const auto why = not_moved(model, name, clip); !why.empty())
+                     const std::string& name, moved_kind kind) {
+        if (const auto why = not_moved(model, name, kind); !why.empty())
             add(file, place, why);
     }
 
-    /// The clips and parts of models that the scripts name as written, in a timeline's clip or
-    /// after `body("<id>"):`, are in the model of the body of that id, in the sets the script
-    /// names. (Reading the text finds no name that a script puts together, and no body but by its
-    /// id: playing the scenes, `--walk`, finds what this does not.)
+    /// The clips, parts, shapes and expressions of models that the scripts name as written, in a
+    /// timeline's clip or after `body("<id>"):`, are in the model of the body of that id, in the
+    /// sets the script names. (Reading the text finds no name that a script puts together, and no
+    /// body but by its id: playing the scenes, `--walk`, finds what this does not.)
     void check_script_moves(const std::map<std::string, std::string>& sets) {
         static const std::regex animates(R"(\bkind\s*=\s*["']animate["'])");
         static const std::regex body_key(R"(\bbody\s*=\s*["']([^"']*)["'])");
         static const std::regex clip_key(R"(\bclip\s*=\s*["']([^"']*)["'])");
+        static const std::regex expresses(R"(\bkind\s*=\s*["']express["'])");
+        static const std::regex expression_key(R"(\bexpression\s*=\s*["']([^"']*)["'])");
         static const std::regex holds(R"(\bkind\s*=\s*["']hold["'])");
         static const std::regex by_key(R"(\bby\s*=\s*["']([^"']*)["'])");
         static const std::regex part_key(R"(\bpart\s*=\s*["']([^"']*)["'])");
         static const std::regex call(
-            R"(\bbody\(\s*["']([^"']*)["']\s*\)\s*:\s*(animate|turn_part|slide_part)\s*\(\s*["']([^"']*)["'])");
+            R"(\bbody\(\s*["']([^"']*)["']\s*\)\s*:\s*(animate|turn_part|slide_part|express|shape)\s*\(\s*["']([^"']*)["'])");
         static const std::regex any_call(
-            R"(:\s*(animate|turn_part|slide_part)\s*\(|\.\s*(wait_clip|wait_part|wait_mark|on_mark)\s*\(|:\s*follow\s*\{[^{}]*\bpart\s*=)");
+            R"(:\s*(animate|turn_part|slide_part)\s*\(|\.\s*(wait_clip|wait_part|wait_mark|on_mark)\s*\(|:\s*follow\s*\{[^{}]*\bpart\s*=|:\s*express\s*\(\s*(["']|false)|:\s*shape\s*\(\s*["']|\bletters_per_second\s*=|\.\s*(say|choice)\s*\{[^{}]*\bbody\s*=)");
         // (A script may have a method of such a name of its own, which is none of the scene's.)
         static const std::regex own_method(
-            R"(\bfunction\s+[\w.]+[.:](animate|turn_part|slide_part|wait_clip|wait_part|wait_mark|on_mark)\b|\b(animate|turn_part|slide_part|wait_clip|wait_part|wait_mark|on_mark)\s*=\s*function\b)");
+            R"(\bfunction\s+[\w.]+[.:](animate|turn_part|slide_part|express|shape|wait_clip|wait_part|wait_mark|on_mark)\b|\b(animate|turn_part|slide_part|express|shape|wait_clip|wait_part|wait_mark|on_mark)\s*=\s*function\b)");
         for (const auto& name : names_) {
             if (!name.ends_with(".lua") || lfs_.contains(vfs::normalise_path(name)))
                 continue;
@@ -5396,7 +5408,8 @@ private:
             if (text.find("scene3d") == std::string::npos &&
                 text.find("timeline") == std::string::npos)
                 continue;
-            const auto judge = [&](const std::string& body, const std::string& what, bool clip) {
+            const auto judge = [&](const std::string& body, const std::string& what,
+                                   moved_kind kind) {
                 std::string why;
                 for (const auto& [set_name, path] : sets) {
                     if (text.find('"' + set_name + '"') == std::string::npos &&
@@ -5408,7 +5421,7 @@ private:
                         continue;
                     for (const auto& b : set->bodies)
                         if (b.id == body) {
-                            why = not_moved(b.set + ":" + b.entry, what, clip);
+                            why = not_moved(b.set + ":" + b.entry, what, kind);
                             if (why.empty())
                                 return; // (one of them has it)
                         }
@@ -5436,7 +5449,14 @@ private:
                     std::smatch by, part;
                     if (std::regex_search(one, by, by_key) &&
                         std::regex_search(one, part, part_key))
-                        judge(by[1].str(), part[1].str(), false);
+                        judge(by[1].str(), part[1].str(), moved_kind::part);
+                }
+                if (std::regex_search(one, expresses)) {
+                    need_animation_format(core::tr("check.script_that_animates", {name}));
+                    std::smatch body, look;
+                    if (std::regex_search(one, body, body_key) &&
+                        std::regex_search(one, look, expression_key))
+                        judge(body[1].str(), look[1].str(), moved_kind::expression);
                 }
                 if (!std::regex_search(one, animates))
                     continue;
@@ -5444,12 +5464,18 @@ private:
                 std::smatch body, clip;
                 if (std::regex_search(one, body, body_key) &&
                     std::regex_search(one, clip, clip_key))
-                    judge(body[1].str(), clip[1].str(), true);
+                    judge(body[1].str(), clip[1].str(), moved_kind::clip);
             }
             if (std::regex_search(text, any_call) && !std::regex_search(text, own_method))
                 need_animation_format(core::tr("check.script_that_animates", {name}));
-            for (std::sregex_iterator at(text.begin(), text.end(), call); at != none; ++at)
-                judge((*at)[1].str(), (*at)[3].str(), (*at)[2].str() == "animate");
+            for (std::sregex_iterator at(text.begin(), text.end(), call); at != none; ++at) {
+                const auto method = (*at)[2].str();
+                judge((*at)[1].str(), (*at)[3].str(),
+                      method == "animate"   ? moved_kind::clip
+                      : method == "express" ? moved_kind::expression
+                      : method == "shape"   ? moved_kind::shape
+                                            : moved_kind::part);
+            }
         }
     }
 

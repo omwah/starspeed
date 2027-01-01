@@ -57,6 +57,10 @@ core::result<void> director::take_set(const set_record& set) {
             if (const auto played = animate(*made, b.animate); !played)
                 return core::fail(core::errc::invalid, core::tr("scene3d_director.body",
                                                                 {b.id, played.error().message}));
+        if (!b.expression.empty())
+            if (const auto shown = express(*made, b.expression); !shown)
+                return core::fail(core::errc::invalid,
+                                  core::tr("scene3d_director.body", {b.id, shown.error().message}));
         // (A place found from another body, or from the star system's, as it is now.)
         if (b.place) {
             const auto found = where(*b.place);
@@ -714,30 +718,46 @@ core::result<std::shared_ptr<const supply::model_moves>> director::moves_of(int 
 }
 
 std::string not_of_model(const supply::model_moves& moves, const std::string& model,
-                         const std::string& name, bool clip) {
+                         const std::string& name, supply::moved_kind kind) {
+    using supply::moved_kind;
     if (!moves.fault.empty())
         return core::tr("scene3d_director.model_cannot_move", {model, moves.fault});
     std::vector<std::string> has;
-    if (clip)
+    const char *no_such = nullptr, *none_at_all = nullptr;
+    switch (kind) {
+    case moved_kind::clip:
         for (const auto& one : moves.clips)
             has.push_back(one.name);
-    else
+        no_such = "scene3d_director.model_has_no_clip";
+        none_at_all = "scene3d_director.model_has_no_clips";
+        break;
+    case moved_kind::part:
         has = moves.parts;
+        no_such = "scene3d_director.model_has_no_part";
+        none_at_all = "scene3d_director.model_has_no_parts";
+        break;
+    case moved_kind::shape:
+        has = moves.shapes;
+        no_such = "scene3d_director.model_has_no_shape";
+        none_at_all = "scene3d_director.model_has_no_shapes";
+        break;
+    case moved_kind::expression:
+        has = moves.expression_names();
+        no_such = "scene3d_director.model_has_no_expression";
+        none_at_all = "scene3d_director.model_has_no_expressions";
+        break;
+    }
     if (has.empty())
-        return core::tr(clip ? "scene3d_director.model_has_no_clips"
-                             : "scene3d_director.model_has_no_parts",
-                        {model, name});
+        return core::tr(none_at_all, {model, name});
     // (Where a file of shared clips was refused, the clip may be one of its.)
     std::string left_out;
-    if (clip)
+    if (kind == moved_kind::clip)
         for (const auto& why : moves.left_out)
             left_out += " " + why;
     std::string known;
     for (const auto& one : has)
         known += (known.empty() ? "'" : ", '") + one + "'";
-    return core::tr(clip ? "scene3d_director.model_has_no_clip"
-                         : "scene3d_director.model_has_no_part",
-                    {model, name, known}) +
+    return core::tr(no_such, {model, name, known}) +
            (left_out.empty() ? std::string() : "." + left_out);
 }
 
@@ -751,8 +771,9 @@ core::result<void> director::animate(int slot, const clip_order& order) {
             return std::unexpected(moves.error());
         const auto* const clip = (*moves)->clip_of(order.clip);
         if (!clip)
-            return core::fail(core::errc::not_found,
-                              not_of_model(**moves, world_.model_of(slot), order.clip, true));
+            return core::fail(
+                core::errc::not_found,
+                not_of_model(**moves, world_.model_of(slot), order.clip, supply::moved_kind::clip));
         t.clip = order.clip;
         t.loop = order.loop, t.speed = order.speed;
         if (!clip->marks.empty())
@@ -787,7 +808,37 @@ core::result<void> director::has_part(int slot, const std::string& part) const {
     if ((*moves)->has_part(part))
         return {};
     return core::fail(core::errc::not_found,
-                      not_of_model(**moves, world_.model_of(slot), part, false));
+                      not_of_model(**moves, world_.model_of(slot), part, supply::moved_kind::part));
+}
+
+core::result<void> director::express(int slot, const std::string& expression, int level,
+                                     std::int64_t ticks, ease how) {
+    supply::face_expression look;
+    if (!expression.empty()) {
+        const auto moves = moves_of(slot);
+        if (!moves)
+            return std::unexpected(moves.error());
+        auto found = (*moves)->expression(expression);
+        if (!found)
+            return core::fail(core::errc::not_found,
+                              not_of_model(**moves, world_.model_of(slot), expression,
+                                           supply::moved_kind::expression));
+        look = std::move(*found);
+    }
+    world_.express(slot, look, level, ticks, how, tick_);
+    return {};
+}
+
+core::result<void> director::shape(int slot, const std::string& shape, int level,
+                                   std::int64_t ticks, ease how) {
+    const auto moves = moves_of(slot);
+    if (!moves)
+        return std::unexpected(moves.error());
+    if (!(*moves)->has_shape(shape))
+        return core::fail(core::errc::not_found, not_of_model(**moves, world_.model_of(slot), shape,
+                                                              supply::moved_kind::shape));
+    world_.set_shape(slot, shape, level, ticks, how, tick_);
+    return {};
 }
 
 const std::vector<supply::model_emitter>* director::emitters_of(int slot) const {
@@ -822,9 +873,18 @@ void director::burst(particle_burst order) {
     bursts_.push_back(std::move(order));
 }
 
+template <typename F> void director::take_away(F&& gone) {
+    std::erase_if(sayings_, [&](const saying& s) {
+        if (!gone(s))
+            return false;
+        world_.hush(s.body, s.serial, tick_);
+        return true;
+    });
+}
+
 void director::drop_expired() {
     std::erase_if(overlays_, [this](const overlay& o) { return o.until >= 0 && o.until <= tick_; });
-    std::erase_if(sayings_, [this](const saying& s) { return s.until >= 0 && s.until <= tick_; });
+    take_away([this](const saying& s) { return s.until >= 0 && s.until <= tick_; });
 }
 
 core::result<int> director::add_overlay(overlay o) {
@@ -900,13 +960,33 @@ std::string director::font_problem(const ui::box_record& box) const {
 }
 
 void director::say(saying words) {
-    std::erase_if(sayings_, [&](const saying& s) { return s.box == words.box; });
+    take_away([&](const saying& s) { return s.box == words.box; });
     words.serial = ++sayings_made_;
+    words.begun = tick_;
+    if (const auto moves = words.body >= 0 ? moves_of(words.body) : nullptr;
+        moves && *moves && (*moves)->mouth.any()) {
+        animation::spoken_line line;
+        line.sounds = std::make_shared<const std::vector<animation::mouth_sound>>(
+            animation::sounds_of(words.text));
+        line.begun = tick_;
+        if (words.letters_per_second > 0)
+            line.a_second = words.letters_per_second;
+        line.ticks_per_second = world_.ticks_per_second();
+        world_.speak(words.body, {std::move(line), (*moves)->mouth, words.serial});
+    }
     sayings_.push_back(std::move(words));
 }
 
+std::optional<std::int64_t> director::letters_shown(const saying& words, std::int64_t at) const {
+    if (words.letters_per_second <= 0 || words.whole)
+        return std::nullopt;
+    const auto come = animation::letters_come(at - words.begun, words.letters_per_second,
+                                              world_.ticks_per_second());
+    return come < animation::letters_in(words.text) ? std::optional(come) : std::nullopt;
+}
+
 void director::unsay(std::string_view box) {
-    std::erase_if(sayings_, [&](const saying& s) { return s.box == box; });
+    take_away([&](const saying& s) { return s.box == box; });
 }
 
 std::vector<const saying*> director::sayings(std::int64_t at) const {
@@ -936,9 +1016,8 @@ void director::answer(int number) {
     if (!choice_)
         return;
     // (Its question goes with it, unless other words have been said in its place.)
-    std::erase_if(sayings_, [&](const saying& s) {
-        return choice_->question != 0 && s.serial == choice_->question;
-    });
+    take_away(
+        [&](const saying& s) { return choice_->question != 0 && s.serial == choice_->question; });
     answers_.push_back({choice_->name, number});
     note("answered " + choice_->name + ": " + std::to_string(number));
     choice_.reset();
@@ -955,6 +1034,16 @@ void director::wait_key(std::int64_t until, std::string box) {
 void director::press_key() {
     if (wait_.what != wait::kind::key)
         return;
+    bool typing = false;
+    for (auto& words : sayings_)
+        if (letters_shown(words, tick_)) {
+            words.whole = typing = true;
+            world_.hush(words.body, words.serial, tick_);
+        }
+    if (typing) {
+        note("all the words");
+        return;
+    }
     if (!key_box_.empty())
         unsay(std::exchange(key_box_, {}));
     note("key");

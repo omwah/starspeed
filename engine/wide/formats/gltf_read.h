@@ -8,6 +8,7 @@
 #include <array>
 #include <cstdint>
 #include <memory>
+#include <optional>
 #include <span>
 #include <string>
 #include <vector>
@@ -45,6 +46,19 @@ struct gltf_mesh {
     int skin = -1;
     std::vector<std::uint32_t> pulls_from;
     std::vector<pull> pulls;
+    /// Where its points were taken from its own space, if not to where its part is: a mesh that a
+    /// skin bends is where the skin's joints have it, whatever the place of its part says.
+    std::optional<affine> laid;
+    /// The shapes its points can take (those of its part, `motion_node::shapes`), and how far the
+    /// whole of each moves a point and tips its normal from where they are here: those of point n
+    /// are `shifts[shifts_from[n]]` up to, not with, `shifts[shifts_from[n + 1]]` (both lists
+    /// empty: it has no shapes). What the file leaves it in of them is in its points already.
+    struct shift {
+        std::uint32_t shape = 0; ///< in the part's `shapes`
+        std::array<float, 3> by{}, tip{};
+    };
+    std::vector<std::uint32_t> shifts_from;
+    std::vector<shift> shifts;
 };
 
 /// A model read from a glTF file.
@@ -61,8 +75,8 @@ struct gltf_model {
     /// `motion_fault` tells how, in a sentence; the model is then whole, and still).
     std::shared_ptr<const model_motion> motion;
     std::string motion_fault;
-    /// What the file holds that the game makes nothing of, a sentence each: shapes a mesh can take
-    /// (morph targets), cameras, lights, a picture's own shift on a mesh.
+    /// What the file holds that the game makes nothing of, a sentence each: shapes of a mesh whose
+    /// numbers are damaged, cameras, lights, a picture's own shift on a mesh.
     std::vector<std::string> ignored;
 };
 
@@ -70,6 +84,8 @@ struct gltf_model {
 struct gltf_motion {
     std::shared_ptr<const model_motion> motion; ///< (as `gltf_model::motion`)
     std::string motion_fault;
+    /// What of its clips is left out, a sentence each: shapes moved by damaged numbers.
+    std::vector<std::string> ignored;
 };
 
 /// Reads a binary glTF file (.glb), or a text one whose data is inside it (as base64). A file that

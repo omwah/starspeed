@@ -107,6 +107,7 @@ target_sources(starspeed_wide_tests PRIVATE unit/dialogue_json_test.cpp) # a con
 target_sources(starspeed_core_tests PRIVATE unit/dialog_schema_test.cpp) # the schemas of a conversation's graph and index, against the shipped files
 target_sources(starspeed_wide_tests PRIVATE unit/flipbook_scene_test.cpp) # a scene of frames shown in turn
 target_sources(starspeed_unit_tests PRIVATE unit/sprite_test.cpp) # sprites: the player, the reader, the drawing, and a talk's speaker that is one, through the talk pages
+target_sources(starspeed_unit_tests PRIVATE unit/speech_test.cpp) # the mouth of one who speaks a line: when it moves, when it is shut, letters of any alphabet
 target_sources(starspeed_unit_tests PRIVATE unit/room_test.cpp) # rooms: the set file, the room as it is played, and the example's lamp wheel through its screens
 target_sources(starspeed_unit_tests PRIVATE unit/lua_form_test.cpp) # the scripts' forms (ss.page, kind "form"): what is asked and told, the reader, what is refused, small-trade's order book played, saved and replayed
 target_sources(starspeed_unit_tests PRIVATE unit/room_walk_test.cpp) # walking in rooms: walkable areas and the shortest way (with a fuzz), actors, the set file's walking, the captain of small-trade's lamp wheel room

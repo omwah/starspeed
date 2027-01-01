@@ -1,7 +1,8 @@
 #pragma once
 // How the models of a 3D scene's bodies stand at a moment, for its picture, its lamps and its
 // particles: worked out from what the scene holds of their clips and parts in whole numbers
-// (`clip_track`, `part_track`). For looks alone: the scene reads nothing back from it.
+// (`clip_track`, `part_track`, `shape_track`, the line it says). For looks alone: the scene reads
+// nothing back from it.
 
 #include "games/common/present/model_pose.h"
 #include "games/common/supply/lighting.h"
