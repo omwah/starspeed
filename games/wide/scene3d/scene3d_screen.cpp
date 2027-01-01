@@ -36,9 +36,13 @@ core::result<found_model> model_table::find(std::string_view set, std::string_vi
     std::shared_ptr<const formats::model_catalog> catalog;
     if (at == places_.end()) {
         catalog = from_.catalog ? from_.catalog(set) : nullptr;
-        if (!catalog)
+        if (!catalog) {
+            if (const auto why = from_.fault ? from_.fault(set) : std::string(); !why.empty())
+                return core::fail(core::errc::bad_format,
+                                  core::tr("scene3d_screen.model_set_cannot_read", {named, why}));
             return core::fail(core::errc::not_found,
                               core::tr("scene3d_screen.game_has_no_model_set", {named}));
+        }
         if (catalogs_.size() >= 256)
             return core::fail(core::errc::invalid,
                               core::tr("scene3d_screen.scenes_bodies_256_model_sets"));

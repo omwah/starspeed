@@ -177,9 +177,9 @@ public:
         mount();
         check_manifest();
         if (manifest_) {
+            check_models(); // (first: what cannot be read is the cause of much that follows)
             check_mods();
             check_folders();
-            check_models();
             open_content();
             check_fonts();
             check_pictures();
@@ -1248,7 +1248,8 @@ private:
             [&c](std::string_view name) -> std::shared_ptr<const formats::model_catalog> {
                 return c.has_models(name) ? c.model_set(name) : nullptr;
             },
-            [&c](std::string_view name) { return c.mesh_names(name); }});
+            [&c](std::string_view name) { return c.mesh_names(name); },
+            [&c](std::string_view name) { return c.model_set_fault(name); }});
         for (const auto& name : lighting->own_light) {
             const auto colon = name.find(':');
             const std::string set = name.substr(0, colon), entry = name.substr(colon + 1);
@@ -1414,8 +1415,8 @@ private:
                 }
     }
 
-    /// The models the lists of `models/` name, each once: a picture that one is painted with and the
-    /// game cannot use.
+    /// The lists of `models/` and the models they name, each once: one that cannot be read, and a
+    /// picture that one is painted with and the game cannot use.
     void check_models() {
         std::set<std::string> told;
         for (const auto& path : in_folder("models", ".json")) {
@@ -1423,8 +1424,11 @@ private:
             const auto list = bytes ? games::supply::read_mesh_list_json(
                                           std::string(bytes->begin(), bytes->end()), path)
                                     : std::unexpected(bytes.error());
-            if (!list)
+            if (!list) {
+                if (!lfs_.contains(vfs::normalise_path(path)))
+                    add_error(path, list.error());
                 continue;
+            }
             for (const auto& entry : list->entries) {
                 std::vector<std::string> files{entry.file};
                 for (const auto& level : entry.levels)
@@ -1438,6 +1442,11 @@ private:
                                             : std::unexpected(held.error());
                     if (model)
                         check_model(file, *model);
+                    else if (held)
+                        add(file, "(file)", model.error().message);
+                    else
+                        add(path, "'" + entry.name + "'",
+                            core::tr("check.model_file_cannot_read", {file, held.error().message}));
                 }
             }
         }
@@ -5075,7 +5084,8 @@ private:
             [&c](std::string_view name) -> std::shared_ptr<const formats::model_catalog> {
                 return c.has_models(name) ? c.model_set(name) : nullptr;
             },
-            [&c](std::string_view name) { return c.mesh_names(name); }});
+            [&c](std::string_view name) { return c.mesh_names(name); },
+            [&c](std::string_view name) { return c.model_set_fault(name); }});
         const auto species_known = [&](const std::string& name) {
             return !data || data->species_of(name) != games::hooks::no_species;
         };

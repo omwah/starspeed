@@ -1100,6 +1100,10 @@ public:
     bool has_models(std::string_view name) const override {
         return safe(name) && files_.exists("models/" + std::string(name) + ".json");
     }
+    std::string model_set_fault(std::string_view name) const override {
+        const auto list = mesh_list_of(name);
+        return list ? std::string() : list.error().message;
+    }
     /// The meshes the pack lists for the set, decoded from the glTF files beside the list.
     core::result<std::shared_ptr<const supply::mesh_set>>
     meshes(std::string_view name) const override {

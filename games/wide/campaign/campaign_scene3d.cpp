@@ -144,7 +144,8 @@ bool wide_campaign_scenes::scene_model_found(const campaign& game, std::string_v
             return self->content_->has_models(set_name) ? self->content_->model_set(set_name)
                                                         : nullptr;
         },
-        [self](std::string_view set_name) { return self->content_->mesh_names(set_name); }});
+        [self](std::string_view set_name) { return self->content_->mesh_names(set_name); },
+        [self](std::string_view set_name) { return self->content_->model_set_fault(set_name); }});
     return table.find(model.substr(0, colon), model.substr(colon + 1)).has_value();
 }
 
@@ -186,7 +187,8 @@ std::unique_ptr<ui::screen> wide_campaign_scenes::scene3d_screen_of(
             return self->content_->has_models(set_name) ? self->content_->model_set(set_name)
                                                         : nullptr;
         },
-        [self](std::string_view set_name) { return self->content_->mesh_names(set_name); }});
+        [self](std::string_view set_name) { return self->content_->mesh_names(set_name); },
+        [self](std::string_view set_name) { return self->content_->model_set_fault(set_name); }});
     scene3d::director_setup setup;
     setup.env.math = self->fights_part().flight_math.get();
     setup.env.trig = ship->trig.get();

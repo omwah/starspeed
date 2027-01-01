@@ -180,6 +180,12 @@ public:
     virtual std::shared_ptr<const formats::model_catalog>
     model_set(std::string_view name) const = 0;
     virtual bool has_models(std::string_view name) const = 0;
+    /// Why `model_set(name)` is null where the game has such a set, as `animation_fault` says it of
+    /// a scene (empty: nothing is wrong with it, or the game has none).
+    virtual std::string model_set_fault(std::string_view name) const {
+        (void)name;
+        return {};
+    }
     /// The meshes (glTF models) a game gives for the set `name`, decoded, in the order of the
     /// set's list; null if it gives none, an error if its files are bad. Where it does, the set's
     /// `model_set` is the stand-in catalogue (`stand_in_catalog`): the presentation draws the

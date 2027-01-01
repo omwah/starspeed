@@ -60,6 +60,8 @@ public:
     struct source {
         std::function<std::shared_ptr<const formats::model_catalog>(std::string_view)> catalog;
         std::function<std::vector<std::pair<std::string, int>>(std::string_view)> names;
+        /// Why a set the game has cannot be read (empty: it can, or the game has none).
+        std::function<std::string(std::string_view)> fault{};
     };
     explicit model_table(source from) : from_(std::move(from)) {}
 

@@ -69,3 +69,32 @@ TEST(models_check, a_picture_of_a_model_that_cannot_be_used_is_named) {
     ASSERT_TRUE(told) << all(found);
     EXPECT_TRUE(told->warning);
 }
+
+TEST(models_check, a_set_or_a_model_that_cannot_be_read_is_told_first_with_the_reason) {
+    const pack_of_models pack("unreadable");
+    pack.model(test::gate_maker().file());
+    pack.write("scenes/3d/yard.json",
+               R"({"format": 1, "bodies": [{"id": "gate", "model": "props:gate"}]})");
+    EXPECT_FALSE(find(pack.check(), "models/props.json", ""));
+    pack.write("models/props.json",
+               R"({"meshes": [{"name": "gate", "file": "gate.glb", "radius": 9, "sise": 2}]})");
+    auto found = pack.check();
+    ASSERT_FALSE(found.empty());
+    EXPECT_EQ(found[0].file, "models/props.json") << all(found);
+    EXPECT_NE(found[0].what.find("sise"), std::string::npos) << all(found);
+    // (And what follows from it says so too.)
+    const auto* const body = find(found, "scenes/3d/yard.json", "sise");
+    EXPECT_TRUE(body) << all(found);
+    EXPECT_FALSE(find(found, "scenes/3d/yard.json", "has no model set")) << all(found);
+
+    pack.write("models/props.json",
+               R"({"meshes": [{"name": "gate", "file": "gate.glb", "radius": 9}]})");
+    pack.write("models/gate.glb", "no model at all");
+    found = pack.check();
+    EXPECT_EQ(found.at(0).file, "models/gate.glb") << all(found);
+    pack.write("models/props.json",
+               R"({"meshes": [{"name": "gate", "file": "gates.glb", "radius": 9}]})");
+    found = pack.check();
+    EXPECT_EQ(found.at(0).file, "models/props.json") << all(found);
+    EXPECT_NE(found.at(0).what.find("gates.glb"), std::string::npos) << all(found);
+}

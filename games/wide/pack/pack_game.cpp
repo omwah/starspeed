@@ -317,7 +317,7 @@ present::model_dress dress_of(const supply::model_looks& looks, const std::strin
 /// The meshes of a pack's model sets, each read the first time a screen draws it: a set is
 /// `models/<set>.json` and the glTF files it lists. (One at a time, as a set may hold every world
 /// and station of a game, of which only those near are seen.) A set that is missing or bad draws
-/// nothing, and so does a mesh of it that cannot be read.
+/// nothing, and so does a mesh of it that cannot be read; what is bad is told of, once.
 class pack_meshes {
 public:
     explicit pack_meshes(const vfs::vfs* files) : files_(files), textures_(files) {}
@@ -361,12 +361,16 @@ private:
         if (!files_ || !plain)
             return set;
         const std::string path = list_path(name);
+        if (!files_->exists(path))
+            return set;
         const auto text = files_->read(path);
-        if (!text)
+        auto list = text ? supply::read_mesh_list_json(std::string(text->begin(), text->end()), path)
+                         : core::fail(text.error().code, path + ": " + text.error().message);
+        if (!list) {
+            std::fputs(core::tr("pack_game.warning_model_list", {list.error().message}).c_str(),
+                       stderr);
             return set;
-        auto list = supply::read_mesh_list_json(std::string(text->begin(), text->end()), path);
-        if (!list)
-            return set;
+        }
         set.list = std::move(*list);
         set.models.resize(set.list->entries.size());
         return set;
@@ -383,8 +387,13 @@ private:
         const auto file = files_->read("models/" + entry.file);
         const auto model =
             file ? supply::read_mesh_file(*file, entry.scale) : std::unexpected(file.error());
-        if (!model)
+        if (!model) {
+            std::fputs(core::tr("pack_game.warning_model_unread",
+                                {entry.file, model.error().message, entry.name, path})
+                           .c_str(),
+                       stderr);
             return std::nullopt;
+        }
         const auto whole = name + ":" + entry.name;
         const auto* const parts = supply::look_of(looks().parts, whole);
         auto made = finished(*model, entry, entry.file, list.lamp_glow, parts);
