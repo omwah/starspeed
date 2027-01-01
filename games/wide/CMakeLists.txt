@@ -40,6 +40,12 @@ target_include_directories(starspeed_game_wide_layouts PUBLIC ${PROJECT_SOURCE_D
 target_link_libraries(starspeed_game_wide_layouts PUBLIC starspeed::game_screens starspeed::game_sequence starspeed::game_animation starspeed::game_trade starspeed::formats starspeed::wide_formats starspeed::vfs)
 target_link_libraries(starspeed_game_wide_layouts PRIVATE nlohmann_json::nlohmann_json tomlplusplus::tomlplusplus)
 
+# Sprites made from 3D models, for the pack tool and the studio.
+add_library(starspeed_game_model_sprite STATIC present/model_sprite.cpp)
+add_library(starspeed::game_model_sprite ALIAS starspeed_game_model_sprite)
+target_include_directories(starspeed_game_model_sprite PUBLIC ${PROJECT_SOURCE_DIR})
+target_link_libraries(starspeed_game_model_sprite PUBLIC starspeed::game_wide_layouts starspeed::game_wide_present)
+
 # The 3D scenes and the rooms packs can script.
 add_library(starspeed_game_wide_scenes STATIC
     scene3d/scene3d_set.cpp scene3d/scene3d_track.cpp scene3d/scene3d_world.cpp

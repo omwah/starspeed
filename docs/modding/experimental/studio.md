@@ -52,6 +52,7 @@ kept in the history as the agent's. See [the guide](studio-guide.md#7-with-an-ai
 | `timeline.drop` | puts a sound, music, a movement or a model [on a timeline](#everything-a-pack-has) at a time |
 | `clip.add`, `clip.set`, `clip.remove` | a clip of a timeline: a movement, a camera shot, a sound, music or a pattern's use |
 | `clip.move_cut` | moves the cut between two shots, both of them at once |
+| `sprite.make` | a [sprite drawn from a model's clips](#sprites-from-models) |
 | `pattern.add`, `pattern.set`, `pattern.copy`, `pattern.remove` | patterns: clips used in several places |
 | `render` | the picture of a scene or a room after a tick, or after each of several |
 | `scene.log` | the calls a 3D scene makes, each with its tick (`--log`) |
@@ -119,12 +120,32 @@ starspeed-studio my-pack timeline.drop scene=fly_by name=model:ships:tug at=6
   clip. Particles need the `body` that gives them off: its model's emitter of that kind runs from then on. Nothing else
   can be put on a timeline yet, and the answer says so.
 
+### Sprites from models
+
+`sprite.make` draws a model's clips into a [sprite](sprites.md#sprites-from-3d-models), as
+[`starspeed-pack sprite render`](pack-tool.md#sprite-render) does:
+
+```
+starspeed-studio my-pack sprite.make name=model:ships:astronaut sprite=walker \
+  'clips=[{"clip": "Idle", "tag": "stand"}, {"clip": "Walk", "tag": "walk"}]' 'ways=["s","e","n","w"]' feet=true
+```
+
+The sprite, its sheet and their entries in the pack's ledger are one change: one undo takes them all away. Where a tool
+of the pack writes the ledger, the command says so and leaves it to that tool. A sprite that was not made from a model is
+written over only with `replace=true`.
+
+In the window, choose a model in the Browser and open **Make a sprite of it** in the Inspector. Tick the clips, choose
+the ways, the size and the light, and watch the sprite play as it will be. **Make the sprite** makes it, and **Show the
+sprite** shows it in the Inspector.
+
 ## What it writes and what it leaves alone
 
 - Only set files (`scenes/3d/*.json`, `rooms/*.json`), conversations (`dialog/*.json`, `words/*.json`), encounters it wrote (`encounters/*.json`), systems' layouts it wrote (`bodies/*.json`), [data files](#any-value-of-a-data-file) and scripts. A change to a set file keeps the rest of the
   file as it was, byte for byte: its layout, its order, its numbers' spelling.
 - Of pictures only the small ones of suns that `starmap.make_picture` makes (`pictures/suns/*.png`). Undo takes one away
   again, or brings back the one it was put in the place of.
+- Of sprites only those it [draws from models](#sprites-from-models) (`sprites/<name>.json` and `.png`), and in the
+  pack's ledger their entries.
 - A set file the game's own reader does not take is left alone, and so is any change that would make one.
 - A script a person wrote is only read: the studio never changes it. The set file of its scene is changed as any
   other.

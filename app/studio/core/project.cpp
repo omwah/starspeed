@@ -19,6 +19,7 @@
 #include "studio/core/room_model.h"
 #include "studio/core/script_syntax.h"
 #include "studio/core/sounds.h"
+#include "studio/core/sprite_make.h"
 #include "studio/core/star_map.h"
 #include "studio/core/strings.h"
 #include "studio/core/talk.h"
@@ -201,7 +202,7 @@ core::result<void> judge(const file_change& change, const std::vector<maker>& ma
     };
     if (!change.after)
         return refuse(tr("project.studio_takes_no_file_away"));
-    if (is_sun_picture(path)) {
+    if (is_sun_picture(path) || (is_sprite_file(path) && path.ends_with(".png"))) {
         for (const auto& bytes : {change.before.value_or(*change.after), *change.after})
             if (!is_png(bytes))
                 return refuse(tr("project.not_png_picture"));
@@ -215,7 +216,8 @@ core::result<void> judge(const file_change& change, const std::vector<maker>& ma
         if (const auto why = script_fault(path, *change.after))
             return refuse(tr("project.game_could_not_load_then", {*why}));
     if (is_ledger(path)) {
-        if (!change.before || !only_entries_added(*change.before, *change.after))
+        if (!change.before || (!only_entries_added(*change.before, *change.after) &&
+                               !only_sprites_listed(*change.before, *change.after)))
             return refuse(tr("project.studio_changes_only_checksums"));
         return {};
     }
@@ -257,6 +259,12 @@ core::result<void> judge(const file_change& change, const std::vector<maker>& ma
                 return refuse(tr("project.game_cannot_read_studio_leaves", {why->message}));
         if (const auto why = unreadable_set(path, *change.after))
             return refuse(tr("project.game_would_not_read", {why->message}));
+        return {};
+    }
+    if (is_sprite_file(path)) {
+        // (That the game reads it with its sheet is seen to as it is drawn.)
+        if (const auto read = parse_json(*change.after); !read)
+            return refuse(tr("project.cannot_read", {read.error().message}));
         return {};
     }
     if (is_data_file(path)) {

@@ -46,3 +46,28 @@ ss.scene3d("outpost", { skip = "escape" }, function(s)
   s.fade({ to = "black", ticks = 35 })
   s.wait(35)
 end)
+
+-- The hangar: a 2D room, whose people and things are the same models drawn as sprites by `starspeed-pack sprite
+-- render`. The astronaut is the player's actor, the robot an object with two states, the crate one that stands still.
+ss.room("hangar", function(r)
+  local crew, bot, crate = r.object("crew"), r.object("bot"), r.object("crate")
+  local window, door = r.object("window"), r.object("door")
+
+  function bot:on_click()
+    self:set_state(self:state() == "work" and "rest" or "work")
+  end
+
+  function window:on_click()
+    crew:face("s")
+    crew:play("wave_s")
+    crew:wait_tag()
+    crew:play("stand_s")
+    r.say({ by = crew, text = "Nobody out there yet." })
+  end
+
+  function crate:on_click()
+    r.say({ by = crew, text = "Spare parts for the gun." })
+  end
+
+  function door:on_click() r.leave() end
+end)

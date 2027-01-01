@@ -283,7 +283,7 @@ content::image sheet_of(const anim::sprite_sheet& sprite) {
 }
 
 std::string sprite_json_text(const anim::sprite_sheet& sprite, const std::string& sheet,
-                             std::string_view kept) {
+                             std::string_view kept, bool points_kept) {
     const auto old = nlohmann::ordered_json::parse(kept, nullptr, false);
     const bool keep = !old.is_discarded() && old.is_object();
     std::string out = "{\n  \"format\": 1,\n  \"sheet\": " + json(sheet).dump() + ",\n";
@@ -318,34 +318,55 @@ std::string sprite_json_text(const anim::sprite_sheet& sprite, const std::string
         out += std::string("}") + (i + 1 < sprite.tags.size() ? ",\n" : "\n");
     }
     out += "  }";
-    if (keep && old.contains("events") && old.at("events").is_object()) {
+    // (A tag that brings events of its own has those, and no others.)
+    std::vector<std::pair<std::string, std::string>> events;
+    for (const auto& t : sprite.tags) {
+        std::string own;
+        for (const auto& e : t.events)
+            own += (own.empty() ? "" : ", ") + json(std::to_string(e.frame)).dump() + ": " +
+                   json(e.name).dump();
+        if (!own.empty())
+            events.emplace_back(t.name, "{" + own + "}");
+    }
+    if (keep && old.contains("events") && old.at("events").is_object())
+        for (const auto& [tag, frames] : old.at("events").items())
+            if (std::ranges::find(events, tag, &std::pair<std::string, std::string>::first) ==
+                events.end())
+                events.emplace_back(tag, one_line(frames));
+    if (!events.empty() || (keep && old.contains("events") && old.at("events").is_object())) {
         out += ",\n  \"events\": {\n";
-        const auto& events = old.at("events");
         std::size_t i = 0;
-        for (const auto& [tag, frames] : events.items())
-            out += "    " + json(tag).dump() + ": " + one_line(frames) +
-                   (++i < events.size() ? ",\n" : "\n");
+        for (const auto& [tag, frames] : events)
+            out += "    " + json(tag).dump() + ": " + frames + (++i < events.size() ? ",\n" : "\n");
         out += "  }";
     }
-    if (!sprite.points.empty()) {
-        out += ",\n  \"points\": {\n";
-        for (std::size_t i = 0; i < sprite.points.size(); ++i) {
-            const auto& p = sprite.points[i];
-            out += "    " + json(p.name).dump() + ": ";
-            const int last = static_cast<int>(sprite.frames.size()) - 1;
-            if (p.runs.size() == 1 && p.runs[0].from == 0 && p.runs[0].to == last) {
-                out += "{\"at\": " + pair_text(p.runs[0].x, p.runs[0].y) + "}";
-            } else {
-                out += "[\n";
-                for (std::size_t r = 0; r < p.runs.size(); ++r)
-                    out += "      {\"from\": " + std::to_string(p.runs[r].from) +
-                           ", \"to\": " + std::to_string(p.runs[r].to) +
-                           ", \"at\": " + pair_text(p.runs[r].x, p.runs[r].y) + "}" +
-                           (r + 1 < p.runs.size() ? ",\n" : "\n");
-                out += "    ]";
-            }
-            out += i + 1 < sprite.points.size() ? ",\n" : "\n";
+    std::vector<std::pair<std::string, std::string>> points;
+    for (const auto& p : sprite.points) {
+        std::string at;
+        const int last = static_cast<int>(sprite.frames.size()) - 1;
+        if (p.runs.size() == 1 && p.runs[0].from == 0 && p.runs[0].to == last) {
+            at = "{\"at\": " + pair_text(p.runs[0].x, p.runs[0].y) + "}";
+        } else {
+            at = "[\n";
+            for (std::size_t r = 0; r < p.runs.size(); ++r)
+                at += "      {\"from\": " + std::to_string(p.runs[r].from) +
+                      ", \"to\": " + std::to_string(p.runs[r].to) +
+                      ", \"at\": " + pair_text(p.runs[r].x, p.runs[r].y) + "}" +
+                      (r + 1 < p.runs.size() ? ",\n" : "\n");
+            at += "    ]";
         }
+        points.emplace_back(p.name, std::move(at));
+    }
+    if (points_kept && keep && old.contains("points") && old.at("points").is_object())
+        for (const auto& [name, at] : old.at("points").items())
+            if (std::ranges::find(points, name, &std::pair<std::string, std::string>::first) ==
+                points.end())
+                points.emplace_back(name, one_line(at));
+    if (!points.empty()) {
+        out += ",\n  \"points\": {\n";
+        std::size_t i = 0;
+        for (const auto& [name, at] : points)
+            out += "    " + json(name).dump() + ": " + at + (++i < points.size() ? ",\n" : "\n");
         out += "  }";
     }
     if (keep && old.contains("layers") && old.at("layers").is_object()) {

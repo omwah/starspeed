@@ -15,13 +15,18 @@ reason the game would give.
     starspeed-pack cuts <dir> <out dir>
     starspeed-pack folders <dir> [--fix] [--all] [--ledger <file.toml>]...
     starspeed-pack sprite import <file.ase> [--out <dir>] [--palette <picture.png>] [--ledger --licence <id>]
+    starspeed-pack sprite render <model.glb> --clip <clip>[=<tag>]... [--once <clip>[=<tag>]]... [--still <tag>]
+                                 [--name <sprite>] [--out <dir>] [--replace] [--ways s,se,e,ne,n,nw,w,sw | --turn DEGREES]
+                                 [--down DEGREES] [--height PIXELS | --scale PIXELS] [--fps N] [--feet]
+                                 [--light ROUND,UP] [--light-strength PERCENT] [--ambient PERCENT]
+                                 [--licence <id>] [--source <text>]
     starspeed-pack room import <file.tmj> [--out <dir>] [--palette <picture.png>] [--paletted] [--ledger --licence <id>]
     starspeed-pack room preview <rooms/name.json | file.tmj> [--out <file.png>] [--scale 1-4] [--paletted]
 
 | Exit status | Meaning |
 |---|---|
 | 0 | nothing is wrong (`new`: the pack was written); warnings may have been printed |
-| 1 | problems were found (printed, one to a line), or `new`, `picture`, `palette`, `sprite import`, `room import` or `room preview` could not do what was asked |
+| 1 | problems were found (printed, one to a line), or `new`, `picture`, `palette`, `sprite import`, `sprite render`, `room import` or `room preview` could not do what was asked |
 | 2 | the command line is not understood (the usage is printed) |
 
 ## `check`
@@ -543,6 +548,38 @@ name:
 
 `packs/examples/small-flight` brings its warden in this way (`tools/sprites.py` draws `sprites/warden.ase`; its ledger
 lists the two files the import writes).
+
+## `sprite render`
+
+`starspeed-pack sprite render <model.glb>` draws the clips of a 3D model into a sprite
+([sprites from 3D models](sprites.md#sprites-from-3d-models)). At least one of `--clip`, `--once` and `--still` is
+needed; each may be given several times.
+
+| Option | Meaning | Default |
+|---|---|---|
+| `--clip <clip>[=<tag>]` | a clip that goes round for ever, and the tag it becomes | the clip's own name |
+| `--once <clip>[=<tag>]` | a clip played once, which stays at its end | the clip's own name |
+| `--still <tag>` | one frame of the model as its file leaves it | |
+| `--ways s,e,...` | the ways it faces: `s` is to the viewer, `e` to the right. Each clip is drawn for each, as the tag `<tag>_<way>` | one way, with no name |
+| `--turn DEGREES` | in place of `--ways`: how far the model is turned, 90 being to the right | 0 |
+| `--down DEGREES` | how far the viewer looks down on it | 0 |
+| `--height PIXELS` | how high the model is, standing as its file leaves it | 96 |
+| `--scale PIXELS` | in place of `--height`: the pixels to a unit of the model. Give several models the same to keep their sizes beside each other | |
+| `--fps N` | frames a second, 0.1 to 70 | 12 |
+| `--feet` | the sprite's origin is under the middle of the model | the model's own origin |
+| `--light ROUND,UP` | where the light comes from, in degrees round the model (0: the viewer's side, 90: the right) and up | -45,35 |
+| `--light-strength`, `--ambient` | the light from there, and the light on every face, in per cent | 65, 35 |
+| `--name <sprite>` | the sprite's name | the model file's |
+| `--out <dir>` | the folder written into | `sprites/` of the model's pack |
+| `--licence <id>`, `--source <text>` | the licence, and who made the model and where it is from | what the ledger has for the model |
+| `--replace` | write over a sprite that this command did not make | refused |
+
+If the pack has a ledger (`ASSETS.toml`, or files in `ledger/`), the command writes the entries of the two files there,
+in the place of those they had. It takes the licence from the model's own entry. For a model that the ledger does not
+list, give `--licence` and `--source`. A pack with no ledger gets none: with `--licence`, the entries are printed.
+
+The two files and the ledger are written together, or none of them. The command in the entry draws the sprite again from
+the pack's folder.
 
 ## `room import`
 

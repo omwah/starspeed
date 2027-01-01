@@ -32,7 +32,7 @@ set(STARSPEED_LAYER_wide
   # engine/wide
   wide_formats
   # games/wide and the Long Ebb
-  game_combat_wide game_wide_view game_wide_present game_wide_layouts game_wide_scenes game_wide_campaign game_wide_script game_wide_pack game_wide_run game_pack_module game_long_ebb)
+  game_combat_wide game_wide_view game_wide_present game_wide_layouts game_model_sprite game_wide_scenes game_wide_campaign game_wide_script game_wide_pack game_wide_run game_pack_module game_long_ebb)
 set(STARSPEED_LAYER_top
   game_modules)
 

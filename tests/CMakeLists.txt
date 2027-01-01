@@ -119,6 +119,8 @@ target_sources(starspeed_unit_tests PRIVATE unit/room_speech_test.cpp) # speech 
 target_sources(starspeed_wide_tests PRIVATE unit/pack_colours_test.cpp) # a pack's colours by name: the file, its refusals, the game's palette made of it, the menus' picture and the built-in set
 target_sources(starspeed_wide_tests PRIVATE unit/colour_places_test.cpp) # colours given as red, green and blue or by name: read, put in entries, and drawn on each kind of screen
 target_sources(starspeed_wide_tests PRIVATE unit/sprite_ase_test.cpp) # sprites drawn in Aseprite: the reader against the same sprite as JSON, refusals, files cut short or spoilt, the import's text
+target_sources(starspeed_wide_tests PRIVATE unit/model_sprite_test.cpp) # sprites drawn from a 3D model: clips as frames and tags, the ways, the moments, refusals
+target_link_libraries(starspeed_wide_tests PRIVATE starspeed::game_model_sprite)
 target_sources(starspeed_wide_tests PRIVATE unit/wide_turned_box_test.cpp) # hit boxes turned about their own middle
 target_sources(starspeed_wide_tests PRIVATE unit/wide_hull_test.cpp) # a body of scenery with hit boxes and a docking place
 target_sources(starspeed_wide_tests PRIVATE unit/particles_test.cpp) # particles: worked out, their limits, drawn by the processor, their files
@@ -349,7 +351,7 @@ if(UNIX)
 endif()
 
 # The pack tool (its checks, its ledger and its scaffold; the scaffold started in the launcher).
-add_executable(starspeed_pack_tool_tests unit/pack_tool_test.cpp unit/pack_format_test.cpp unit/pack_check_text_test.cpp unit/example_pack_test.cpp unit/chart_mode_check_test.cpp unit/cinematic_check_test.cpp unit/pack_picture_test.cpp unit/pack_picture_check_test.cpp unit/pack_cuts_check_test.cpp unit/pack_sprite_check_test.cpp unit/pack_room_check_test.cpp unit/mt32_pack_check_test.cpp unit/json_kinds_test.cpp unit/pack_folders_test.cpp unit/scene3d_check_test.cpp unit/controls_page_test.cpp unit/control_schemes_test.cpp unit/pack_form_check_test.cpp unit/ports_check_test.cpp unit/lighting_check_test.cpp unit/models_check_test.cpp unit/textures_check_test.cpp ../games/long_ebb/tests/long_ebb_pack_test.cpp ../games/long_ebb/tests/long_ebb_encounter_check_test.cpp)
+add_executable(starspeed_pack_tool_tests unit/pack_tool_test.cpp unit/pack_format_test.cpp unit/pack_check_text_test.cpp unit/example_pack_test.cpp unit/chart_mode_check_test.cpp unit/cinematic_check_test.cpp unit/pack_picture_test.cpp unit/pack_picture_check_test.cpp unit/pack_cuts_check_test.cpp unit/pack_sprite_check_test.cpp unit/pack_sprite_render_test.cpp unit/pack_room_check_test.cpp unit/mt32_pack_check_test.cpp unit/json_kinds_test.cpp unit/pack_folders_test.cpp unit/scene3d_check_test.cpp unit/controls_page_test.cpp unit/control_schemes_test.cpp unit/pack_form_check_test.cpp unit/ports_check_test.cpp unit/lighting_check_test.cpp unit/models_check_test.cpp unit/textures_check_test.cpp ../games/long_ebb/tests/long_ebb_pack_test.cpp ../games/long_ebb/tests/long_ebb_encounter_check_test.cpp)
 target_include_directories(starspeed_pack_tool_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
 target_compile_definitions(starspeed_pack_tool_tests PRIVATE STARSPEED_SOURCE_DIR="${PROJECT_SOURCE_DIR}"
                            STARSPEED_LAUNCHER="$<TARGET_FILE:starspeed>")

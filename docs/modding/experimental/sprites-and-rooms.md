@@ -60,6 +60,7 @@ ASSETS.toml              each file's entry; an import prints the entry of what i
 - **A set file made from a map** is what the game reads; the map is the author's. `starspeed-pack check` imports the
   map again and warns where the set file is not what it imports to. A map cannot hold an object's `states`: write them
   by hand in the set file once, and each import keeps them.
+- **A 3D model** can be [drawn into a sprite](sprites.md#sprites-from-3d-models) with `starspeed-pack sprite render`.
 - **An `.ase`** is read as it is where there is no JSON of its name; `starspeed-pack sprite import` writes the JSON and
   its sheet, which the game then reads instead (keeping the JSON's events, layers and `hit`).
 - **The palette.** A backdrop may be [in full colour](rooms.md#a-backdrop-in-full-colour); its sprites are then on the game's

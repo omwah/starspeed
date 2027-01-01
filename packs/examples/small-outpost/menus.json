@@ -8,6 +8,7 @@
       "buttons": {"x": 24, "y": 94, "width": 170},
       "choices": [
         {"label": "Watch the outpost", "action": "scene3d", "scene3d": "outpost"},
+        {"label": "Walk the hangar", "action": "room", "room": "hangar"},
         {"label": "Quit", "action": "quit"}
       ]
     }

@@ -1,0 +1,21 @@
+{
+  "format": 2,
+  "space": [1280, 720],
+  "backdrop": "hangar",
+  "objects": [
+    {"id": "door", "name": "The airlock", "area": {"box": [80, 150, 190, 280]}, "walk_to": [175, 470], "facing": "n"},
+    {"id": "window", "name": "The window", "area": {"box": [500, 96, 330, 190]}, "walk_to": [665, 470], "facing": "n"},
+    {"id": "crate", "name": "A crate", "sprite": "crate", "at": [1090, 560], "state": "here",
+     "states": {"here": {"tag": "crate"}}, "walk_to": [1090, 640], "facing": "n"},
+    {"id": "bot", "name": "The repair robot", "sprite": "repair_bot", "at": [930, 580], "walk_to": [800, 610],
+     "facing": "e", "states": {"rest": {"tag": "rest"}, "work": {"tag": "work"}}, "state": "work"}
+  ],
+  "walkable": [
+    {"outline": [[40, 460], [1240, 460], [1240, 690], [40, 690]],
+     "holes": [[[870, 520], [1210, 520], [1210, 600], [870, 600]]]}
+  ],
+  "scale": {"far": [460, 92], "near": [690, 112]},
+  "actors": [
+    {"id": "crew", "costume": "astronaut", "at": [420, 600], "facing": "s", "speed": 170, "player": true}
+  ]
+}

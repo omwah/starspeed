@@ -1,0 +1,13 @@
+{
+  "format": 1,
+  "sheet": "crate.png",
+  "frames": [
+    {"cut": [0, 0, 148, 139], "origin": [74, 123], "ticks": 70}
+  ],
+  "tags": {
+    "crate": {"from": 0, "to": 0}
+  },
+  "points": {
+    "head": {"at": [74, 15]}
+  }
+}

@@ -1,8 +1,9 @@
 # Small Outpost
 
-A small example pack of 3D models that move: a scene of about thirteen seconds, made of data files and one short Lua
-script. It is experimental, as the
-[3D scenes](../../../docs/modding/experimental/scenes-3d.md#models-that-move) page tells.
+A small example pack of 3D models that move: a scene of about thirteen seconds, and a 2D room with sprites drawn from the
+same models, made of data files and one short Lua script. It is experimental, as the pages on
+[3D scenes](../../../docs/modding/experimental/scenes-3d.md#models-that-move) and
+[sprites from 3D models](../../../docs/modding/experimental/sprites.md#sprites-from-3d-models) tell.
 
 ```
 starspeed --data packs/examples/small-outpost
@@ -10,7 +11,9 @@ starspeed --data packs/examples/small-outpost --scene3d outpost --video wave.png
 starspeed-pack check packs/examples/small-outpost
 ```
 
-An airlock opens, an astronaut walks out, looks aside and waves, a robot mends a crate, and a gun turns.
+An airlock opens, an astronaut walks out, looks aside and waves, a robot mends a crate, and a gun turns. In the hangar,
+the menu's second line, the astronaut walks where you click: the robot stops and starts its work, the window gets a
+wave, and the airlock (or Escape) leads back.
 
 | Part | Where |
 |---|---|
@@ -21,6 +24,24 @@ An airlock opens, an astronaut walks out, looks aside and waves, a robot mends a
 | Clips played, waited for and played backwards; parts turned | `animate`, `s.wait_clip`, `turn_part`, `s.wait_part` in `scripts/outpost.lua` |
 | A lamp and sparks on a part, which go where the part goes | `node` in `content/model_looks.json`: the astronaut's head, the robot's arm |
 
+| A figure of a 2D room drawn from a model: it stands, walks and waves four ways | `sprites/astronaut.json`, an actor of `rooms/hangar.json` |
+| A machine with two clips, and a crate that stands still, drawn so | `sprites/repair_bot.json`, `sprites/crate.json` |
+
+## The sprites
+
+`starspeed-pack sprite render` drew them from the models, with these commands. They draw the same files again, after a
+model is changed for instance, and write their entries in `ASSETS.toml`:
+
+```
+cd packs/examples/small-outpost
+starspeed-pack sprite render models/astronaut.glb --clip Idle=stand --clip Walk=walk --once Wave=wave --ways s,e,n,w --down 12 --scale 100 --feet
+starspeed-pack sprite render models/repair_bot.glb --clip Idle=rest --clip Work=work --turn 50 --down 12 --scale 100 --feet
+starspeed-pack sprite render models/cargo_crate.glb --name crate --still crate --turn 25 --down 12 --scale 55 --feet
+```
+
+The tags `stand_s`, `walk_e` and so on are what a room's actor needs. The same `--scale` keeps the astronaut and the
+robot as large beside each other as they are in the scene.
+
 ## Files
 
 - `game.toml` asks for pack format 13, the first with models that move.
@@ -29,6 +50,7 @@ An airlock opens, an astronaut walks out, looks aside and waves, a robot mends a
   the colours, before a 3D scene can be drawn.
 - `tools/space-armada/` has the models as their maker released them. `tools/models.py` writes `models/` from them: it
   gives each face the plain colour its picture has there and leaves out the clips the pack does not want.
+- `tools/room.py` draws the hangar, `pictures/hangar.png`.
 - `tools/ledger.py` writes `ASSETS.toml`, the list of every file with its licence and what made it. Run it last.
 
 ## Credits

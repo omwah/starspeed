@@ -996,6 +996,7 @@ TEST(example_outpost_pack, the_walk_plays_its_scene_to_its_end) {
     std::string said;
     EXPECT_EQ(launch(outpost, "--walk", said), 0) << said;
     EXPECT_NE(said.find("walk: scene3d (outpost): made"), std::string::npos) << said;
+    EXPECT_NE(said.find("walk: room (hangar): made"), std::string::npos) << said;
     EXPECT_NE(said.find(" made, 0 not made"), std::string::npos) << said;
 }
 
