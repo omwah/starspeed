@@ -1,0 +1,33 @@
+{
+  "format": 7,
+  "space": [1280, 720],
+  "backdrop": "bay",
+  "camera": {"down": 20, "wide": 44, "scale": 484},
+  "light": {"round": -35, "up": 45, "strength": 60, "everywhere": 45},
+  "objects": [
+    {"id": "door", "name": "The airlock", "area": {"box": [64, 126, 340, 334]}, "walk_to": [310, 492], "facing": "n"},
+    {"id": "screen", "name": "The chart of the yard", "area": {"box": [766, 160, 202, 112]}, "walk_to": [900, 440],
+     "facing": "n"},
+    {"id": "crates", "name": "The crates", "area": {"box": [928, 368, 269, 203]}, "walk_to": [860, 560], "facing": "e"},
+    {"id": "crew", "name": "The astronaut", "sprite": "ships:astronaut", "tag": "stand", "at": [520, 470],
+     "turn": 30, "scaled": true, "shadow": 100, "walk_to": [715, 500], "facing": "w"},
+    {"id": "mate", "name": "The mate with the hammer", "sprite": "ships:marine", "tag": "hammer", "at": [800, 620],
+     "turn": 90, "scaled": true, "shadow": 100, "walk_to": [590, 640], "facing": "e"},
+    {"id": "hammer", "sprite": "ships:hammer", "held": {"by": "mate", "part": "item_r", "turn": [90, 0, 112]}},
+    {"id": "chest", "sprite": "ships:chest", "at": [844, 613], "turn": 8, "scaled": true, "shadow": 100}
+  ],
+  "walkable": [
+    {"outline": [[420, 410], [1180, 410], [1262, 690], [20, 690], [110, 540], [380, 470]],
+     "holes": [[[910, 470], [1190, 470], [1206, 580], [900, 580]],
+               [[486, 456], [554, 456], [558, 482], [482, 482]],
+               [[766, 598], [872, 598], [876, 632], [762, 632]]]}
+  ],
+  "walk_behinds": [
+    {"poly": [[928, 525], [935, 432], [1006, 423], [1011, 383], [1074, 368], [1137, 394], [1134, 424], [1178, 425],
+              [1195, 461], [1186, 562], [1076, 556], [1066, 563], [969, 568]], "baseline": 565}
+  ],
+  "scale": {"far": [406, 87], "near": [672, 124]},
+  "actors": [
+    {"id": "officer", "costume": "ships:officer", "at": [690, 520], "facing": "s", "speed": 160, "player": true}
+  ]
+}

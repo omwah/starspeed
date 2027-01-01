@@ -12,6 +12,7 @@ starspeed --data packs/examples/small-outpost
 starspeed --data packs/examples/small-outpost --scene3d outpost --video wave.png --shot-tick 600
 starspeed --data packs/examples/small-outpost --scene3d watch --video face.png --shot-tick 120
 starspeed --data packs/examples/small-outpost --room bay
+starspeed --data packs/examples/small-outpost --room bay_watch
 starspeed --data packs/examples/small-outpost --talk officer
 starspeed-pack check packs/examples/small-outpost
 ```
@@ -24,6 +25,9 @@ In the bay, the fourth line, the people are the models: the officer turns to you
 on the mate passes the hammer from hand to hand. With `--talk officer`, or with **Talks as menus** on (Escape,
 Settings, Display), the same conversation is on a page of its own, with the officer's head and shoulders beside the
 words.
+
+The fifth line, **Play as the watch officer**, lets you be the officer, in the bay or in the hangar. In the bay the
+astronaut answers your questions, and the mate stops hammering when you say so, and starts again.
 
 | Part | Where |
 |---|---|
@@ -49,6 +53,8 @@ words.
 | A conversation with a look for each thing that is said | `expression` in `dialog/officer.json`; its words in `words/officer.json` |
 | A conversation that follows what goes on in the room: who hammers, or who did before it went quiet | `hammering` in `scripts/outpost.lua`; `when` in `dialog/officer.json` |
 | The 3D model as the speaker of a talk's page, in the place of a sprite | `scenes/2d/officer.json`, which `dialog/conversations.json` names as `pan` |
+| The same rooms with another person as the player | `rooms/bay_watch.json`, `rooms/hangar_watch.json`; the page `as_officer` in `menus.json` |
+| Questions and answers in a room without a conversation | `r.choice` in the room `bay_watch` of `scripts/outpost.lua` |
 | A hammer that goes from hand to hand, saved with the game | `held` in `rooms/bay.json`; `hammer:held` in `scripts/outpost.lua` |
 
 ## The sprites
@@ -84,6 +90,8 @@ with their marks.
   is left out, for the hand holds the hammer.
 - `tools/officer.py` writes `models/officer.glb` with Blender from the download of its maker, which is too large to keep
   here: it makes the face a mesh of its own, keeps eleven of its shapes, and adds the blink to the clip.
+  The `speed` of the officer in `rooms/bay_watch.json` and `rooms/hangar_watch.json` goes with the length of the steps in
+  the clip `Walk`, so that the feet stay where they are put down as the officer walks across the picture.
   The maker's surprised eyes have a small iris: the script keeps the lids of that shape, and leaves the iris as it is.
 - `tools/room.py` draws the hangar, `pictures/hangar.png`, and `tools/bay.py` the bay, `pictures/bay.png`, with Blender
   from the pack's own models.

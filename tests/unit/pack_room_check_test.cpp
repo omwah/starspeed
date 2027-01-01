@@ -733,8 +733,8 @@ TEST(pack_room_check, a_rooms_3d_models_their_clips_their_holders_and_the_packs_
     fs::remove_all(still);
     fs::copy(source / "packs/examples/small-outpost", still, fs::copy_options::recursive);
     change(still / "rooms/bay.json", R"("costume": "ships:marine")",
-           R"("costume": "ships:officer")");
-    change(still / "rooms/bay.json", R"("part": "item_r")", R"("part": "hand.r")");
+           R"("costume": "ships:airlock")");
+    change(still / "rooms/bay.json", R"("part": "item_r")", R"("part": "base_airlock_door_l")");
     const auto slides = check_pack(still);
     const auto* const p = told(slides, "rooms/bay.json", "actors[1] (mate)", "no clip to walk in");
     ASSERT_NE(p, nullptr) << all_of(slides);

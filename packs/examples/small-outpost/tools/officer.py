@@ -5,8 +5,8 @@
     blender -b --factory-startup --python tools/officer.py -- <folder of the download>/Model
 
 The points, the joints and the shapes are as they were; the shapes the pack does not use and the colours of the points are
-left out, the face is a mesh of its own, and the pictures are made smaller. Two clips come with it: Idle, as the maker moved the joints, with a
-blink that moves the shapes of the eyes, and HandOnHip.
+left out, the face is a mesh of its own, and the pictures are made smaller. Three clips come with it: Idle, as the maker
+moved the joints, with a blink that moves the shapes of the eyes, HandOnHip, and Walk, which stays on its spot.
 """
 import os
 import sys
@@ -26,7 +26,7 @@ LIDS_ALONE = ["eyes_wide"]
 # The picture of each material, and how wide and tall it is made.
 PICTURES = {"Body": ("Body_Base.png", 256), "Head": ("Head_Base.png", 512), "Eyes": ("Eye_Base.png", 256),
             "Hair": ("Hair_Base.png", 256), "Outfit_02": ("Outfit_02_Base.png", 512)}
-CLIPS = {"Idle": "Unarmed_Idle.fbx", "HandOnHip": "Unarmed_HandOnHip.fbx"}
+CLIPS = {"Idle": "Unarmed_Idle.fbx", "HandOnHip": "Unarmed_HandOnHip.fbx", "Walk": "Unarmed_Walk.fbx"}
 BLINKS = [14, 45]  # the frames of Idle where the eyes are shut
 SHUT = 1.3  # how far the lids come down in a blink: over their whole way, so that wide eyes shut too
 
@@ -74,13 +74,13 @@ def split_face(body):
     return made
 
 
-def strip_of(owner, action, name):
-    """Puts the action on a track called `name`: those of one name become one clip."""
+def strip_of(owner, action, name, start):
+    """Puts the action on a track called `name`, from the frame `start` on: those of one name become one clip."""
     data = owner.animation_data or owner.animation_data_create()
     data.action = None
     track = data.nla_tracks.new()
     track.name = name
-    track.strips.new(name, int(action.frame_range[0]), action)
+    track.strips.new(name, start, action)
 
 
 bpy.ops.wm.read_factory_settings(use_empty=True)
@@ -111,14 +111,16 @@ for clip, path in CLIPS.items():
     action = next(o for o in added if o.type == "ARMATURE").animation_data.action
     for o in added:
         bpy.data.objects.remove(o)
-    strip_of(skeleton, action, clip)
+    # (Walk goes round with no pause, so that it begins at the time 0. Idle goes with the frames of BLINKS.)
+    strip_of(skeleton, action, clip, 0 if clip == "Walk" else int(action.frame_range[0]))
 for frame in BLINKS:
     for key in ("blink_left", "blink_right"):
         keys[key].slider_max = SHUT
         for at, level in ((frame - 3, 0), (frame, SHUT), (frame + 1, SHUT), (frame + 4, 0)):
             keys[key].value = level
             keys[key].keyframe_insert("value", frame=at)
-strip_of(face.data.shape_keys, face.data.shape_keys.animation_data.action, "Idle")
+blink = face.data.shape_keys.animation_data.action
+strip_of(face.data.shape_keys, blink, "Idle", int(blink.frame_range[0]))
 for key in list(keys)[1:]:
     key.value = 0
 

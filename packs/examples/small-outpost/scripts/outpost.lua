@@ -107,33 +107,50 @@ end)
 
 -- The hangar: a 2D room, whose people and things are the same models drawn as sprites by `starspeed-pack sprite
 -- render`. The astronaut is the player's actor, the robot an object with two states, the crate one that stands still.
-ss.room("hangar", function(r)
-  local crew, bot, crate = r.object("crew"), r.object("bot"), r.object("crate")
+-- The same things are done in it whoever the player is, so one function serves two rooms.
+local function hangar(r)
+  local me, bot, crate = r.player(), r.object("bot"), r.object("crate")
   local window, door = r.object("window"), r.object("door")
-
-  -- The marks of the walk's clip, its steps, are events of the sprite. The sprite has no sounds: they are played here.
-  function crew:on_frame(name)
-    if name == "step" then r.sound("effect.outpost.step") end
-  end
 
   function bot:on_click()
     self:set_state(self:state() == "work" and "rest" or "work")
   end
 
   function window:on_click()
+    me:face("s")
+    r.say({ by = me, text = "Nobody out there yet." })
+  end
+
+  function crate:on_click()
+    r.say({ by = me, text = "Spare parts for the gun." })
+  end
+
+  function door:on_click() r.leave() end
+end
+
+ss.room("hangar", function(r)
+  hangar(r)
+  local crew, window = r.object("crew"), r.object("window")
+
+  -- The marks of the walk's clip, its steps, are events of the sprite. The sprite has no sounds: they are played here.
+  function crew:on_frame(name)
+    if name == "step" then r.sound("effect.outpost.step") end
+  end
+
+  -- The astronaut waves first, which the officer has no clip for.
+  local look = window.on_click
+  function window:on_click()
     crew:face("s")
     crew:play("wave_s")
     crew:wait_tag()
     crew:play("stand_s")
-    r.say({ by = crew, text = "Nobody out there yet." })
+    look(self)
   end
-
-  function crate:on_click()
-    r.say({ by = crew, text = "Spare parts for the gun." })
-  end
-
-  function door:on_click() r.leave() end
 end)
+
+-- The hangar with the watch officer as the player's actor, the 3D model itself (rooms/hangar_watch.json). People and
+-- things are drawn smaller there, because she is twice as tall as the robots and has to fit through the door.
+ss.room("hangar_watch", hangar)
 
 -- The bay: the same kind of room, whose people are the 3D models themselves (rooms/bay.json names a model of
 -- models/ships.json where the hangar names a sprite), so they turn to any side, and have faces and hands.
@@ -197,6 +214,74 @@ ss.room("bay", { talks = { officer = { by = "officer", talk = "officer" } } }, f
 
   function crates:on_click()
     r.say({ by = crew, text = "Spare parts for the gun." })
+  end
+
+  function door:on_click() r.leave() end
+end)
+
+-- The bay with the watch officer as the player's actor (rooms/bay_watch.json). She asks here and the astronaut answers,
+-- and the mate does what she says. The menu opens this room with no game in hand, so what goes on is kept in `working`
+-- alone, and the questions are a choice of the room's (`r.choice`) in place of a conversation.
+ss.room("bay_watch", function(r)
+  local officer, crew, mate = r.player(), r.object("crew"), r.object("mate")
+  local door, screen, crates = r.object("door"), r.object("screen"), r.object("crates")
+  local working = true
+
+  -- The words are in a narrow box, which leaves the officer's face to be seen.
+  local function answer(who, text)
+    r.say({ by = who, text = text, box = { w = 300 } })
+  end
+
+  function crew:on_click()
+    self:turn(60)
+    answer(crew, "Good morning, officer.")
+    -- Each question can be asked once, and the third answer ends the talk.
+    local told = {}
+    repeat
+      local asked = r.choice({ answers = {
+        { text = "Is anything happening outside, in the yard?", shown = not told[1] },
+        { text = working and "How is the work on the chest going?" or "Is the chest open?", shown = not told[2] },
+        "That is all, thank you.",
+      }, default = not told[1] and 1 or not told[2] and 2 or 3 })
+      told[asked] = true
+      if asked == 1 then
+        answer(crew, "Not yet. No ship has landed, and nobody is out there.")
+      elseif asked == 2 and working then
+        answer(crew, "The mate has been hammering since five o'clock, and it is still shut.")
+      elseif asked == 2 then
+        answer(crew, "No, but at least it is quiet now.")
+      end
+    until asked == 3
+    self:turn(30)
+  end
+
+  -- The mate stops and starts again as the officer says.
+  function mate:on_click()
+    if working then
+      officer:express("worried", { ticks = 10 })
+      r.say({ by = officer, text = "Please stop hammering for now." })
+      working = false
+      self:turn(-60)
+      self:play("idle")
+      answer(mate, "Yes, officer. The chest is still locked.")
+    else
+      officer:express("happy", { ticks = 10 })
+      r.say({ by = officer, text = "You can go on with the chest." })
+      answer(mate, "Yes, officer.")
+      working = true
+      self:turn(90)
+      self:play("hammer")
+    end
+    officer:express(false, { ticks = 20 })
+  end
+
+  function screen:on_click()
+    officer:face("s")
+    r.say({ by = officer, text = "Nobody out there yet." })
+  end
+
+  function crates:on_click()
+    r.say({ by = officer, text = "Spare parts for the gun." })
   end
 
   function door:on_click() r.leave() end

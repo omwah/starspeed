@@ -5,6 +5,7 @@
   {"name": "marine", "file": "marine.glb", "clips": ["crew_moves.glb"], "scale": 11, "radius": 25,
    "actions": {"walk": {"clip": "Walk", "speed": 150, "loop": true}, "hammer": {"clip": "Work", "loop": true}}},
   {"name": "officer", "file": "officer.glb", "scale": 28, "radius": 49, "smooth": true,
+   "actions": {"walk": {"clip": "Walk", "speed": 125, "loop": true}},
    "expressions": {
     "happy": {"smile": 100, "eyes_smile": 25},
     "worried": {"frown": 100, "eyes_wide": 30},
@@ -26,6 +27,10 @@
             {"at": 0.68, "name": "step", "sound": "effect.outpost.step"}],
    "Work": [{"at": 0.2, "name": "hit", "sound": "effect.outpost.knock"}, {"at": 0.3, "name": "raise"},
             {"at": 1.0, "name": "hit", "sound": "effect.outpost.knock"}, {"at": 1.1, "name": "raise"}]
+  },
+  "officer.glb": {
+   "Walk": [{"at": 0.25, "name": "step", "sound": "effect.outpost.step"},
+            {"at": 0.75, "name": "step", "sound": "effect.outpost.step"}]
   },
   "base_airlock.glb": {
    "Open": [{"at": 0, "name": "shut", "sound": "effect.outpost.latch"},
