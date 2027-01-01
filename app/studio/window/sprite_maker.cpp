@@ -231,7 +231,7 @@ void resource_panel::sprite_maker(const resource& one, double passed) {
     number("light_round", "sprite_maker.light_round", -180, 180);
     number("light_up", "sprite_maker.light_up", -90, 90);
     number("light_strength", "sprite_maker.light_strength", 0, 200);
-    number("ambient", "sprite_maker.ambient", 0, 200);
+    number("ambient", "sprite_maker.ambient", 0, 100);
 
     heading(tr("sprite_maker.file"));
     line("sprite_maker.name", form.name, tr("sprite_maker.name_if_empty"));

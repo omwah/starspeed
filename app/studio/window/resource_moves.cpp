@@ -102,7 +102,7 @@ json written(const json& form) {
         keep("speed", 100);
         keep("blend", 0);
     } else {
-        out["part"] = form["part"];
+        out["part"] = form.value("part", std::string());
         if (form.value("spins", false)) {
             out["spin"] = form.value("spin", none);
         } else {
