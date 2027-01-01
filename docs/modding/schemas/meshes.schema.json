@@ -31,6 +31,7 @@
             "jaw": {"description": "The part that is turned to open the mouth.", "type": "string", "minLength": 1},
             "turn": {"description": "How the jaw is turned when the mouth is wide open: heading, pitch and roll in whole degrees (default 0, -15, 0).", "type": "array", "minItems": 3, "maxItems": 3, "items": {"type": "integer", "minimum": -360, "maximum": 360}},
             "level": {"description": "How far the mouth opens, in per cent (default 100).", "type": "integer", "minimum": 0, "maximum": 1000}}},
+          "moves": {"description": "What the model does in flight, the later ones over the earlier ones. Pack format 13 brought it.", "type": "array", "items": {"$ref": "#/$defs/move"}},
           "ball_night": {"description": "With a ball in full colour: how much of the picture's colours the side turned from the light shows, in per cent: 0 is black, 100 as bright as in the sun. Default 35. (Pack format 11.)", "type": "integer", "minimum": 0, "maximum": 100, "default": 35},
           "smooth": {"description": "The mesh is a world: the light moves evenly over it, along the colour runs of its materials and from face to face, in place of one step of the run to a face. A ball is always lit so. Default false.", "type": "boolean"},
           "closed": {"description": "Its surface closes on itself everywhere, each face's corners running anticlockwise as seen from outside: the faces turned away from the eye are not drawn. Default false.", "type": "boolean"},
@@ -59,6 +60,30 @@
     }
   },
   "$defs": {
+    "move": {
+      "description": "One movement of a model in flight: a clip it plays, or a part of it that is turned and slid, or keeps turning. Pack format 13 brought it.",
+      "type": "object",
+      "additionalProperties": false,
+      "oneOf": [{"required": ["clip"]}, {"required": ["part"]}],
+      "not": {"required": ["on", "while"]},
+      "properties": {
+        "clip": {"description": "A clip (animation) of the model.", "type": "string", "minLength": 1},
+        "loop": {"description": "Whether the clip comes round again. Default: true for one that always runs, false for one with on or while.", "type": "boolean"},
+        "speed": {"description": "Per cent of the clip's own speed, not 0; below 0 it plays backwards. Default 100.", "type": "integer", "minimum": -100000, "maximum": 100000, "not": {"const": 0}},
+        "blend": {"description": "How many ticks a clip that loops, or plays once and is over, takes to come in and to go again. Default 0.", "type": "integer", "minimum": 0, "maximum": 2147483647},
+        "part": {"description": "A named part of the model.", "type": "string", "minLength": 1},
+        "turn": {"description": "How far the part is turned about its own place: heading, pitch and roll in degrees.", "type": "array", "minItems": 3, "maxItems": 3, "items": {"type": "integer", "minimum": -100000, "maximum": 100000}},
+        "slide": {"description": "How far the part is slid: units to the right, ahead and up.", "type": "array", "minItems": 3, "maxItems": 3, "items": {"type": "number", "minimum": -1000000, "maximum": 1000000}},
+        "spin": {"description": "The part keeps turning: degrees a second of heading, pitch and roll. In place of turn and slide.", "type": "array", "minItems": 3, "maxItems": 3, "items": {"type": "integer", "minimum": -100000, "maximum": 100000}},
+        "ticks": {"description": "How many ticks (70 a second) the turn and the slide take, there and back. Default 0: at once.", "type": "integer", "minimum": 0, "maximum": 2147483647},
+        "ease": {"description": "How the turn and the slide set off and arrive. Default linear.", "enum": ["linear", "in", "out", "in_out"]},
+        "on": {"description": "What begins it each time it happens. A state (thrust to script) begins it as it comes about.", "enum": ["thrust", "near_port", "docked", "damaged", "recalling", "fight", "script", "fire", "launch", "recalled", "hit", "undocked", "arrive"]},
+        "while": {"description": "What keeps it going for as long as it lasts.", "enum": ["thrust", "near_port", "docked", "damaged", "recalling", "fight", "script"]},
+        "hold": {"description": "With on: how many ticks (70 a second) after it was begun it goes back.", "type": "integer", "minimum": 0, "maximum": 2147483647},
+        "above": {"description": "With damaged: the per cent of damage of the hull past which it counts (default 50).", "type": "integer", "minimum": 0, "maximum": 100},
+        "id": {"description": "What a script calls it by; each once in a mesh. Needed with script.", "type": "string", "minLength": 1}
+      }
+    },
     "lamp_glow": {
       "description": "How the glows of the meshes' lamps (their emissive materials) are drawn. Left out, and each key left out: as they always were.",
       "type": "object",

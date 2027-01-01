@@ -1481,8 +1481,10 @@ private:
                 need_animation_format(core::tr("check.mesh_with_actions", {path, entry.name}));
             if (!entry.expressions.empty() || entry.mouth)
                 need_animation_format(core::tr("check.mesh_with_face", {path, entry.name}));
+            if (!entry.moves.empty())
+                need_animation_format(core::tr("check.mesh_with_moves", {path, entry.name}));
             if ((entry.clips.empty() && list.marks.empty() && entry.expressions.empty() &&
-                 !entry.mouth && entry.actions.empty()) ||
+                 !entry.mouth && entry.actions.empty() && entry.moves.empty()) ||
                 pointer(entry.file) || std::ranges::any_of(entry.clips, pointer))
                 continue;
             const auto moves =
@@ -5383,7 +5385,7 @@ private:
         const auto& moves = **at->second;
         if (moves.has(kind, name))
             return {};
-        return games::scene3d::not_of_model(moves, model, name, kind);
+        return games::supply::not_of_model(moves, model, name, kind);
     }
     void check_moves(const std::string& file, const std::string& place, const std::string& model,
                      const std::string& name, moved_kind kind) {
@@ -6988,8 +6990,8 @@ private:
             const auto hand = figures_.find(holder.sprite, rm::asked_by(set.camera, holder));
             if (hand && !(*hand)->moves->has_part(held.part))
                 add(file, place + ".held",
-                    games::scene3d::not_of_model(*(*hand)->moves, holder.sprite, held.part,
-                                                 games::supply::moved_kind::part));
+                    games::supply::not_of_model(*(*hand)->moves, holder.sprite, held.part,
+                                                games::supply::moved_kind::part));
             const rm::object_record* above = &holder;
             for (std::size_t n = 0; above && above != o && n < all.size(); ++n) {
                 const auto next =

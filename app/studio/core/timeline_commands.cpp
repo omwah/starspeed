@@ -593,10 +593,10 @@ core::result<void> judge_expression(const world& w, const std::string& who, cons
         return std::unexpected(moves->second.error());
     const std::string name = clip.value("expression", std::string());
     if (!moves->second->has(games::supply::moved_kind::expression, name))
-        return refuse(
-            who + ": " +
-            s3::not_of_model(*moves->second, model, name, games::supply::moved_kind::expression) +
-            ".");
+        return refuse(who + ": " +
+                      games::supply::not_of_model(*moves->second, model, name,
+                                                  games::supply::moved_kind::expression) +
+                      ".");
     if (clip.contains("level"))
         if (auto ok = judge_whole(who, clip["level"], "level", -100000, 100000); !ok)
             return ok;

@@ -700,6 +700,7 @@ void resource_panel::choose(const std::string& id) {
         trouble_.clear();
         frames_ = nullptr;
         moves_ = nullptr;
+        move_form_ = nullptr;
         big_of_.clear();
         stamp_ = stamp_of(id);
         stamped_ = clock_type::now();
@@ -962,7 +963,7 @@ void resource_panel::preview(const resource& one) {
     if (one.kind == "model" || one.kind == "system") {
         if (turning_ && gpu_ && one.kind == "model")
             look_.yaw = std::fmod(look_.yaw + passed * 24, 360.0);
-        if (!look_.clip.empty() || !look_.says.empty())
+        if (!look_.clip.empty() || !look_.says.empty() || look_.move >= 0)
             look_.tick = static_cast<std::int64_t>(ticks_);
         turning_preview(one);
         if (one.kind == "model") {
@@ -995,7 +996,7 @@ void resource_panel::turning_preview(const resource& one) {
     const bool same = big_of_ == one.id() && drawn_.yaw == look_.yaw && drawn_.down == look_.down &&
                       drawn_.away == look_.away && drawn_.clip == look_.clip &&
                       drawn_.shapes == look_.shapes && drawn_.says == look_.says &&
-                      drawn_.tick == look_.tick;
+                      drawn_.move == look_.move && drawn_.tick == look_.tick;
     if (!same)
         if (const auto ok = draw_big(one, look_); !ok) {
             trouble_ = ok.error().message;
@@ -1041,6 +1042,7 @@ void resource_panel::clips_of_model(const resource& one) {
                                                            : look_.clip.c_str())) {
             const auto choose = [&](const std::string& name) {
                 look_.clip = name;
+                look_.move = -1;
                 look_.tick = name.empty() ? -1 : 0;
                 ticks_ = 0;
                 running_ = !name.empty();
@@ -1087,6 +1089,7 @@ void resource_panel::clips_of_model(const resource& one) {
     }
     for (const auto& why : moves_.value("says", json::array()))
         dim(why.get<std::string>());
+    flight_of_model(one);
 }
 
 /// The shapes of a model's face, each on a slider, its expressions, and its mouth.
@@ -1154,7 +1157,7 @@ void resource_panel::face_of_model(const resource& one) {
     bool talks = !look_.says.empty();
     if (ImGui::Checkbox(tr("assets.talks").c_str(), &talks)) {
         look_.says = talks ? tr("assets.talk_line") : std::string();
-        running_ = talks || !look_.clip.empty();
+        running_ = talks || !look_.clip.empty() || look_.move >= 0;
         ticks_ = 0;
         if (!running_)
             look_.tick = -1;

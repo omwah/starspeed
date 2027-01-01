@@ -1385,9 +1385,9 @@ core::result<void> director::express(int index, const std::string& look, int lev
     if (!look.empty()) {
         auto found = moves.expression(look);
         if (!found)
-            return core::fail(core::errc::not_found,
-                              scene3d::not_of_model(moves, o.record.sprite, look,
-                                                    supply::moved_kind::expression));
+            return core::fail(
+                core::errc::not_found,
+                supply::not_of_model(moves, o.record.sprite, look, supply::moved_kind::expression));
         shown = std::move(*found);
     }
     scene3d::express(o.live->shapes, shown, level, ticks, how, tick_);
@@ -1402,9 +1402,8 @@ core::result<void> director::shape(int index, const std::string& shape, int leve
                           core::tr("room_director.no_model_with_face", {in_quotes(o.record.id)}));
     const auto& moves = *o.live->of->moves;
     if (!moves.has_shape(shape))
-        return core::fail(
-            core::errc::not_found,
-            scene3d::not_of_model(moves, o.record.sprite, shape, supply::moved_kind::shape));
+        return core::fail(core::errc::not_found, supply::not_of_model(moves, o.record.sprite, shape,
+                                                                      supply::moved_kind::shape));
     scene3d::set_shape(o.live->shapes, shape, level, ticks, how, tick_);
     return {};
 }
@@ -1429,8 +1428,8 @@ core::result<void> director::hold(int index, const scene3d::hold_order& order) {
     const auto& moves = *at(by).live->of->moves;
     if (!moves.has_part(order.part))
         return core::fail(core::errc::not_found,
-                          scene3d::not_of_model(moves, at(by).record.sprite, order.part,
-                                                supply::moved_kind::part));
+                          supply::not_of_model(moves, at(by).record.sprite, order.part,
+                                               supply::moved_kind::part));
     int above = by;
     for (int k = 0; above >= 0 && k <= count(); ++k) {
         above = holder_of(above);

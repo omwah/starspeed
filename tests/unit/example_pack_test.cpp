@@ -759,6 +759,54 @@ TEST(example_flight_pack, the_courier_is_berthed_goes_aboard_undocks_and_docks_a
     EXPECT_NE(adrift.find(", screen cockpit,"), std::string::npos) << adrift;
 }
 
+TEST(example_flight_pack, what_its_models_do_in_flight_changes_nothing_of_a_game) {
+    // The same recordings with the movements and without: the same flights, docked and fought
+    // alike.
+    const auto still = copy_of(flight, "models_still");
+    for (const char* const list : {"models/bodies.json", "models/fleet.raiders.json"}) {
+        auto doc = nlohmann::ordered_json::parse(text_of(still / list));
+        bool moved = false;
+        for (auto& mesh : doc["meshes"])
+            moved = mesh.erase("moves") > 0 || moved;
+        ASSERT_TRUE(moved) << list;
+        write(still / list, doc.dump(1));
+    }
+    for (const char* const name : {"dock.input", "fight.input"}) {
+        std::string moving, resting;
+        const auto keys = "--replay " + quoted(flight / "recordings" / name);
+        EXPECT_EQ(launch(flight, keys, moving), 0) << moving;
+        EXPECT_EQ(launch(still, keys, resting), 0) << resting;
+        EXPECT_EQ(ending_of(moving), ending_of(resting)) << name;
+    }
+}
+
+TEST(example_flight_pack, a_script_hears_the_depots_clasps_and_orders_its_models) {
+    const auto pack = copy_of(flight, "models_told");
+    write(pack / "scripts/depot.lua", text_of(pack / "scripts/depot.lua") + R"(
+ss.on("flight_mark", function(e)
+  print("mark " .. e.index .. " " .. e.body .. " " .. e.clip .. " " .. e.move .. " " .. e.mark)
+end)
+ss.on("undocked", function()
+  print("turned", ss.flight.turn_part("sys.second", "dish", { to = { 0, 20, 0 }, ticks = 70 }))
+  print("played", ss.flight.animate("sys.second", "Clasp", { speed = 200 }))
+  print("nobody", ss.flight.animate("sys.third", "Clasp"))
+  print("no part", pcall(ss.flight.slide_part, "sys.second", "dosh", { to = { 1, 2, 3 } }))
+  print("no id", pcall(ss.flight.move, "sys.second", "nid"))
+end)
+)");
+    std::string said;
+    EXPECT_EQ(launch(pack, "--replay " + quoted(flight / "recordings/dock.input"), said), 0)
+        << said;
+    EXPECT_NE(said.find("sys.second Clasp  held"), std::string::npos) << said;
+    EXPECT_NE(said.find("turned\ttrue"), std::string::npos) << said;
+    EXPECT_NE(said.find("played\ttrue\t91"), std::string::npos) << said;
+    EXPECT_NE(said.find("nobody\tfalse\t"), std::string::npos) << said;
+    EXPECT_NE(said.find("no part\tfalse\t"), std::string::npos) << said;
+    EXPECT_NE(said.find("shutter_left"), std::string::npos)
+        << "the parts it has are named: " << said;
+    EXPECT_NE(said.find("'nod'"), std::string::npos) << said;
+}
+
 TEST(example_flight_pack, a_berth_asked_for_as_a_new_game_opens_on_the_chart_waits_at_that_system) {
     // The script asks at `game_started`, before the journey the chart begins; what holds the ship is
     // said at `arrived` and as the room opens (B opens it only while the port holds the ship).

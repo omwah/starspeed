@@ -120,6 +120,8 @@ struct lua_sources {
     /// Puts the ship in a docking port of the system it is at, by the port's name
     /// (`ss.dock_ship`): false with why it is not put there. None: no game is being played.
     std::function<bool(std::string_view port, std::string& why)> dock_ship;
+    /// Has a model of the cockpit's world move (`ss.flight`). None: no game is being played.
+    std::function<screens::model_answer(const screens::model_order& order)> order_model;
     /// Offers a call that rings in the cockpit (`ss.offer_call`): false with why it is not.
     std::function<bool(int species, bool story, int system, int ring_ticks, int again_ticks,
                        std::string& why)>

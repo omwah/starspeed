@@ -451,3 +451,43 @@ TEST(StudioSprites, OnlyTheEntriesOfSpritesDrawnFromModelsMayChangeInALedger) {
                                              head + with(other, "CC0-1.0", "MIT") + "\n" + sprite));
     EXPECT_FALSE(studio::only_sprites_listed(head + other + "\n" + sprite, head + sprite));
 }
+
+TEST(StudioResources, WhatAModelDoesInFlightIsAddedChangedAndTakenAway) {
+    auto on = opened("resources_in_flight", "packs/examples/small-flight");
+    const json depot = {{"name", "model:bodies:depot"}};
+    const auto moves = [&] { return run(on, "resource.show", depot)["moves"]; };
+    const json first = moves();
+    ASSERT_GE(first.size(), 2u);
+    const auto before = on.pack.read("models/bodies.json");
+
+    const json nod = {{"part", "dish"}, {"turn", {0, 10, 0}}, {"on", "fire"}};
+    json asked = depot;
+    asked["move"] = nod;
+    run(on, "model.set_move", asked);
+    ASSERT_EQ(moves().size(), first.size() + 1);
+    EXPECT_EQ(moves().back(), nod);
+    asked["index"] = 0;
+    run(on, "model.set_move", asked);
+    EXPECT_EQ(moves()[0], nod);
+    EXPECT_EQ(moves()[1], first[1]);
+    asked["move"] = {{"part", "dosh"}, {"spin", {1, 0, 0}}};
+    refused(on, "model.set_move", asked, "no part 'dosh'");
+    asked["move"] = {{"part", "dish"}, {"on", "tea"}, {"spin", {1, 0, 0}}};
+    refused(on, "model.set_move", asked, "'tea'");
+    asked["move"] = nod, asked["index"] = 99;
+    refused(on, "model.set_move", asked, "no movement 99");
+    run(on, "undo", json::object());
+    run(on, "undo", json::object());
+    EXPECT_EQ(*on.pack.read("models/bodies.json"), *before);
+
+    // One with none is given the first, and is as it was with the last taken away.
+    const json moon = {{"name", "model:bodies:moon"}, {"index", 0}};
+    refused(on, "model.remove_move", moon, "no movements");
+    for (std::size_t left = first.size(); left > 0; --left)
+        run(on, "model.remove_move", {{"name", "model:bodies:depot"}, {"index", left - 1}});
+    EXPECT_TRUE(moves().empty());
+    EXPECT_EQ(on.pack.read("models/bodies.json")->value().find("\"moves\""), std::string::npos);
+    asked.erase("index");
+    run(on, "model.set_move", asked);
+    EXPECT_EQ(moves(), json::array({nod}));
+}

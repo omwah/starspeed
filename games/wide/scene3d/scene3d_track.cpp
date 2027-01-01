@@ -9,14 +9,9 @@
 namespace starspeed::games::scene3d {
 
 std::optional<ease> ease_named(std::string_view name) {
-    if (name == "linear")
-        return ease::linear;
-    if (name == "in")
-        return ease::in;
-    if (name == "out")
-        return ease::out;
-    if (name == "in_out")
-        return ease::in_out;
+    const auto found = std::ranges::find(supply::move_ease_names, name);
+    if (found != supply::move_ease_names.end())
+        return static_cast<ease>(found - supply::move_ease_names.begin());
     return std::nullopt;
 }
 

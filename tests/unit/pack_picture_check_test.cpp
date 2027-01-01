@@ -116,7 +116,7 @@ TEST(pack_picture_check, the_sheet_of_a_blows_sprites_may_be_in_full_colour_and_
     std::ifstream in(pack / "game.toml");
     std::string manifest((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
     in.close();
-    manifest.replace(manifest.find("\nformat = 11"), 12, "\nformat = 10");
+    manifest.replace(manifest.find("\nformat = 13"), 12, "\nformat = 10");
     std::ofstream(pack / "game.toml") << manifest;
     EXPECT_TRUE(says(lines_of(pack), {"game.toml", "pictures/blows.png", "Say format = 11"}));
 }
@@ -475,11 +475,24 @@ fs::path pack_with_dials(const std::string& name) {
     return pack;
 }
 
-/// The pack at `pack` says `format = 12`, and draws in full colour.
-void say_full_colour(const fs::path& pack) {
+/// What game.toml of `pack` says, with another format in it.
+std::string with_format(const fs::path& pack, int format) {
     std::stringstream text;
     text << std::ifstream(pack / "game.toml").rdbuf();
-    auto toml = std::regex_replace(text.str(), std::regex("(^|\n)format = \\d+"), "$1format = 12");
+    return std::regex_replace(text.str(), std::regex("(^|\n)format = \\d+"),
+                              "$1format = " + std::to_string(format));
+}
+
+/// The pack at `pack` says the format before the one that lets any picture be in full colour.
+void say_before_full_colour(const fs::path& pack) {
+    const auto toml = with_format(pack, 11);
+    std::ofstream(pack / "game.toml") << toml;
+}
+
+/// The pack at `pack` says a format with all its pictures need, and draws in full colour. (13: the
+/// models of small-flight move.)
+void say_full_colour(const fs::path& pack) {
+    auto toml = with_format(pack, 13);
     if (!toml.contains("truecolour = true"))
         toml = std::regex_replace(toml, std::regex("\\[display\\]\n"),
                                   "[display]\ntruecolour = true\n");
@@ -496,6 +509,7 @@ TEST(pack_picture_check, a_cockpits_part_in_full_colour_needs_its_format_and_the
     for (const auto& [picture, file] : parts) {
         const auto pack = pack_with_dials("pcheck_dials_" + picture);
         make_full_colour(pack / "pictures" / (picture + ".png"));
+        say_before_full_colour(pack);
         const auto lines = lines_of(pack);
         EXPECT_TRUE(says(lines, {"game.toml", "format = 12", file, "pictures/" + picture + ".png"}))
             << joined(lines);
@@ -520,6 +534,7 @@ TEST(pack_picture_check, a_3d_scenes_own_cockpit_in_full_colour_is_taken) {
     });
     make_full_colour(pack / "pictures/seat.png");
     make_full_colour(pack / "pictures/seat_dial.png");
+    say_before_full_colour(pack);
     EXPECT_TRUE(says(lines_of(pack), {"format = 12"})) << joined(lines_of(pack));
     say_full_colour(pack);
     const auto lines = lines_of(pack);
@@ -545,6 +560,7 @@ TEST(pack_picture_check, the_main_picture_of_every_screen_may_be_in_full_colour_
                         [](nlohmann::json& in) { in["pictures"]["sheet"] = "trade_cut"; });
             make_full_colour(pack / "pictures/trade_cut.png");
         }
+        say_before_full_colour(pack);
         EXPECT_TRUE(says(lines_of(pack), {"game.toml", "format = 12", file, picture + ".png"}))
             << picture << "\n"
             << joined(lines_of(pack));

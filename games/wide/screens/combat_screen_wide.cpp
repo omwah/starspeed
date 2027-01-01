@@ -75,6 +75,10 @@ void wide_combat_screen::bind_view() {
         view.sunlit = [this](const seen_wide& item) {
             return view_lights_.reaching(*sim_->wide(), item);
         };
+    if (assets_.model_moves)
+        view.pose = view.scenery_pose = [this](const seen_wide& item) {
+            return pose_of_body(item.index, particles_at_);
+        };
     wide_view_.set_assets(std::move(view));
     particles_.set_lighting(assets_.lighting);
 }
@@ -84,9 +88,12 @@ flight_lights::source wide_combat_screen::lights_source() const {
                                assets_.lighting_chosen,
                                assets_.player.presentation,
                                {assets_.player.models.get(), assets_.enemy.get()},
-                               assets_.model_names};
+                               assets_.model_names,
+                               {}};
     for (const auto& one : assets_.allies)
         from.catalogs.push_back(one.models.get());
+    if (assets_.model_moves)
+        from.carried = [this](int body) { return parts_of_body(body, particles_at_); };
     return from;
 }
 
@@ -487,6 +494,10 @@ void wide_combat_screen::draw_target_mark_wide(render::renderer& r, const render
 void wide_combat_screen::turn_target_model(present::draw_object& model,
                                            std::uint16_t heading) const {
     model.real_orientation = real_object_orientation(heading, 0, 0);
+    target_pose_ =
+        target_ >= 0 && !still_target_ ? pose_of_body(target_, particles_at_) : std::nullopt;
+    if (target_pose_)
+        model.pose = &*target_pose_;
 }
 
 /// The bracket on the chosen target of a wide fight, wherever the view puts it.

@@ -402,11 +402,11 @@ read_model_speaker(std::string_view text, const std::string& where, figure_store
         if (doc.contains(key) && doc[key].is_string() &&
             sheet.tag_index(doc[key].get<std::string>()) < 0)
             return wrong("'" + std::string(key) + "': " +
-                         scene3d::not_of_model(moves, name, doc[key].get<std::string>(),
-                                               supply::moved_kind::clip));
+                         supply::not_of_model(moves, name, doc[key].get<std::string>(),
+                                              supply::moved_kind::clip));
     if (!look.expression.empty() && !moves.expression(look.expression))
-        return wrong("'expression': " + scene3d::not_of_model(moves, name, look.expression,
-                                                              supply::moved_kind::expression));
+        return wrong("'expression': " + supply::not_of_model(moves, name, look.expression,
+                                                             supply::moved_kind::expression));
     if (!doc.contains("at"))
         doc["at"] = {0, 0};
     auto out = supply::read_sprite_speaker(

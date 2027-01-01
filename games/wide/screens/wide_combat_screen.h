@@ -8,6 +8,7 @@
 #include "games/wide/screens/cinematic_camera.h"
 #include "games/wide/screens/fight_view_wide.h"
 #include "games/wide/screens/film_camera.h"
+#include "games/wide/screens/flight_moves.h"
 #include "games/wide/screens/flight_particles.h"
 #include "games/wide/screens/free_camera.h"
 #include "games/wide/screens/hit_effects.h"
@@ -21,6 +22,7 @@
 
 #include <array>
 #include <cstdint>
+#include <map>
 #include <memory>
 #include <optional>
 #include <string>
@@ -35,6 +37,7 @@ namespace starspeed::games::screens {
 class wide_combat_screen final : public combat_screen, public filmable {
 public:
     bool dock_now(const assets::held_port& port) override;
+    model_answer order_model(const model_order& order) override;
     /// (Throws `std::logic_error` where the species met has no rules for a wide fight.)
     explicit wide_combat_screen(assets a, core::shared_rng chance = {});
 
@@ -318,6 +321,22 @@ private:
     placed_bodies bodies_placed() const {
         return {&assets_.scenery_bodies, &assets_.scenery_sky, &scenery_index_, &sky_index_};
     }
+    /// How the models of the flight move (see flight_moves.h), what each has to move by what it is,
+    /// and the pose of the target in its display.
+    flight_moves moves_;
+    std::map<int, flight_moves::moves> model_moves_;
+    mutable std::optional<present::model_pose> target_pose_;
+    bool was_coming_in_ = false;
+    /// The set and the name of the model of a body (none: nothing draws it).
+    std::optional<std::pair<std::string, std::string>> model_of_body(int body) const;
+    flight_moves::moves moves_of_body(int body);
+    /// How the model of a body stands in the picture being made.
+    std::optional<present::model_pose> pose_of_body(int body, double frames) const;
+    std::unique_ptr<present::carried_parts> parts_of_body(int body, double frames) const;
+    /// Goes on with them to the fight as it stands, at the end of a frame.
+    void move_models();
+    /// The hull damage of the ship, in per cent.
+    int ship_damage() const;
     /// The particles of the flight, given off where the pack has kinds of them and the player's
     /// "Lights and particles" is on.
     flight_particles particles_;
@@ -339,6 +358,7 @@ private:
     /// While photo mode steps the moment on: the particles as they were at the moment paused at,
     /// the blasts shown of the copy, and the frames stepped.
     std::optional<flight_particles> photo_particles_held_;
+    std::optional<flight_moves> photo_moves_held_;
     burst_effects photo_bursts_;
     int photo_frames_ = 0;
     /// Where the blows shown are drawn in the picture being made, and how old each is, for their

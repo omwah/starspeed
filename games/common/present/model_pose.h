@@ -20,11 +20,14 @@ struct model_pose {
         std::array<double, 3> slide{0, 0, 0}; ///< in the model's units
         friend bool operator==(const part_pose&, const part_pose&) = default;
     };
-    /// A moment of a clip that is being gone away from.
+    /// A moment of a clip that is being gone away from, or that is laid under the last.
     struct fading_clip {
         std::string clip;   ///< (as `clip` below)
         double seconds = 0; ///< from the clip's start
         double share = 1;   ///< how much of it is laid over the ones before it, 0 to 1
+        /// It is laid over the parts it moves alone, and is not gone away from: a movement of some
+        /// of the model's parts beside others.
+        bool over = false;
         friend bool operator==(const fading_clip&, const fading_clip&) = default;
     };
     std::string clip;   ///< (empty: none, each part as the file leaves it)

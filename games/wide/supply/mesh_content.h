@@ -70,6 +70,8 @@ struct mesh_entry {
     std::optional<model_mouth> mouth{};
     /// What it does for the names a room has (none given: clips of those names do).
     std::vector<model_action> actions{};
+    /// What it does in flight, in the order it is laid over the model.
+    std::vector<flight_move> moves{};
 };
 
 /// How the lamps of a set's meshes glow: how strongly and how far (`look`), and whether one glow
@@ -103,7 +105,9 @@ struct mesh_list {
 /// `expressions` (`{"happy": {"smile": 100, "brows_up": 40}}`, shapes of the model in per cent) and
 /// its `mouth` (`open`, `wide` and `round`, shapes of the model; `jaw`, a part of it, with `turn`;
 /// `level`, 0 to 1000 per cent), and its `actions` (`{"walk": "Walk cycle", "wave": {"clip":
-/// "Wave", "speed": 120, "loop": false, "blend": 10}}`, clips of the model). `marks`, by a
+/// "Wave", "speed": 120, "loop": false, "blend": 10}}`, clips of the model), and its `moves` (what
+/// it does in flight, a `flight_move` each: docs/modding/experimental/ship-content.md). `marks`, by
+/// a
 /// `.glb` file and a clip in it, is a list of moments: `at` (seconds from the clip's start), `name`
 /// and, where it is heard, `sound` (a cue). `lamp_glow` may be left out, and each of its keys:
 /// `strength` (0 to 100 per cent of the glow's weight, 100), `reach` (10 to 400 per cent of its

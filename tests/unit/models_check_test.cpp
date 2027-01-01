@@ -252,3 +252,30 @@ TEST(models_check, expressions_and_mouths_name_what_the_model_has_and_need_their
         EXPECT_TRUE(find(pack.check(), "models/props.json", "must be an object")) << wrong;
     }
 }
+
+TEST(models_check, what_a_model_does_in_flight_is_held_to_the_model_and_needs_its_format) {
+    const pack_of_models pack("in_flight");
+    pack.model(test::gate_maker().file());
+    const auto list = [](const std::string& moves) {
+        return R"({"meshes": [{"name": "gate", "file": "gate.glb", "radius": 9, "moves": [)" +
+               moves + "]}]}";
+    };
+    pack.write("game.toml", "id = \"p\"\nname = \"P\"\napi = 1\nformat = 13\n");
+    pack.write(
+        "models/props.json",
+        list(R"({"clip": "open", "while": "near_port"}, {"part": "door", "spin": [9, 0, 0]})"));
+    auto found = pack.check();
+    EXPECT_FALSE(find(found, "models/props.json", "")) << all(found);
+
+    pack.write("game.toml", "id = \"p\"\nname = \"P\"\napi = 1\nformat = 12\n");
+    pack.write("models/props.json",
+               list(R"({"clip": "shut"}, {"part": "knob", "spin": [9, 0, 0]})"));
+    found = pack.check();
+    EXPECT_TRUE(find(found, "models/props.json", "no clip 'shut'")) << all(found);
+    EXPECT_TRUE(find(found, "models/props.json", "no part 'knob'")) << all(found);
+    EXPECT_TRUE(find(found, "game.toml", "needs pack format 13")) << all(found);
+
+    pack.write("models/props.json", list(R"({"clip": "open", "on": "tea"})"));
+    found = pack.check();
+    EXPECT_TRUE(find(found, "models/props.json", "'tea'")) << all(found);
+}

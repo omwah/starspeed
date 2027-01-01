@@ -633,6 +633,31 @@ TEST(model_motion, a_clip_moves_the_shapes_and_a_script_adds_to_it_up_to_the_who
     EXPECT_NEAR(moved(0.5), 0.5, 1e-5) << "a shape it has not does nothing";
 }
 
+TEST(model_motion, a_clip_laid_over_others_moves_its_own_shapes_alone_and_by_its_share) {
+    const auto read = formats::decode_gltf(test::face_maker(0.5f, 0).file());
+    ASSERT_TRUE(read && read->motion);
+    const auto& face = *read->motion;
+    // (One clip moves the second shape, and the other the first.)
+    const auto one_shape = [&](int shape) {
+        auto clip = face.clips.at(0);
+        clip.channels.at(0).shapes = {shape};
+        clip.channels.at(0).values = {0, 1};
+        return clip;
+    };
+    const auto smile = one_shape(1), open = one_shape(0);
+    const auto levels = [&](std::vector<formats::clip_moment> moments) {
+        return formats::shapes_at(face, moments)[0];
+    };
+    auto now = levels({{&smile, 1, 0.5, true}});
+    EXPECT_NEAR(now[0], 0.5, 1e-6) << "what it does not move stays as the file leaves it";
+    EXPECT_NEAR(now[1], 0.5, 1e-6) << "the first of them counts by its share too";
+    now = levels({{&open, 1, 1, true}, {&smile, 1, 1, true}, {nullptr, 0, 0}});
+    EXPECT_NEAR(now[0], 1, 1e-6) << "and as the ones before have it";
+    EXPECT_NEAR(now[1], 1, 1e-6);
+    now = levels({{&open, 1}, {&smile, 1, 1}});
+    EXPECT_NEAR(now[0], 0.5, 1e-6) << "where one that takes the place of the others does not";
+}
+
 TEST(model_motion, damaged_shapes_are_left_out_or_refused_and_never_read_out_of_bounds) {
     const auto read = [](const test::glb_maker& maker) {
         auto out = formats::decode_gltf(maker.file());

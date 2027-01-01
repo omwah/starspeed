@@ -61,7 +61,7 @@ std::vector<formats::clip_moment> moments_of(const formats::model_motion& clips,
     std::vector<formats::clip_moment> moments;
     moments.reserve(pose.from.size() + 1);
     for (const auto& one : pose.from)
-        moments.push_back({clip(one.clip), one.seconds, one.share});
+        moments.push_back({clip(one.clip), one.seconds, one.share, one.over});
     moments.push_back({clip(pose.clip), pose.seconds, pose.share});
     return moments;
 }

@@ -149,6 +149,7 @@ result show(studio_session& on, const std::string&, const json& args) {
                 if (mouth.level != 100)
                     out["mouth"]["level"] = mouth.level;
             }
+            out["moves"] = flight_of_model(on.pack, one->name);
             if (!moves->fault.empty())
                 out["says"] = json::array({moves->fault});
             for (const auto& why : moves->left_out)
@@ -169,7 +170,7 @@ result show(studio_session& on, const std::string&, const json& args) {
 /// Why `one` has nothing of the kind called `name`, as a whole sentence.
 std::string lacks(const games::supply::model_moves& moves, const resource& one,
                   const std::string& name, games::supply::moved_kind kind) {
-    auto why = games::scene3d::not_of_model(moves, one.name, name, kind) + ".";
+    auto why = games::supply::not_of_model(moves, one.name, name, kind) + ".";
     why.front() = static_cast<char>(std::toupper(static_cast<unsigned char>(why.front())));
     return why;
 }
@@ -330,10 +331,20 @@ result preview(studio_session& on, const std::string&, const json& args) {
         if (!look.says.empty() && !moves->mouth.any())
             return refuse(tr("resource.model_has_no_mouth", {one->id()}));
     }
+    if (args.contains("move")) {
+        if (one->kind != "model" || args.contains("clip"))
+            return refuse(tr("resource.move_of_a_model", {one->id()}));
+        const auto count = flight_of_model(on.pack, one->name).size();
+        const auto index = args["move"].get<std::int64_t>();
+        if (index < 0 || static_cast<std::uint64_t>(index) >= count)
+            return refuse(tr("resource.no_such_move",
+                             {one->id(), std::to_string(index), std::to_string(count)}));
+        look.move = static_cast<int>(index);
+    }
     if (args.contains("tick")) {
         look.tick = args["tick"].get<std::int64_t>();
         if (one->kind != "scene" && one->kind != "movement" && one->kind != "particle" &&
-            look.clip.empty() && look.says.empty())
+            look.clip.empty() && look.says.empty() && look.move < 0)
             return refuse(tr("resource.only_scene_movement_particles_have", {one->id()}));
         if (look.tick < 0 || look.tick > 360000)
             return refuse(tr("resource.tick_must_whole_number_from"));
@@ -389,7 +400,8 @@ void add_resource_commands(std::vector<command>& all) {
                     {"tick", type::whole, false, tr("resource.scene_movement_particles_tick_70")},
                     {"expression", type::text, false, tr("resource.model_expression_has")},
                     {"shapes", type::object, false, tr("resource.model_shapes_has")},
-                    {"says", type::text, false, tr("resource.model_says")}},
+                    {"says", type::text, false, tr("resource.model_says")},
+                    {"move", type::whole, false, tr("resource.model_move_makes")}},
                    preview});
     all.push_back(
         {"resource.expression", true, tr("resource.writes_expression"),

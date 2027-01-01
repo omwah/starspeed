@@ -94,7 +94,7 @@ TEST(pack_sprite_check, a_pack_with_sprites_that_does_not_say_their_format_is_an
          {std::pair{"format_2", std::string("format = 2\n")}, {"format_none", std::string()}}) {
         SCOPED_TRACE(name);
         const auto pack = copy_of(name);
-        change(pack / "game.toml", "format = 11\n", given);
+        change(pack / "game.toml", "format = 13\n", given);
         const auto found = check_pack(pack);
         const auto* p = told(found, "game.toml", "which pack format 3 brought: say format = 3");
         ASSERT_NE(p, nullptr) << all_of(found);
@@ -107,7 +107,7 @@ TEST(pack_sprite_check, a_sprite_in_full_colour_passes_and_needs_the_format_that
     const auto pack = copy_of("full_colour");
     std::ostringstream out, err;
     // (Format 10, in which such a sprite is not read.)
-    change(pack / "game.toml", "format = 11\n", "format = 10\n");
+    change(pack / "game.toml", "format = 13\n", "format = 10\n");
     ASSERT_EQ(run({"sprite", "import", (source / "tests/fixtures/sprites/rgba.ase").string(),
                    "--out", (pack / "sprites").string()},
                   out, err),
@@ -119,7 +119,7 @@ TEST(pack_sprite_check, a_sprite_in_full_colour_passes_and_needs_the_format_that
                          "brought. Say format = 11");
     ASSERT_NE(p, nullptr) << all_of(found);
     EXPECT_FALSE(p->warning);
-    change(pack / "game.toml", "format = 10\n", "format = 11\n");
+    change(pack / "game.toml", "format = 10\n", "format = 13\n");
     EXPECT_FALSE(has_errors(check_pack(pack))) << all_of(check_pack(pack));
     // A mask on a sheet of palette colours is refused.
     for (const char* file : {"speaker.json", "speaker.png"})

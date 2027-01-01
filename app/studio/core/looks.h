@@ -10,7 +10,7 @@
 #include <array>
 #include <cstddef>
 #include <map>
-#include <nlohmann/json_fwd.hpp>
+#include <nlohmann/json.hpp>
 #include <optional>
 #include <string>
 #include <vector>
@@ -72,6 +72,9 @@ nlohmann::json models_of(const project& pack);
 /// read.
 core::result<games::supply::model_moves> moves_of_model(const project& pack,
                                                         const std::string& model);
+
+/// What the mesh of the model `model` is told to do in flight, as its file has it (none: nothing).
+nlohmann::ordered_json flight_of_model(const project& pack, const std::string& model);
 
 /// The format a pack's `game.toml` asks for (0: none).
 int format_of(const project& pack);

@@ -577,6 +577,43 @@ function starspeed.ship_system() end
 ---@return string? why
 function starspeed.dock_ship(port) end
 
+---What a script has the models of the cockpit's world do, for the eye alone. `body` is "ship", the id of a body of the
+---system ("sys.second"), or a number in the cockpit's world. Each answers true, or false and why where there is no such
+---body now. A clip, a part or an id the model does not have is an error. Nothing of it is saved.
+starspeed.flight = {}
+
+---Plays a clip over all else the model does, or with false ends what scripts play. Times are in ticks, 70 a second.
+---@param body string|integer
+---@param clip string|false
+---@param how? {loop?: boolean, speed?: integer, start?: integer, blend?: integer}
+---@return boolean done
+---@return integer|string? ticks_or_why how long a clip that ends lasts, or why it is not played
+function starspeed.flight.animate(body, clip, how) end
+
+---Turns a named part of the model to a heading, a pitch and a roll in degrees, or keeps it turning (`dps`).
+---@param body string|integer
+---@param part string
+---@param how {to?: integer[], ticks?: integer, ease?: "linear"|"in"|"out"|"in_out", dps?: integer[]}
+---@return boolean done
+---@return string? why
+function starspeed.flight.turn_part(body, part, how) end
+
+---Slides a named part of the model: units to the right, ahead and up from where it rests.
+---@param body string|integer
+---@param part string
+---@param how {to: number[], ticks?: integer, ease?: "linear"|"in"|"out"|"in_out"}
+---@return boolean done
+---@return string? why
+function starspeed.flight.slide_part(body, part, how) end
+
+---Begins or ends a movement the model's set leaves to scripts (`"while": "script"` or `"on": "script"` in `moves`).
+---@param body string|integer
+---@param id string
+---@param on? boolean false to end it
+---@return boolean done
+---@return string? why
+function starspeed.flight.move(body, id, on) end
+
 ---@class starspeed.call_options
 ---@field story? boolean it rings during a fight too, and once more when not answered
 ---@field system? integer the place of the only system it rings at (from 0; none: any)

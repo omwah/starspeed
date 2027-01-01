@@ -430,8 +430,10 @@ lua_mod_loader::lua_mod_loader(lua_sources sources, const std::vector<ext::found
         sources_.requests = std::make_shared<hooks::script_requests>();
     named_ = std::make_shared<lua_named_events>(runtime_, sources_.requests);
     // (The parts the sides give, each made once: the 3D scenes, then the rooms.)
-    const lua_part_sources shared{&runtime_, sources_.requests, sources_.data, sources_.variables,
-                                  there_};
+    lua_part_sources shared{&runtime_, sources_.requests, sources_.data, sources_.variables,
+                            there_};
+    shared.ship_system = sources_.ship_system;
+    shared.order_model = sources_.order_model;
     for (const auto make : sources_.parts)
         parts_.push_back(make(shared));
     sources_.requests->on_end_tick([named = std::weak_ptr<lua_named_events>(named_)] {

@@ -9,7 +9,7 @@ gathers the names.
 | Maker | What | Used in | Licence |
 |---|---|---|---|
 | [Kenney](https://kenney.nl) | Furniture Kit, Pirate Kit, Survival Kit, Food Kit, Graveyard Kit, Fantasy Town Kit, Watercraft Pack, Animated Characters Bundle, Retro Textures Fantasy: models and textures, drawn into pictures and sprites (none of Kenney's own files is included) | Small Rooms | CC0 1.0 |
-| [Kenney](https://kenney.nl) | Space Kit 2.0, Weapon Pack 1.0, Watercraft Kit 2.1: five models, made into the ships, the missile and the buoy, which its title picture shows too (Kenney's own files are included, in `packs/examples/small-flight/tools/kenney/`) | Small Flight | CC0 1.0 |
+| [Kenney](https://kenney.nl) | Space Kit 2.0, Weapon Pack 1.0, Watercraft Kit 2.1: six models, made into the ships, the missile, the buoy and the dish of the depot, which its title picture shows too (Kenney's own files are included, in `packs/examples/small-flight/tools/kenney/`) | Small Flight | CC0 1.0 |
 | [Kenney](https://kenney.nl) | Factory, Food, Furniture, Holiday, Platformer, Space and Survival kits, Planets, Board Game Icons, Game Icons, Fantasy UI Borders: drawn into pictures (`games/common/art/LICENSE`) | the default trade and system pages | CC0 1.0 |
 | [Kenney](https://kenney.nl) | Survival Kit 2.0: the hammer (Kenney's own file is included, in `packs/examples/small-outpost/tools/survival-kit/`) | Small Outpost | CC0 1.0 |
 | [Dawn to Dusk Games](https://dawn-to-dusk-games.itch.io/3d-anime-female-adventurer) | 3D Anime Female Adventurer 1.2: the watch officer and two clips, with fewer shapes and smaller pictures | Small Outpost | CC0 1.0 |

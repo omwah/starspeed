@@ -200,6 +200,12 @@ bool campaign::dock_ship(std::string_view port_name, std::string& why) {
     return true;
 }
 
+screens::model_answer campaign::order_model(const screens::model_order& order) {
+    if (auto* const cockpit = cockpit_in_hand())
+        return cockpit->order_model(order);
+    return {screens::model_answer::result::not_now, core::tr("flight_moves.no_moving_models")};
+}
+
 void campaign::hold_as_saved(const std::string& port_name) {
     if (const auto port = holding_port(port_name)) {
         hold_next_at(*port, port_name);

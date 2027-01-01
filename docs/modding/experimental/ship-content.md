@@ -71,6 +71,108 @@ play the clips and move the parts, and everywhere else the model stands as its f
 model holds that the game does nothing with (face shapes, cameras, lights). Of a model that is `closed` and whose parts
 move apart, each part must be closed by itself, or the hole it leaves shows.
 
+### What a model does in flight: `moves`
+
+A model whose `.glb` file has clips (animations) or named parts can move in flight: a dish that turns all the time, a
+hatch that opens as the ship comes near, guns that kick back. `moves` of its mesh lists what it does. It needs
+`format = 13` in `game.toml`, and works for the player's ship, the ships met, craft and missiles, and the bodies of a
+star system (a station).
+
+```json
+{"name": "depot", "file": "depot.glb", "scale": 1, "radius": 200,
+ "moves": [{"part": "dish", "spin": [30, 0, 0]},
+           {"clip": "Idle", "speed": 50},
+           {"part": "hatch", "turn": [0, 95, 0], "ticks": 105, "ease": "in_out", "while": "near_port"},
+           {"part": "gun", "slide": [0, -2.5, 0], "ticks": 7, "on": "fire"},
+           {"id": "beacon", "clip": "Blink", "loop": true, "blend": 20, "while": "script"}]}
+```
+
+Each movement has either a `clip` or a `part`:
+
+- `clip`: the name of a clip of the file, or of one of the [`clips` it shares](scenes-3d.md#clips-that-several-models-share).
+  `loop` has it come round again; `speed` is a per cent of its own, below 0 backwards.
+- `part` with `turn`, `slide` or both: the part goes from where it rests to that far off in `ticks`, and comes back the
+  same way. `turn` is a heading, a pitch and a roll in whole degrees, `slide` is units to the right, ahead and up.
+  `ease` is `linear`, `in`, `out` or `in_out`.
+- `part` with `spin`: it keeps turning, so many degrees a second of heading, pitch and roll.
+
+And it says when:
+
+- Neither `on` nor `while`: always, from the model's first moment. A clip then loops, unless `loop` is false.
+- `while`: for as long as something lasts. A clip that does not loop plays to its end and stays there, and plays back to
+  its start when it is over; a part goes and comes back. If it ends or begins half-way, the movement turns round where it
+  is. A clip that loops comes in and goes again in `blend` ticks. A part that spins stops where it is.
+- `on`: each time something happens. A clip plays once and is over (`blend` eases it in and out); a part goes and comes
+  straight back. With `hold`, the movement is kept up for that many ticks from when it was begun, and another such event
+  in that time keeps it up for longer. A clip that loops and a part that spins need a `hold`.
+
+| `while` | It lasts as long as |
+| --- | --- |
+| `thrust` | its drive burns, as the drive's [particles](lighting.md#particles-in-flight) go by |
+| `near_port` | the ship is near enough to a [docking port](ports.md) to be guided in, or docked; for the ship and for the body the port is on |
+| `docked` | the ship is docked; for both, as above |
+| `damaged` | its hull has taken more than `above` per cent of damage (50 unless given). The player's ship has damage where the pack gives it a hull |
+| `recalling` | a craft is on its way back (the player's ship) |
+| `fight` | a fight is on |
+| `script` | a script says so (see below) |
+
+`on` takes each of these too, for the moment it begins, and:
+
+| `on` | It happens as |
+| --- | --- |
+| `fire` | it fires a shot |
+| `launch` | the ship launches a craft, a missile, a probe or the pod |
+| `recalled` | a craft is back in its bay (the player's ship) |
+| `hit` | a blow strikes it, on the shield or the hull |
+| `undocked` | the ship leaves the port; for both |
+| `arrive` | the ship has come out of the drive |
+
+Times are in ticks, 70 to the second. The movements of a model are laid over each other in the order of the list: each
+clip moves only the parts it has something for, and where two move one part the later clip wins, while the turns and
+slides of a part are added to what the clips make of it. So one clip may fold the gear while another turns a dish.
+
+- **It is for the eye alone.** Hit boxes, docking, the radar's mark and every rule know the model as its file leaves it,
+  so a fight goes the same with the movements and without them, and so does a recording. Keep what a ship can run into
+  where it rests.
+- A mesh whose parts reach far out of it as they move may be left out at the edge of the picture: the picture goes by
+  the mesh's `radius`.
+- **Nothing of it is saved.** When a cockpit opens, or a game is loaded, each model stands as if what lasts had lasted for
+  long: the hatch of a station the ship is docked at is open.
+- A lamp or an emitter with a [`node`](lighting.md#a-lamp-or-an-emitter-on-a-part) goes with its part.
+- The [marks](scenes-3d.md#marks-in-a-clip) of a clip work here too. Their sounds are heard from what the pilot flies and
+  from the port that holds the ship, and a script hears of all of them (`flight_mark`).
+  A clip that plays back (a `while` that is over) comes to them from the other side too: where that matters, ask what is
+  so, as `starspeed.docked_port()`.
+- **What it costs**: only the parts that move are worked out anew for each picture, so give a model that moves
+  [`levels`](#models-as-meshes-modelssetjson) whose far forms have few points, and leave small movements out of those: a
+  part a coarser form does not have is not moved in it.
+- A clip or a part the model does not have is an error of `starspeed-pack check`. In the game the model does the rest.
+
+#### From a script
+
+| Function | What it does |
+| --- | --- |
+| `starspeed.flight.animate(body, clip, how)` | plays a clip over all else the model does. `how` may have `loop`, `speed`, `start` (ticks into the clip) and `blend`. `clip = false` ends what scripts play, in `{blend = ticks}` |
+| `starspeed.flight.turn_part(body, part, how)` | turns a part: `{to = {heading, pitch, roll}, ticks = 70, ease = "in_out"}`, or `{dps = {45, 0, 0}}` to keep it turning |
+| `starspeed.flight.slide_part(body, part, how)` | slides a part: `{to = {right, ahead, up}, ticks = 70, ease = "out"}` |
+| `starspeed.flight.move(body, id, on)` | begins the movement of `moves` with that `id`, or ends it (`on = false`). It must have `"while": "script"` or `"on": "script"` |
+
+`body` is `"ship"`, the id of a body of the system (`"sys.second"` is the station), or a number: the `index` the events
+`craft_launched` and `enemy_destroyed` give. Each answers true (and `animate` the ticks the clip lasts, where it ends), or
+false and why, where no cockpit is open or it has no such body. A clip, a part or an id the model does not have is an
+error that names those it has.
+
+```lua
+local ss = starspeed
+ss.on("cockpit_opened", function() ss.flight.move("sys.second", "beacon", ss.vars.get("lit") == 1) end)
+ss.on("flight_mark", function(e)
+  if e.body == "ship" and e.mark == "open" then ss.sound("effect.clunk") end
+end)
+```
+
+What a script has a model do is not saved: say it again on `cockpit_opened`. In a practice fight the movements of `moves`
+go on, and no script is told of marks.
+
 ### A ball's picture with a palette
 
 A ball's picture may be a palette picture instead. Its palette is then runs of eight tones, one run after another, a

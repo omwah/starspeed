@@ -3,8 +3,9 @@
 id = "small-flight"
 name = "Small Flight"
 api = 1
-# (A pack with a sprite in full colour, as the wardens' speaker is, says format 11.)
-format = 11
+# (A pack with models that move in flight, as the depot's dish does, says format 13; a sprite in full colour, as the
+# wardens' speaker is, asked for 11.)
+format = 13
 # The parts of the campaign the game has. `ship` and `fights` bring the cockpit, the ship and the fights.
 subsystems = ["chart", "travel", "ship", "fights", "trade", "talks"]
 # The script: how the raiders' ships are set up and how they fly (scripts/raiders.lua), the 3D scene at

@@ -132,6 +132,10 @@ private:
     void turning_preview(const resource& one);
     void clips_of_model(const resource& one);
     void face_of_model(const resource& one);
+    void flight_of_model(const resource& one);
+    void play_move(int index);
+    void move_form(const resource& one, const nlohmann::ordered_json& clips,
+                   const nlohmann::ordered_json& parts);
     void sprite_preview(const resource& one);
     void sprite_maker(const resource& one, double passed);
     void sprite_as_asked(const resource& one, double passed);
@@ -165,6 +169,8 @@ private:
     std::string stamp_; ///< what its files were when it was last made
     nlohmann::ordered_json frames_;
     nlohmann::ordered_json moves_; ///< a model's clips and parts, as `resource.show` tells them
+    nlohmann::ordered_json move_form_; ///< the movement being written (null: none)
+    int form_index_ = -1;              ///< which of the model's it is (-1: a new one)
     double ticks_ = 0;
     std::string look_name_; ///< the expression shown or to be saved
     /// The form that draws a sprite from the model shown.

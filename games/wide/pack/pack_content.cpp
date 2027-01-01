@@ -1138,6 +1138,11 @@ public:
         return supply::read_mesh_alone(
             *entry, [this](const std::string& file) { return files_.read("models/" + file); });
     }
+    bool moves_in_flight(std::string_view set, std::string_view mesh) const override {
+        const auto list = mesh_list_of(set);
+        const auto* const entry = list && *list ? supply::mesh_called(**list, mesh) : nullptr;
+        return entry && !entry->moves.empty();
+    }
     /// The meshes the pack lists for the set, decoded from the glTF files beside the list.
     core::result<std::shared_ptr<const supply::mesh_set>>
     meshes(std::string_view name) const override {

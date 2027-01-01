@@ -130,14 +130,22 @@ body& wide_world::beside(int index) {
     return beyond_;
 }
 
+namespace {
+/// Empties a slot of the table for the next body. (That one is set down in it: the counts of the
+/// slot go on from the last one's.)
+void clear_slot(body& slot) {
+    body next;
+    next.set_downs = slot.set_downs + 1;
+    next.made = slot.made + 1;
+    slot = next;
+}
+} // namespace
+
 /// The first free place, cleared; -1 when there is none (the last slot is never handed out again).
 int wide_world::allocate() {
     for (int i = 0; i < capacity(); ++i) {
         if (bodies[static_cast<std::size_t>(i)].state() == 0) {
-            // (A new body is set down in the slot: the count goes on from the last one's.)
-            const auto set_downs = bodies[static_cast<std::size_t>(i)].set_downs;
-            bodies[static_cast<std::size_t>(i)] = body{};
-            bodies[static_cast<std::size_t>(i)].set_downs = set_downs + 1;
+            clear_slot(bodies[static_cast<std::size_t>(i)]);
             asked_[static_cast<std::size_t>(i)] = {};
             if (bumped_by == i)
                 bumped_by = -1; // (a new body is not what bumped the ship)
@@ -402,9 +410,7 @@ int wide_world::add_scenery(const scenery_spec& spec) {
 void wide_world::clear_scenery() {
     for (int i = 0; i < count; ++i)
         if (bodies[static_cast<std::size_t>(i)].category == 8) {
-            const auto set_downs = bodies[static_cast<std::size_t>(i)].set_downs;
-            bodies[static_cast<std::size_t>(i)] = body{};
-            bodies[static_cast<std::size_t>(i)].set_downs = set_downs + 1;
+            clear_slot(bodies[static_cast<std::size_t>(i)]);
             asked_[static_cast<std::size_t>(i)] = {};
         }
     while (count > 0 && bodies[static_cast<std::size_t>(count - 1)].state() == 0)
@@ -1668,6 +1674,7 @@ void wide_world::spawn_debris() {
 void wide_world::wound(int index, std::int32_t amount) {
     auto& other = bodies[static_cast<std::size_t>(index)];
     other.damage_taken += amount;
+    ++other.blows;
     const i64 limit = static_cast<i64>(other.hull) * env_.numbers.damage_per_hull;
     const bool gone = limit <= other.damage_taken;
     if (gone && index == viewpoint) {
@@ -2521,6 +2528,7 @@ vec wide_world::along_path(const vec& from, const vec& to, std::uint32_t t) {
 
 void wide_world::hit_player(std::int32_t damage, std::int32_t from) {
     const auto struck = events.size();
+    ++bodies[0].blows;
     emit(event::kind::player_struck, damage);
     const auto draw = env_.rng->next15();
     const auto roll = static_cast<std::uint8_t>(draw);
@@ -2664,6 +2672,7 @@ int wide_world::launch_missile(int type, int target) {
     if (launched.size() < static_cast<std::size_t>(env_.numbers.launched_limit))
         launched.push_back(n);
     recoil_from(0, n);
+    ++bodies[0].launches;
     emit(event::kind::sound, 5);
     return n;
 }
@@ -2683,6 +2692,7 @@ int wide_world::launch_pod() {
     m.model = 0;
     m.set_state(0x104);
     m.timer = env_.frame_ticks * env_.numbers.pod_ticks;
+    ++bodies[0].launches;
     emit(event::kind::sound, 5);
     return n;
 }
@@ -2710,6 +2720,7 @@ int wide_world::launch_probe() {
     m.model = 13;
     m.set_state(0x104);
     m.timer = env_.frame_ticks * env_.numbers.probe_ticks;
+    ++bodies[0].launches;
     emit(event::kind::sound, 5);
     return n;
 }
@@ -3335,6 +3346,7 @@ int wide_world::fire_main_gun(int damage) {
     fired_now = true;
     alarm_frames = env_.frame_ticks * env_.numbers.gun_alarm_ticks;
     recoil_from(0, n);
+    ++bodies[0].shots;
     emit(event::kind::sound, 6);
     return n;
 }
@@ -3405,6 +3417,8 @@ int wide_world::fire_bolt(int index, int side, int range, std::int32_t damage, s
     const angle pitch = atan2_turn(level, tz);
     s.set_facing(turned(turned(s.facing, yaw, 0, 0), 0, pitch, 0));
     recoil_from(index, n);
+    // (The turret's shots are the ship's.)
+    ++bodies[static_cast<std::size_t>(index == 1 ? 0 : index)].shots;
     emit(event::kind::sound, 3);
     return n;
 }
@@ -3493,6 +3507,7 @@ void wide_world::shot_step(int index) {
                     emit(event::kind::missile_struck);
                 }
                 other.damage_taken += self.damage_dealt;
+                ++other.blows;
                 const i64 limit = static_cast<i64>(other.hull) * env_.numbers.damage_per_hull;
                 const bool gone = limit <= other.damage_taken;
                 if (gone && i == viewpoint) {
@@ -3546,6 +3561,7 @@ void wide_world::shot_step(int index) {
                 }
             } else {
                 record_strike(how, result::shield, i, index, struck_at, 0, hit.box);
+                ++other.blows;
                 other.flash = static_cast<std::uint8_t>(-env_.frame_ticks >> 1);
             }
         }
@@ -3619,11 +3635,13 @@ bool wide_world::turret_think(int index) {
     }
     if (!engage)
         return false;
+    ++part.shots;
     // One time in four a hit lands. (A ray on what the player flies is seen and heard.)
     const bool on_us = missile == viewpoint;
     if ((rng.next15() & 3) == 0) {
         auto& m = bodies[static_cast<std::size_t>(missile)];
         m.damage_taken = narrow(static_cast<i64>(m.damage_taken) + damage);
+        ++m.blows;
         record_strike(combat::strike::weapon::ray, combat::strike::result::hull, missile, index,
                       m.at, static_cast<int>(damage), -1);
         const i64 limit = static_cast<i64>(m.hull) * env_.numbers.damage_per_hull;

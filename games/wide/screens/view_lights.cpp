@@ -1,6 +1,7 @@
 // What lights a view of the wide world (see the header).
 #include "games/wide/screens/view_lights.h"
 
+#include "games/wide/scene3d/track_poses.h"
 #include "games/wide/screens/wide_view_painter.h"
 #include "render/surface.h"
 
@@ -327,7 +328,7 @@ bool flight_lights::light(present::view3d& view, const combat::wide_fight& fight
         } else if (is_bolt(b))
             lamps.add_shot(b);
         else if (const auto* const own = look_of(b.model).lamps; own && (b.owner & 0x80) == 0)
-            lamps.add_model(b, *own);
+            lamps.add_model(b, placed_lamps(*own, i));
     }
     for (const auto& [where, age] : now.blows)
         lamps.add_blow(where, age);
@@ -356,6 +357,15 @@ std::vector<render::lamp> lamps_of_scenery(const combat::wide::body& b,
     return lamps;
 }
 
+std::vector<supply::model_light>
+flight_lights::placed_lamps(const std::vector<supply::model_light>& own, int body) const {
+    const bool fixed = from_.carried && std::ranges::any_of(own, [](const supply::model_light& l) {
+                           return !l.node.empty();
+                       });
+    const auto parts = fixed ? from_.carried(body) : nullptr;
+    return parts ? scene3d::carried_lamps(own, *parts) : own;
+}
+
 void flight_lights::add_scenery(std::vector<render::lamp>& lamps, const placed_bodies& placed,
                                 const combat::wide::wide_world& world,
                                 const combat::wide::vec& eye) const {
@@ -371,7 +381,7 @@ void flight_lights::add_scenery(std::vector<render::lamp>& lamps, const placed_b
         const auto& b = world.bodies[static_cast<std::size_t>(index)];
         if (!own || b.state() == 0)
             continue;
-        const auto its = lamps_of_scenery(b, *own, eye, from_.lighting->lamps);
+        const auto its = lamps_of_scenery(b, placed_lamps(*own, index), eye, from_.lighting->lamps);
         lamps.insert(lamps.end(), its.begin(), its.end());
     }
 }
@@ -394,9 +404,27 @@ void flight_lights::draw_beads(const seen_wide& item, const present::draw_object
                                present::model_painter& painter) {
     if (item.scenery || item.how != seen_object::as::ship)
         return;
-    if (const auto* const lamps = look_of(item.model).lamps)
-        for (const auto* bead : beads_.of(*lamps))
-            draw_with(painter, drawn, *bead);
+    const auto* const lamps = look_of(item.model).lamps;
+    if (!lamps)
+        return;
+    std::unique_ptr<present::carried_parts> parts;
+    bool looked = false;
+    for (const auto& lamp : *lamps) {
+        const auto* const bead = beads_.bead(lamp, 100);
+        if (!bead)
+            continue;
+        std::array<float, 3> moved{};
+        if (!lamp.node.empty() && from_.carried) {
+            if (!std::exchange(looked, true))
+                parts = from_.carried(item.index);
+            if (const auto carry = parts ? parts->of(lamp.node) : std::nullopt) {
+                const auto to = carry->place(lamp.at);
+                for (std::size_t k = 0; k < 3; ++k)
+                    moved[k] = to[k] - lamp.at[k];
+            }
+        }
+        draw_with(painter, drawn, *bead, moved);
+    }
 }
 
 } // namespace starspeed::games::screens

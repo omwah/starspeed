@@ -264,7 +264,8 @@ core::result<void> judge(const file_change& change, const std::vector<maker>& ma
         return {};
     }
     if (path.starts_with("models/") && path.ends_with(".json")) {
-        // (The models of a set: the studio writes what their faces do, and nothing else.)
+        // (The models of a set: the studio writes what their faces do and what they do in flight,
+        // and nothing else.)
         if (!change.before)
             return refuse(tr("project.studio_makes_no_model_list"));
         auto was = parse_json(*change.before), is = parse_json(*change.after);
@@ -274,7 +275,8 @@ core::result<void> judge(const file_change& change, const std::vector<maker>& ma
             if (list->is_object() && list->contains("meshes") && list->at("meshes").is_array())
                 for (auto& mesh : list->at("meshes"))
                     if (mesh.is_object())
-                        mesh.erase("expressions"), mesh.erase("mouth");
+                        for (const char* key : {"expressions", "mouth", "moves"})
+                            mesh.erase(key);
         if (*was != *is)
             return refuse(tr("project.studio_changes_only_faces"));
         if (const auto read = games::supply::read_mesh_list_json(*change.after, path); !read)

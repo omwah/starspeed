@@ -309,6 +309,8 @@ public:
     /// must be one that holds a ship: in the cockpit shown, or in the next one there. No docking is
     /// told (`starspeed.dock_ship`). False with `why`: it is not put there.
     bool dock_ship(std::string_view port_name, std::string& why);
+    /// Has a model of the cockpit's world move as `order` says (`starspeed.flight`).
+    screens::model_answer order_model(const screens::model_order& order);
     /// A call a script offers (`starspeed.offer_call`; campaign_calls.cpp).
     struct call_offer {
         bool story = false;      ///< rings in a fight, and again where it rings out

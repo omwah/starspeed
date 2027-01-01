@@ -10,6 +10,7 @@
 #include "games/common/combat/hit_boxes.h"
 #include "games/common/supply/lighting.h"
 #include "games/wide/combat/wide_world.h"
+#include "games/wide/present/mesh_pose.h"
 #include "games/wide/present/particles.h"
 #include "games/wide/screens/burst_effects.h"
 #include "games/wide/screens/render_clock.h"
@@ -60,10 +61,13 @@ public:
 
     /// The emitters of a model, by its number (null: none).
     using emitters_of = std::function<const std::vector<supply::model_emitter>*(std::uint16_t)>;
+    /// Where the parts of the model of a body are (null: where its file leaves them).
+    using parts_of = std::function<std::unique_ptr<present::carried_parts>(int body)>;
     /// Takes the emitters as the fight has them at its frame `frame`: told at each frame, one after
-    /// the other. `ship_damage` is the hull damage of the player's ship, in per cent.
+    /// the other. `ship_damage` is the hull damage of the player's ship, in per cent. An emitter
+    /// fixed to a part goes where `parts` has it (empty: nowhere).
     void note(const combat::wide::wide_world& world, std::int64_t frame, int ship_damage,
-              const emitters_of& of);
+              const emitters_of& of, const parts_of& parts = {});
     /// The bursts `kinds` of the blow `blow`, at the frame `frame`. `box` is the box it struck.
     void blow(const std::vector<std::string>& kinds, const combat::strike& blow,
               const combat::wide::wide_world& world, const std::optional<combat::hit_box>& box,

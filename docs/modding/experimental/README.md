@@ -43,6 +43,7 @@ does not is told in the terminal.
 | `system_name(index)` | the name of the system at `index` (from 0) of the cluster being played, as the events give a system (`e.system`), or nil; with no game begun, of the cluster a game begins in. A number [taken out of new games](packs.md#a-systems-id-and-systems-taken-out) gives nil, though later ones may have a name |
 | `system_visited(index)` | whether the ship has been to the system at `index` (as `system_name` numbers them), or nil where there is none or no game is being played |
 | `ship_system()` | the place of the system the ship is at, as the events give a system (-1 where it is at none), or nil with no game being played |
+| `flight.animate(body, clip, how)`, `flight.turn_part`, `flight.slide_part`, `flight.move(body, id, on)` | have [a model in flight move](ship-content.md#from-a-script); true, or false and why not |
 | `dock_ship(port)` | puts the ship in a [docking port](ports.md#docking-by-a-script) that holds it, `"<system>.<port id>"`, at the system it is at; true, or false and why not |
 | `docked_port()` | the name of the [docking port](ports.md#docking-by-a-script) that holds the ship now, `"<system>.<port id>"`; `nil` where none does |
 | `has_model(name)` | whether the game has the model `name`, `"<set>:<mesh>"` (a mesh by its name, or its number from 0), as a [3D scene](scenes-3d.md)'s bodies find theirs; false where no game is loaded |
@@ -406,6 +407,7 @@ nothing else of the screens it makes (a cockpit a load opens tells no `cockpit_o
 | `undocked` | `system`, `body`, `port` | notice: the ship, docked, has gone more than twice the docking place's tolerance from it, or the pilot has let it go from a port that held it (from the home's bay: as the cockpit that leaves it comes) |
 | `craft_launched` | `launch_type`: its kind, from 0, `index`: its object in the cockpit's world | notice (a missile is one too) |
 | `craft_recalled` | `launch_type`, `index`: the object it was | notice: a recalled craft is back in its bay |
+| `flight_mark` | `index`: the body in the cockpit's world (the ship's is 0), `body`: `"ship"`, the id of a body of the system or `""`, `clip`, `move`: the `id` of the movement or `""`, `mark` | notice: a model in flight has come to a [mark](ship-content.md#what-a-model-does-in-flight-moves) of a clip |
 | `flight_frame` | `frame`: how many this cockpit has run, from 1, `system`, `fight`: a fight is on | notice: a frame of a cockpit's flight has run ([after a time, and as the ship flies](#after-a-time-and-as-the-ship-flies)) |
 | `timer_ended` | `mod`: the id of the mod it is of, `name` | notice: a [timer](#after-a-time-and-as-the-ship-flies) has run out |
 | `cockpit_opened` | `system`, `quiet`: no fight is on in it as it opens | notice: as a cockpit comes on display that is not in the drive (the drive's rush, a warning or a meeting held in the drive is not one; nor is a practice fight) |

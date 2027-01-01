@@ -462,6 +462,20 @@ struct craft_recalled {
                         field("index", &craft_recalled::index));
     }
 };
+/// The model of a body of the cockpit's world has come to a named moment of a clip it plays
+/// (`marks` of a list of models).
+struct flight_mark {
+    int index = 0;      ///< the body's number in the cockpit's world (the ship's is 0)
+    std::string body{}; ///< "ship", the id of a body of the system, or empty for any other
+    std::string clip{};
+    std::string move{}; ///< the id of the movement that plays it (empty: it has none)
+    std::string mark{}; ///< the moment's name
+    static constexpr auto description() {
+        return describe("flight_mark", event_kind::notice, field("index", &flight_mark::index),
+                        field("body", &flight_mark::body), field("clip", &flight_mark::clip),
+                        field("move", &flight_mark::move), field("mark", &flight_mark::mark));
+    }
+};
 /// A cockpit has come on display, out of the drive (the drive's rush is not one).
 struct cockpit_opened {
     int system = -1;
@@ -738,18 +752,17 @@ struct room_left {
 
 /// Every event a script can hear, in the order the documents list them.
 template <class... Events> struct event_list {};
-using all_events =
-    event_list<game_started, game_loaded, before_save, leg_flown, system_reached, before_encounter,
-               talk_opened, talk_said, talk_chose, talk_action, talk_closed, fight_started,
-               fight_ended, trade_completed, trade_button, deposit_mined, screen_opened,
-               screen_closed, game_saved, before_ending, ending_reached, chart_opened, chart_closed,
-               journey_chosen, departed, time_passed, meeting, drive_exit, arrived, dock_approach,
-               docked, undocked, craft_launched, craft_recalled, flight_frame, timer_ended,
-               cockpit_opened, ship_destroyed, ship_lost, ship_hit, enemy_destroyed, talk_left,
-               trade_opened, trade_closed, trade_refused, mining_failed, hold_changed, part_fitted,
-               part_removed, standing_changed, base_beaten, system_changed, scene3d_started,
-               scene3d_ended, scene3d_choice, room_entered, room_clicked, room_choice, room_left,
-               encounter_started, encounter_ended, call_hung_up, call_missed>;
+using all_events = event_list<
+    game_started, game_loaded, before_save, leg_flown, system_reached, before_encounter,
+    talk_opened, talk_said, talk_chose, talk_action, talk_closed, fight_started, fight_ended,
+    trade_completed, trade_button, deposit_mined, screen_opened, screen_closed, game_saved,
+    before_ending, ending_reached, chart_opened, chart_closed, journey_chosen, departed,
+    time_passed, meeting, drive_exit, arrived, dock_approach, docked, undocked, craft_launched,
+    craft_recalled, flight_mark, flight_frame, timer_ended, cockpit_opened, ship_destroyed,
+    ship_lost, ship_hit, enemy_destroyed, talk_left, trade_opened, trade_closed, trade_refused,
+    mining_failed, hold_changed, part_fitted, part_removed, standing_changed, base_beaten,
+    system_changed, scene3d_started, scene3d_ended, scene3d_choice, room_entered, room_clicked,
+    room_choice, room_left, encounter_started, encounter_ended, call_hung_up, call_missed>;
 
 /// The events of the first version of the scripts' interface (`api = 1`); the others are
 /// experimental.

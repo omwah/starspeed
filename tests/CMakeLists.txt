@@ -74,6 +74,7 @@ starspeed_copy_runtime_dlls(starspeed_unit_tests)
 target_sources(starspeed_unit_tests PRIVATE unit/system_view_test.cpp)
 target_sources(starspeed_unit_tests PRIVATE unit/model_pictures_test.cpp) # the pictures in a model: a JPEG read, a damaged one refused, one that cannot be used named
 target_sources(starspeed_unit_tests PRIVATE unit/model_motion_test.cpp) # what moves in a model: parts, skins and clips read, damaged ones told of, where a clip has each part, a posed model drawn as one made so, in software and on a GPU
+target_sources(starspeed_wide_tests PRIVATE unit/flight_moves_test.cpp) # what models do in flight: a set's movements read, run, begun by what happens and by a script, their marks
 target_sources(starspeed_wide_tests PRIVATE unit/wide_port_test.cpp) # a docking port's clamp: the drawing in, the hold on a turning body, the release
 target_sources(starspeed_wide_tests PRIVATE unit/cinematic_layout_test.cpp) # the cinematic views' layout record: reading, refusals, warnings, schema and docs
 target_sources(starspeed_wide_tests PRIVATE unit/cinematic_camera_test.cpp) # the cinematic views' camera: each motion at set ticks, chase lag, flyby, framing, keeping out of hulls, shake, determinism, edges of the world

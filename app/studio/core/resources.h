@@ -94,6 +94,7 @@ struct resource_look {
     /// A model's: how much of each shape of its face it has, in per cent.
     std::vector<std::pair<std::string, int>> shapes{};
     std::string says{}; ///< a model's: words its mouth says, over and over (empty: none)
+    int move = -1;      ///< a model's: which of its movements in flight it makes, over and over
 };
 
 } // namespace starspeed::studio

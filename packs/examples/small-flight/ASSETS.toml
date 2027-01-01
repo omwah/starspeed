@@ -20,7 +20,7 @@ licence = "CC0-1.0"
 [[file]]
 path = "README.md"
 generator = "hand-written"
-sha256 = "956e8e5e31acbd7f7ecef6e1b97b16a4811b8a5eb794d98a49cf66a509628209"
+sha256 = "f2ecf2d2c97430fbe597b99330ddb376dbfb41dabfebe3bdaaef066e0208b273"
 licence = "CC0-1.0"
 
 [[file]]
@@ -38,7 +38,7 @@ licence = "CC0-1.0"
 [[file]]
 path = "content/cockpit.json"
 generator = "hand-written"
-sha256 = "b009dbfd3bb548b58960f46e156bfec384ed07bb8c4e59812250e16c32ffdce7"
+sha256 = "6e40bd1cbcadac36ac782aaef760ff4b6af19ab2c786e1485b4e52813d3fa46b"
 licence = "CC0-1.0"
 
 [[file]]
@@ -144,7 +144,7 @@ licence = "CC0-1.0"
 [[file]]
 path = "game.toml"
 generator = "hand-written"
-sha256 = "154dd54d95030b7d02bf180c287c1ccaa3d6836451150e5a1b5bbb376f921a11"
+sha256 = "2f8150251050ef9787bf33e83d47394d8100bd735154aa3529a973a19fbcd08f"
 licence = "CC0-1.0"
 
 [[file]]
@@ -188,7 +188,7 @@ licence = "CC0-1.0"
 path = "models/bodies.json"
 generator = "tools/models.py"
 command = "python3 tools/models.py"
-sha256 = "65d216a47065e99293339e104ca7d311b3d190fc29adecefe6932aa45bc2b347"
+sha256 = "67e7ac1594458275fb22741c1b5ad0cedd2b12e1c4e611b4731fa558cefeecd5"
 licence = "CC0-1.0"
 
 [[file]]
@@ -233,14 +233,14 @@ licence = "CC0-1.0"
 path = "models/depot.glb"
 generator = "tools/models.py"
 command = "python3 tools/models.py"
-sha256 = "5f87515c92a0873fc86952f79f872caf33e2ef1b3b90c634354fff00e6a95da6"
+sha256 = "f7d3484b87f9a60c300528a7271010f9988e254727ee4dea400b09de78df5468"
 licence = "CC0-1.0"
 
 [[file]]
 path = "models/fleet.raiders.json"
 generator = "tools/models.py"
 command = "python3 tools/models.py"
-sha256 = "2db16f558cd62ad103c1dfd96bad898d85a18e2b547b6f91ec374397141ab360"
+sha256 = "6299d17dc8fbe0068a5b12110d27dcfc0e0adcf1e361b5fe7d8f242fcde53dbe"
 licence = "CC0-1.0"
 
 [[file]]
@@ -270,7 +270,7 @@ path = "models/raider.glb"
 generator = "tools/models.py"
 command = "python3 tools/models.py"
 inputs = ["tools/kenney/craft_miner.glb"]
-sha256 = "2287b510f11f279cb9f20ec40ab083e76490689802f2b242109bff38a8091ae0"
+sha256 = "e1161df475dd909d24febb12289f55571a042608d281e0169937303b79b77d87"
 licence = "CC0-1.0"
 
 [[file]]
@@ -489,7 +489,7 @@ licence = "CC0-1.0"
 [[file]]
 path = "scripts/depot.lua"
 generator = "hand-written"
-sha256 = "2b4078b03922f628208f61c8bdb4ef0fab33b7c2c29b438f659cbb27808a9386"
+sha256 = "cf1603f46b7f7cc790011ea529cc56691fb191dd6afb08c0fd884e2d4044738e"
 licence = "CC0-1.0"
 
 [[file]]
@@ -610,7 +610,7 @@ licence = "CC0-1.0"
 [[file]]
 path = "tools/craft.py"
 generator = "hand-written"
-sha256 = "9f0d5203baa8114db146c98a19b19cee2db8fafb85f5249d2f296aacfd863408"
+sha256 = "7ac25b8b9dfbdddc861a9b426f5ca19d0627219e54bf24af2496684491bed3db"
 licence = "CC0-1.0"
 
 [[file]]
@@ -622,7 +622,7 @@ licence = "CC0-1.0"
 [[file]]
 path = "tools/kenney/LICENSE.txt"
 generator = "hand-written"
-sha256 = "0bb15ad897dc61a6f8829091e6647cd82d1ebe34d1ab356d24664741d74a1d5d"
+sha256 = "484694547fa10cce651a1bf21ebe61520ed4cdae361617123678c653db00e220"
 licence = "CC0-1.0"
 
 [[file]]
@@ -656,6 +656,12 @@ sha256 = "dc48652fa5c59088a5e3902abce7598199f32e0dcb8c91bac25e17bb8ce15876"
 licence = "CC0-1.0"
 
 [[file]]
+path = "tools/kenney/satelliteDish_detailed.glb"
+generator = "made by Kenney (www.kenney.nl) and published under CC0 1.0; see tools/kenney/LICENSE.txt"
+sha256 = "143dd36b2c427e3201110967a18fd836bc7aa8002dbf3e44efa42c75fbb44ae5"
+licence = "CC0-1.0"
+
+[[file]]
 path = "tools/ledger.py"
 generator = "hand-written"
 sha256 = "7ce06059c3f9c449481a96e7185f750dfa519a9a42457835f697c6d5973606ad"
@@ -664,7 +670,7 @@ licence = "CC0-1.0"
 [[file]]
 path = "tools/models.py"
 generator = "hand-written"
-sha256 = "14eda832ee58474db17e687061d3130549d8467d95e0198a8b3a56a84c05826d"
+sha256 = "4fd5561345ba63210187f39f63ce2e05baa89ea972d2d7a24458023283cbf263"
 licence = "CC0-1.0"
 
 [[file]]

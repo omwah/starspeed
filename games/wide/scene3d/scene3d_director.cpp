@@ -2,6 +2,7 @@
 #include "games/wide/scene3d/scene3d_director.h"
 
 #include "core/words.h"
+#include "games/common/supply/model_moves.h"
 #include "games/wide/combat/wide_math.h"
 #include "games/wide/scene3d/scene3d_camera.h"
 
@@ -717,50 +718,6 @@ core::result<std::shared_ptr<const supply::model_moves>> director::moves_of(int 
                         std::string_view(model).substr(colon + 1));
 }
 
-std::string not_of_model(const supply::model_moves& moves, const std::string& model,
-                         const std::string& name, supply::moved_kind kind) {
-    using supply::moved_kind;
-    if (!moves.fault.empty())
-        return core::tr("scene3d_director.model_cannot_move", {model, moves.fault});
-    std::vector<std::string> has;
-    const char *no_such = nullptr, *none_at_all = nullptr;
-    switch (kind) {
-    case moved_kind::clip:
-        for (const auto& one : moves.clips)
-            has.push_back(one.name);
-        no_such = "scene3d_director.model_has_no_clip";
-        none_at_all = "scene3d_director.model_has_no_clips";
-        break;
-    case moved_kind::part:
-        has = moves.parts;
-        no_such = "scene3d_director.model_has_no_part";
-        none_at_all = "scene3d_director.model_has_no_parts";
-        break;
-    case moved_kind::shape:
-        has = moves.shapes;
-        no_such = "scene3d_director.model_has_no_shape";
-        none_at_all = "scene3d_director.model_has_no_shapes";
-        break;
-    case moved_kind::expression:
-        has = moves.expression_names();
-        no_such = "scene3d_director.model_has_no_expression";
-        none_at_all = "scene3d_director.model_has_no_expressions";
-        break;
-    }
-    if (has.empty())
-        return core::tr(none_at_all, {model, name});
-    // (Where a file of shared clips was refused, the clip may be one of its.)
-    std::string left_out;
-    if (kind == moved_kind::clip)
-        for (const auto& why : moves.left_out)
-            left_out += " " + why;
-    std::string known;
-    for (const auto& one : has)
-        known += (known.empty() ? "'" : ", '") + one + "'";
-    return core::tr(no_such, {model, name, known}) +
-           (left_out.empty() ? std::string() : "." + left_out);
-}
-
 core::result<void> director::animate(int slot, const clip_order& order) {
     clip_track t;
     t.begun = tick_;
@@ -771,9 +728,9 @@ core::result<void> director::animate(int slot, const clip_order& order) {
             return std::unexpected(moves.error());
         const auto* const clip = (*moves)->clip_of(order.clip);
         if (!clip)
-            return core::fail(
-                core::errc::not_found,
-                not_of_model(**moves, world_.model_of(slot), order.clip, supply::moved_kind::clip));
+            return core::fail(core::errc::not_found,
+                              supply::not_of_model(**moves, world_.model_of(slot), order.clip,
+                                                   supply::moved_kind::clip));
         t.clip = order.clip;
         t.loop = order.loop, t.speed = order.speed;
         if (!clip->marks.empty())
@@ -807,8 +764,8 @@ core::result<void> director::has_part(int slot, const std::string& part) const {
         return std::unexpected(moves.error());
     if ((*moves)->has_part(part))
         return {};
-    return core::fail(core::errc::not_found,
-                      not_of_model(**moves, world_.model_of(slot), part, supply::moved_kind::part));
+    return core::fail(core::errc::not_found, supply::not_of_model(**moves, world_.model_of(slot),
+                                                                  part, supply::moved_kind::part));
 }
 
 core::result<void> director::express(int slot, const std::string& expression, int level,
@@ -821,8 +778,8 @@ core::result<void> director::express(int slot, const std::string& expression, in
         auto found = (*moves)->expression(expression);
         if (!found)
             return core::fail(core::errc::not_found,
-                              not_of_model(**moves, world_.model_of(slot), expression,
-                                           supply::moved_kind::expression));
+                              supply::not_of_model(**moves, world_.model_of(slot), expression,
+                                                   supply::moved_kind::expression));
         look = std::move(*found);
     }
     world_.express(slot, look, level, ticks, how, tick_);
@@ -835,8 +792,9 @@ core::result<void> director::shape(int slot, const std::string& shape, int level
     if (!moves)
         return std::unexpected(moves.error());
     if (!(*moves)->has_shape(shape))
-        return core::fail(core::errc::not_found, not_of_model(**moves, world_.model_of(slot), shape,
-                                                              supply::moved_kind::shape));
+        return core::fail(
+            core::errc::not_found,
+            supply::not_of_model(**moves, world_.model_of(slot), shape, supply::moved_kind::shape));
     world_.set_shape(slot, shape, level, ticks, how, tick_);
     return {};
 }

@@ -5,6 +5,7 @@
 #include "formats/modern/png.h"
 #include "games/common/campaign/campaign.h"
 #include "games/common/screens/chart_screen.h"
+#include "games/common/supply/model_moves.h"
 #include "run_program.h"
 #include "studio/core/commands.h"
 #include "studio/core/preview.h"
@@ -261,7 +262,7 @@ TEST(StudioWords, EveryKeyTheWindowAsksForHasEnglish) {
         "preview|inspector|"
         "playlist|track|"
         "hint|close|error|edit|row|add|clip|new|label|rooms|step|op|facing|lights|assets|"
-        "particles|systems|goods|ships|parts|all_words|play|sounds|items|phases)\\.[a-z_]+"
+        "particles|systems|goods|ships|parts|all_words|play|sounds|items|moves|phases)\\.[a-z_]+"
         "(?:\\.[a-z_]+)*)\"");
     int found = 0;
     for (const auto& entry : fs::directory_iterator(source / "app/studio/window")) {
@@ -339,6 +340,17 @@ TEST(StudioWords, EveryKeyTheWindowAsksForHasEnglish) {
         EXPECT_TRUE(studio::has_words(std::string("lights.") + strength)) << strength;
     for (const char* kind : {"clip.particles", "clip.animate", "clip.hold"})
         EXPECT_TRUE(studio::has_words(kind)) << kind;
+    namespace supply = starspeed::games::supply;
+    for (std::size_t k = 0; k < supply::flight_cue_names.size(); ++k) {
+        const std::string cue(supply::flight_cue_names[k]);
+        EXPECT_TRUE(studio::has_words("moves.on." + cue)) << cue;
+        if (supply::lasts(static_cast<supply::flight_cue>(k))) {
+            EXPECT_TRUE(studio::has_words("moves.while." + cue)) << cue;
+        }
+    }
+    for (const char* choice : {"when.always", "when.while", "when.on", "does.spin", "does.go",
+                               "ease.linear", "ease.in", "ease.out", "ease.in_out"})
+        EXPECT_TRUE(studio::has_words(std::string("moves.") + choice)) << choice;
     for (const char* fact : {"surveyed", "visited", "taken"})
         EXPECT_TRUE(studio::has_words(std::string("systems.begins.") + fact)) << fact;
     for (const char* column :
@@ -2718,6 +2730,46 @@ TEST(StudioBrowser, AModelIsDrawnInTheClipItPlays) {
     ASSERT_FALSE(crate);
     EXPECT_NE(crate.error().message.find("has no clips"), std::string::npos)
         << crate.error().message;
+}
+
+TEST(StudioBrowser, AModelIsDrawnInAMovementOfItsFlight) {
+    const auto work = fresh("studio_browser_flight");
+    auto pack = studio::project::open(source / "packs/examples/small-flight", work / "state");
+    ASSERT_TRUE(pack);
+    studio::studio_session on{std::move(*pack), STARSPEED_LAUNCHER, "test"};
+    const auto depot = *studio::resources_of(on).find("model:bodies:depot");
+    const auto drawn = [&](int move, std::int64_t tick) {
+        studio::resource_viewer viewer(on.pack, nullptr);
+        studio::resource_look look;
+        look.move = move, look.tick = tick;
+        look.yaw = 20; // (from ahead, where the shutters are)
+        return viewer.picture(depot, look);
+    };
+    const auto rest = drawn(-1, -1);
+    ASSERT_TRUE(rest);
+    const auto count = studio::run_command(on, "resource.show", {{"name", depot.id()}});
+    ASSERT_TRUE(count);
+    for (int move = 0; move < static_cast<int>((*count)["moves"].size()); ++move) {
+        const auto moved = drawn(move, 60);
+        ASSERT_TRUE(moved) << moved.error().message;
+        EXPECT_NE(moved->pixels, rest->pixels) << move;
+    }
+}
+
+TEST(StudioPanels, WhatAModelDoesInFlightIsShownAndChangesNothingByItself) {
+    const auto work = fresh("studio_panels_flight");
+    fs::copy(source / "packs/examples/small-flight", work / "pack", fs::copy_options::recursive);
+    auto pack = studio::project::open(work / "pack", work / "state");
+    ASSERT_TRUE(pack);
+    studio::studio_session on{std::move(*pack), STARSPEED_LAUNCHER, "test"};
+    panels_alone window(on);
+    for (const char* const model : {"model:bodies:depot", "model:fleet.raiders:raider"}) {
+        window.panels->resources().choose(model);
+        window.frame();
+        window.frame();
+        EXPECT_EQ(window.panels->resources().trouble(), "");
+    }
+    EXPECT_FALSE(on.pack.unsaved());
 }
 
 TEST(StudioPanels, AClipOfAModelAndWhatHoldsABodyAreShownAndChangeNothingByThemselves) {
