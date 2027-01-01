@@ -22,9 +22,13 @@
 
 namespace starspeed::games::present {
 
+struct mesh_rig; // (mesh_pose.h)
+
 /// A model made of meshes, ready to draw: its points in the game's model space (a unit of the
 /// model is a unit of the original models; x across, y and z as theirs).
 struct mesh_model {
+    /// What a part has for its points that nothing holds (see `mesh_rig`).
+    static constexpr std::uint32_t not_held = static_cast<std::uint32_t>(-1);
     /// A lamp of a part (`glow_each_lamp`): its triangles that meet at their corners.
     struct mesh_lamp {
         std::vector<std::uint32_t> triangles; ///< the first index of each, in the part's indices
@@ -60,6 +64,10 @@ struct mesh_model {
         /// The lamps of the model whose glass this is, a bit each (`find_glass`; 0: none's). It is
         /// as bright as the brightest of them (`draw_object::lamps`), and dark while all are out.
         std::uint32_t lit_by = 0;
+        /// How its points are held by the model's parts and joints, in `rig`: all of them one way,
+        /// or (of a mesh a skin bends) each its own, in `holds`.
+        std::uint32_t hold = not_held;
+        std::vector<std::uint32_t> holds;
     };
     /// The box about all its points, in model space, and the radius of the sphere about the box's
     /// middle that holds them.
@@ -94,6 +102,8 @@ struct mesh_model {
     std::vector<std::shared_ptr<const render::pattern>> patterns;
     /// How the glows of its lamps are drawn.
     render::glow_look glows{};
+    /// What its parts and joints hold of it, for posing it (null: nothing of it can be posed).
+    std::shared_ptr<mesh_rig> rig;
     /// Coarser forms of it, each shown under fewer pixels than the one before it (`detail_of`).
     /// The painters draw one in its place; what the model covers (`extent_of`) is its own.
     /// (No initialiser here: `mesh_level` holds a `mesh_model`, so it is not whole yet, and Clang

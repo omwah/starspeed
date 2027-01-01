@@ -7,6 +7,7 @@
 #include "games/common/space3d/matrix.h"
 #include "games/common/space3d/real_matrix.h"
 #include "games/wide/present/ball_picture.h"
+#include "games/wide/present/mesh_pose.h"
 #include "games/wide/present/particles.h"
 #include "render/light_seen.h"
 #include "render/panes.h"
@@ -1281,6 +1282,8 @@ void lay_gpu_pass(render::gpu_surface& gpu, std::span<const render::gpu_draw> dr
 
 /// The meshes placed for a pass, in the order drawn.
 using placed_meshes = std::vector<std::pair<const mesh_model*, mesh_placement>>;
+/// The posed meshes among them, which are to stay as they are until the pass is drawn.
+using held_poses = std::vector<std::shared_ptr<const posed_mesh>>;
 
 // The software painter shares a pass among threads so that its picture is byte for byte that of
 // one thread. The triangles are worked out in runs, each into a list of its own; they are then
@@ -1728,8 +1731,11 @@ public:
         : width_(target.width), height_(target.height), per_unit_(std::max(1, target.per_unit)),
           along_(std::abs(static_cast<double>(zoom_factor(view)))) {}
 
-    void add(const mesh_model& model, const mesh_placement& place) {
+    void add(const mesh_model& model, const mesh_placement& place,
+             const std::shared_ptr<const posed_mesh>& posed) {
         placed_.emplace_back(&model, place);
+        if (posed)
+            posed_.push_back(posed);
     }
 
     int width() const override { return width_; }
@@ -1756,13 +1762,31 @@ private:
     int width_, height_, per_unit_;
     double along_; ///< what the camera's depth column is scaled by (see `real_view_matrix`)
     placed_meshes placed_;
+    held_poses posed_;
 };
 
 /// Has `kept` hold `model`, drawn as `object` in `view`, where the view's depths are kept.
 void keep_place(const std::shared_ptr<kept_depths>& kept, const view3d& view,
-                const draw_object& object, const paint_target& target, const mesh_model& model) {
+                const draw_object& object, const paint_target& target, const mesh_model& model,
+                const std::shared_ptr<const posed_mesh>& posed) {
     if (kept)
-        kept->add(model, place_mesh(view, object, target.width, target.height, target.per_unit));
+        kept->add(model, place_mesh(view, object, target.width, target.height, target.per_unit),
+                  posed);
+}
+
+/// Whether `form`, a form of `model`, is drawn in a pose as `object` asks.
+bool posed_as(const mesh_model& form, const draw_object& object) {
+    return object.pose && form.rig && (!object.pose->clip.empty() || !object.pose->parts.empty());
+}
+
+/// Whether nothing of `form`, posed and placed so, can fall inside the picture's window: told
+/// without posing its points.
+bool posed_outside(const mesh_model& form, const formats::model_motion* clips,
+                   const draw_object& object, const mesh_placement& place,
+                   const render::rect& cut) {
+    mesh_model about;
+    about.box = posed_box(form, clips, *object.pose);
+    return about.box && wholly_outside(about, place, cut);
 }
 
 /// What a painter that begins `view` keeps its depths in (null: it is not to).
@@ -1783,6 +1807,8 @@ public:
         placed_.assign(samples_of(target), {});
         panes_.clear();
         detail_.begin();
+        posed_.begin();
+        held_.clear();
         kept_places_ = depths_to_keep(view, target);
     }
 
@@ -1793,14 +1819,28 @@ public:
         if (!model || !target_.rgba || target_.width <= 0 || target_.height <= 0)
             return;
         core::stage_scope placing(core::stage::mesh_build);
+        const auto* const clips = model->rig ? model->rig->motion.get() : nullptr;
         if (!model->levels.empty())
             model = &detail_.choose(
                 *model, place_mesh(view_, object, target_.width, target_.height, target_.per_unit));
-        const auto& drawn = count_of(*model);
+        std::shared_ptr<const posed_mesh> posed;
+        const auto* const as_made = model;
+        if (posed_as(*model, object)) {
+            if (posed_outside(
+                    *model, clips, object,
+                    place_mesh(view_, object, target_.width, target_.height, target_.per_unit),
+                    window_pixels(view_, target_)))
+                return;
+            if ((posed = posed_.take(*model, clips, *object.pose)))
+                model = &posed->model;
+        }
+        const auto& drawn = count_of(*as_made);
         core::count_body(drawn.parts, drawn.triangles);
         if (target_.layer) {
             // (Drawn on the layer with the pass, at `end`.)
-            keep_place(kept_places_, view_, object, target_, *model);
+            keep_place(kept_places_, view_, object, target_, *model, posed);
+            if (posed)
+                held_.push_back(posed);
             for (std::size_t s = 0; s < placed_.size(); ++s) {
                 placed_[s].emplace_back(model,
                                         place_in_sample(view_, object, target_, s, placed_.size()));
@@ -1839,7 +1879,8 @@ public:
             // are drawn at once.
             target_.layer->add({cut,
                                 {},
-                                [placed = std::move(placed_[s]), cut, per_unit = target_.per_unit](
+                                [placed = std::move(placed_[s]), held = held_, cut,
+                                 per_unit = target_.per_unit](
                                     const render::mesh_layer::pass&, std::uint8_t* rgba, int width,
                                     int height, std::vector<float>& depth) {
                                     const auto target = layer_target(rgba, width, height, per_unit);
@@ -1857,6 +1898,7 @@ public:
                                                         : std::vector<render::gpu_pane>{}});
         }
         placed_.clear();
+        held_.clear();
         target_ = {};
     }
 
@@ -1902,6 +1944,8 @@ private:
     }
 
     std::map<const mesh_model*, counted> counted_;
+    posed_meshes posed_;
+    held_poses held_; ///< those in `placed_`
     paint_target target_{};
     std::vector<float> depth_;
     bool depth_ready_ = false;
@@ -1920,6 +1964,8 @@ public:
     ~gpu_painter() override {
         for (auto& [model, kept] : uploaded_)
             release(kept);
+        for (const auto& [posed, kept] : posed_on_card_)
+            release_own(kept);
         for (const auto& [pattern, id] : patterns_)
             if (id >= 0 && !gpu_->lost())
                 gpu_->release_pattern(id);
@@ -1931,6 +1977,13 @@ public:
         samples_.assign(samples_of(target), {});
         panes_.clear();
         detail_.begin();
+        posed_.begin([this](const posed_mesh& gone) {
+            if (const auto at = posed_on_card_.find(&gone); at != posed_on_card_.end()) {
+                release_own(at->second);
+                posed_on_card_.erase(at);
+            }
+        });
+        held_.clear();
         kept_places_ = depths_to_keep(view, target);
         sunlit_.clear();
     }
@@ -1940,10 +1993,26 @@ public:
         if (!model || !target_.rgba || target_.width <= 0 || target_.height <= 0)
             return;
         const core::stage_scope building(core::stage::mesh_build);
+        const auto* const clips = model->rig ? model->rig->motion.get() : nullptr;
         if (!model->levels.empty())
             model = &detail_.choose(
                 *model, place_mesh(view_, object, target_.width, target_.height, target_.per_unit));
-        keep_place(kept_places_, view_, object, target_, *model);
+        std::shared_ptr<const posed_mesh> posed;
+        if (posed_as(*model, object)) {
+            // (One out of the picture is posed where it may throw a shadow into it.)
+            const bool throws = (view_.sun || !view_.lamps.empty()) && view_.shaded && object.sunlit;
+            if (!throws &&
+                posed_outside(
+                    *model, clips, object,
+                    place_mesh(view_, object, target_.width, target_.height, target_.per_unit),
+                    window_pixels(view_, target_)))
+                return;
+            if ((posed = posed_.take(*model, clips, *object.pose))) {
+                model = &posed->model;
+                held_.push_back(posed);
+            }
+        }
+        keep_place(kept_places_, view_, object, target_, *model, posed);
         for (std::size_t s = 0; s < samples_.size(); ++s) {
             samples_[s].placed.emplace_back(
                 model, place_in_sample(view_, object, target_, s, samples_.size()));
@@ -1952,7 +2021,7 @@ public:
         }
         if (target_.layer && details_shown(glass_, !gpu_->lost()))
             glass_of(view_, object, target_, *model, samples_.back().placed.back().second, panes_);
-        const auto* kept = upload(*model);
+        const auto* kept = posed ? upload(*posed) : upload(*model);
         if (!kept)
             return;
         // (What the device took: a part it refused is not counted.)
@@ -1979,6 +2048,7 @@ public:
 
     void end() override {
         const auto cut = window_pixels(view_, target_);
+        send_moved();
         light_by_sun();
         for (std::size_t s = 0; target_.rgba && s < samples_.size(); ++s) {
             auto& sample = samples_[s];
@@ -1992,7 +2062,8 @@ public:
                 // The pass: its draws, laid over the layer as below when it is drawn.
                 target_.layer->add(
                     {cut, std::move(sample.draws),
-                     [gpu = gpu_, placed = std::move(sample.placed), per_unit = target_.per_unit](
+                     [gpu = gpu_, placed = std::move(sample.placed), held = held_,
+                      per_unit = target_.per_unit](
                          const render::mesh_layer::pass& self, std::uint8_t* rgba, int width,
                          int height, std::vector<float>& depth) {
                          lay_gpu_pass(*gpu, self.draws, placed,
@@ -2025,6 +2096,7 @@ public:
                     return drawn.has_value();
                 });
         samples_.clear();
+        held_.clear();
         sunlit_.clear();
         target_ = {};
     }
@@ -2688,6 +2760,76 @@ private:
                 gpu_->release_texture(texture);
     }
 
+    /// A posed model on the device: the pictures and the parts that do not move are its model's,
+    /// the others its own.
+    struct kept_pose {
+        kept_model seen;
+        std::vector<int> own; ///< of each part, its own copy (-1: none yet)
+        std::uint64_t version = 0;
+    };
+
+    void release_own(const kept_pose& kept) {
+        for (const int mesh : kept.own)
+            if (mesh >= 0 && !gpu_->lost())
+                gpu_->release_mesh(mesh);
+    }
+
+    /// `posed` on the device, its points sent with the others' as the picture ends (`send_moved`).
+    const kept_model* upload(const posed_mesh& posed) {
+        const auto* const still = upload(*posed.of);
+        if (!still)
+            return nullptr;
+        auto& kept = posed_on_card_[&posed];
+        kept.seen.textures = still->textures;
+        kept.seen.meshes = still->meshes;
+        kept.own.resize(still->meshes.size(), -1);
+        for (std::size_t p = 0; p < still->meshes.size(); ++p) {
+            if (!posed.moved[p] || still->meshes[p] < 0)
+                continue;
+            const auto& part = posed.model.parts[p];
+            if (kept.own[p] < 0) {
+                const auto id = gpu_->upload_mesh(part.points, part.indices);
+                kept.own[p] = id ? *id : -1;
+            } else if (kept.version != posed.version) {
+                moved_.push_back({kept.own[p], part.points});
+                moved_in_.push_back({&kept, p, part.indices});
+            }
+            // (One the device refuses is drawn as its file leaves it.)
+            if (kept.own[p] >= 0)
+                kept.seen.meshes[p] = kept.own[p];
+        }
+        kept.version = posed.version;
+        return gpu_->lost() ? nullptr : &kept.seen;
+    }
+
+    /// Sends the points of the parts posed anew for this picture, all at once.
+    void send_moved() {
+        if (!moved_.empty() && !gpu_->lost() && !gpu_->update_meshes(moved_)) {
+            // (A device that cannot change a mesh is given each again, and the draws gathered are
+            // told its new number.)
+            std::map<int, int> again;
+            for (std::size_t n = 0; n < moved_.size() && !gpu_->lost(); ++n) {
+                const auto& whose = moved_in_[n];
+                const auto id = gpu_->upload_mesh(moved_[n].points, whose.indices);
+                gpu_->release_mesh(moved_[n].mesh);
+                whose.kept->own[whose.part] = id ? *id : -1;
+                again[moved_[n].mesh] = id ? *id : -1;
+            }
+            const auto told = [&again](int& mesh) {
+                if (const auto at = again.find(mesh); at != again.end())
+                    mesh = at->second;
+            };
+            for (auto& sample : samples_)
+                for (auto& draw : sample.draws)
+                    told(draw.mesh);
+            for (auto& body : sunlit_)
+                for (auto& mesh : body.meshes)
+                    told(mesh);
+        }
+        moved_.clear();
+        moved_in_.clear();
+    }
+
     /// The model on the device, uploaded the first time it is drawn, and again if what is at its
     /// address is no longer the model uploaded; null once the device is lost. A part or picture
     /// the device refuses is left out (said once).
@@ -2746,6 +2888,17 @@ private:
     detail_memory detail_;
     std::shared_ptr<kept_depths> kept_places_; ///< of the view being drawn (null: not kept)
     std::map<const mesh_model*, kept_model> uploaded_;
+    posed_meshes posed_;
+    held_poses held_; ///< those placed in the picture being drawn
+    std::map<const posed_mesh*, kept_pose> posed_on_card_;
+    /// The points to be sent as the picture ends, and whose each of them are.
+    struct moved_part {
+        kept_pose* kept = nullptr;
+        std::size_t part = 0;
+        std::span<const std::uint32_t> indices;
+    };
+    std::vector<render::mesh_update> moved_;
+    std::vector<moved_part> moved_in_;
 };
 
 /// Where a presentation's GPU is kept: it may be given after its first painters were made.
@@ -3249,6 +3402,8 @@ mesh_model make_mesh_model(const formats::gltf_model& model, float scale) {
         out.parts.push_back(std::move(part));
     }
     bound_mesh(out);
+    give_rig(out, model, scale);
+    bound_rig(out);
     return out;
 }
 
@@ -3667,6 +3822,7 @@ mesh_model::part piece_of(const mesh_model::part& part, const std::vector<std::s
     made.glass = part.glass;
     made.pattern = part.pattern, made.mark = part.mark;
     made.lay = part.lay, made.strength = part.strength;
+    made.hold = part.hold;
     // (Each point's place now, by its place in the part: in a table where the piece is a good share
     // of the part, which a station's hull is, else in a map.)
     constexpr auto none = static_cast<std::uint32_t>(-1);
@@ -3685,6 +3841,8 @@ mesh_model::part piece_of(const mesh_model::part& part, const std::vector<std::s
             if (now == none) {
                 now = static_cast<std::uint32_t>(made.points.size());
                 made.points.push_back(part.points[index]);
+                if (!part.holds.empty())
+                    made.holds.push_back(part.holds[index]);
             }
             made.indices.push_back(now);
         }

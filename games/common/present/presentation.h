@@ -6,6 +6,7 @@
 #include "render/sun.h"
 #include "core/layout.h"
 #include "formats/original/model.h"
+#include "games/common/present/model_pose.h"
 #include "games/common/space3d/real_matrix.h"
 #include "games/common/space3d/view.h"
 #include "render/frame.h"
@@ -176,6 +177,9 @@ struct draw_object {
     /// drew it lives, as a game's own meshes do (one changed in place is drawn anew). The
     /// original's painters, which draw no meshes, leave it out.
     const mesh_model* mesh = nullptr;
+    /// How the mesh stands (a mesh only; null: as its file leaves it). Good for the `draw` call
+    /// alone.
+    const model_pose* pose = nullptr;
 };
 
 /// Object `object` of `catalog`, which must have it.

@@ -42,6 +42,7 @@ public:
     bool lost() const override { return lost_ || !device_; }
     core::result<int> upload_mesh(std::span<const render::gpu_vertex> points,
                                   std::span<const std::uint32_t> indices) override;
+    core::result<void> update_meshes(std::span<const render::mesh_update> meshes) override;
     core::result<int> upload_texture(const content::image& rgba) override;
     core::result<int> upload_pattern(const render::pattern& laid) override;
     void release_pattern(int laid) override;
@@ -85,6 +86,7 @@ private:
         SDL_GPUBuffer* points = nullptr;
         SDL_GPUBuffer* indices = nullptr;
         std::uint32_t index_count = 0;
+        std::uint32_t size = 0; ///< of its points, in bytes
     };
     /// The pipelines of one sort of mesh, one to each `gpu_draw::cull` (0, 1 and -1).
     struct three_pipelines {
@@ -212,6 +214,9 @@ private:
     SDL_GPUTexture* colour_ = nullptr;
     SDL_GPUTexture* depth_ = nullptr;
     SDL_GPUTransferBuffer* read_back_ = nullptr;
+    /// What new points of meshes are sent through (`update_meshes`), and its size.
+    SDL_GPUTransferBuffer* moved_ = nullptr;
+    std::uint32_t moved_size_ = 0;
     int layer_w_ = 0, layer_h_ = 0;
     /// What draws the layers of several samples (made for the first of them), and the memory they
     /// are read back into.

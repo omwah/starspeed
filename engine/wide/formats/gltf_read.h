@@ -3,9 +3,11 @@
 
 #include "core/bytes.h"
 #include "core/error.h"
+#include "wide/formats/model_motion.h"
 
 #include <array>
 #include <cstdint>
+#include <memory>
 #include <span>
 #include <string>
 #include <vector>
@@ -28,6 +30,18 @@ struct gltf_mesh {
     /// 0 to 255), or none: the colours a face steps through as it turns to the light, the first
     /// what it shows turned away from it. Anything else there is read as none.
     std::vector<std::array<std::uint8_t, 3>> run;
+    /// The part of the model's tree (`gltf_model::motion`) the mesh is, or -1.
+    int node = -1;
+    /// The skin that bends it (in `model_motion::skins`), or -1, and how much each joint of the
+    /// skin has of each point: those of point n are `pulls[pulls_from[n]]` up to, not with,
+    /// `pulls[pulls_from[n + 1]]`, and come to 1 (none: the point goes with the mesh's own part).
+    struct pull {
+        std::uint32_t joint = 0; ///< in the skin's `joints`
+        float weight = 0;
+    };
+    int skin = -1;
+    std::vector<std::uint32_t> pulls_from;
+    std::vector<pull> pulls;
 };
 
 /// A model read from a glTF file.
@@ -36,11 +50,28 @@ struct gltf_model {
     /// The pictures meshes are painted with: the bytes of each (a PNG or JPEG file) as the model
     /// holds them.
     std::vector<core::byte_vector> images;
+    /// The model's parts, skins and clips (null: what the file says of them is damaged, and
+    /// `motion_fault` tells how, in a sentence; the model is then whole, and still).
+    std::shared_ptr<const model_motion> motion;
+    std::string motion_fault;
+    /// What the file holds that the game makes nothing of, a sentence each: shapes a mesh can take
+    /// (morph targets), cameras, lights, pictures of a kind that is not read.
+    std::vector<std::string> ignored;
+};
+
+/// What moves in a model, without its meshes and pictures.
+struct gltf_motion {
+    std::shared_ptr<const model_motion> motion; ///< (as `gltf_model::motion`)
+    std::string motion_fault;
 };
 
 /// Reads a binary glTF file (.glb), or a text one whose data is inside it (as base64). A file that
 /// names others, or is cut short, or has an index beyond its data, or more than a million
 /// triangles, or a coordinate that is no finite number, is refused.
+/// What moves in the model never has it refused: see `gltf_model::motion_fault`.
 core::result<gltf_model> decode_gltf(std::span<const std::uint8_t> file);
+
+/// Reads the parts, skins and clips of such a file alone.
+core::result<gltf_motion> decode_gltf_motion(std::span<const std::uint8_t> file);
 
 } // namespace starspeed::formats

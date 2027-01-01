@@ -42,6 +42,12 @@ struct gpu_laid {
     bool any() const { return pattern >= 0 || mark >= 0; }
 };
 
+/// New points for a mesh the device holds.
+struct mesh_update {
+    int mesh = -1;                      ///< as `upload_mesh` gave it
+    std::span<const gpu_vertex> points; ///< as many as it has
+};
+
 /// One mesh to draw in a layer.
 struct gpu_draw {
     int mesh = -1;    ///< as `upload_mesh` gave it
@@ -206,6 +212,12 @@ public:
     /// Keeps a mesh on the device: its points and three indices a triangle. Returns its number.
     virtual core::result<int> upload_mesh(std::span<const gpu_vertex> points,
                                           std::span<const std::uint32_t> indices) = 0;
+    /// Gives meshes new points, all at once: what is drawn from here on has them, and what was
+    /// drawn before is as it was. A device that cannot refuses it, and the meshes are as they were.
+    virtual core::result<void> update_meshes(std::span<const mesh_update> meshes) {
+        (void)meshes;
+        return core::fail(core::errc::unsupported, "gpu: this device changes no meshes");
+    }
     /// Keeps an RGBA picture on the device. Returns its number.
     virtual core::result<int> upload_texture(const content::image& rgba) = 0;
     /// Keeps a pattern with its smaller copies on the device. Returns its number. A device that

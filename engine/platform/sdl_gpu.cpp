@@ -710,6 +710,10 @@ void sdl_gpu_surface::shut_down() {
         SDL_ReleaseGPUTransferBuffer(device_, samples_back_);
     samples_back_ = nullptr;
     samples_back_size_ = 0;
+    if (moved_)
+        SDL_ReleaseGPUTransferBuffer(device_, moved_);
+    moved_ = nullptr;
+    moved_size_ = 0;
     if (white_)
         SDL_ReleaseGPUTexture(device_, white_);
     if (black_)
@@ -843,6 +847,7 @@ core::result<int> sdl_gpu_surface::upload_mesh(std::span<const render::gpu_verte
             return core::fail(errc::invalid, "gpu: a mesh's index is past its points");
     mesh_buffers m;
     m.index_count = static_cast<std::uint32_t>(indices.size());
+    m.size = static_cast<std::uint32_t>(points.size_bytes());
     SDL_GPUBufferCreateInfo info{};
     info.usage = SDL_GPU_BUFFERUSAGE_VERTEX;
     info.size = static_cast<std::uint32_t>(points.size_bytes());
@@ -865,6 +870,70 @@ core::result<int> sdl_gpu_surface::upload_mesh(std::span<const render::gpu_verte
     }
     meshes_[next_] = m;
     return next_++;
+}
+
+core::result<void>
+sdl_gpu_surface::update_meshes(std::span<const render::mesh_update> meshes) {
+    if (lost())
+        return core::fail(errc::io, "gpu: the device is lost");
+    std::uint64_t size = 0;
+    for (const auto& one : meshes) {
+        const auto at = meshes_.find(one.mesh);
+        if (at == meshes_.end() || at->second.size != one.points.size_bytes())
+            return core::fail(errc::invalid, "gpu: new points are as many as the mesh has");
+        size += one.points.size_bytes();
+    }
+    if (size == 0)
+        return {};
+    if (size > (1u << 30))
+        return core::fail(errc::invalid, "gpu: more new points than are sent at once");
+    if (!moved_ || moved_size_ < size) {
+        if (moved_)
+            SDL_ReleaseGPUTransferBuffer(device_, moved_);
+        SDL_GPUTransferBufferCreateInfo info{};
+        info.usage = SDL_GPU_TRANSFERBUFFERUSAGE_UPLOAD;
+        info.size = static_cast<std::uint32_t>(size + size / 2);
+        moved_ = SDL_CreateGPUTransferBuffer(device_, &info);
+        moved_size_ = moved_ ? info.size : 0;
+        if (!moved_)
+            return std::unexpected(refused("a transfer buffer"));
+    }
+    // (Cycled: a picture still being drawn keeps the points it was given, and nothing is waited
+    // for.)
+    auto* const to = static_cast<std::uint8_t*>(SDL_MapGPUTransferBuffer(device_, moved_, true));
+    if (!to)
+        return std::unexpected(refused("mapping a transfer buffer"));
+    std::size_t at = 0;
+    for (const auto& one : meshes) {
+        std::memcpy(to + at, one.points.data(), one.points.size_bytes());
+        at += one.points.size_bytes();
+    }
+    SDL_UnmapGPUTransferBuffer(device_, moved_);
+    SDL_GPUCommandBuffer* cmd = SDL_AcquireGPUCommandBuffer(device_);
+    if (!cmd)
+        return std::unexpected(device_failed("a command buffer"));
+    SDL_GPUCopyPass* copy = SDL_BeginGPUCopyPass(cmd);
+    if (!copy) {
+        SDL_CancelGPUCommandBuffer(cmd);
+        return std::unexpected(refused("a copy pass"));
+    }
+    std::uint32_t from = 0;
+    for (const auto& one : meshes) {
+        const auto& mesh = meshes_.at(one.mesh);
+        SDL_GPUTransferBufferLocation location{};
+        location.transfer_buffer = moved_;
+        location.offset = from;
+        SDL_GPUBufferRegion region{};
+        region.buffer = mesh.points;
+        region.size = mesh.size;
+        SDL_UploadToGPUBuffer(copy, &location, &region, true);
+        from += mesh.size;
+    }
+    SDL_EndGPUCopyPass(copy);
+    if (!SDL_SubmitGPUCommandBuffer(cmd))
+        return std::unexpected(device_failed("sending new points"));
+    core::count_uploaded(size);
+    return {};
 }
 
 core::result<int> sdl_gpu_surface::upload_texture(const content::image& rgba) {
@@ -1320,6 +1389,9 @@ public:
     core::result<int> upload_mesh(std::span<const render::gpu_vertex> points,
                                   std::span<const std::uint32_t> indices) override {
         return gpu_->upload_mesh(points, indices);
+    }
+    core::result<void> update_meshes(std::span<const render::mesh_update> meshes) override {
+        return gpu_->update_meshes(meshes);
     }
     core::result<int> upload_texture(const content::image& rgba) override {
         return gpu_->upload_texture(rgba);

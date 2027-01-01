@@ -1,5 +1,7 @@
 #include "games/wide/present/surface_looks.h"
 
+#include "games/wide/present/mesh_pose.h"
+
 #include <algorithm>
 #include <array>
 #include <cmath>
@@ -100,14 +102,18 @@ mesh_model::part taken(const mesh_model::part& from, const std::vector<std::size
     out.raised = from.raised;
     out.pattern = from.pattern, out.mark = from.mark;
     out.lay = from.lay, out.strength = from.strength;
+    out.hold = from.hold;
     std::map<std::uint32_t, std::uint32_t> kept;
     for (const auto first : firsts)
         for (std::size_t n = 0; n < 3; ++n) {
             const auto index = from.indices[first + n];
             const auto [at, added] =
                 kept.try_emplace(index, static_cast<std::uint32_t>(out.points.size()));
-            if (added)
+            if (added) {
                 out.points.push_back(from.points[index]);
+                if (!from.holds.empty())
+                    out.holds.push_back(from.holds[index]);
+            }
             out.indices.push_back(at->second);
         }
     return out;
@@ -201,8 +207,10 @@ bool lie_over_each_other(const placed_mark& a, const placed_mark& b, const face&
 /// in its part, so the faces keep their order.
 class face_cutter {
 public:
-    face_cutter(std::vector<mesh_model::part>& parts, const std::vector<placed_mark>& marks)
-        : parts_(parts), marks_(marks) {}
+    /// `rig` is what holds the parts' points (null: nothing does).
+    face_cutter(std::vector<mesh_model::part>& parts, const std::vector<placed_mark>& marks,
+                mesh_rig* rig)
+        : parts_(parts), marks_(marks), rig_(rig) {}
 
     void run() {
         for (std::size_t p = 0; p < parts_.size(); ++p)
@@ -311,6 +319,9 @@ private:
                                        half(p.nx, q.nx), half(p.ny, q.ny), half(p.nz, q.nz),
                                        half(p.u, q.u), half(p.v, q.v), half(p.s, q.s),
                                        half(p.t, q.t)});
+                if (!part.holds.empty() && rig_)
+                    part.holds.push_back(rig_->between(part.holds[part.indices[t.first + n]],
+                                                       part.holds[part.indices[t.first + (n + 1) % 3]]));
                 const auto j = part.indices[t.first + (n + 1) % 3];
                 const auto k = part.indices[t.first + (n + 2) % 3];
                 const triangle second{t.part, part.indices.size()};
@@ -345,6 +356,7 @@ private:
 
     std::vector<mesh_model::part>& parts_;
     const std::vector<placed_mark>& marks_;
+    mesh_rig* rig_;
     std::priority_queue<wait> waiting_;
     std::map<edge, std::vector<triangle>> with_;  ///< the triangles with an edge (or that had it)
     std::vector<std::vector<std::size_t>> after_; ///< by a part's triangle, the one after it
@@ -365,6 +377,7 @@ void lay_on_faces(mesh_model::part& part, const supply::texture_look& look, doub
     const double angle = look.turn * std::numbers::pi / 180;
     const double c = std::cos(angle), s = std::sin(angle);
     std::vector<render::gpu_vertex> points;
+    std::vector<std::uint32_t> holds;
     std::vector<std::uint32_t> indices;
     points.reserve(part.indices.size());
     std::map<std::tuple<std::uint32_t, float, float>, std::uint32_t> kept;
@@ -392,11 +405,14 @@ void lay_on_faces(mesh_model::part& part, const supply::texture_look& look, doub
                 auto p = part.points[index];
                 p.s = u, p.t = v;
                 points.push_back(p);
+                if (!part.holds.empty())
+                    holds.push_back(part.holds[index]);
             }
             indices.push_back(at->second);
         }
     }
     part.points = std::move(points);
+    part.holds = std::move(holds);
     part.indices = std::move(indices);
 }
 
@@ -525,7 +541,7 @@ dressed dress_model(mesh_model& model, const model_dress& dress, float scale,
         number.push_back(m);
     }
     if (marks.size() > 1)
-        face_cutter(parts, marks).run();
+        face_cutter(parts, marks, model.rig.get()).run();
     // The faces with a marking, a part for each that follow each other.
     model.parts.clear();
     std::vector<const supply::texture_look*> worn;
