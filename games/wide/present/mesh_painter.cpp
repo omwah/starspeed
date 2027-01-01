@@ -134,6 +134,13 @@ render::rect window_pixels(const view3d& view, const paint_target& target) {
     return {left, top, std::max(0, right - left), std::max(0, bottom - top)};
 }
 
+/// The whole number `v` as an `int`: the farthest one its way where it is past all of them, as a
+/// point right before the eye can be, and 0 for what is no number.
+int whole_of(double v) {
+    constexpr double most = std::numeric_limits<int>::max() / 2;
+    return std::isnan(v) ? 0 : static_cast<int>(std::clamp(v, -most, most));
+}
+
 /// Calls `put(pixel, wa, wb, wc)` for each pixel of the triangle (see `fill_triangle`) nearer than
 /// what `depth` has there, which then has it: the pixel's four bytes and the weights of the
 /// corners, whose sum is `area` (for a triangle of a positive area; one of a negative one has `b`
@@ -158,12 +165,10 @@ void scan_triangle(screen_point a, screen_point b, screen_point c, const paint_t
         return q.y < p.y || (q.y == p.y && q.x < p.x);
     };
     const bool own_ab = owns(a, b), own_bc = owns(b, c), own_ca = owns(c, a);
-    const int x0 = std::max(cut.x, static_cast<int>(std::floor(std::min({a.x, b.x, c.x}))));
-    const int x1 =
-        std::min(cut.x + cut.w - 1, static_cast<int>(std::ceil(std::max({a.x, b.x, c.x}))));
-    const int y0 = std::max(cut.y, static_cast<int>(std::floor(std::min({a.y, b.y, c.y}))));
-    const int y1 =
-        std::min(cut.y + cut.h - 1, static_cast<int>(std::ceil(std::max({a.y, b.y, c.y}))));
+    const int x0 = std::max(cut.x, whole_of(std::floor(std::min({a.x, b.x, c.x}))));
+    const int x1 = std::min(cut.x + cut.w - 1, whole_of(std::ceil(std::max({a.x, b.x, c.x}))));
+    const int y0 = std::max(cut.y, whole_of(std::floor(std::min({a.y, b.y, c.y}))));
+    const int y1 = std::min(cut.y + cut.h - 1, whole_of(std::ceil(std::max({a.y, b.y, c.y}))));
     // The columns of a row the pixels' centres can pass an edge's test in: the test is
     // `(q.x - p.x) * (y - p.y) - (q.y - p.y) * (x - p.x) >= 0`, which is linear in x, so it holds
     // on one side of one column. The columns are taken a pixel wider each way than that, so
@@ -1075,8 +1080,8 @@ void for_lamps(const mesh_model& model, const mesh_placement& place, const rende
                         size = std::max(size, std::hypot((*where)[0] - (*middle)[0],
                                                          (*where)[1] - (*middle)[1]));
                 }
-                const int cx = static_cast<int>(std::floor((*middle)[0]));
-                const int cy = static_cast<int>(std::floor((*middle)[1]));
+                const int cx = whole_of(std::floor((*middle)[0]));
+                const int cy = whole_of(std::floor((*middle)[1]));
                 if (!shown || !inside(cx, cy))
                     continue;
                 std::vector<std::array<int, 2>> found;
@@ -1129,7 +1134,7 @@ void for_lamps(const mesh_model& model, const mesh_placement& place, const rende
                 continue;
             for (std::size_t n = 0; n < 3; ++n)
                 size = std::max(size, std::hypot(at[n][0] - x, at[n][1] - y));
-            const int cx = static_cast<int>(std::floor(x)), cy = static_cast<int>(std::floor(y));
+            const int cx = whole_of(std::floor(x)), cy = whole_of(std::floor(y));
             if (!inside(cx, cy))
                 continue;
             seen(colour, cx, cy, glow_depth(place, z, slope_of(at).slope, size, look), size,
@@ -1360,10 +1365,10 @@ pixel_box box_of(const piece& p, const render::rect& cut) {
     if (p.ball)
         return box_of(cut);
     const auto& [a, b, c] = std::tie(p.a, p.b, p.c);
-    return {std::max(cut.x, static_cast<int>(std::floor(std::min({a.x, b.x, c.x})))),
-            std::max(cut.y, static_cast<int>(std::floor(std::min({a.y, b.y, c.y})))),
-            std::min(cut.x + cut.w - 1, static_cast<int>(std::ceil(std::max({a.x, b.x, c.x})))),
-            std::min(cut.y + cut.h - 1, static_cast<int>(std::ceil(std::max({a.y, b.y, c.y}))))};
+    return {std::max(cut.x, whole_of(std::floor(std::min({a.x, b.x, c.x})))),
+            std::max(cut.y, whole_of(std::floor(std::min({a.y, b.y, c.y})))),
+            std::min(cut.x + cut.w - 1, whole_of(std::ceil(std::max({a.x, b.x, c.x})))),
+            std::min(cut.y + cut.h - 1, whole_of(std::ceil(std::max({a.y, b.y, c.y}))))};
 }
 
 /// A run of one part's triangles (none: a ball) of the pass's `model`th mesh, and what came of it.
@@ -3115,10 +3120,10 @@ std::optional<seen_extent> mesh_extent(const mesh_model& model, const mesh_place
     // (A little over, so that a middle that falls on the line between two units, as a symmetric
     // ship's dead ahead does, is not moved from one to the other by the last bit of a sum.)
     seen_extent out;
-    out.x = static_cast<int>(std::floor((left + right) / 2 + 1.0 / 256));
-    out.y = static_cast<int>(std::floor((top + bottom) / 2 + 1.0 / 256));
-    out.half_w = static_cast<int>(std::ceil((right - left) / 2));
-    out.half_h = static_cast<int>(std::ceil((bottom - top) / 2));
+    out.x = whole_of(std::floor((left + right) / 2 + 1.0 / 256));
+    out.y = whole_of(std::floor((top + bottom) / 2 + 1.0 / 256));
+    out.half_w = whole_of(std::ceil((right - left) / 2));
+    out.half_h = whole_of(std::ceil((bottom - top) / 2));
     return out;
 }
 

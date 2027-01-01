@@ -77,6 +77,7 @@ void figure_painter::paint(const std::vector<figure_piece>& pieces, const figure
     out.picture.width = out.picture.height = 0;
     out.picture.pixels.clear();
     out.left = out.top = 0;
+    out.cut = false;
     corners_.clear();
     surfaces_.clear();
 
@@ -165,6 +166,14 @@ void figure_painter::paint(const std::vector<figure_piece>& pieces, const figure
         least_x = std::max(least_x, of(0)), least_y = std::max(least_y, of(1));
         most_x = std::min(most_x, of(2)), most_y = std::min(most_y, of(3));
     }
+    if (view.within) {
+        const auto of = [&](std::size_t side) { return static_cast<float>((*view.within)[side]); };
+        out.cut = most_x - least_x > of(2) - of(0) || most_y - least_y > of(3) - of(1);
+        if (out.cut) {
+            least_x = std::max(least_x, of(0)), least_y = std::max(least_y, of(1));
+            most_x = std::min(most_x, of(2)), most_y = std::min(most_y, of(3));
+        }
+    }
     if (!(most_x > least_x) || !(most_y > least_y))
         return;
     grid = std::max(grid, 1);
@@ -248,12 +257,16 @@ void figure_painter::cover(std::uint32_t number) {
                &c = corners_[of.corners[2]];
     const float least_x = std::min({a.x, b.x, c.x}), most_x = std::max({a.x, b.x, c.x}),
                 least_y = std::min({a.y, b.y, c.y}), most_y = std::max({a.y, b.y, c.y});
+    // (Where only a part of the picture is wanted, most of the model may lie beside it.)
+    if (!(most_x >= 0) || !(most_y >= 0) || !(least_x < static_cast<float>(width_)) ||
+        !(least_y < static_cast<float>(height_)))
+        return;
     // (Many a triangle of a detailed model lies between the places looked at, which are at an
     // eighth of a pixel and every quarter on from there, both ways. `near` is more than rounding
     // may make.)
     const auto between = [](float least, float most) {
         constexpr float near = 0.01f;
-        const float last = most * 4 - 0.5f + near; // (never under -1)
+        const float last = most * 4 - 0.5f + near;
         return static_cast<float>(static_cast<int>(last + 1) - 1) < least * 4 - 0.5f - near;
     };
     if (!(most_x < 1e6f) || !(most_y < 1e6f) || between(least_x, most_x) ||

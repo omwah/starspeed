@@ -3,6 +3,8 @@
 #include "games/wide/present/model_sprite.h"
 #include "moving_models.h"
 
+#include <algorithm>
+#include <cmath>
 #include <gtest/gtest.h>
 #include <limits>
 #include <numeric>

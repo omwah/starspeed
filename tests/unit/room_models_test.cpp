@@ -9,6 +9,8 @@
 #include "moving_models.h"
 
 #include <algorithm>
+#include <array>
+#include <cmath>
 #include <format>
 #include <gtest/gtest.h>
 #include <memory>
@@ -270,6 +272,16 @@ TEST(room_models, a_saved_room_brings_back_how_its_models_are_turned_look_and_ho
         broken["objects"]["face"].update(nlohmann::json::parse(wrong));
         EXPECT_FALSE(room::kept_from_json(broken)) << wrong;
     }
+    // (One whose clock stands at the last number there is, goes on from there all the same.)
+    auto late = nlohmann::json::parse(text);
+    late["tick"] = 9223372036854775807LL;
+    const auto last = room::kept_from_json(late);
+    ASSERT_TRUE(last) << last.error().message;
+    auto after = director_of(a_room());
+    after.restore(*last);
+    const auto was = after.tick();
+    steps(after, 30);
+    EXPECT_EQ(after.tick(), was + 30);
 }
 
 TEST(room_models, a_picture_is_the_same_every_time_and_painted_only_when_something_moves) {
@@ -387,4 +399,83 @@ TEST(room_models, a_model_stands_where_the_sprite_made_from_it_does) {
         }
     EXPECT_GT(same, 100);
     EXPECT_LT(other, same / 10);
+}
+
+TEST(room_models, one_larger_than_the_room_is_painted_only_where_the_room_is) {
+    const auto room_of = [](int height) {
+        return director_of(R"({"format": 7, "space": [320, 200],
+          "actors": [{"id": "giant", "costume": "ships:gate", "at": [100, 100], "speed": 70,
+                      "height": )" +
+                           std::to_string(height) + "}]," + floor_of_it + "}");
+    };
+    auto giant = room_of(9000), person = room_of(60);
+    const room::live_look look{3};
+    room::live_pictures of_giant, of_person;
+    of_giant.prepare(giant, {0}, look), of_person.prepare(person, {0}, look);
+    const auto large = of_giant.of(giant, 0, {}, look);
+    ASSERT_TRUE(large.picture);
+    EXPECT_EQ(large.x, 0);
+    EXPECT_EQ(large.y, 0);
+    EXPECT_LE(large.w, 320);
+    EXPECT_LE(large.h, 200);
+    EXPECT_GT(large.w, 200);
+    // (It is another picture where it is somewhere else; one the room has place for is not.)
+    for (auto* const d : {&giant, &person}) {
+        ASSERT_TRUE(d->walk(0, 101, 100, false));
+        steps(*d, 200);
+    }
+    of_giant.prepare(giant, {0}, look), of_person.prepare(person, {0}, look);
+    ASSERT_TRUE(giant.walk(0, 102, 100, false));
+    steps(giant, 200);
+    of_giant.prepare(giant, {0}, look);
+    EXPECT_EQ(of_giant.painted(), 1);
+    room::live_pictures anew;
+    anew.prepare(giant, {0}, look);
+    EXPECT_EQ(anew.of(giant, 0, {}, look).picture->pixels,
+              of_giant.of(giant, 0, {}, look).picture->pixels);
+    of_person.prepare(person, {0}, look);
+    EXPECT_EQ(of_person.painted(), 0);
+}
+
+TEST(room_models, sizes_past_all_numbers_are_kept_within_them) {
+    // (A thing seen from its side alone may reach any way into the room.)
+    test::glb_maker deep;
+    const auto box = deep.box({-1, 0, -1e11f}, {1, 2, 1e11f});
+    deep.json["meshes"] = {
+        {{"primitives", {{{"attributes", {{"POSITION", box.first}}}, {"indices", box.second}}}}}};
+    deep.json["nodes"] = {{{"mesh", 0}}};
+    deep.json["scenes"] = {{{"nodes", {0}}}};
+    deep.json["scene"] = 0;
+    const auto read = formats::decode_gltf(deep.file());
+    ASSERT_TRUE(read) << read.error().message;
+    room::figure_ask ask;
+    ask.camera.down = 0;
+    ask.as.height = 20, ask.as.turn = 0;
+    const auto figure = room::figure_of_model(
+        std::make_shared<present::mesh_model>(present::make_mesh_model(*read)),
+        std::make_shared<supply::model_moves>(), ask);
+    ASSERT_TRUE(figure) << figure.error().message;
+    EXPECT_LE((*figure)->shape.half, room::ceilings::place);
+    EXPECT_EQ((*figure)->shape.tall, 20);
+    // (And of what is painted most may be far beside the part that is wanted.)
+    present::mesh_model far;
+    auto& part = far.parts.emplace_back();
+    part.points.resize(6);
+    const std::array<std::array<float, 2>, 6> at{
+        {{0, 0}, {8, 0}, {0, 8}, {1e18f, 0}, {1e18f, 9}, {2e18f, 0}}};
+    for (std::size_t i = 0; i < at.size(); ++i)
+        part.points[i].x = at[i][0], part.points[i].y = at[i][1];
+    part.indices = {0, 1, 2, 3, 4, 5};
+    present::figure_view view;
+    view.wanted = {-20, -20, 20, 20};
+    present::figure_painter painter;
+    present::figure_picture out;
+    for (const double turn : {0.0, 180.0}) {
+        view.turn = turn;
+        painter.paint({{&far, nullptr, {}}}, view, {}, 1, out);
+        int seen = 0;
+        for (std::size_t i = 3; i < out.picture.pixels.size(); i += 4)
+            seen += out.picture.pixels[i] != 0;
+        EXPECT_NEAR(seen, 36, 8) << turn;
+    }
 }

@@ -100,6 +100,18 @@ live_pictures::key live_pictures::key_of(const director& d, int index, int per_u
     return out;
 }
 
+/// The room's sides from the figure's origin, in pixels. (Apart from the key: only a figure larger
+/// than the room is painted again because it is somewhere else.)
+std::array<int, 4> live_pictures::room_about(const director& d, int index, int per_unit) {
+    const auto& o = d.at(index);
+    const auto& space = d.setup().space;
+    const std::int64_t x = o.record.x, y = std::int64_t{o.record.y} - o.raised;
+    const auto pixels = [&](std::int64_t units) {
+        return static_cast<int>(std::clamp<std::int64_t>(units * per_unit, -(1 << 30), 1 << 30));
+    };
+    return {pixels(-x), pixels(-y), pixels(space.width - x), pixels(space.height - y)};
+}
+
 bool live_pictures::key::same_things(const key& other) const {
     return std::ranges::equal(pieces, other.pieces, [](const stood& a, const stood& b) {
         return a.of == b.of && a.held == b.held && a.by == b.by;
@@ -130,7 +142,9 @@ void live_pictures::paint(kept& one, const figure_light& light, int per_unit) co
         made.carry = both(painted[static_cast<std::size_t>(piece.by)].carry,
                           in_mesh(held_at(hand.value_or(present::part_carry{}), *piece.held)));
     }
-    one.painter.paint(painted, one.made_of.view,
+    auto view = one.made_of.view;
+    view.within = one.room;
+    one.painter.paint(painted, view,
                       {static_cast<double>(light.round), static_cast<double>(light.up),
                        light.strength / 100.0, light.everywhere / 100.0},
                       per_unit, one.picture);
@@ -143,6 +157,7 @@ void live_pictures::prepare(const director& d, const std::vector<int>& which,
         int index = 0;
         kept* at = nullptr;
         key now;
+        std::array<int, 4> room{};
     };
     std::vector<wanted> differ;
     for (const int index : which) {
@@ -150,17 +165,19 @@ void live_pictures::prepare(const director& d, const std::vector<int>& which,
         if (!at)
             at = std::make_unique<kept>();
         auto now = key_of(d, index, look.per_unit);
-        if (!at->made || at->made_of != now)
-            differ.push_back({index, at.get(), std::move(now)});
+        const auto room = room_about(d, index, look.per_unit);
+        if (!at->made || at->made_of != now || (at->picture.cut && at->room != room))
+            differ.push_back({index, at.get(), std::move(now), room});
     }
     const bool in_turns = differ.size() > static_cast<std::size_t>(at_ease);
     std::vector<kept*> changed;
-    for (auto& [index, at, now] : differ) {
+    for (auto& [index, at, now, room] : differ) {
         const auto since = d.tick() - at->tick;
         if (in_turns && at->made && at->per_unit == look.per_unit && since >= 0 && since < 2 &&
-            (d.tick() + index) % 2 != 0 && at->made_of.same_things(now))
+            (d.tick() + index) % 2 != 0 && at->made_of.same_things(now) && !at->picture.cut)
             continue;
         at->made_of = std::move(now);
+        at->room = room;
         at->made = true;
         at->per_unit = look.per_unit;
         at->tick = d.tick();

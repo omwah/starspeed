@@ -125,6 +125,14 @@ scene3d::angle turn_of(facing way);
 /// The way nearest to a turn.
 facing way_of(scene3d::angle turn);
 
+/// What a figure says. (Not a part of `live_state`: a class cannot use the defaults of a class in
+/// it before its own end, and clang holds to that.)
+struct spoken_words {
+    animation::spoken_line line;
+    std::int64_t words = 0; ///< the line's number in the room
+    std::int64_t until = 0;
+};
+
 /// What a figure that is a model has beside what a sprite has, as it stands now.
 struct live_state {
     std::shared_ptr<const model_figure> of;
@@ -146,13 +154,7 @@ struct live_state {
     std::int64_t turn_begun = 0, turn_ticks = 0;
 
     std::vector<scene3d::shape_track> shapes; ///< of its face
-    /// What it says.
-    struct spoken {
-        animation::spoken_line line;
-        std::int64_t words = 0; ///< the line's number in the room
-        std::int64_t until = 0;
-    };
-    std::optional<spoken> says;
+    std::optional<spoken_words> says;
     std::optional<scene3d::hold_order> held; ///< what holds it
 
     scene3d::angle turn_at(std::int64_t now) const;

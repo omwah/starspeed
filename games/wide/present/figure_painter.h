@@ -30,6 +30,9 @@ struct figure_view {
     /// The part of the picture that is wanted, in pixels from the origin: left, top, right and
     /// bottom, the last two just past it (none: all of it).
     std::optional<std::array<int, 4>> wanted{};
+    /// Where it can be seen at all, in the same way: a figure larger than that either way is
+    /// painted only there (`figure_picture::cut`), and any other is painted whole.
+    std::optional<std::array<int, 4>> within{};
     friend bool operator==(const figure_view&, const figure_view&) = default;
 };
 
@@ -51,6 +54,7 @@ struct figure_piece {
 struct figure_picture {
     content::image picture; ///< in full colour (of no size: nothing of it is seen)
     int left = 0, top = 0;
+    bool cut = false; ///< it is of what was `within` alone, and is another where that is another
 };
 
 class figure_painter {

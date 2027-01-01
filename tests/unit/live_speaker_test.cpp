@@ -6,6 +6,7 @@
 #include "moving_models.h"
 #include "render/indexed_renderer.h"
 
+#include <algorithm>
 #include <gtest/gtest.h>
 #include <map>
 #include <memory>

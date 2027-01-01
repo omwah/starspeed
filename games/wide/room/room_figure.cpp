@@ -353,11 +353,13 @@ figure_of_model(std::shared_ptr<const present::mesh_model> mesh,
     box.origin_y = static_cast<int>(-std::floor(top));
     box.w = std::max(1, box.origin_x + static_cast<int>(std::ceil(right)));
     box.h = std::max(1, box.origin_y + static_cast<int>(std::ceil(foot)));
-    out->shape.half = std::max(1, static_cast<int>(std::ceil(feet * 0.8)));
-    out->shape.tall = static_cast<int>(std::ceil(high * cosine));
+    // (Seen from above, or from its side, it may be far taller or deeper than it is seen to be.)
+    const auto units = [&](double v) { return static_cast<int>(std::clamp(v, -most, most)); };
+    const int tall_seen = units(std::ceil(high * cosine));
+    out->shape.half = std::max(1, units(std::ceil(feet * 0.8)));
+    out->shape.tall = tall_seen;
     out->shape.hangs = low > (high - low) / 8 + 1;
-    out->sheet = actions.sheet(box, box.origin_x,
-                               box.origin_y - static_cast<int>(std::ceil(high * cosine)), *out);
+    out->sheet = actions.sheet(box, box.origin_x, box.origin_y - tall_seen, *out);
     return out;
 }
 

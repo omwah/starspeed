@@ -10,6 +10,7 @@
 #include "games/wide/room/full_colour.h"
 #include "games/wide/room/room_director.h"
 
+#include <array>
 #include <cstdint>
 #include <map>
 #include <memory>
@@ -68,6 +69,8 @@ private:
         bool made = false;
         int per_unit = 0;
         std::int64_t tick = 0; ///< when it was painted
+        /// The room as it was from there, in pixels from the figure's origin (`figure_view`).
+        std::array<int, 4> room{};
         present::figure_painter painter;
         std::vector<present::posed_mesh> posed;
         present::figure_picture picture;
@@ -77,6 +80,7 @@ private:
         bool in_entries = false;
         content::image shown;
     };
+    static std::array<int, 4> room_about(const director& d, int index, int per_unit);
     key key_of(const director& d, int index, int per_unit) const;
     void paint(kept& one, const figure_light& light, int per_unit) const;
     /// The pictures on a model's surfaces, which all who wear it share.

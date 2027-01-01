@@ -17,6 +17,7 @@
 #include <numbers>
 #include <set>
 #include <string>
+#include <tuple>
 #include <utility>
 
 namespace starspeed::games::present {

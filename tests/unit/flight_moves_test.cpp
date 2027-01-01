@@ -12,12 +12,14 @@
 #include "unit/moving_models.h"
 #include "wide/formats/gltf_read.h"
 
+#include <algorithm>
 #include <array>
 #include <cmath>
 #include <gtest/gtest.h>
 #include <memory>
 #include <nlohmann/json.hpp>
 #include <numbers>
+#include <optional>
 #include <string>
 #include <vector>
 

@@ -8,6 +8,7 @@
 #include "input/input.h"
 
 #include <algorithm>
+#include <cstdlib>
 #include <initializer_list>
 #include <limits>
 #include <nlohmann/json.hpp>
@@ -283,7 +284,8 @@ kept_room director::kept() const {
 
 void director::restore(kept_room saved) {
     restored_ = true;
-    tick_ = saved.tick;
+    // (A save damaged into the end of all time leaves enough of it for what is reckoned from now.)
+    tick_ = std::min(saved.tick, std::numeric_limits<std::int64_t>::max() / 2);
     rng_.seed(saved.random);
     entry_ = saved.entry;
     restoring_ = std::move(saved.objects);

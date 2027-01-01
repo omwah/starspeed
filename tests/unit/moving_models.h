@@ -1,6 +1,7 @@
 #pragma once
 /// glTF files with parts, skins and clips for the tests of what moves in a model, made in memory.
 
+#include <algorithm>
 #include <array>
 #include <cstdint>
 #include <cstring>
