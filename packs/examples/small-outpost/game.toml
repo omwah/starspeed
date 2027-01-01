@@ -4,7 +4,7 @@
 id = "small-outpost"
 name = "Small Outpost"
 api = 1
-# Clips and parts of 3D models that a scene moves came with pack format 13.
+# Clips and parts of 3D models that a scene moves came with pack format 13, and so did the files of data/.
 format = 13
 # The scenes, the rooms and a talk are all there is: no chart, no trade, no fights.
 subsystems = ["talks"]

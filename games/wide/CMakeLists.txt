@@ -66,7 +66,7 @@ target_link_libraries(starspeed_game_wide_scenes PUBLIC starspeed::game_screens 
 target_link_libraries(starspeed_game_wide_scenes PRIVATE nlohmann_json::nlohmann_json)
 
 # A pack's game: its content and rules read from its files, and the screens it withholds.
-add_library(starspeed_game_wide_pack STATIC pack/pack_content.cpp pack/pack_game.cpp pack/withheld_screens.cpp pack/palette_pictures.cpp)
+add_library(starspeed_game_wide_pack STATIC pack/pack_content.cpp pack/data_schema.cpp pack/pack_game.cpp pack/withheld_screens.cpp pack/palette_pictures.cpp)
 add_library(starspeed::game_wide_pack ALIAS starspeed_game_wide_pack)
 target_include_directories(starspeed_game_wide_pack PUBLIC ${PROJECT_SOURCE_DIR})
 target_link_libraries(starspeed_game_wide_pack PUBLIC starspeed::game_campaign starspeed::game_campaign_text starspeed::game_wide_layouts starspeed::game_wide_present starspeed::wide_formats)

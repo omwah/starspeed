@@ -37,12 +37,14 @@
 #include "games/common/screens/wide_fight_parts.h"
 #include "games/common/sequence/menus.h"
 #include "games/common/sequence/sequence.h"
+#include "games/common/supply/pack_data.h"
 #include "games/common/supply/picture_words.h"
 #include "games/common/trade/item_table.h"
 #include "games/common/ui/colour_places.h"
 #include "games/common/ui/talk_boxes.h"
 #include "games/common/ui/ui.h"
 #include "games/wide/combat/wide_species.h"
+#include "games/wide/pack/data_schema.h"
 #include "games/wide/pack/json_kinds.h"
 #include "games/wide/pack/pack_content.h"
 #include "games/wide/pack/pack_front_end.h"
@@ -235,6 +237,7 @@ public:
             check_talk_cuts();
             check_talk_text();
             check_deposit_words();
+            check_data_files();
             check_bindings();
             check_script_instructions();
             if (!has_errors(found_))
@@ -463,6 +466,151 @@ private:
             add(std::string(gp::manifest_file), "format",
                 core::tr("check.script_instructions_need_format",
                          {std::to_string(gp::script_instructions_format)}));
+    }
+
+    /// A call of `starspeed.data` in a script: the name it is given as a text of its own, or none
+    /// where the script puts the name together.
+    struct data_call {
+        int line = 1;
+        std::optional<std::string> name;
+    };
+
+    /// The calls of `starspeed.data` that `script` writes out, by that name of the table or by
+    /// another that the script gives it (`local ss = starspeed`).
+    static std::vector<data_call> data_calls(const std::string& script) {
+        const auto tokens = lua_tokens(script);
+        const auto is = [&](std::size_t at, std::string_view word) {
+            return at < tokens.size() && tokens[at].is != lua_token::kind::text &&
+                   tokens[at].text == word;
+        };
+        std::set<std::string_view> tables{"starspeed"};
+        for (std::size_t at = 0; at < tokens.size(); ++at)
+            if (tokens[at].is == lua_token::kind::name && is(at + 1, "=") &&
+                is(at + 2, "starspeed") && !is(at + 3, ".") && !is(at + 3, "["))
+                tables.insert(tokens[at].text);
+        std::vector<data_call> out;
+        for (std::size_t at = 0; at + 2 < tokens.size(); ++at) {
+            if (tokens[at].is != lua_token::kind::name || !tables.contains(tokens[at].text) ||
+                !is(at + 1, ".") || !is(at + 2, "data") || (at > 0 && is(at - 1, ".")) ||
+                (is(at + 3, "=") && !is(at + 4, "=")))
+                continue;
+            data_call call{tokens[at].line, std::nullopt};
+            const std::size_t given = is(at + 3, "(") ? at + 4 : at + 3;
+            if (given < tokens.size() && tokens[given].is == lua_token::kind::text &&
+                (given == at + 3 || is(given + 1, ")")))
+                call.name = std::string(tokens[given].text);
+            out.push_back(std::move(call));
+        }
+        return out;
+    }
+
+    /// The data files of the pack's own and of the mods it bundles (`data/`): each is JSON, as its
+    /// schema says where it has one, and each that a script names is there. (A pack from before
+    /// them may have a folder of that name for something else: it is left alone.)
+    void check_data_files() {
+        namespace gs = games::supply;
+        std::set<std::string> named; // (in small letters, as the game looks them up)
+        bool called = false, all_named = true;
+        for (const auto& file : names_) {
+            if (!file.ends_with(".lua") || is_workfile(file) ||
+                lfs_.contains(vfs::normalise_path(file)))
+                continue;
+            const auto script = read_text(dir_ / file);
+            if (!script || script->find("data") == std::string::npos)
+                continue;
+            for (const auto& call : data_calls(*script)) {
+                if (!std::exchange(called, true) && manifest_->format < gp::data_files_format)
+                    add(std::string(gp::manifest_file), "format",
+                        core::tr("check.script_that_reads_data",
+                                 {file, std::to_string(gp::data_files_format)}));
+                if (!call.name) {
+                    all_named = false;
+                    continue;
+                }
+                const auto place = "line " + std::to_string(call.line);
+                const auto path = gs::data_path(*call.name);
+                if (!path) {
+                    add(file, place, path.error().message);
+                    continue;
+                }
+                named.insert(vfs::normalise_path(*path));
+                if (!has(*path) && std::ranges::none_of(mod_dirs_, [&](const auto& mod) {
+                        return has(mod.second + "/" + *path);
+                    }))
+                    add(file, place, core::tr("lua_mod_loader.ss_data_no_file", {*path}));
+            }
+        }
+        if (!called && manifest_->format < gp::data_files_format)
+            return;
+        std::vector<std::string> roots{""};
+        for (const auto& [id, mod_dir] : mod_dirs_)
+            roots.push_back(mod_dir + "/");
+        for (const auto& root : roots)
+            for (const auto& file : names_) {
+                if (!file.starts_with(root + "data/") || !file.ends_with(".json") ||
+                    lfs_.contains(vfs::normalise_path(file)))
+                    continue;
+                const auto path = file.substr(root.size());
+                if (gs::is_data_schema(path)) {
+                    check_data_schema(file, path);
+                    continue;
+                }
+                if (!gs::data_name(path)) {
+                    add_warning(file, "(file)", core::tr("check.data_file_name", {path}));
+                    continue;
+                }
+                check_data_file(root, file, path);
+                if (all_named && !named.contains(vfs::normalise_path(path)))
+                    add_warning(file, "(file)",
+                                core::tr("check.data_file_unread", {*gs::data_name(path)}));
+            }
+    }
+
+    /// The text of a data file or a schema of one as JSON, or none where it cannot be read, which
+    /// is told of `file` where `tell` says so.
+    std::optional<nlohmann::ordered_json> data_json(const std::string& file, bool tell) {
+        const auto text = read_text(dir_ / file);
+        const auto fault =
+            text ? games::supply::data_text_fault(file, *text) : core::tr("check.cannot_read");
+        if (fault) {
+            if (tell)
+                add(file, "(file)", *fault);
+            return std::nullopt;
+        }
+        return nlohmann::ordered_json::parse(*text);
+    }
+
+    void add_data_faults(const std::string& file, const std::vector<gp::data_fault>& faults) {
+        for (const auto& fault : faults)
+            add(file, fault.at.empty() ? "(file)" : fault.at, fault.what);
+    }
+
+    /// The schema `file`, at `path` in the pack or in the mod that has it.
+    void check_data_schema(const std::string& file, const std::string& path) {
+        if (const auto schema = data_json(file, true))
+            add_data_faults(file, gp::schema_faults(*schema));
+        // (A mod may have a schema for a file of the pack's.)
+        const auto stem = path.substr(0, path.size() - std::string_view(".schema.json").size());
+        const auto of = stem + ".json";
+        if (!has(of) && std::ranges::none_of(
+                            mod_dirs_, [&](const auto& mod) { return has(mod.second + "/" + of); }))
+            add_warning(file, "(file)", core::tr("check.data_schema_alone", {of}));
+    }
+
+    /// The data file `file`, at `path` in what has it, the pack or the mod in the folder `root`:
+    /// by the schema beside it, else, for a mod's in the place of the pack's, by the pack's.
+    void check_data_file(const std::string& root, const std::string& file,
+                         const std::string& path) {
+        const auto doc = data_json(file, true);
+        auto schema_file = root + games::supply::data_schema_path(path);
+        if (!has(schema_file))
+            schema_file = games::supply::data_schema_path(path);
+        if (!doc || !has(schema_file) || lfs_.contains(vfs::normalise_path(schema_file)))
+            return;
+        // (What is wrong with the schema is told of it.)
+        const auto schema = data_json(schema_file, false);
+        if (schema && gp::schema_faults(*schema).empty())
+            add_data_faults(file, gp::data_faults(*schema, *doc));
     }
 
     /// The game's own default keys (`[bindings]`): each is for an action of the program's, and no
@@ -8292,6 +8440,9 @@ private:
                 return true;
         // (The kept copy of the version something was taken over or copied from.)
         if (path.ends_with(".json.base"))
+            return true;
+        // (What the pack's own data files are judged by.)
+        if (games::supply::is_data_schema(path))
             return true;
         // (A Tiled map a room's set file is imported from: the game reads the set file.)
         // (The files its tilesets name are left out by `check_unused`.)

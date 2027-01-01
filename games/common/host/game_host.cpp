@@ -350,6 +350,12 @@ core::result<void> game_host::load_modules(std::span<const builtin_module> table
     sources.has_model = [this](std::string_view model) {
         return campaign_ && campaign_->has_scene_model(model);
     };
+    sources.read_file = [this](const std::string& path) -> core::result<std::string> {
+        const auto text = files_.read(path);
+        if (!text)
+            return std::unexpected(text.error());
+        return std::string(text->begin(), text->end());
+    };
     sources.data = &data_;
     sources.game_module = game_module_;
     sources.script_instructions = data_.program.script_instructions;

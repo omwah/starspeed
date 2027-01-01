@@ -13,6 +13,7 @@
 #include "games/common/script/lua_pages.h"
 #include "games/common/script/lua_species.h"
 #include "games/common/script/lua_store.h"
+#include "games/common/supply/pack_data.h"
 #include "games/common/ui/control_schemes.h"
 #include "script/lua_fail.h"
 
@@ -462,6 +463,29 @@ core::result<std::string> lua_mod_loader::read(std::string_view mod, std::string
     if (!in)
         return core::fail(core::errc::io, core::tr("lua_mod_loader.file_cannot_read"));
     return std::string(std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>());
+}
+
+core::result<std::shared_ptr<const nlohmann::json>>
+lua_mod_loader::data_file(std::string_view name) {
+    const auto path = supply::data_path(name);
+    if (!path)
+        return std::unexpected(path.error());
+    if (const auto held = data_files_.find(*path); held != data_files_.end())
+        return held->second;
+    const auto text = sources_.read_file
+                          ? sources_.read_file(*path)
+                          : core::result<std::string>(core::fail(core::errc::not_found, ""));
+    if (!text)
+        return core::fail(
+            text.error().code,
+            text.error().code == core::errc::not_found
+                ? core::tr("lua_mod_loader.ss_data_no_file", {*path})
+                : core::tr("lua_mod_loader.ss_data_not_read", {*path, text.error().message}));
+    if (auto fault = supply::data_text_fault(*path, *text))
+        return core::fail(core::errc::bad_format, std::move(*fault));
+    return data_files_
+        .emplace(*path, std::make_shared<const nlohmann::json>(nlohmann::json::parse(*text)))
+        .first->second;
 }
 
 void lua_mod_loader::give_functions(lua_mod& mod, const std::shared_ptr<lua_pages>& pages,
@@ -1114,6 +1138,21 @@ void lua_mod_loader::give_functions(lua_mod& mod, const std::shared_ptr<lua_page
         luaL_argcheck(l, size > 0 && size <= 64, 1,
                       core::tr("lua_mod_loader.name_most_64_letters").c_str());
         return lay_ships(l, {0, std::string(name, size)});
+    });
+    // What a data file of the pack's holds, as new tables: what a script does to them changes
+    // neither the file nor what another call is given.
+    mod.define("data", [this, unsettled](lua_State* l) {
+        unsettled("data");
+        if (lua_type(l, 1) != LUA_TSTRING)
+            return starspeed::script::lua_fail(l, "lua_mod_loader.ss_data_takes_name");
+        std::size_t size = 0;
+        const char* const name = lua_tolstring(l, 1, &size);
+        const auto held = data_file({name, size});
+        if (!held)
+            return starspeed::script::lua_fail(l, "lua_mod_loader.ss_data",
+                                               {name, held.error().message});
+        push_json(l, **held, false);
+        return 1;
     });
     mod.define("species_traits", [data = sources_.data, unsettled](lua_State* l) {
         unsettled("species_traits");

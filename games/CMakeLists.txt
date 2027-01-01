@@ -127,7 +127,7 @@ endforeach()
 starspeed_embed_text(${CMAKE_CURRENT_BINARY_DIR}/embedded_game_data.cpp "games/common/campaign/game_data_files.h"
   starspeed::games::common::embedded_game_data ${shipped_game_data_specs})
 # Text both kinds of game read: the ending's report and text, the words of a game's files.
-add_library(starspeed_game_campaign_text STATIC common/campaign/ending_report.cpp common/campaign/ending_text.cpp common/supply/words_json.cpp)
+add_library(starspeed_game_campaign_text STATIC common/campaign/ending_report.cpp common/campaign/ending_text.cpp common/supply/words_json.cpp common/supply/pack_data.cpp)
 add_library(starspeed::game_campaign_text ALIAS starspeed_game_campaign_text)
 target_include_directories(starspeed_game_campaign_text PUBLIC ${PROJECT_SOURCE_DIR})
 target_link_libraries(starspeed_game_campaign_text PUBLIC starspeed::core starspeed::vfs starspeed::content starspeed::game_trade)

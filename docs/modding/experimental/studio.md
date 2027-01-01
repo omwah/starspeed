@@ -739,6 +739,10 @@ starspeed-studio my-pack words.set place=content/fight_words.json#fleet_gone tex
 - `can_change` and `why`: words in a script a person wrote, words that a tool makes, and the names in a room that
   something else makes are only listed.
 
+Of a [data file of the pack's own](packs.md#data-files-of-the-packs-own) every text is listed, with the `description` of
+its schema as what it `shows`, but for names that only scripts use: a text of small letters, digits and signs without a
+space (`effect.door`), and one of a list of values the schema allows (`enum`).
+
 `words.set` takes one line of English letters, digits and signs. What the game fills in, as `%d` or `{pilot}`, must stay.
 Words that do not fit are taken, and the answer says so. The name of a star system, a part or another
 item is changed by `system.rename`, `part.rename` or `item.set`, which it runs. Undo takes all the places back at once.
@@ -815,7 +819,8 @@ files have a `bump_rest_frames`: the one that a pack's fights read is `bump_rest
 ## Any value of a data file
 
 The data files are `species.json`, `clusters.json`, `encounters.json`, `prices.json`, `talk_prices.json`, `game.json`,
-`clusters/<n>.json` and the files of `rules/` and `content/` that have a [schema](../schemas).
+`clusters/<n>.json`, the files of `rules/` and `content/` that have a [schema](../schemas), and the
+[data files of the pack's own](packs.md#data-files-of-the-packs-own) in `data/`.
 
 | Command | What it does |
 |---|---|
@@ -830,6 +835,11 @@ starspeed-studio my-pack data.set file=rules/fight.json at=gun_speed value=900
 
 A place is written with `/` between its parts. A `/` in a key itself is written `~1` (and `~0` is a `~` that a `0` or
 a `1` follows), as `data.fields` lists it: `systems/Ash~1gate/change/buys/scrap`.
+
+A file of the pack's own is told by the schema beside it: what each value means, what it may be, and what is refused. One
+without a schema has the values it gives, each of which stays of its kind (a whole number a whole number, a text a text)
+and can be changed but not taken out. Where the schema has a fault, the file is not changed until that is mended, and the
+answer says what it is. The studio makes no new file in `data/`, and does not change a schema.
 
 Where the pack has no such file and the game has the values from the program's own copy of it (see
 [packs](packs.md#the-games-own-data-files)), the answers say `from_program`, and nothing can be changed until the file is

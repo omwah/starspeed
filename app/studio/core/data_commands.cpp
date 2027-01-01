@@ -5,6 +5,7 @@
 #include "studio/core/data_fields.h"
 #include "studio/core/json_edit.h"
 #include "studio/core/made_files.h"
+#include "studio/core/own_data.h"
 #include "studio/core/sounds.h"
 #include "studio/core/strings.h"
 #include "studio/core/system_journeys.h"
@@ -72,13 +73,16 @@ std::optional<std::string> only_read(const std::vector<maker>& makers, const std
 struct read_file {
     std::string path, text;
     json doc;
+    std::shared_ptr<const json> own; ///< the pack's own schema of it, if it has one
+    const json* schema = nullptr;    ///< what its values are told by (null: by themselves)
 };
 
 core::result<read_file> data_file(studio_session& on, const json& args) {
     const auto file = args["file"].get<std::string>();
     if (file == cues_file)
         return refuse(tr("data.says_what_sounds_which_has", {file}));
-    if (!is_data_file(file) || !data_schema(file))
+    const bool owned = is_own_data_file(file);
+    if (!owned && (!is_data_file(file) || !data_schema(file)))
         return refuse(tr("data.not_data_file_studio_knows", {file}));
     const auto text = text_of(on.pack, file);
     if (!text) {
@@ -91,7 +95,13 @@ core::result<read_file> data_file(studio_session& on, const json& args) {
     auto doc = parse_json(*text);
     if (!doc)
         return refuse(tr("data.studio_cannot_read_because", {file, doc.error().message}));
-    return read_file{file, *text, std::move(*doc)};
+    if (!owned)
+        return read_file{file, *text, std::move(*doc), nullptr, data_schema(file)};
+    auto schema = own_schema(on.pack, file);
+    if (!schema)
+        return std::unexpected(schema.error());
+    const json* const by = schema->get();
+    return read_file{file, *text, std::move(*doc), std::move(*schema), by};
 }
 
 result fields(studio_session& on, const std::string&, const json& args) {
@@ -101,14 +111,22 @@ result fields(studio_session& on, const std::string&, const json& args) {
     if (!args.contains("file")) {
         json files = json::array();
         for (const auto& path : on.pack.files()) {
-            const auto* const schema = is_data_file(path) ? data_schema(path) : nullptr;
-            if (!schema)
+            if (!is_data_file(path))
                 continue;
-            json one{{"file", path}, {"holds", schema->value("description", std::string())}};
+            const auto own = is_own_data_file(path) ? own_schema(on.pack, path)
+                                                    : core::result<std::shared_ptr<const json>>();
+            const auto* const schema = own && *own ? own->get() : data_schema(path);
+            if (!schema && !is_own_data_file(path))
+                continue;
+            json one{{"file", path},
+                     {"holds", schema ? schema->value("description", std::string())
+                                      : tr("data.own_without_schema")}};
             const auto why = only_read(*makers, path);
-            one["editable"] = !why;
+            one["editable"] = !why && own;
             if (why)
                 one["why"] = tr("data.studio_only_reads_because", {*why});
+            else if (!own)
+                one["why"] = own.error().message;
             files.push_back(std::move(one));
         }
         json out{{"files", files}};
@@ -127,7 +145,7 @@ result fields(studio_session& on, const std::string&, const json& args) {
     if (!read)
         return std::unexpected(read.error());
     const auto under = args.value("at", std::string());
-    auto found = data_fields(read->path, read->doc, under);
+    auto found = data_fields(read->schema, read->doc, under);
     if (found.empty())
         return core::fail(core::errc::not_found,
                           tr("data.has_no_value_leave_out", {read->path, under}));
@@ -153,7 +171,7 @@ result get(studio_session& on, const std::string&, const json& args) {
     if (!read)
         return std::unexpected(read.error());
     const auto at = args["at"].get<std::string>();
-    auto field = data_field_at(read->path, read->doc, at);
+    auto field = data_field_at(read->schema, read->doc, at);
     if (field) {
         narrow(on.pack, read->path, *field);
         json out{{"file", read->path}};
@@ -171,9 +189,9 @@ result set(studio_session& on, const std::string& command, const json& args) {
     const auto read = data_file(on, args);
     if (!read)
         return std::unexpected(read.error());
-    const auto& [file, text, doc] = *read;
+    const auto& [file, text, doc, own, schema] = *read;
     const auto at = args["at"].get<std::string>();
-    auto field = data_field_at(file, doc, at);
+    auto field = data_field_at(schema, doc, at);
     if (!field)
         return core::fail(core::errc::not_found,
                           tr("data.has_no_single_value_command", {file, at}));

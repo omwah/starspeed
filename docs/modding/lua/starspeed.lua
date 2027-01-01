@@ -690,6 +690,12 @@ function starspeed.notice(line, opts) end
 ---@return string?
 function starspeed.docked_port() end
 
+---What the pack's own data file `data/<name>.json` holds, as new tables each time: a change to them changes neither the
+---file nor what another call gives. A null is nil. An error where the file is not there or is not JSON.
+---@param name string
+---@return table
+function starspeed.data(name) end
+
 ---Whether the game has the model `name`, "<set>:<mesh>" (a mesh by its name, or its number from 0), as a scene's
 ---bodies find theirs; false where no game is loaded.
 ---@param name string

@@ -74,30 +74,34 @@ end)
 
 -- The officer of the watch makes a report. The shapes of the face are of its model (`officer.glb`), and models/ships.json
 -- makes expressions of them and says which are its mouth, which moves by itself while a line is typed out. The eyes blink
--- in the clip the model plays.
+-- in the clip the model plays. The words and how fast they are typed are data/watch.json, which can be changed without this
+-- script: by hand, or in starspeed-studio, whose Words workspace has them too.
+local report = ss.data("watch")
+
 ss.scene3d("watch", { skip = "escape" }, function(s)
   local officer = s.body("officer")
 
   -- A line in the box below, typed out. The key shows all of it, and then goes on.
   local function say(text)
-    s.say({ speaker = "Watch officer", text = text, body = officer, letters_per_second = 24, key = true, ticks = 420 })
+    s.say({ speaker = report.speaker, text = text, body = officer, letters_per_second = report.letters_per_second,
+            key = true, ticks = report.ticks })
   end
 
   s.view(s.camera("face"))
   s.fade({ to = "black", ticks = 25, out = false })
   s.wait(25)
   officer:express("happy", { ticks = 20, ease = "in_out" })
-  say("Good morning! All doors are shut, and the coffee is hot.")
+  say(report.lines.greeting)
 
   officer:express("worried", { ticks = 15, ease = "in_out" })
   s.view(s.camera("side"), { blend = 60 })
-  say("One thing, though. Somebody has been hammering at that chest since five o'clock.")
+  say(report.lines.hammering)
 
   -- One shape alone goes where the expression left it: here the eyes, to the side.
   officer:shape("look_left", 100, { ticks = 8 })
   s.wait(40)
   officer:express("surprised", { ticks = 6 })
-  say("Oh. It has stopped. Is the chest open?")
+  say(report.lines.quiet)
   officer:express(false, { ticks = 20 })
   s.wait(20)
 

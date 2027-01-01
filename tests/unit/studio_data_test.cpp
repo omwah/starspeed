@@ -784,6 +784,71 @@ TEST(StudioData, TheRangesToldAreThoseOfTheReaders) {
     EXPECT_GT(tried, 200);
 }
 
+constexpr const char* small_outpost = "packs/examples/small-outpost";
+
+TEST(StudioOwnData, AValueIsToldByThePacksSchemaSetAndUndoneByteForByte) {
+    auto on = opened("own_data", small_outpost);
+    const auto all = run(on, "data.fields");
+    const auto one = std::ranges::find_if(
+        all["files"], [](const json& file) { return file["file"] == "data/watch.json"; });
+    ASSERT_NE(one, all["files"].end()) << all.dump(1);
+    EXPECT_TRUE(has((*one)["holds"], "watch officer"));
+    EXPECT_EQ((*one)["editable"], true);
+    const json at = {{"file", "data/watch.json"}, {"at", "ticks"}};
+    EXPECT_TRUE(has(run(on, "data.get", at).dump(), "How long a line stays"));
+    EXPECT_EQ(there_and_back(on, "data.set",
+                             {{"file", "data/watch.json"}, {"at", "ticks"}, {"value", 500}},
+                             {"data/watch.json"}),
+              1);
+    for (const json& value : {json(0), json("long"), json(1.5), json()})
+        refused(on, "data.set", {{"file", "data/watch.json"}, {"at", "ticks"}, {"value", value}});
+    refused(on, "data.set", {{"file", "data/watch.json"}, {"at", "tick"}, {"value", 1}});
+    EXPECT_EQ(run(on, "data.get", at)["value"], 420);
+}
+
+TEST(StudioOwnData, AFileWithoutASchemaKeepsTheKindOfEachValue) {
+    auto on = opened("own_data_plain", small_outpost);
+    spill(on.pack.dir() / "data/fees/harbour.json",
+          "{\"fee\": 12, \"errands\": [\n  {\"to\": \"ash\", \"pays\": 40}\n]}\n");
+    const auto fields = run(on, "data.fields", {{"file", "data/fees/harbour.json"}});
+    EXPECT_TRUE(has(fields.dump(), "errands/0/pays")) << fields.dump(1);
+    EXPECT_EQ(there_and_back(
+                  on, "data.set",
+                  {{"file", "data/fees/harbour.json"}, {"at", "errands/0/pays"}, {"value", 45}},
+                  {"data/fees/harbour.json"}),
+              1);
+    for (const auto& [at, value] : std::vector<std::pair<std::string, json>>{
+             {"fee", "much"}, {"fee", nullptr}, {"errands", 1}, {"errands/1/pays", 3}, {"new", 1}})
+        refused(on, "data.set", {{"file", "data/fees/harbour.json"}, {"at", at}, {"value", value}});
+}
+
+TEST(StudioOwnData, AListOrAnythingElseMayBeTheWholeFileAndNeedNotBeAsTheSchemaSays) {
+    const json schema = json::parse(
+        R"({"type": "array", "items": {"properties": {"pays": {}, "to": {"type": "array"}}}})");
+    const auto fields =
+        studio::data_fields(&schema, json::parse(R"([{"pays": 3, "to": {"a": {}}}, 1])"));
+    ASSERT_GE(fields.size(), 2u);
+    EXPECT_EQ(fields[0].at, "0/pays");
+    EXPECT_EQ(fields[0].kind, "whole number");
+    EXPECT_TRUE(studio::data_field_at(&schema, json::parse(R"([{"pays": 3}])"), "0/pays"));
+    EXPECT_FALSE(studio::data_field_at(&schema, json::parse(R"({"a": 1})"), "0/pays"));
+    studio::data_fields(&schema, json::parse(R"({"a": {"b": 1}})"));
+}
+
+TEST(StudioOwnData, AFaultySchemaIsToldAndTheFileLeftAlone) {
+    auto on = opened("own_data_faulty", small_outpost);
+    spill(on.pack.dir() / "data/watch.schema.json", "{\"type\": \"object\", \"minItems\": 2}");
+    const auto why =
+        refused(on, "data.set", {{"file", "data/watch.json"}, {"at", "ticks"}, {"value", 500}});
+    EXPECT_TRUE(has(why, "data/watch.schema.json") && has(why, "minItems")) << why;
+    const auto listed = run(on, "data.fields");
+    for (const auto& file : listed["files"])
+        if (file["file"] == "data/watch.json") {
+            EXPECT_EQ(file["editable"], false);
+            EXPECT_TRUE(has(file["why"], "minItems"));
+        }
+}
+
 TEST(StudioSystems, OneIsAddedAtTheEndWithTheLookOfAnother) {
     auto on = opened("starspeed_studio_systems_add");
     const std::string cluster = "clusters/1.json", cockpit = "content/cockpit.json",

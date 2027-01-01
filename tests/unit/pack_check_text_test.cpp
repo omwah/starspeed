@@ -455,4 +455,80 @@ TEST(pack_check_text, a_packs_limit_on_its_scripts_is_judged_and_needs_its_forma
         << all_of(check_pack(pack));
 }
 
+// ---------------------------------------------------------------- data files of the pack's own
+
+const fs::path outpost = source / "packs/examples/small-outpost";
+
+fs::path copy_of_outpost(const std::string& name) {
+    const fs::path to = starspeed::test_files::temp_root() / "pack_check_text" / name;
+    fs::remove_all(to);
+    fs::create_directories(to.parent_path());
+    fs::copy(outpost, to, fs::copy_options::recursive);
+    return to;
+}
+
+TEST(pack_check_data, a_file_is_judged_by_the_schema_beside_it) {
+    const auto pack = copy_of_outpost("data_values");
+    write(
+        pack / "data/watch.json",
+        R"({"speaker": "", "letters_per_second": "fast", "ticks": 0, "lines": {"greeting": "Hi.", "hammering": "Oh.", "bye": "Bye."}})");
+    const auto found = check_pack(pack);
+    const auto data = told(found, "data/watch.json", "", "");
+    EXPECT_EQ(data.size(), 4u) << all_of(found);
+    EXPECT_EQ(told(found, "data/watch.json", "letters_per_second", "must be a whole number").size(),
+              1u)
+        << all_of(found);
+    EXPECT_EQ(told(found, "data/watch.json", "ticks", "must be 1 or more, and it is 0").size(), 1u)
+        << all_of(found);
+    EXPECT_EQ(told(found, "data/watch.json", "lines", "'quiet' is missing").size(), 1u)
+        << all_of(found);
+    EXPECT_EQ(told(found, "data/watch.json", "lines/bye", "no key 'bye'").size(), 1u)
+        << all_of(found);
+}
+
+TEST(pack_check_data, a_schema_feature_the_studio_does_not_know_is_refused_and_named) {
+    const auto pack = copy_of_outpost("data_schema");
+    edit(pack / "data/watch.schema.json", "\"type\": \"integer\", \"minimum\": 1,",
+         "\"type\": \"integer\", \"multipleOf\": 2,");
+    const auto found = check_pack(pack);
+    EXPECT_EQ(told(found, "data/watch.schema.json", "properties/letters_per_second/multipleOf",
+                   "'multipleOf' is not one that starspeed knows")
+                  .size(),
+              1u)
+        << all_of(found);
+    EXPECT_TRUE(has_errors(found));
+}
+
+TEST(pack_check_data, the_call_needs_the_format_and_its_files) {
+    const auto pack = copy_of_outpost("data_files");
+    write(pack / "mods/fees/mod.toml", "id = \"fees\"\nname = \"Fees\"\nversion = \"1.0.0\"\n"
+                                       "kind = \"lua\"\nexperimental = true\n");
+    write(pack / "mods/fees/main.lua", "local game = starspeed\n-- starspeed.data(\"remark\")\n"
+                                       "print(game.data(\"fees/harbour\").fee)\n");
+    write(pack / "data/unread.json", "{}");
+    write(pack / "data/alone.schema.json", "{}");
+    edit(pack / "game.toml", "format = 13", "format = 13\nmods = [\"mods/fees\"]");
+    auto found = check_pack(pack);
+    EXPECT_EQ(told(found, "mods/fees/main.lua", "line 3", "no file data/fees/harbour.json").size(),
+              1u)
+        << all_of(found);
+    EXPECT_TRUE(told(found, "mods/fees/main.lua", "", "remark").empty()) << all_of(found);
+    EXPECT_EQ(told(found, "data/unread.json", "", "No script of the pack reads").size(), 1u)
+        << all_of(found);
+    EXPECT_EQ(
+        told(found, "data/alone.schema.json", "", "data/alone.json, which is not there").size(), 1u)
+        << all_of(found);
+    // A mod's file in the place of the pack's is judged by the pack's schema.
+    write(pack / "mods/fees/data/fees/harbour.json", "{\"fee\": 1}");
+    write(pack / "mods/fees/data/watch.json", "[]");
+    found = check_pack(pack);
+    EXPECT_TRUE(told(found, "mods/fees/main.lua", "", "no file").empty()) << all_of(found);
+    EXPECT_EQ(told(found, "mods/fees/data/watch.json", "", "must be an object").size(), 1u)
+        << all_of(found);
+    edit(pack / "game.toml", "format = 13", "format = 12");
+    found = check_pack(pack);
+    EXPECT_FALSE(told(found, "game.toml", "format", "reads data files with starspeed.data").empty())
+        << all_of(found);
+}
+
 } // namespace

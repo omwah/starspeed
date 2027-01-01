@@ -6,6 +6,7 @@
 #include "render/raster.h"
 #include "studio/core/file_words.h"
 #include "studio/core/json_edit.h"
+#include "studio/core/own_data.h"
 #include "studio/core/ownership.h"
 #include "studio/core/room_model.h"
 #include "studio/core/strings.h"
@@ -511,10 +512,14 @@ core::result<std::vector<game_word>> words_of(const project& pack, const held_ga
                                           return file ==
                                                  "clusters/" + std::to_string(one.first) + ".json";
                                       })
-                : !is_data_file(file) || game.asked.contains(vfs::normalise_path(file));
+                : !is_data_file(file) || is_own_data_file(file) ||
+                      game.asked.contains(vfs::normalise_path(file));
         if (!read)
             why_file[file] = tr("game_words.game_does_not_read_change", {file});
-        for (auto& one : words_in(file, *doc)) {
+        // (One whose schema cannot be used is told without it.)
+        const auto own = is_own_data_file(file) ? own_schema(pack, file)
+                                                : core::result<std::shared_ptr<const json>>();
+        for (auto& one : words_in(file, *doc, own ? own->get() : nullptr)) {
             if (one.in == shown_in::description) {
                 const auto index = std::stoul(place_parts(one.at).back());
                 one.shows = tr(

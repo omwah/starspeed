@@ -6,6 +6,7 @@
 #include "studio/core/game_words.h"
 #include "studio/core/json_edit.h"
 #include "studio/core/made_files.h"
+#include "studio/core/own_data.h"
 #include "studio/core/pack_lists.h"
 #include "studio/core/strings.h"
 
@@ -451,7 +452,13 @@ core::result<json> data_edit::finish(const std::string& command, const json& arg
     if (!after)
         return refuse(tr("data_edit.game_would_not_read", {after.error().message}));
     for (const auto& [file, now] : texts_)
-        if (is_data_file(file) && !after->asked.contains(vfs::normalise_path(file)))
+        if (is_own_data_file(file)) {
+            // (The scripts ask for those of the pack's own, many only as a scene or a room runs.)
+            const auto read = read_.find(file);
+            if (const auto why = own_data_fault(
+                    on_.pack, file, read == read_.end() ? std::string() : read->second, now))
+                return refuse(*why);
+        } else if (is_data_file(file) && !after->asked.contains(vfs::normalise_path(file)))
             return refuse(tr("data_edit.game_does_not_read_change", {file}));
     for (const auto& [file, now] : texts_)
         if (const auto read = read_.find(file); read != read_.end())

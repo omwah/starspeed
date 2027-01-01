@@ -41,6 +41,13 @@ std::vector<data_field> data_fields(std::string_view path, const nlohmann::order
 std::optional<data_field> data_field_at(std::string_view path, const nlohmann::ordered_json& doc,
                                         std::string_view at);
 
+/// The same by the schema `schema` and not by the file's path. Where it is null the values are
+/// those that `doc` gives: each has to be there, and to stay of the kind it is.
+std::vector<data_field> data_fields(const nlohmann::ordered_json* schema,
+                                    const nlohmann::ordered_json& doc, std::string_view under = {});
+std::optional<data_field> data_field_at(const nlohmann::ordered_json* schema,
+                                        const nlohmann::ordered_json& doc, std::string_view at);
+
 /// A number as JSON writes it: a whole one without a point.
 nlohmann::ordered_json whole_or_not(double value);
 

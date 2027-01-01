@@ -131,19 +131,30 @@ bool simple_list(const json& root, const json& part, const json* value) {
     return type != "object" && type != "array";
 }
 
+/// The kind of a value that no schema gives a type.
+const char* kind_given(const json& value) {
+    return value.is_number_integer() ? "whole number"
+           : value.is_number()       ? "number"
+           : value.is_boolean()      ? "true or false"
+           : value.is_array()        ? "list"
+           : value.is_null()         ? "null"
+                                     : "text";
+}
+
 data_field described(const json& root, const json& part, const std::string& at, const json* value,
                      const std::string& meaning, bool needed) {
     data_field out;
     out.at = at;
     out.meaning = part.value("description", meaning);
     const auto type = part.value("type", std::string());
-    out.kind = type == "integer"   ? "whole number"
-               : type == "number"  ? "number"
-               : type == "boolean" ? "true or false"
-               : type == "array"   ? "list"
-               : type == "null"    ? "null"
-               : type == "object"  ? "object"
-                                   : "text";
+    out.kind = type == "integer"         ? "whole number"
+               : type == "number"        ? "number"
+               : type == "boolean"       ? "true or false"
+               : type == "array"         ? "list"
+               : type == "null"          ? "null"
+               : type == "object"        ? "object"
+               : !type.empty() || !value ? "text"
+                                         : kind_given(*value);
     // (Of a list, the bounds are those of what is in it.)
     const json bounded = type == "array" && part.contains("items") && part["items"].is_object()
                              ? plain(root, part["items"], nullptr)
@@ -189,22 +200,56 @@ struct walker {
             if (part.contains("properties") && absent < 2)
                 for (const auto& [key, member] : part["properties"].items())
                     below(key, member, value && value->contains(key) ? &(*value)[key] : nullptr);
-            if (value)
+            if (value && value->is_object())
                 for (const auto& [key, held] : value->items())
                     if (!part.contains("properties") || !part["properties"].contains(key))
                         if (const auto* const member = member_of(part, key))
                             below(key, *member, &held);
             return;
         }
-        if (type == "array" && !simple_list(root, part, value)) {
+        // (A file that is not as its schema says may have another thing in the place of a list.)
+        if (type == "array" && (!value || value->is_array()) && !simple_list(root, part, value)) {
             if (value && part.contains("items") && part["items"].is_object())
                 for (std::size_t i = 0; i < value->size(); ++i)
-                    walk(part["items"], at + "/" + std::to_string(i), &(*value)[i], said, false, 0);
+                    walk(part["items"], (at.empty() ? "" : at + "/") + std::to_string(i),
+                         &(*value)[i], said, false, 0);
             return;
         }
         out.push_back(described(root, part, at, value, meaning, needed));
     }
 };
+
+/// Whether `value` is one value of a file without a schema: none that holds others, but a list of
+/// numbers, texts and the like.
+bool single(const json& value) {
+    return !value.is_structured() ||
+           (value.is_array() &&
+            std::ranges::none_of(value, [](const json& one) { return one.is_structured(); }));
+}
+
+/// The value `value` at `at` of a file without a schema.
+data_field as_given(const std::string& at, const json& value) {
+    data_field out;
+    out.at = at;
+    out.kind = kind_given(value);
+    out.value = value;
+    out.there = out.needed = true;
+    return out;
+}
+
+void walk_given(const json& value, const std::string& at, std::vector<data_field>& out) {
+    if (!at.empty() && single(value)) {
+        out.push_back(as_given(at, value));
+        return;
+    }
+    const std::string head = at.empty() ? "" : at + "/";
+    if (value.is_object())
+        for (const auto& [key, held] : value.items())
+            walk_given(held, head + place_part(key), out);
+    else if (value.is_array())
+        for (std::size_t i = 0; i < value.size(); ++i)
+            walk_given(value[i], head + std::to_string(i), out);
+}
 
 } // namespace
 
@@ -223,11 +268,16 @@ const json* data_schema(std::string_view path) {
 
 std::vector<data_field> data_fields(std::string_view path, const json& doc,
                                     std::string_view under) {
-    std::vector<data_field> out;
     const json* const root = data_schema(path);
-    if (!root)
-        return out;
-    walker{*root, out}.walk(*root, "", &doc, "", false, 0);
+    return root ? data_fields(root, doc, under) : std::vector<data_field>();
+}
+
+std::vector<data_field> data_fields(const json* root, const json& doc, std::string_view under) {
+    std::vector<data_field> out;
+    if (root)
+        walker{*root, out}.walk(*root, "", &doc, "", false, 0);
+    else
+        walk_given(doc, "", out);
     if (!under.empty()) {
         const auto parts = place_parts(under);
         const std::string from = place_of_parts(parts, parts.size());
@@ -241,9 +291,30 @@ std::vector<data_field> data_fields(std::string_view path, const json& doc,
 std::optional<data_field> data_field_at(std::string_view path, const json& doc,
                                         std::string_view at) {
     const json* const root = data_schema(path);
+    return root ? data_field_at(root, doc, at) : std::nullopt;
+}
+
+std::optional<data_field> data_field_at(const json* root, const json& doc, std::string_view at) {
     const auto parts = place_parts(at);
-    if (!root || parts.empty())
+    if (parts.empty())
         return std::nullopt;
+    if (!root) {
+        const json* held = &doc;
+        std::string joined;
+        for (const auto& name : parts) {
+            std::size_t index = 0;
+            const auto read = std::from_chars(name.data(), name.data() + name.size(), index);
+            if (held->is_object() && held->contains(name))
+                held = &(*held)[name];
+            else if (held->is_array() && read.ec == std::errc() &&
+                     read.ptr == name.data() + name.size() && index < held->size())
+                held = &(*held)[index];
+            else
+                return std::nullopt;
+            joined += (joined.empty() ? "" : "/") + place_part(name);
+        }
+        return single(*held) ? std::optional(as_given(joined, *held)) : std::nullopt;
+    }
     const json* value = &doc;
     json part = plain(*root, *root, value);
     std::string meaning = part.value("description", std::string()), joined;
@@ -256,7 +327,7 @@ std::optional<data_field> data_field_at(std::string_view path, const json& doc,
             std::size_t index = 0;
             const auto read = std::from_chars(name.data(), name.data() + name.size(), index);
             if (read.ec != std::errc() || read.ptr != name.data() + name.size() || !value ||
-                index >= value->size() || !part.contains("items"))
+                !value->is_array() || index >= value->size() || !part.contains("items"))
                 return std::nullopt;
             next = part["items"];
             held = &(*value)[index];

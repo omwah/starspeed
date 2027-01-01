@@ -6,7 +6,7 @@ add_library(starspeed_studio_core STATIC
     core/ship_plan.cpp
     core/talk.cpp core/talk_commands.cpp core/room_commands.cpp core/room_model.cpp
     core/encounter_commands.cpp core/body_commands.cpp
-    core/held_game.cpp core/made_files.cpp core/data_edit.cpp core/data_fields.cpp
+    core/held_game.cpp core/made_files.cpp core/data_edit.cpp core/data_fields.cpp core/own_data.cpp
     core/data_commands.cpp core/system_commands.cpp core/system_list_commands.cpp
     core/system_move_commands.cpp core/system_journeys.cpp core/star_map_commands.cpp
     core/system_mentions.cpp core/file_words.cpp core/word_links.cpp core/word_places.cpp core/game_words.cpp core/word_commands.cpp

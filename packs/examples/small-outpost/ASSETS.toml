@@ -16,7 +16,7 @@ licence = "CC0-1.0"
 [[file]]
 path = "README.md"
 generator = "hand-written"
-sha256 = "940d53e9a764bbc38bf38b20445ad80252c9f92cbd8031a54932ecffb9b0a83b"
+sha256 = "6b39c5dbd09b8c7784e1416de1ea6f152e36712c248168ab12e62a6df58543ff"
 licence = "CC0-1.0"
 
 [[file]]
@@ -108,6 +108,18 @@ sha256 = "a2fcac5e673b19f661a019ffe5e1af59a89fe85c3cabfa6c6daf52fdd675e16f"
 licence = "CC0-1.0"
 
 [[file]]
+path = "data/watch.json"
+generator = "hand-written"
+sha256 = "ae68a426054e9e030df072d64fae51112ea98d2ea1a3dbed5f8850fa821443cf"
+licence = "CC0-1.0"
+
+[[file]]
+path = "data/watch.schema.json"
+generator = "hand-written"
+sha256 = "cf59a2d52f394d786f4839556a9c2677fb5e001cadd51ec705c5efabfeafca6d"
+licence = "CC0-1.0"
+
+[[file]]
 path = "dialog/conversations.json"
 generator = "hand-written"
 sha256 = "248607aba69ec014eafd991bfc7d3b6d9034aa7097ef8e7f98cd29c1fb0a2a0e"
@@ -149,7 +161,7 @@ licence = "Bitstream-Vera"
 [[file]]
 path = "game.toml"
 generator = "hand-written"
-sha256 = "4d123434996661eb95d6d99b7cdc0368c102fdc61cc54cabcd591d5ab21af540"
+sha256 = "6ea3a63bd438bdf1a9c2a4f7b5191db235956ca7976a5345ea618e8409d3c769"
 licence = "CC0-1.0"
 
 [[file]]
@@ -338,7 +350,7 @@ licence = "CC0-1.0"
 [[file]]
 path = "scripts/outpost.lua"
 generator = "hand-written"
-sha256 = "54fc7305d41b7a06eee147a57d1fb4b4831c9e7af6e8f8ddb57e186f8ed03fe8"
+sha256 = "25b0eee0181284479aff7621408f7e2addec9e15b830f69a56c408bab54f6965"
 licence = "CC0-1.0"
 
 [[file]]

@@ -2,6 +2,7 @@
 
 #include "studio/core/data_fields.h"
 #include "studio/core/json_edit.h"
+#include "studio/core/own_data.h"
 #include "studio/core/strings.h"
 #include "studio/core/word_links.h"
 
@@ -237,7 +238,17 @@ constexpr word_place all_places[] = {
 
 /// The files whose every text is words the player reads, but for these.
 bool all_words(std::string_view path) {
-    return path == screens || path == fight || names_path("words/*.json", path);
+    return path == screens || path == fight || names_path("words/*.json", path) ||
+           is_own_data_file(path);
+}
+
+/// Whether a text of a data file of the pack's own is a name that only files and scripts use and
+/// no words: small letters and signs alone, as `effect.door` or `tug_2`.
+bool a_name(const std::string& words) {
+    return std::ranges::all_of(words, [](char c) {
+        return (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') ||
+               std::string_view("_-.:/#").contains(c);
+    });
 }
 
 bool a_file_name(const std::vector<std::string>& parts, const std::string& words) {
@@ -356,7 +367,7 @@ bool has_word_places(std::string_view path) {
            });
 }
 
-std::vector<placed_words> words_in(std::string_view path, const json& doc) {
+std::vector<placed_words> words_in(std::string_view path, const json& doc, const json* schema) {
     if (is_talk_words(path, doc))
         return talk_words(path, doc);
     std::vector<placed_words> out;
@@ -399,7 +410,11 @@ std::vector<placed_words> words_in(std::string_view path, const json& doc) {
             if (!all_words(path) || a_file_name(parts, words))
                 return;
             placed_words made{at, words, {}, shown_in::unknown, false};
-            const auto field = data_schema(path) ? data_field_at(path, doc, at) : std::nullopt;
+            const json* const told_by = schema ? schema : data_schema(path);
+            const auto field = told_by ? data_field_at(told_by, doc, at) : std::nullopt;
+            // (One of the few values a schema allows is no words either.)
+            if (is_own_data_file(path) && (a_name(words) || (field && !field->one_of.empty())))
+                return;
             made.shows = field && !field->meaning.empty()
                              ? field->meaning
                              : tr("word_places.under_studio_does_not_know",

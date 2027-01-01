@@ -55,7 +55,7 @@ new` writes the key.
 | 10 | the [star map in three dimensions](layouts-chart.md) (`"mode": "space"` in `layouts/chart.json`): a pack that has it must say `format = 10`, or `starspeed-pack check` reports it: a starspeed from before refuses the mode; also with format 10 came [how that map looks](layouts-chart.md#how-the-star-map-looks) (`content/star_map.json`), a mesh's [`smooth`](ship-content.md) and a texture's [`strength`](textures.md) above 100, which `starspeed-pack check` reports in the same way: a starspeed from before refuses the list of meshes, or the looks |
 | 11 | sprites [in full colour](sprites.md#a-sprite-in-full-colour) (a sheet of `sprites/` that is an RGB or RGBA PNG, its `dye_mask` and [the cloths of a suit](pilot.md#a-suits-colours) it shows, or an Aseprite file in full colour): a pack that has one must say `format = 11`, or `starspeed-pack check` reports it: a starspeed from before refuses the sprite as its room is entered; also with format 11 came [where a new game starts](#where-a-new-game-starts-rulesnew_gamejson) (`rules/new_game.json`) and `room` among the `checkpoints` of [`rules/saving.json`](saves.md#where-a-game-may-be-saved-rulessavingjson), and [a picture in full colour behind the menus](#the-games-palette) (`full_colour` of `menus.json` and `layouts/window_pages.json`), and [on the chart, in the engine room, in the cockpit and on a form](#the-games-palette), and a form's `picture` item [in full colour](controls.md#pictures-in-full-colour) and the pictures of its skin's parts, and [the sprites of a blow](fight-world.md#sprites-of-a-blow-in-full-colour), and the picture of [a ball](ship-content.md) in full colour with its `ball_night`, and [the terrain of a talk in full colour](layouts-talk.md#a-terrain-in-full-colour) and [the sprites that move in one](layouts-talk.md#what-moves-in-a-terrain), reported in the same way, and the lines of a menu as [buttons](#the-front-end-a-title-menus-and-sequences) (`buttons` of `menus.json`, and `align` of its `lines`), and parts of [see-through glass](lighting.md#glass) (`glass` in `content/model_looks.json`), which a starspeed from before refuses, and [the game's own keys](#the-games-own-keys-bindings) (`[bindings]` of `game.toml`) and [those it shares on purpose](#keys-that-are-shared-on-purpose-shared_keys) (`[shared_keys]`), and [a limit on the scripts](#a-limit-on-the-scripts-script_instructions) (`script_instructions` of `game.toml`), and set files of `rooms/` of format 6 ([the arrow keys that walk](rooms.md#walking-with-the-arrow-keys), the `font` of a room's words, an object that is `scaled`), a caption's `font`, [a room over a room](rooms.md#a-room-over-a-room) (`r.visit`) and [the weapons a game leaves out](#weapons-the-game-leaves-out) (`without` of `rules/fight_shape.json`), reported in the same way; also with format 11 came [the colours file](#the-colours-file-coloursjson) (`colours.json`), which a starspeed from before leaves unread, and [a colour given as red, green and blue or by its name](#how-a-colour-is-given) in menus, layouts, rooms and scripts, which it refuses |
 | 12 | pictures [in full colour with no palette picture beside them](ship-content.md#a-cockpit-in-full-colour) in the cockpit (its own, its dials', a craft's panel, the target's bracket) and as [the main picture of any other screen](#the-games-palette), in the frames of [a speaker that is a flip-book](ship-content.md#scenes2dnamejson-a-flip-book-scene), as the `background` of [the pilot's page](pilot.md) and as the `palette` of [a form](controls.md#the-look), and the cockpit's [`glows`](layouts-cockpit.md#glows), and [colours given by name or by red, green and blue](#how-a-colour-is-given) in the cockpit, its radar and `rules/fight_effects.json`: a pack that has one must say `format = 12`, or `starspeed-pack check` reports it: a starspeed from before refuses the pack as it loads. The colours of a form's [single words](controls.md#colours-of-single-words) and its `hold`, and in `layouts/window_pages.json` the window and colours of [the question before leaving](layouts-window-pages.md#the-question-before-leaving) and the `lines` of `menu_controls`, came later under the same format: a starspeed from before refuses the layout, or switches the script off, naming the key it does not know |
-| 13 | [what moves in a 3D model](scenes-3d.md#models-that-move): a body's `animate` in `scenes/3d/`, a script's `b:animate`, `b:turn_part`, `b:slide_part`, `s.wait_clip` and `s.wait_part`, the `blend` of each, a timeline's clips of the kinds `animate` and `hold`, a body [`held`](scenes-3d.md#held-by-a-part-of-a-model) by a part of another and `b:follow` with a `part`, `s.wait_mark` and `s.on_mark`, the `clips` that [meshes share](scenes-3d.md#clips-that-several-models-share), the [`marks`](scenes-3d.md#marks-in-a-clip) of clips and the [`expressions` and the `mouth`](scenes-3d.md#faces) of a mesh in `models/<set>.json`, the [`moves`](ship-content.md#what-a-model-does-in-flight-moves) of meshes in flight, with a script's `starspeed.flight` and the event `flight_mark`, a body's `expression`, `b:express`, `b:shape`, a timeline's clips of the kind `express`, the `body` and the `letters_per_second` of `s.say` and `s.choice`, and the [`node`](lighting.md#a-lamp-or-an-emitter-on-a-part) of a lamp or an emitter in `content/model_looks.json`: a pack that has one must say `format = 13`, or `starspeed-pack check` reports it: a starspeed from before refuses the set file or the looks, and stops the scene at the call; [3D models in rooms](rooms.md#3d-models-in-a-room) (a set file of format 7) and the `actions` of a mesh; [speakers that are 3D models](sprites.md#a-speaker-that-is-a-3d-model), and the [`expression`](dialogue-graph.md#the-look-of-the-speaker) of a conversation's state; and a script's [`r.action`](rooms.md#the-game), at which a starspeed from before ends the room with an error, reported in the same way |
+| 13 | [what moves in a 3D model](scenes-3d.md#models-that-move): a body's `animate` in `scenes/3d/`, a script's `b:animate`, `b:turn_part`, `b:slide_part`, `s.wait_clip` and `s.wait_part`, the `blend` of each, a timeline's clips of the kinds `animate` and `hold`, a body [`held`](scenes-3d.md#held-by-a-part-of-a-model) by a part of another and `b:follow` with a `part`, `s.wait_mark` and `s.on_mark`, the `clips` that [meshes share](scenes-3d.md#clips-that-several-models-share), the [`marks`](scenes-3d.md#marks-in-a-clip) of clips and the [`expressions` and the `mouth`](scenes-3d.md#faces) of a mesh in `models/<set>.json`, the [`moves`](ship-content.md#what-a-model-does-in-flight-moves) of meshes in flight, with a script's `starspeed.flight` and the event `flight_mark`, a body's `expression`, `b:express`, `b:shape`, a timeline's clips of the kind `express`, the `body` and the `letters_per_second` of `s.say` and `s.choice`, and the [`node`](lighting.md#a-lamp-or-an-emitter-on-a-part) of a lamp or an emitter in `content/model_looks.json`: a pack that has one must say `format = 13`, or `starspeed-pack check` reports it: a starspeed from before refuses the set file or the looks, and stops the scene at the call; [3D models in rooms](rooms.md#3d-models-in-a-room) (a set file of format 7) and the `actions` of a mesh; [speakers that are 3D models](sprites.md#a-speaker-that-is-a-3d-model), and the [`expression`](dialogue-graph.md#the-look-of-the-speaker) of a conversation's state; a script's [`r.action`](rooms.md#the-game), at which a starspeed from before ends the room with an error, reported in the same way; and [data files of the pack's own](#data-files-of-the-packs-own), which a script reads with `starspeed.data`: a starspeed from before has no such call, and switches the script off at it |
 
 A starspeed from before formats existed says `game.toml: there is nothing called 'format'` to a pack that gives the key.
 That message means the starspeed is too old for the pack: use a newer one.
@@ -1055,12 +1055,92 @@ two to a cell, with no cell for the plating.
 | `layouts/boxes.json` | the words and choice boxes of the pack's 3D scenes: the default talk page's words and menu of answers and a menu page's list, placed and coloured freely ([the boxes](layouts-boxes.md)) | [boxes](../schemas/boxes.schema.json) |
 | `pilot.json` | what a new game asks of its pilot: the suits and their colour schemes, the suggested names and the words of the page ([the pilot](pilot.md)); a pack without it asks nothing | [pilot](../schemas/pilot.schema.json) |
 | `layouts/window_pages.json` | where the pages drawn in the cockpit's window (the menus, Settings, the file dialog, Pause, the status page, mods' pages) and the quit question put what they show, in a space of their own; see [the window pages' layout](layouts-window-pages.md) | [window pages](../schemas/window_pages.schema.json) |
+| `data/<name>.json`, `data/<name>.schema.json` | what the pack's scripts read of their own, as prices and lists, and a schema of it: see [data files of the pack's own](#data-files-of-the-packs-own) (format 13) | the pack's own |
 
 What a pack does not give is left out, and so are the screens that need it: see
 [what a game's content gives the screens](README.md#what-a-games-content-gives-the-screens). The smallest pack that
 starts is a cluster and a `body` font, which gives a plain chart: with no `menus.json`, a new game starts at once.
 Mods' `content/*.json` files go over a pack's, as they go over an original game's, and a mod's `menus.json` or
 sequence takes the place of the pack's.
+
+## Data files of the pack's own
+
+What a script works with, as fees, odds, a list of errands or the words of a scene, need not stand in the script. A pack
+may keep it in JSON files in its folder `data/`, and its scripts read them:
+
+```json
+{
+  "fee": 12,
+  "chance": 30,
+  "errands": [{"to": "harbour", "pays": 40, "words": "Take this to the harbour, please."}]
+}
+```
+
+```lua
+local harbour = starspeed.data("harbour")   -- data/harbour.json
+local fee = harbour.fee
+for _, errand in ipairs(harbour.errands) do print(errand.to, errand.pays) end
+```
+
+- **The call** is `starspeed.data(name)`, in the main script, in a handler, in a room or in a scene. It is
+  [experimental](README.md). The name leaves out `data/` and `.json`; a file in a folder of its own is
+  `starspeed.data("fees/harbour")`. Names have letters, digits, `-`, `_` and `.`, so a script reads nothing outside `data/`.
+- **It gives new tables** each time. What a script does to them changes neither the file nor what another call gives. An
+  object is a table with the keys as they are written, a list begins at 1, and a `null` is `nil`.
+- **A file** is an object or a list, with lists and objects no more than 64 deep in one another, as in the tables a script
+  [stores](../README.md). The game reads it when a script first asks for it. One that is not there or not JSON is an error in
+  the script, which says what is wrong.
+- **Mods** go over it as over the pack's other files: a mod's `data/harbour.json` takes the place of the pack's whole file.
+  A mod that brings files of its own for its own script keeps them in a folder named after it, as
+  `data/my-mod/fees.json`, so that they are in no one's way.
+- A pack whose script uses the call says `format = 13`.
+
+**A schema** may stand beside a file: `data/harbour.schema.json` for `data/harbour.json`. `starspeed-pack check` judges the
+file by it, and [starspeed-studio](studio.md#any-value-of-a-data-file) shows what each value means and may be, and refuses
+what the schema does not allow. The game does not read it.
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "What the harbour asks and pays.",
+  "type": "object",
+  "required": ["fee", "errands"],
+  "additionalProperties": false,
+  "properties": {
+    "fee": {"type": "integer", "minimum": 0, "description": "What docking costs, in credits."},
+    "chance": {"type": "integer", "minimum": 0, "maximum": 100, "default": 30, "description": "How often an errand is offered, in per cent."},
+    "errands": {"type": "array", "items": {"$ref": "#/$defs/errand"}}
+  },
+  "$defs": {
+    "errand": {
+      "type": "object",
+      "properties": {
+        "to": {"type": "string", "description": "The id of a system."},
+        "pays": {"type": "integer", "minimum": 1},
+        "words": {"type": "string", "description": "What the harbour master says."}
+      }
+    }
+  }
+}
+```
+
+A schema is a [JSON Schema](https://json-schema.org) with these features, which are those the studio shows. Any other, as
+`pattern` or `minItems`, is an error of the check, because it would be passed over in silence.
+
+| Feature | What is taken |
+|---|---|
+| `type` | `object`, `array`, `string`, `integer`, `number`, `boolean`, `null`, or a list of them. An `integer` is written without a point: `12`, not `12.0` |
+| `enum`, `const` | the values there may be, the one value there may be |
+| `minimum`, `maximum` | the least and the most a number may be |
+| `properties`, `required`, `additionalProperties` | an object's keys, which of them must be given, and whether there may be others (`false`, `true`, or the schema of the others). A key that begins with `_` is a note, and always allowed |
+| `patternProperties` | only as `{"^_": {}}`, which says the same of notes to other programs |
+| `items` | the schema of each entry of a list |
+| `oneOf`, `anyOf` | several schemas of which the value fits one, or at least one. Beside `properties` they only say which keys must be given, as `{"required": ["fee"]}` |
+| `$defs`, `$ref` | schemas with a name, at the top of the file, and `"#/$defs/<name>"` in the place of one. Beside a `$ref`, or a `oneOf` or `anyOf` without `properties`, only the notes below may stand |
+| `title`, `description`, `default`, `$schema` | notes: the studio shows the `description`, and the `default` as what a value is where it is left out. The script gives that value itself, as the game puts nothing in |
+
+The example pack [`small-outpost`](../../../packs/examples/small-outpost/README.md) keeps the words of a scene in
+`data/watch.json`.
 
 ## The pages a pack gets by default
 

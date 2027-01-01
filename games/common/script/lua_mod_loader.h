@@ -40,7 +40,9 @@
 /// - `ss.system_name(index)`: the name of the system at that place (from 0) of the cluster being
 ///   played, as the events give a system, or nil (experimental);
 /// - `ss.system_visited(index)`, `ss.ship_system()`: whether the ship has been to that system, and
-///   the place of the system it is at (-1: none), or nil with no game (experimental).
+///   the place of the system it is at (-1: none), or nil with no game (experimental);
+/// - `ss.data(name)`: what the game's file `data/<name>.json` holds, as new tables (experimental;
+///   supply/pack_data.h).
 ///
 /// - `ss.store`: a table of the mod's own, which a saved game keeps with the mod's version
 /// (lua_store.h says what it may
@@ -145,6 +147,9 @@ struct lua_sources {
     std::function<std::string()> docked_port;
     /// Whether the game has the model `<set>:<mesh>` (`ss.has_model`; none: it has none).
     std::function<bool(std::string_view model)> has_model;
+    /// The text of a file of the game's, as the mods over it leave it (`ss.data`; none: it has no
+    /// files).
+    std::function<core::result<std::string>(const std::string& path)> read_file;
     const hooks::game_data* data = nullptr; ///< the game's data, which `ss.game` shows
     std::string game_module;                ///< the id of the game's module
     /// The most instructions a call into a mod may run, as the game says (0: no limit). A tool's
@@ -216,6 +221,8 @@ public:
 
 private:
     core::result<std::string> read(std::string_view mod, std::string_view path) const;
+    /// What the data file called `name` holds (`ss.data`), read once.
+    core::result<std::shared_ptr<const nlohmann::json>> data_file(std::string_view name);
     /// `says_experimental`: the mod's manifest says it uses parts that are not settled.
     void give_functions(starspeed::script::lua_mod& mod, const std::shared_ptr<lua_pages>& pages,
                         bool says_experimental);
@@ -233,6 +240,7 @@ private:
         nlohmann::json first_store; ///< its store as the main chunk left it
     };
     std::vector<loaded_mod> loaded_;
+    std::map<std::string, std::shared_ptr<const nlohmann::json>> data_files_; ///< by path
     hooks::mod_host* registering_ = nullptr; ///< what the mod now loading registers through
     starspeed::script::lua_runtime runtime_;
     std::shared_ptr<lua_named_events> named_;

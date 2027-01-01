@@ -186,6 +186,11 @@ inline constexpr int full_colour_alone_format = 12;
 /// from before ends the room.
 inline constexpr int animation_format = 13;
 
+/// The pack format that brought the data files of a pack's own (`data/`), which its scripts read
+/// with `ss.data`: a pack whose scripts do needs it, as a starspeed from before has no such call
+/// and switches the script off at it.
+inline constexpr int data_files_format = 13;
+
 /// The pack format that brought the file of a pack's colours (`colours.json`): a pack that has it
 /// needs it, as a starspeed from before leaves the file unread.
 inline constexpr int colours_format = 11;

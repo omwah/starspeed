@@ -1,6 +1,7 @@
 #include "games/common/script/lua_store.h"
 
 #include "core/words.h"
+#include "games/common/supply/pack_data.h"
 
 // (Lua is built here as C++: its headers are included as they are.)
 #include <charconv>
@@ -22,6 +23,7 @@ namespace {
 using json = nlohmann::json;
 
 constexpr int deepest = 64;                           ///< tables inside tables
+static_assert(supply::deepest_data <= deepest, "a data file is given whole");
 constexpr std::size_t most_values = 200'000;          ///< in a whole store
 constexpr std::size_t most_text = 8u * 1024u * 1024u; ///< bytes of strings in a whole store
 
@@ -164,14 +166,14 @@ struct reader {
     }
 };
 
-void push(lua_State* l, const json& value, int depth);
+void push(lua_State* l, const json& value, int depth, bool as_store);
 
 /// Puts what `value` holds into the table at the top of the stack.
-void fill(lua_State* l, const json& value, int depth) {
+void fill(lua_State* l, const json& value, int depth, bool as_store) {
     if (value.is_array()) {
         lua_Integer at = 0;
         for (const auto& held : value) {
-            push(l, held, depth + 1);
+            push(l, held, depth + 1, as_store);
             lua_rawseti(l, -2, ++at);
         }
     } else if (value.is_object()) {
@@ -179,7 +181,9 @@ void fill(lua_State* l, const json& value, int depth) {
             std::string_view key = name;
             lua_Integer number = 0;
             bool numbered = false;
-            if (key.starts_with("##")) {
+            if (!as_store) {
+                // (the text it is)
+            } else if (key.starts_with("##")) {
                 key.remove_prefix(1);
             } else if (key.starts_with('#')) {
                 const auto read = std::from_chars(key.data() + 1, key.data() + key.size(), number);
@@ -189,13 +193,13 @@ void fill(lua_State* l, const json& value, int depth) {
                 lua_pushinteger(l, number);
             else
                 lua_pushlstring(l, key.data(), key.size());
-            push(l, held, depth + 1);
+            push(l, held, depth + 1, as_store);
             lua_rawset(l, -3);
         }
     }
 }
 
-void push(lua_State* l, const json& value, int depth) {
+void push(lua_State* l, const json& value, int depth, bool as_store) {
     if (value.is_boolean()) {
         lua_pushboolean(l, value.get<bool>() ? 1 : 0);
     } else if (value.is_number_integer() &&
@@ -208,7 +212,7 @@ void push(lua_State* l, const json& value, int depth) {
         lua_pushlstring(l, text.data(), text.size());
     } else if ((value.is_array() || value.is_object()) && depth < deepest && lua_checkstack(l, 8)) {
         lua_newtable(l);
-        fill(l, value, depth);
+        fill(l, value, depth, as_store);
     } else {
         lua_pushnil(l);
     }
@@ -225,9 +229,9 @@ std::expected<json, std::string> store_to_json(lua_State* l, int index, bool as_
     return out;
 }
 
-void push_json(lua_State* l, const json& value) {
+void push_json(lua_State* l, const json& value, bool as_store) {
     luaL_checkstack(l, 8, nullptr);
-    push(l, value, 0);
+    push(l, value, 0, as_store);
 }
 
 void store_from_json(lua_State* l, int index, const json& value) {
@@ -241,7 +245,7 @@ void store_from_json(lua_State* l, int index, const json& value) {
         lua_rawset(l, index);
     }
     lua_pushvalue(l, index);
-    fill(l, value, 0);
+    fill(l, value, 0, true);
     lua_pop(l, 1);
 }
 

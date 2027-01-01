@@ -3,7 +3,7 @@
 What is on this page is not settled: a later version may change it, and it is not covered by
 [what stays the same](../README.md#what-stays-the-same). A mod that uses a part of it says so with
 `experimental = true` in its `mod.toml`: one that gives `species.json`, `clusters.json` or more of `game.json` than its
-`rules`, or whose script uses `species_traits`, `page`, `control_schemes`, `menu_line`, `answers`, `talk_said`, `talk_chose`,
+`rules`, or whose script uses `species_traits`, `data`, `page`, `control_schemes`, `menu_line`, `answers`, `talk_said`, `talk_chose`,
 `screen_opened`, `screen_closed`, an event of [the game's moments](#events-of-the-games-moments), `emit`, `named:`
 events, a [request](#what-a-handler-may-ask-for), a [3D scene](#3d-scenes), a [room](#rooms) or `vars.set_any`. One that
 does not is told in the terminal.
@@ -13,6 +13,7 @@ does not is told in the terminal.
 | Name | What it does |
 |---|---|
 | `species_traits(number)` | what the data files say of a species: a copy of its entry in `species.json`, or nil |
+| `data(name)` | what a [data file of the pack's own](packs.md#data-files-of-the-packs-own) holds, as new tables: `starspeed.data("prices")` for `data/prices.json` |
 | `page(name, function)` | registers a page of the mod's own (see below); in the main script only, at most 32 |
 | `menu_line(menu, {label, opens})` | puts a line that opens a page under a menu; in the main script only, at most 8. With `menu` `"system_view"` it is `{label, room, entry, system}`: a line on a system's page, above the one that leaves, that enters the room `room` by `entry` over the page, shown only while the ship is at that page's system (`system`: its number; none: every system) and no journey or fight is on; a game saved in the room resumes on the page, where `rules/saving.json` lets it be saved there |
 | `emit(name, table)` | tells every script that hears `named:<name>` (see [events](#events-of-the-screens-and-of-the-scripts-own)); not in the main script |

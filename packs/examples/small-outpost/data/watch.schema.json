@@ -1,0 +1,29 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "The report of the watch officer: the scene \"watch\" of scripts/outpost.lua.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["speaker", "letters_per_second", "ticks", "lines"],
+  "properties": {
+    "speaker": {"type": "string", "description": "The name over the officer's words."},
+    "letters_per_second": {
+      "type": "integer", "minimum": 1, "maximum": 1000,
+      "description": "How fast a line is typed out, and the officer's mouth moves with it."
+    },
+    "ticks": {
+      "type": "integer", "minimum": 1,
+      "description": "How long a line stays when no key is pressed, in ticks, of which a second has 70."
+    },
+    "lines": {
+      "description": "What the officer says.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["greeting", "hammering", "quiet"],
+      "properties": {
+        "greeting": {"type": "string", "description": "Said first, with a happy face."},
+        "hammering": {"type": "string", "description": "Said next, with a worried face."},
+        "quiet": {"type": "string", "description": "Said last, with a surprised face, when the hammering has stopped."}
+      }
+    }
+  }
+}

@@ -33,13 +33,15 @@ struct word_place {
     shown_in in = shown_in::unknown;
 };
 
-/// The words of a pack's file, in the order of the file.
+/// The words of a pack's file, in the order of the file; of a data file of the pack's own, with
+/// its schema where it has one, which says what each is.
 struct placed_words {
     std::string at, words, shows;
     shown_in in = shown_in::unknown;
     bool known = false; ///< `shows` is of this place, and not only of the file
 };
-std::vector<placed_words> words_in(std::string_view path, const nlohmann::ordered_json& doc);
+std::vector<placed_words> words_in(std::string_view path, const nlohmann::ordered_json& doc,
+                                   const nlohmann::ordered_json* schema = nullptr);
 
 /// Whether the file may have words that the player reads.
 bool has_word_places(std::string_view path);

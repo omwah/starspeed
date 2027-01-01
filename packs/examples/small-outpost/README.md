@@ -51,6 +51,7 @@ or a choice are up the arrows, the space bar and Return belong to those.
 | A hammer in a hand, turned so that its face comes down on the chest | `held` and its `turn` in `scenes/3d/outpost.json` |
 | A face with expressions, made of the shapes of its model | `expressions` in `models/ships.json`; `b:express` and `b:shape` in `scripts/outpost.lua` |
 | A mouth that moves while a line is typed out | `mouth` in `models/ships.json`; `body` and `letters_per_second` of `s.say` |
+| Words and numbers of a scene in a file of their own, which starspeed-studio can change, and what each may be | `data/watch.json` and `data/watch.schema.json`; `starspeed.data` in `scripts/outpost.lua` |
 | Eyes that blink in a clip | the clip `Idle` of `models/officer.glb` |
 | A lamp and sparks on a part, which go where the part goes | `node` in `content/model_looks.json`: the astronaut's head, the robot's arm |
 | A figure of a 2D room drawn from a model: it stands, walks and waves four ways | `sprites/astronaut.json`, an actor of `rooms/hangar.json` |

@@ -67,6 +67,12 @@ is clean has none. It reads and judges:
   or one that would take a price below 1 or above 127. The data files of the mods the game bundles (`mods` in `game.toml`) are
   judged as well, laid over the pack's as the launcher does, and a fault is told with the mod's file
   (`mods/extra/species.json`), even when the pack gives none of these files itself.
+- **Data files of the pack's own** ([`data/`](packs.md#data-files-of-the-packs-own)), and those of the mods it bundles:
+  each is JSON, and as the schema beside it says, where it has one; a schema has only the features the studio knows; a
+  file that a script names in `starspeed.data("name")` is there; and a pack whose script uses the call says
+  `format = 13`. Warnings: a file that no script reads (not told where a script puts a name together), a file whose
+  name no script can give, and a schema without its file. A pack of an earlier format that does not use the call may
+  have a folder `data/` for something else, and is told nothing of it.
 - **Screens the game cannot make**: the talk, the trading page, the ending, the engine room, the cockpit and the system
   view are each made from files of the pack (the talk from `layouts/talk.json`, `fonts/talk.json` and its buttons'
   picture; the ending from `layouts/ending.json`, `scenes/2d/ending.json` and `pictures/ending.png`). A screen is
@@ -307,7 +313,7 @@ found, a tab and its path in lower case), for a run of the walk and for each rec
 A file that is not in any of the traces is listed, so the list is as long as what the runs did not reach: it is a
 list to look through, not a list of files to delete (a picture of a screen no recording opens is on it). The author's
 own files are left out: the README, the licences (a file named `LICENSE...` or `LICENCE...` in any folder), the ledger
-(`ASSETS.toml`), and everything in `tests/`, `tools/`,
+(`ASSETS.toml`), the schemas in `data/`, and everything in `tests/`, `tools/`,
 `recordings/` and `docs/`. Without the option nothing of this is said.
 
 ### `--provenance`

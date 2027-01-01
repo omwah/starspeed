@@ -139,6 +139,29 @@ bool tool_agrees(const studio::project& pack, const std::string& tool) {
 constexpr const char* examples[] = {"packs/examples/small-flight", "packs/examples/small-rooms",
                                     "packs/examples/small-trade"};
 
+TEST(StudioWords, ThoseOfThePacksOwnDataAreListedAndChanged) {
+    auto on = opened("words_own_data", "packs/examples/small-outpost");
+    spill(on.pack.dir() / "data/errands.json",
+          "{\"sound\": \"effect.door\", \"mood\": \"Glad\", \"words\": \"Take this, please.\"}\n");
+    spill(
+        on.pack.dir() / "data/errands.schema.json",
+        R"({"properties": {"mood": {"enum": ["Glad", "Sad"]}, "words": {"type": "string", "description": "Said at the door."}}})");
+    const auto found = run(on, "words.find", {{"place", "data/errands.json"}});
+    ASSERT_EQ(found["words"].size(), 1u) << found.dump(1);
+    EXPECT_EQ(found["words"][0]["place"], "data/errands.json#words");
+    EXPECT_TRUE(has(found["words"][0]["shows"], "Said at the door."));
+    const auto before = slurp(on.pack.dir() / "data/watch.json");
+    const std::string place = "data/watch.json#lines/quiet";
+    EXPECT_EQ(words_at(on, place)["can_change"], true);
+    run(on, "words.set", {{"place", place}, {"text", "Oh. It is quiet now."}});
+    run(on, "save");
+    EXPECT_TRUE(has(slurp(on.pack.dir() / "data/watch.json"), "Oh. It is quiet now."));
+    expect_true_ledgers(on.pack);
+    run(on, "undo");
+    run(on, "save");
+    EXPECT_EQ(slurp(on.pack.dir() / "data/watch.json"), before);
+}
+
 } // namespace
 
 TEST(StudioWordsCommands, EveryWordIsFoundWithWhereItIsShown) {

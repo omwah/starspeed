@@ -167,6 +167,13 @@ protected:
             return true;
         };
         sources.has_model = [this](std::string_view model) { return models_.contains(model); };
+        sources.read_file = [this](const std::string& path) -> core::result<std::string> {
+            ++files_read_;
+            const auto held = files_.find(path);
+            if (held == files_.end())
+                return core::fail(core::errc::not_found, "there is no such file");
+            return held->second;
+        };
         sources.data = &data_;
         sources.game_module = "starspeed.some-game";
         sources.script_instructions = script_instructions_;
@@ -204,6 +211,8 @@ protected:
     ext::module_loader modules_;
     std::shared_ptr<lua_mod_loader> loader_;
     std::uint64_t script_instructions_ = 0; ///< the game's limit on a call (0: none)
+    std::map<std::string, std::string> files_; ///< the game's files, which `ss.data` reads
+    int files_read_ = 0;
     hooks::game_data data_;
     starspeed::games::ui::action_registry actions_;
     hooks::variable_map vars_;
@@ -3982,6 +3991,53 @@ std::set<std::string> set_of(const std::vector<std::string_view>& names) {
 
 } // namespace guide
 
+TEST_F(lua_mods, a_script_reads_the_packs_own_data_as_tables_of_its_own) {
+    files_["data/fees/harbour.json"] =
+        R"({"fee": 12, "share": 0.5, "none": null, "#5": "five", "errands": [{"to": "ash"}, {"to": "sun"}]})";
+    const auto loaded = load_experimental(R"(
+        local ss = starspeed
+        local one, other = ss.data("fees/harbour"), ss.data("fees/harbour")
+        assert(one.fee == 12 and math.type(one.fee) == "integer" and one.share == 0.5)
+        assert(one.none == nil and one["#5"] == "five" and one[5] == nil)
+        assert(#one.errands == 2 and one.errands[2].to == "sun")
+        one.fee, one.errands[1].to = 99, "elsewhere"
+        assert(other.fee == 12 and other.errands[1].to == "ash")
+        assert(ss.data("fees/harbour").fee == 12)
+    )");
+    EXPECT_TRUE(loaded) << loaded.error().message;
+    EXPECT_EQ(files_read_, 1);
+}
+
+TEST_F(lua_mods, data_that_cannot_be_read_is_an_error_that_says_why) {
+    files_["data/torn.json"] = "{\"fee\": }";
+    files_["data/single.json"] = "12";
+    files_["data/deep.json"] = std::string(65, '[') + std::string(65, ']');
+    files_["data/just.json"] = std::string(64, '[') + std::string(64, ']');
+    files_["data/fee.schema.json"] = "{}";
+    files_["secret.json"] = "{}";
+    const auto loaded = load_experimental(R"(
+        local function why(name)
+            local fine, said = pcall(starspeed.data, name)
+            assert(not fine, tostring(name))
+            return said
+        end
+        local function says(name, words) assert(why(name):find(words, 1, true), why(name)) end
+        says("torn", "data/torn.json is not JSON")
+        says("single", "data/single.json holds the single value 12")
+        says("deep", "more than 64 deep")
+        says("missing", "has no file data/missing.json")
+        for _, name in ipairs({ "../secret", "fees/../../secret", "/secret", "", "a//b", "fees/", ".hidden", "a\\b",
+                                "fee.schema", "a\0b" }) do
+            says(name, "is not the name of a data file")
+        end
+        says(12, "takes the name of a data file")
+        local deepest = starspeed.data("just")
+        for _ = 1, 63 do deepest = deepest[1] end
+        assert(type(deepest) == "table" and #deepest == 0)
+    )");
+    EXPECT_TRUE(loaded) << loaded.error().message;
+}
+
 TEST(modding_guide, lists_the_rules_the_events_and_the_fight_as_the_program_has_them) {
     const auto stable = guide::text("README.md"), unsettled = guide::text("experimental/README.md");
     EXPECT_EQ(guide::table(stable, "### Overriding rules"),
@@ -4003,6 +4059,7 @@ TEST(modding_guide, lists_the_rules_the_events_and_the_fight_as_the_program_has_
                                           "menu_line",
                                           "page",
                                           "species_traits",
+                                          "data",
                                           "emit",
                                           "screen.open",
                                           "talk.open",

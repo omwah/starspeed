@@ -9,6 +9,7 @@
 #include "games/wide/pack/pack_content.h"
 #include "games/wide/pack/pack_game.h"
 #include "games/wide/room/room_script.h"
+#include "studio/core/own_data.h"
 #include "studio/core/strings.h"
 
 #include <algorithm>
@@ -112,7 +113,7 @@ bool is_data_file(std::string_view path) {
             path.size() > folder.size() + 5 &&
             path.find('/', folder.size()) == std::string_view::npos)
             return true;
-    return false;
+    return is_own_data_file(path);
 }
 
 bool is_system_words_file(std::string_view path, std::string_view text) {

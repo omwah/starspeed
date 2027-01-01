@@ -20,8 +20,8 @@
 namespace starspeed::studio {
 
 /// Whether `path` is one of a pack's data files, whose single values the studio changes: the data
-/// files at its top (`prices.json`), its clusters, its rules and its words and tables
-/// (`content/`).
+/// files at its top (`prices.json`), its clusters, its rules, its words and tables (`content/`),
+/// and those of its own (`data/`, own_data.h).
 bool is_data_file(std::string_view path);
 
 /// Whether `path` may hold a second copy of the systems' page lines (`words/screens.json`): a

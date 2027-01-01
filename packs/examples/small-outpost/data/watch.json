@@ -1,0 +1,10 @@
+{
+  "speaker": "Watch officer",
+  "letters_per_second": 24,
+  "ticks": 420,
+  "lines": {
+    "greeting": "Good morning! All doors are shut, and the coffee is hot.",
+    "hammering": "One thing, though. Somebody has been hammering at that chest since five o'clock.",
+    "quiet": "Oh. It has stopped. Is the chest open?"
+  }
+}
