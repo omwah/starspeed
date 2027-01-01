@@ -2295,6 +2295,7 @@
   "sprite.arg_scale": "in place of height: the pixels to a unit of the model, so that several models are drawn to one scale",
   "sprite.arg_fps": "frames a second (12 if left out)",
   "sprite.arg_feet": "the sprite's origin is at the model's feet, in place of the model's own origin",
+  "sprite.arg_marks": "the moments marked in the clips (marks of models/<set>.json) become events of the sprite (true if left out)",
   "sprite.arg_light_round": "degrees round the model that the light comes from, 0 from the viewer and 90 from the right (-45 if left out)",
   "sprite.arg_light_up": "degrees up that the light comes from (35 if left out)",
   "sprite.arg_light_strength": "the light's strength in per cent (65 if left out)",

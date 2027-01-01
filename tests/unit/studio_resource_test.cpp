@@ -398,6 +398,24 @@ TEST(StudioSprites, ASpriteOfAModelIsOneStepAndIsListedAndSaved) {
         EXPECT_TRUE(problem.get<std::string>().starts_with("warning: sprites/mender.json"));
 }
 
+TEST(StudioSprites, TheMarksOfASharedClipAreEventsUnlessTheyAreLeftOut) {
+    auto on = opened("sprites_marked", "packs/examples/small-outpost");
+    json asked{{"name", "model:ships:astronaut"},
+               {"sprite", "walker"},
+               {"clips", {{{"clip", "Walk"}, {"tag", "walk"}}}},
+               {"height", 40}};
+    const auto events = [&](const char* sprite) {
+        run(on, "sprite.make", asked);
+        const auto text = on.pack.read(std::string("sprites/") + sprite + ".json");
+        EXPECT_TRUE(text && *text);
+        return json::parse(**text).value("events", json::object());
+    };
+    EXPECT_EQ(events("walker")["walk"].size(), 2u);
+    asked["sprite"] = "quiet";
+    asked["marks"] = false;
+    EXPECT_TRUE(events("quiet").empty());
+}
+
 TEST(StudioSprites, WhatCannotBeMadeIsRefusedAndNothingHeld) {
     auto on = opened("sprites_refused", "packs/examples/small-outpost");
     std::ofstream(on.pack.dir() / "sprites/mine.json") << "{}";

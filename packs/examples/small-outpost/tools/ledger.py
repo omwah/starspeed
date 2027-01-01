@@ -64,14 +64,14 @@ def shipped():
     return sorted(out)
 
 
-# The sprites drawn from the models: the model, and what was asked for.
+# The sprites drawn from the models: the model, what was asked for, and what else they are made from.
 RENDER = "starspeed-pack sprite render"
 SPRITES = {
     "astronaut": ("models/astronaut.glb", "--clip Idle=stand --clip Walk=walk --once Wave=wave --ways s,e,n,w --down 12 "
-                  "--scale 100 --fps 12 --feet"),
-    "crate": ("models/cargo_crate.glb", "--name crate --still crate --turn 25 --down 12 --scale 55 --fps 12 --feet"),
+                  "--scale 100 --fps 12 --feet", ["models/crew_moves.glb", "models/ships.json"]),
+    "crate": ("models/cargo_crate.glb", "--name crate --still crate --turn 25 --down 12 --scale 55 --fps 12 --feet", []),
     "repair_bot": ("models/repair_bot.glb", "--clip Idle=rest --clip Work=work --turn 50 --down 12 --scale 100 --fps 12 "
-                   "--feet"),
+                   "--feet", []),
 }
 
 
@@ -80,8 +80,8 @@ def entry(path):
         return ("tools/officer.py", "blender -b --factory-startup --python tools/officer.py -- <download>/Model", [],
                 "CC0-1.0", "made from " + ADVENTURER)
     if path.startswith("sprites/"):
-        model, asked = SPRITES[path[8:].rsplit(".", 1)[0]]
-        return RENDER, " ".join([RENDER, model, asked]), [model], "CC0-1.0", None
+        model, asked, beside = SPRITES[path[8:].rsplit(".", 1)[0]]
+        return RENDER, " ".join([RENDER, model, asked]), [model] + beside, "CC0-1.0", None
     if path.startswith("models/") and path.endswith(".glb"):
         made_from = {"models/hammer.glb": ["tools/survival-kit/tool-hammer.glb", "tools/survival-kit/colormap.png"],
                      "models/crew_moves.glb": ["tools/space-armada/astronaut.glb"]}

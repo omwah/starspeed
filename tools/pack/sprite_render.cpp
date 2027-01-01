@@ -3,7 +3,6 @@
 #include "core/sha256.h"
 #include "core/words.h"
 #include "pack/written_together.h"
-#include "wide/formats/gltf_read.h"
 
 #include <algorithm>
 #include <array>
@@ -135,10 +134,13 @@ std::string entry_text(const std::string& path, std::string_view bytes,
             out.begin() + 2, out.end() - 1,
             [](char c) { return static_cast<unsigned char>(c) < 32; }, ' ');
     }
+    std::string inputs = toml_string(origin.model);
+    for (const auto& one : origin.beside)
+        inputs += ", " + toml_string(one);
     const core::byte_view view(reinterpret_cast<const std::uint8_t*>(bytes.data()), bytes.size());
     return out + "[[file]]\npath = " + toml_string(path) + "\ngenerator = \"" +
            std::string(sprite_renderer) + "\"\ncommand = " + toml_string(origin.command) +
-           "\ninputs = [" + toml_string(origin.model) + "]\nsha256 = \"" + core::sha256_hex(view) +
+           "\ninputs = [" + inputs + "]\nsha256 = \"" + core::sha256_hex(view) +
            "\"\nlicence = " + toml_string(origin.licence) + "\n";
 }
 
@@ -201,16 +203,12 @@ bool is_sprite_name(std::string_view name) {
            });
 }
 
-core::result<rendered_sprite> render_sprite(std::span<const std::uint8_t> model,
-                                            const std::string& shown,
+core::result<rendered_sprite> render_sprite(const sprite_model& model,
                                             const present::model_sprite_order& order,
                                             const sprite_place& place) {
-    const auto read = formats::decode_gltf(model);
-    if (!read)
-        return refuse(shown + ": " + read.error().message);
-    auto made = present::sprite_of_model(*read, order);
+    auto made = drawn_sprite(model, order);
     if (!made)
-        return refuse(shown + ": " + made.error().message);
+        return std::unexpected(made.error());
     auto files = files_of_sprite(made->sheet, place);
     if (!files)
         return std::unexpected(files.error());
@@ -224,7 +222,8 @@ core::result<rendered_sprite> render_sprite(std::span<const std::uint8_t> model,
 }
 
 std::string render_command(const std::string& model, const std::string& name,
-                           const present::model_sprite_order& order) {
+                           const present::model_sprite_order& order, const std::string& mesh,
+                           bool marks) {
     const present::model_sprite_order usual;
     std::string out = std::string(sprite_renderer) + " " + one_word(model);
     const auto add = [&out](const std::string& option, const std::string& value) {
@@ -232,6 +231,8 @@ std::string render_command(const std::string& model, const std::string& name,
     };
     if (name != fs::path(model).stem().generic_string())
         add("name", name);
+    if (!mesh.empty())
+        add("mesh", mesh);
     for (const auto& clip : order.clips) {
         if (clip.clip.empty())
             add("still", clip.tag);
@@ -263,6 +264,8 @@ std::string render_command(const std::string& model, const std::string& name,
         add("ambient", number(order.light.everywhere));
     if (order.origin_at_feet)
         out += " --feet";
+    if (!marks)
+        out += " --no-marks";
     return out;
 }
 
@@ -302,6 +305,15 @@ core::result<std::optional<ledger_text>> ledger_with_sprite(const std::vector<le
     sprite_origin origin = asked;
     if (origin.licence.empty() && origin.in_pack && of_model)
         origin.licence = facts[*of_model].files.at(origin.model).licence;
+    if (asked.licence.empty() && !origin.licence.empty())
+        for (const auto& path : origin.beside)
+            for (const auto& one : facts)
+                if (const auto at = one.files.find(path); path.ends_with(".glb") &&
+                                                          at != one.files.end() &&
+                                                          at->second.licence != origin.licence)
+                    return refuse(
+                        core::tr("sprite_render.clips_of_another_licence",
+                                 {path, at->second.licence, origin.model, origin.licence}));
     if (origin.licence.empty())
         return refuse(core::tr("sprite_render.no_licence", {origin.model, ledgers[*chosen].first}));
     if (origin.source.empty() && !(origin.in_pack && of_model))
@@ -403,11 +415,21 @@ core::result<std::string> render_sprite_files(const fs::path& model,
             !made_by_render(ledgers, "sprites/" + file.filename().generic_string()))
             return refuse(core::tr("sprite_render.there_already", {file.generic_string(), name}));
 
-    const auto bytes = sprite_file_bytes(model, 1024u * 1024 * 1024);
-    if (!bytes)
-        return std::unexpected(bytes.error());
+    model_files pack_files;
+    pack_files.read = [&](const std::string& path) {
+        return sprite_file_bytes(path == shown ? model : *pack / path, 1024u * 1024 * 1024);
+    };
+    if (pack)
+        for (const auto& e : fs::directory_iterator(*pack / "models", error))
+            pack_files.paths.push_back("models/" + e.path().filename().generic_string());
+    const auto drawn_from = model_for_sprite(pack_files, shown, options.mesh);
+    if (!drawn_from)
+        return std::unexpected(drawn_from.error());
+    auto order = options.order;
+    if (options.marks)
+        add_marked_moments(order, *drawn_from);
     const auto made =
-        render_sprite(*bytes, shown, options.order,
+        render_sprite(*drawn_from, order,
                       {name, folder, folder, inside(json, home).value_or(json.generic_string()),
                        std::nullopt, true, true, std::nullopt});
     if (!made)
@@ -418,7 +440,11 @@ core::result<std::string> render_sprite_files(const fs::path& model,
     origin.in_pack = home && inside(model, home).has_value();
     // (A path on the maker's own machine is of no use to others, and none of their business.)
     origin.model = origin.in_pack ? *inside(model, home) : model.filename().generic_string();
-    origin.command = render_command(origin.model, name, options.order);
+    for (const auto& path : inputs_of(order, *drawn_from))
+        if (path != shown)
+            origin.beside.push_back(origin.in_pack ? path
+                                                   : fs::path(path).filename().generic_string());
+    origin.command = render_command(origin.model, name, order, options.mesh, options.marks);
     origin.licence = options.licence;
     origin.source = options.source;
     const auto ledger = ledger_with_sprite(ledgers, origin, made->files);

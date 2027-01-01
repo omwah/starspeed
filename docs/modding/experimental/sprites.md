@@ -228,14 +228,20 @@ picture.
 
 - **Time.** A clip that goes round has as many frames as fit its length, and they last as long as it does. One given
   with `--once` ends on the clip's last moment and stays there.
+- **Shared clips.** The list of the pack's models (`models/<set>.json`) says which files of clips
+  [the model shares with others](scenes-3d.md#clips-that-several-models-share), and those clips can be drawn like its own.
+- **Marks.** The [marks](scenes-3d.md#marks-in-a-clip) the list gives a clip become `events` of its tags, each on the
+  frame shown at that moment: a room's script hears a footstep with [`on_frame`](rooms.md#the-objects). A frame has one
+  event, so two marks that come on one frame need more frames a second. `--no-marks` leaves the marks out. A mark's
+  `sound` is not in the sprite: the script plays it.
 - **Size.** Every frame is as large as the largest needs. The sprite's origin is the model's own, or with `--feet` the
   middle of its foot. The point `head` is above the figure, where a room puts its words.
 - **The picture.** The model's own colours and pictures are painted, lit from one side, with soft edges and no
   perspective. The light stays where it is as the figure turns. No graphics card is used, so the same model and options
   give the same picture each time.
 - **What you add by hand stays.** As with an import, `events`, `layers`, `dye_mask`, `hit`, points of your own and the
-  `next` and `mirror_as` of tags are kept when the sprite is drawn again. A footstep, for instance, is an entry of
-  `events`.
+  `next` and `mirror_as` of tags are kept when the sprite is drawn again. Only a tag whose clip
+  has marks takes its `events` from them, in the place of those it had.
 - **Licence.** The sprite is made from the model, so the pack's ledger gets the model's licence for it.
 
 The figures of [`packs/examples/small-outpost`](../../../packs/examples/small-outpost/README.md#the-sprites)'s hangar are made so. A

@@ -257,6 +257,12 @@
     "wave_s": {"from": 160, "to": 179, "repeat": 1},
     "wave_w": {"from": 220, "to": 239, "repeat": 1}
   },
+  "events": {
+    "walk_e": {"129": "step", "135": "step"},
+    "walk_n": {"140": "step", "146": "step"},
+    "walk_s": {"118": "step", "124": "step"},
+    "walk_w": {"151": "step", "157": "step"}
+  },
   "points": {
     "head": {"at": [81, 12]}
   }

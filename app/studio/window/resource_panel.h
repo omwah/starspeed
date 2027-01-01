@@ -172,6 +172,7 @@ private:
         struct clip_asked {
             std::string clip, tag; ///< (an empty clip: the model stands still)
             bool drawn = false, once = false;
+            bool marked = false; ///< moments of it have names
         };
         std::string of; ///< the model's id
         std::vector<clip_asked> clips;
@@ -179,6 +180,7 @@ private:
         std::size_t shown = 0, way = 0; ///< what of it is played in the form
         nlohmann::ordered_json values;  ///< its numbers, as `sprite.make` calls them
         bool feet = true, replace = false;
+        bool marks = true; ///< the marks of its clips become events
         std::string name, licence, source;
         nlohmann::ordered_json drawn_from; ///< what the picture was drawn from
         games::animation::sprite_sheet sheet;

@@ -1697,6 +1697,8 @@
   "sprite_maker.title": "Make a sprite of it",
   "sprite_maker.what": "Draws the model into a sprite, for rooms and talks. This is how it will look.",
   "sprite_maker.frame": "Frame {0} of {1}, {2} by {3} pixels",
+  "sprite_maker.event": "Event: {0}",
+  "sprite_maker.marks": "Marks of the clips become events",
   "sprite_maker.clips": "What is drawn",
   "sprite_maker.still": "Standing still",
   "sprite_maker.tag": "Tag",

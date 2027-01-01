@@ -18,9 +18,6 @@ bool is_sprite_file(std::string_view path);
 core::result<games::present::model_sprite_order>
 sprite_order_of(const nlohmann::ordered_json& args);
 
-/// The glTF file of the model `model` (`<set>:<mesh>`), as a path in the pack.
-core::result<std::string> file_of_model(const project& pack, const std::string& model);
-
 /// The sprite the arguments of `sprite.make` ask for, of the model `model` (`<set>:<mesh>`), drawn
 /// and not kept.
 core::result<games::present::model_sprite>

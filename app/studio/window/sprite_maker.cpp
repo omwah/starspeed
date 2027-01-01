@@ -88,6 +88,8 @@ json resource_panel::sprite_asked(bool only_shown) const {
         if (key != "turn")
             args[key] = value;
     args["feet"] = form.feet;
+    if (!form.marks)
+        args["marks"] = false;
     return args;
 }
 
@@ -134,6 +136,14 @@ void resource_panel::sprite_as_asked(const resource& one, double passed) {
                      ImVec2(static_cast<float>(cut.w) * scale, static_cast<float>(cut.h) * scale));
     dim(tr("sprite_maker.frame", {std::to_string(at + 1), std::to_string(frames.size()),
                                   std::to_string(cut.w), std::to_string(cut.h)}));
+    std::string fired;
+    for (const auto& tag : form.sheet.tags)
+        for (const auto& event : tag.events)
+            if (event.frame == static_cast<int>(at))
+                fired = event.name;
+    // (A line that is always there where one may come, so that what is below it does not jump.)
+    if (std::ranges::any_of(form.sheet.tags, [](const auto& tag) { return !tag.events.empty(); }))
+        dim(fired.empty() ? std::string(" ") : tr("sprite_maker.event", {fired}));
 }
 
 void resource_panel::sprite_maker(const resource& one, double passed) {
@@ -148,9 +158,10 @@ void resource_panel::sprite_maker(const resource& one, double passed) {
             {"light_round", -45}, {"light_up", 35}, {"light_strength", 65}, {"ambient", 35}};
         for (const auto& clip : moves_.value("clips", json::array())) {
             const auto name = clip.value("clip", std::string());
-            form.clips.push_back({name, as_tag(name), form.clips.empty(), false});
+            form.clips.push_back(
+                {name, as_tag(name), form.clips.empty(), false, clip.contains("marks")});
         }
-        form.clips.push_back({{}, "still", form.clips.empty(), false});
+        form.clips.push_back({{}, "still", form.clips.empty(), false, false});
     }
     if (!ImGui::CollapsingHeader(tr("sprite_maker.title").c_str()))
         return;
@@ -183,6 +194,8 @@ void resource_panel::sprite_maker(const resource& one, double passed) {
                 std::ranges::find_if(form.clips, [](const auto& c) { return c.drawn; });
             other != form.clips.end())
             form.shown = static_cast<std::size_t>(other - form.clips.begin());
+    if (std::ranges::any_of(form.clips, [](const auto& c) { return c.drawn && c.marked; }))
+        ImGui::Checkbox(tr("sprite_maker.marks").c_str(), &form.marks);
 
     heading(tr("sprite_maker.view"));
     json ways = form.ways;

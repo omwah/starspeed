@@ -32,6 +32,7 @@ starts its work, the window gets a wave, and the airlock (or Escape) leads back.
 | Eyes that blink in a clip | the clip `Idle` of `models/officer.glb` |
 | A lamp and sparks on a part, which go where the part goes | `node` in `content/model_looks.json`: the astronaut's head, the robot's arm |
 | A figure of a 2D room drawn from a model: it stands, walks and waves four ways | `sprites/astronaut.json`, an actor of `rooms/hangar.json` |
+| Steps heard in the room: the marks of the walk's clip, which became events of the sprite | `events` in `sprites/astronaut.json`; `crew:on_frame` in `scripts/outpost.lua` |
 | A machine with two clips, and a crate that stands still, drawn so | `sprites/repair_bot.json`, `sprites/crate.json` |
 
 ## The sprites
@@ -47,7 +48,8 @@ starspeed-pack sprite render models/cargo_crate.glb --name crate --still crate -
 ```
 
 The tags `stand_s`, `walk_e` and so on are what a room's actor needs. The same `--scale` keeps the astronaut and the
-robot as large beside each other as they are in the scene.
+robot as large beside each other as they are in the scene. The astronaut's clips are the shared ones of
+`models/crew_moves.glb`, which the command finds through `models/ships.json`, with their marks.
 
 ## Files
 

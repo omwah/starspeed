@@ -16,7 +16,7 @@ licence = "CC0-1.0"
 [[file]]
 path = "README.md"
 generator = "hand-written"
-sha256 = "7ceeeacc0db6bd3d456c6e4d87c178b8e4bdbcae84fb79af1719a429e7268fb7"
+sha256 = "5a215feade412fe42cbb5b135a338612d6767c48aa0e886fead253f0eaffd510"
 licence = "CC0-1.0"
 
 [[file]]
@@ -288,22 +288,22 @@ licence = "CC0-1.0"
 [[file]]
 path = "scripts/outpost.lua"
 generator = "hand-written"
-sha256 = "c8f6714fff9cc7f595314c5b84e3cf1bb45efc8d5a0f8ea8e14e33fb535f1cbd"
+sha256 = "915061bf8b8a66aa38ab1e5a866919ab464cfbc497feebfb73f529e71511a5bb"
 licence = "CC0-1.0"
 
 [[file]]
 path = "sprites/astronaut.json"
 generator = "starspeed-pack sprite render"
 command = "starspeed-pack sprite render models/astronaut.glb --clip Idle=stand --clip Walk=walk --once Wave=wave --ways s,e,n,w --down 12 --scale 100 --fps 12 --feet"
-inputs = ["models/astronaut.glb"]
-sha256 = "3cc8d70d7f7519ed2c2f2474c4f9e2598e82743f7abf8b967f2993e0516e2427"
+inputs = ["models/astronaut.glb", "models/crew_moves.glb", "models/ships.json"]
+sha256 = "ed418e52d9e218e19c0807e2e0afb704e9861e46fa0c090d06a257941b348761"
 licence = "CC0-1.0"
 
 [[file]]
 path = "sprites/astronaut.png"
 generator = "starspeed-pack sprite render"
 command = "starspeed-pack sprite render models/astronaut.glb --clip Idle=stand --clip Walk=walk --once Wave=wave --ways s,e,n,w --down 12 --scale 100 --fps 12 --feet"
-inputs = ["models/astronaut.glb"]
+inputs = ["models/astronaut.glb", "models/crew_moves.glb", "models/ships.json"]
 sha256 = "eae573bf18e96187326e0fbce05eecfd0a3cc475ed0ac849307408e34e9899ad"
 licence = "CC0-1.0"
 
@@ -342,7 +342,7 @@ licence = "CC0-1.0"
 [[file]]
 path = "tools/ledger.py"
 generator = "hand-written"
-sha256 = "20216e02811e15ed3681768660de115cb55aa5f26bc77cab145e113f55763577"
+sha256 = "48ef27d2378b7197d78d100a629fc36dd65ed7bda8313eee181f785652a6c67b"
 licence = "CC0-1.0"
 
 [[file]]

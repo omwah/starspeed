@@ -103,6 +103,11 @@ ss.room("hangar", function(r)
   local crew, bot, crate = r.object("crew"), r.object("bot"), r.object("crate")
   local window, door = r.object("window"), r.object("door")
 
+  -- The marks of the walk's clip, its steps, are events of the sprite. The sprite has no sounds: they are played here.
+  function crew:on_frame(name)
+    if name == "step" then r.sound("effect.outpost.step") end
+  end
+
   function bot:on_click()
     self:set_state(self:state() == "work" and "rest" or "work")
   end

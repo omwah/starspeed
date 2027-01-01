@@ -176,6 +176,68 @@ TEST(pack_sprite_render,
     EXPECT_EQ(ledger.find("sprite_render_loose"), std::string::npos);
 }
 
+TEST(pack_sprite_render, shared_clips_are_drawn_and_their_marks_are_events) {
+    const auto pack = copied("sprite_render_shared");
+    const auto model = pack / "models/astronaut.glb";
+    const auto drawn = [&](const std::string& name, std::vector<std::string> more) {
+        more.insert(more.end(),
+                    {"--name", name, "--clip", "Walk=walk", "--ways", "s,e", "--height", "40"});
+        const auto done = render(model, more);
+        EXPECT_EQ(done.status, 0) << done.err;
+        return nlohmann::json::parse(text_of(pack / "sprites" / (name + ".json")));
+    };
+    const auto marked = drawn("walker", {});
+    for (const char* tag : {"walk_s", "walk_e"}) {
+        ASSERT_TRUE(marked["events"].contains(tag)) << marked.dump(1);
+        EXPECT_EQ(marked["events"][tag].size(), 2u); // (a step of each foot)
+        for (const auto& [frame, name] : marked["events"][tag].items())
+            EXPECT_EQ(name, "step");
+    }
+    const auto ledger = text_of(pack / "ASSETS.toml");
+    EXPECT_NE(ledger.find("--name walker"), std::string::npos);
+    EXPECT_GE(times(ledger, "inputs = [\"models/astronaut.glb\", \"models/crew_moves.glb\", "
+                            "\"models/ships.json\"]"),
+              2u);
+    EXPECT_FALSE(drawn("quiet", {"--no-marks"}).contains("events"));
+    EXPECT_EQ(times(text_of(pack / "ASSETS.toml"), "--no-marks"), 2u);
+    drawn("named", {"--mesh", "ships:astronaut"});
+
+    // (Another mesh of the same file may have no such clips, and one of another file is refused.)
+    const auto refused = [&](const std::string& mesh, const char* words) {
+        const auto done = render(model, {"--name", "none", "--clip", "Walk", "--mesh", mesh});
+        EXPECT_EQ(done.status, 1) << mesh;
+        EXPECT_NE(done.err.find(words), std::string::npos) << done.err;
+        EXPECT_FALSE(fs::exists(pack / "sprites/none.json"));
+    };
+    refused("ships:marine", "models/marine.glb");
+    refused("ships:nobody", "ships:nobody");
+    refused("boats:astronaut", "models/boats.json");
+    write(pack / "models/alone.json",
+          R"({"meshes": [{"name": "statue", "file": "astronaut.glb", "radius": 9}]})");
+    refused("alone:statue", "no clips");
+    // (None asked for: the first list's, and the other is named.)
+    const auto done = render(model, {"--name", "none", "--clip", "Walk"});
+    EXPECT_EQ(done.status, 1);
+    EXPECT_NE(done.err.find("--mesh ships:astronaut"), std::string::npos) << done.err;
+}
+
+TEST(pack_sprite_render, a_shared_clip_of_another_licence_needs_the_licence_told) {
+    const auto pack = copied("sprite_render_clip_licence");
+    auto ledger = text_of(pack / "ASSETS.toml");
+    const auto entry = ledger.find("path = \"models/crew_moves.glb\"");
+    const auto licence = ledger.find("licence = \"CC0-1.0\"", entry);
+    ASSERT_NE(licence, std::string::npos);
+    ledger.replace(licence, 19, "licence = \"Bitstream-Vera\"");
+    write(pack / "ASSETS.toml", ledger);
+    std::vector<std::string> asked{"--name", "walker", "--clip", "Walk", "--height", "40"};
+    const auto done = render(pack / "models/astronaut.glb", asked);
+    EXPECT_EQ(done.status, 1);
+    EXPECT_NE(done.err.find("models/crew_moves.glb"), std::string::npos) << done.err;
+    EXPECT_EQ(text_of(pack / "ASSETS.toml"), ledger);
+    asked.insert(asked.end(), {"--licence", "Bitstream-Vera"});
+    EXPECT_EQ(render(pack / "models/astronaut.glb", asked).status, 0);
+}
+
 TEST(pack_sprite_render, a_wrong_command_line_says_what_is_wrong) {
     const auto model = outpost / "models/astronaut.glb";
     const auto wrong = [&](const std::vector<std::string>& more, const char* words) {

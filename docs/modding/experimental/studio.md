@@ -135,12 +135,16 @@ starspeed-studio my-pack sprite.make name=model:ships:astronaut sprite=walker \
   'clips=[{"clip": "Idle", "tag": "stand"}, {"clip": "Walk", "tag": "walk"}]' 'ways=["s","e","n","w"]' feet=true
 ```
 
+The clips may be [shared ones](scenes-3d.md#clips-that-several-models-share), and their
+[marks](scenes-3d.md#marks-in-a-clip) become events of the sprite, unless `marks=false` is given.
+
 The sprite, its sheet and their entries in the pack's ledger are one change: one undo takes them all away. Where a tool
 of the pack writes the ledger, the command says so and leaves it to that tool. A sprite that was not made from a model is
 written over only with `replace=true`.
 
 In the window, choose a model in the Browser and open **Make a sprite of it** in the Inspector. Tick the clips, choose
-the ways, the size and the light, and watch the sprite play as it will be. **Make the sprite** makes it, and **Show the
+the ways, the size and the light, and watch the sprite play as it will be, with the name of each event as its frame
+comes. **Make the sprite** makes it, and **Show the
 sprite** shows it in the Inspector.
 
 ## What it writes and what it leaves alone

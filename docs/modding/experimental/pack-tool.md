@@ -16,6 +16,7 @@ reason the game would give.
     starspeed-pack folders <dir> [--fix] [--all] [--ledger <file.toml>]...
     starspeed-pack sprite import <file.ase> [--out <dir>] [--palette <picture.png>] [--ledger --licence <id>]
     starspeed-pack sprite render <model.glb> --clip <clip>[=<tag>]... [--once <clip>[=<tag>]]... [--still <tag>]
+                                 [--mesh <set>:<mesh>] [--no-marks]
                                  [--name <sprite>] [--out <dir>] [--replace] [--ways s,se,e,ne,n,nw,w,sw | --turn DEGREES]
                                  [--down DEGREES] [--height PIXELS | --scale PIXELS] [--fps N] [--feet]
                                  [--light ROUND,UP] [--light-strength PERCENT] [--ambient PERCENT]
@@ -569,6 +570,8 @@ needed; each may be given several times.
 | `--feet` | the sprite's origin is under the middle of the model | the model's own origin |
 | `--light ROUND,UP` | where the light comes from, in degrees round the model (0: the viewer's side, 90: the right) and up | -45,35 |
 | `--light-strength`, `--ambient` | the light from there, and the light on every face, in per cent | 65, 35 |
+| `--mesh <set>:<mesh>` | the model of a list (`models/<set>.json`) whose shared clips and marks are used, where several name the file | the first that names the file, by the lists' names |
+| `--no-marks` | the marks of the clips do not become events of the sprite | they do |
 | `--name <sprite>` | the sprite's name | the model file's |
 | `--out <dir>` | the folder written into | `sprites/` of the model's pack |
 | `--licence <id>`, `--source <text>` | the licence, and who made the model and where it is from | what the ledger has for the model |
@@ -576,7 +579,8 @@ needed; each may be given several times.
 
 If the pack has a ledger (`ASSETS.toml`, or files in `ledger/`), the command writes the entries of the two files there,
 in the place of those they had. It takes the licence from the model's own entry. For a model that the ledger does not
-list, give `--licence` and `--source`. A pack with no ledger gets none: with `--licence`, the entries are printed.
+list, give `--licence` and `--source`. For one drawn with a shared clip of another licence, give `--licence`. A pack
+with no ledger gets none: with `--licence`, the entries are printed.
 
 The two files and the ledger are written together, or none of them. The command in the entry draws the sprite again from
 the pack's folder.

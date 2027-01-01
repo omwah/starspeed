@@ -148,6 +148,10 @@ int run_sprite_render(const std::vector<std::string>& args, std::ostream& out, s
             options.replace = true;
             continue;
         }
+        if (option == "--no-marks") {
+            options.marks = false;
+            continue;
+        }
         if (i + 1 == args.size())
             return usage(err);
         const std::string& value = args[++i];
@@ -172,6 +176,8 @@ int run_sprite_render(const std::vector<std::string>& args, std::ostream& out, s
             return usage(err);
         if (option == "--name") {
             options.name = value;
+        } else if (option == "--mesh") {
+            options.mesh = value;
         } else if (option == "--out") {
             options.out = value;
         } else if (option == "--licence") {
