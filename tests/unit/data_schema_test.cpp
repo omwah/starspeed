@@ -125,4 +125,19 @@ TEST(data_schema, of_several_forms_the_one_that_comes_furthest_tells_what_is_wro
         "");
 }
 
+TEST(data_schema, forms_that_lead_back_to_the_same_part_are_read_once_for_each_value) {
+    // (Read anew for each form, this would be two to the power of fifty readings.)
+    const auto by = json::parse(R"({"$ref": "#/$defs/step", "$defs": {"step": {"oneOf": [
+        {"type": "object", "required": ["say"], "properties": {"next": {"$ref": "#/$defs/step"}}},
+        {"type": "object", "required": ["go"], "properties": {"next": {"$ref": "#/$defs/step"}}}]}}})");
+    ASSERT_EQ(told(gp::schema_faults(by)), "");
+    json doc = json::parse(R"({"say": "Here."})");
+    for (int i = 0; i < 50; ++i) {
+        json around = {{i % 2 ? "say" : "go", "On."}};
+        around["next"] = std::move(doc);
+        doc = std::move(around);
+    }
+    EXPECT_EQ(told(gp::data_faults(by, doc)), "");
+}
+
 } // namespace

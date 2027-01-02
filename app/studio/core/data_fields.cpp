@@ -105,6 +105,18 @@ json plain(const json& root, const json& part, const json* value) {
     return out;
 }
 
+/// The type of a part that `plain` gave. Where it names none, what it says of keys or of entries
+/// tells it, as far as `value` (null: not there) is of that type.
+std::string type_of(const json& part, const json* value) {
+    if (part.contains("type"))
+        return part.value("type", std::string());
+    if (value ? value->is_object() : part.contains("properties"))
+        return "object";
+    if (part.contains("items") && (!value || value->is_array()))
+        return "array";
+    return {};
+}
+
 /// The schema of the member `key` of an object, or null where it may have none of that name.
 const json* member_of(const json& part, const std::string& key) {
     if (part.contains("properties") && part["properties"].contains(key))
@@ -146,7 +158,7 @@ data_field described(const json& root, const json& part, const std::string& at, 
     data_field out;
     out.at = at;
     out.meaning = part.value("description", meaning);
-    const auto type = part.value("type", std::string());
+    const auto type = type_of(part, value);
     out.kind = type == "integer"         ? "whole number"
                : type == "number"        ? "number"
                : type == "boolean"       ? "true or false"
@@ -188,8 +200,8 @@ struct walker {
               const std::string& meaning, bool needed, int absent) {
         const json part = plain(root, given, value);
         const auto said = part.value("description", meaning);
-        const auto type = part.value("type", std::string());
-        if (type == "object" || (type.empty() && value && value->is_object())) {
+        const auto type = type_of(part, value);
+        if (type == "object") {
             const auto below = [&](const std::string& key, const json& member, const json* held) {
                 const bool asked =
                     part.contains("required") &&
@@ -322,7 +334,7 @@ std::optional<data_field> data_field_at(const json* root, const json& doc, std::
     for (const auto& name : parts) {
         json next;
         const json* held = nullptr;
-        const auto type = part.value("type", std::string());
+        const auto type = type_of(part, value);
         if (type == "array") {
             std::size_t index = 0;
             const auto read = std::from_chars(name.data(), name.data() + name.size(), index);
@@ -347,7 +359,7 @@ std::optional<data_field> data_field_at(const json* root, const json& doc, std::
         value = held;
         part = plain(*root, next, value);
     }
-    const auto type = part.value("type", std::string());
+    const auto type = type_of(part, value);
     if (type == "object" || (type == "array" && !simple_list(*root, part, value)))
         return std::nullopt;
     return described(*root, part, joined, value, meaning, needed);

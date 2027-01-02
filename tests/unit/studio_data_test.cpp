@@ -835,6 +835,30 @@ TEST(StudioOwnData, AListOrAnythingElseMayBeTheWholeFileAndNeedNotBeAsTheSchemaS
     studio::data_fields(&schema, json::parse(R"({"a": {"b": 1}})"));
 }
 
+TEST(StudioOwnData, ASchemaWithoutTypesStillTellsWhatHoldsOtherValues) {
+    const json schema = json::parse(
+        R"({"properties": {"inn": {"properties": {"fee": {}}}, "odds": {"items": {"properties": {"pays": {}}}}}})");
+    const json doc = json::parse(R"({"inn": {"fee": 3}, "odds": [{"pays": 4}]})");
+    const auto fields = studio::data_fields(&schema, doc);
+    ASSERT_EQ(fields.size(), 2u);
+    EXPECT_EQ(fields[0].at, "inn/fee");
+    EXPECT_EQ(fields[1].at, "odds/0/pays");
+    EXPECT_TRUE(studio::data_field_at(&schema, doc, "odds/0/pays"));
+    // (One text in the place of all that lies in it would lose the rest.)
+    EXPECT_FALSE(studio::data_field_at(&schema, doc, "inn"));
+    EXPECT_FALSE(studio::data_field_at(&schema, json::parse("{}"), "inn"));
+}
+
+#ifndef _WIN32
+TEST(StudioOwnData, ALinkedFileDoesNotKeepTheRestOfThePackFromBeingChanged) {
+    auto on = opened("own_data_linked", small_outpost);
+    spill(on.pack.dir().parent_path() / "own_data_linked.json", "{\"fee\": 12}\n");
+    fs::create_symlink(on.pack.dir().parent_path() / "own_data_linked.json",
+                       on.pack.dir() / "data/linked.json");
+    run(on, "data.set", {{"file", "data/watch.json"}, {"at", "ticks"}, {"value", 500}});
+}
+#endif
+
 TEST(StudioOwnData, AFaultySchemaIsToldAndTheFileLeftAlone) {
     auto on = opened("own_data_faulty", small_outpost);
     spill(on.pack.dir() / "data/watch.schema.json", "{\"type\": \"object\", \"minItems\": 2}");

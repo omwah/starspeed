@@ -499,6 +499,27 @@ TEST(pack_check_data, a_schema_feature_the_studio_does_not_know_is_refused_and_n
     EXPECT_TRUE(has_errors(found));
 }
 
+TEST(pack_check_data, no_run_has_to_read_a_schema_of_the_packs_or_of_a_mods) {
+    const auto pack = copy_of_outpost("data_unused");
+    write(pack / "mods/fees/mod.toml", "id = \"fees\"\nname = \"Fees\"\nversion = \"1.0.0\"\n"
+                                       "kind = \"lua\"\nexperimental = true\n");
+    write(pack / "mods/fees/main.lua", "print(starspeed.data(\"fees/harbour\").fee)\n");
+    write(pack / "mods/fees/data/fees/harbour.json", "{\"fee\": 1}");
+    write(pack / "mods/fees/data/fees/harbour.schema.json", "{}");
+    edit(pack / "game.toml", "format = 13", "format = 13\nmods = [\"mods/fees\"]");
+    const auto trace = starspeed::test_files::temp_root() / "pack_check_text" / "data.trace";
+    write(trace, trace_of({"game.toml"}));
+    check_options options;
+    options.unused = true;
+    options.traces = {trace};
+    const auto found = check_pack(pack, options);
+    EXPECT_EQ(told(found, "mods/fees/data/fees/harbour.json", "", "no run read").size(), 1u)
+        << all_of(found);
+    for (const std::string file :
+         {"data/watch.schema.json", "mods/fees/data/fees/harbour.schema.json"})
+        EXPECT_TRUE(told(found, file, "", "").empty()) << all_of(found);
+}
+
 TEST(pack_check_data, the_call_needs_the_format_and_its_files) {
     const auto pack = copy_of_outpost("data_files");
     write(pack / "mods/fees/mod.toml", "id = \"fees\"\nname = \"Fees\"\nversion = \"1.0.0\"\n"

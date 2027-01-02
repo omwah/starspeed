@@ -8498,8 +8498,15 @@ private:
                                                     .lexically_relative(dir_.lexically_normal())
                                                     .generic_string()));
         }
+        const auto schema_of_a_mod = [&](const std::string& name) {
+            return std::ranges::any_of(mod_dirs_, [&](const auto& mod) {
+                return name.starts_with(mod.second + "/") &&
+                       games::supply::is_data_schema(name.substr(mod.second.size() + 1));
+            });
+        };
         for (const auto& name : names_) {
-            if (is_workfile(name) || lfs_.contains(vfs::normalise_path(name)) ||
+            if (is_workfile(name) || schema_of_a_mod(name) ||
+                lfs_.contains(vfs::normalise_path(name)) ||
                 read.contains(vfs::normalise_path(name)))
                 continue;
             add_warning(name, "(file)",

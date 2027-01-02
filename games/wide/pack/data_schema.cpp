@@ -10,6 +10,7 @@
 #include <optional>
 #include <set>
 #include <string_view>
+#include <utility>
 
 namespace starspeed::games::pack {
 
@@ -301,6 +302,10 @@ std::string example_of(const json& root, const json& given) {
 
 struct file_reader {
     const json& root;
+    /// What is wrong with a value by a list of forms, once it was read: the forms of a value often
+    /// lead to the same part for what lies in it, and each level of a file would else be read as
+    /// many times more as there are forms.
+    mutable std::map<std::pair<const json*, const json*>, std::vector<data_fault>> told;
 
     void read(const json& given, const std::string& at, const json& value,
               std::vector<data_fault>& out) const {
@@ -339,7 +344,7 @@ struct file_reader {
                 read(part["items"], below(at, std::to_string(i)), value[i], out);
         for (const char* const key : {"oneOf", "anyOf"})
             if (part.contains(key))
-                read_forms(part[key], at, value, key == std::string_view("oneOf"), out);
+                add_forms(part[key], at, value, key == std::string_view("oneOf"), out);
     }
 
     void read_keys(const json& part, const std::string& at, const json& value,
@@ -377,6 +382,17 @@ struct file_reader {
                                                        example_of(root, keys[names.front()])})});
             }
         }
+    }
+
+    void add_forms(const json& forms, const std::string& at, const json& value, bool one_only,
+                   std::vector<data_fault>& out) const {
+        auto known_by = told.find({&forms, &value});
+        if (known_by == told.end()) {
+            std::vector<data_fault> wrong;
+            read_forms(forms, at, value, one_only, wrong);
+            known_by = told.emplace(std::pair{&forms, &value}, std::move(wrong)).first;
+        }
+        out.insert(out.end(), known_by->second.begin(), known_by->second.end());
     }
 
     /// Of several forms the value must have one, or, `one_only`, no more than one.
@@ -419,7 +435,7 @@ std::vector<data_fault> schema_faults(const json& schema) {
 
 std::vector<data_fault> data_faults(const json& schema, const json& doc) {
     std::vector<data_fault> out;
-    file_reader{schema}.read(schema, "", doc, out);
+    file_reader{schema, {}}.read(schema, "", doc, out);
     return out;
 }
 

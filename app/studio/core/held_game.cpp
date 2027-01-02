@@ -277,7 +277,8 @@ core::result<held_game> read_held_game(const project& pack,
     auto out = read_game_of(pack, with, asked);
     for (const auto& link : linked_files(pack.dir())) {
         const auto path = vfs::normalise_path(link);
-        if (is_data_file(path) || path.starts_with("dialog/") ||
+        // (The game itself asks for none of the pack's own data files: only a script does.)
+        if ((is_data_file(path) && !is_own_data_file(path)) || path.starts_with("dialog/") ||
             std::ranges::any_of(asked, [&](const auto& one) { return one.path == path; }))
             return core::fail(core::errc::unsupported,
                               tr("held_game.studio_cannot_judge_packs_game", {link}));
