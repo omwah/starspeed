@@ -181,8 +181,9 @@ input file, ROMs it cannot find, or a WAV it cannot write (it is written under a
 so a failed write leaves no half a file).
 
 Changing the device during play takes effect at once; the new one is silent until the game next starts a tune or a
-sound. When MT-32 sound cannot be had, the settings line says why and AdLib plays instead. The MT-32 is quieter than
-the AdLib, as emulated here.
+sound. When MT-32 sound cannot be had, the settings line says why and AdLib plays instead. A game with MT-32 sound
+says so too as it starts; a game with none, such as most packs, plays its own sound and says nothing. The MT-32 is
+quieter than the AdLib, as emulated here.
 
 ## Saved games
 

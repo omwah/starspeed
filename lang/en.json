@@ -2877,7 +2877,6 @@
   "main.no_mt_32_roms": "no MT-32 ROMs",
   "main.no_complete_set_mt_32": "no complete set of MT-32 ROMs found",
   "main.build_has_no_mt_32": "this build has no MT-32 synthesiser",
-  "main.game_has_no_mt_32": "this game has no MT-32 sound",
   "main.mt_32_sound_from": "MT-32 sound ({0} from {1})\n",
   "main.warning_no_mt_32_sound": "warning: no MT-32 sound ({0}); using AdLib\n",
   "main.warning_no_mt_32_sound_files": "warning: no MT-32 sound ({0}); the game plays its own sounds and music without it\n",

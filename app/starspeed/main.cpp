@@ -227,11 +227,13 @@ struct sound_devices {
         return audio::mt32_search_folders(named, default_save_dir(), game_dir);
     }
 
+    bool game_has_mt32() const { return setup.has_mt32_driver(host) || cues.has_mt32_music(); }
+
     /// Why there can be no MT-32 sound, in a few words; empty when there can.
     std::string mt32_missing(const std::string& named) const {
         if (!audio::mt32_available())
             return core::tr("main.mt_32_not_built");
-        if (!setup.has_mt32_driver(host) && !cues.has_mt32_music())
+        if (!game_has_mt32())
             return core::tr("main.no_mt_32_driver");
         if (!audio::find_mt32_roms(rom_folders(named)))
             return core::tr("main.no_mt_32_roms");
@@ -261,14 +263,12 @@ struct sound_devices {
         std::shared_ptr<audio::audio_source> heard = synth;
         if (setup.has_mt32_driver(host)) {
             driver = setup.mt32(host, *synth, tick_period, error);
-        } else if (cues.has_mt32_music()) {
+        } else {
             // (A game with no driver of the original's: its cues' `mt32` sources play on it, in
             // the time of the audio that is rendered.)
             auto source = std::make_shared<audio::mt32_music_source>(synth);
             driver = std::make_unique<audio::mt32_music_driver>(source);
             heard = std::move(source);
-        } else {
-            error = core::tr("main.game_has_no_mt_32");
         }
         if (!driver)
             return {};
@@ -280,11 +280,12 @@ struct sound_devices {
     }
 
     /// Puts the device the settings ask for into `out`; AdLib stands in for an MT-32 that cannot be
-    /// had, and the answer is then false. A game whose cues are files needs neither to be heard:
-    /// nothing is said to be missing then but the MT-32 the player asked for.
+    /// had, and the answer is then false. A game with no MT-32 sound of its own plays as it is, and
+    /// nothing is said of it: the player's choice holds for all games. A game whose cues are files
+    /// needs neither to be heard: nothing is said to be missing then but an MT-32 sound it has.
     bool choose(const settings::settings& s, int sample_rate, audio::sound_switch& out) const {
         std::string error;
-        if (s.audio.device == "mt32") {
+        if (s.audio.device == "mt32" && game_has_mt32()) {
             if (auto device = mt32(s.audio.mt32_roms, sample_rate, error); device.driver) {
                 out.use(std::move(device));
                 return true;
